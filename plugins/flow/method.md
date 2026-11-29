@@ -176,7 +176,7 @@ A security issue that puts users at
 risk is a `fix` instead: a `bug` issue put to the owner, worked before the batch ends,
 checked again on what it changed, released.
 
-- **A batch with a `feat` or `fix` is released**: once every PR of the batch
+- **A batch with a `feat` or `fix` is released**, except a release the owner holds: once every PR of the batch
   has merged and the workflow runs of `main`'s head are green, the agent cuts it: the
   `v*` tag and its draft release, with its notes. Its closing brief says everything is
   made except the publishing, naming the draft and the runs. The owner publishes it,

@@ -79,7 +79,7 @@ findings folded or filed. Then, on the final `main`:
     in the background: it lands the version and changelog through a green PR,
     tags `v<version>` and leaves the draft release; it never publishes. Stopped, it says
     what to do; `--draft v<version>` redoes the draft alone once the tag is pushed.
-  - A known vulnerability in what ships: the owner decides, a `bug` worked before the
+  - A known vulnerability in what ships: the owner decides in chat, a `bug` worked before the
     batch ends, or the release held (method § 5), then `batch-end.sh` as below; the
     closing brief names the vulnerability's issue.
 - **Exit 3, no `feat` or `fix`**, or a held release: `bash ${CLAUDE_SKILL_DIR}/scripts/batch-end.sh`
