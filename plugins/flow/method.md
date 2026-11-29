@@ -57,10 +57,10 @@ says `Closes #123`, so its merge closes the issue.
   it. A chat request that is not a bug needs no issue: the PR is its record. A rule
   about how we work is the exception: it starts with its flow issue. An issue someone
   else opens is given its label, its form's fields and its size.
-- **At most one open flow issue**: the agent files none while one is open, the owner's
-  included. It is proposed first in the next batch, or for closing, and never waits from
-  batch to batch; the owner's refusal closes it.
-  The owner files flow issues at any time, and may add one to the batch under way.
+- **At most one open flow issue**: the agent files no flow issue while one is open,
+  whoever filed it; the owner files at any time, and may add one to the batch under way.
+  An open flow issue is proposed first in the next batch, or for closing, and never waits
+  from batch to batch; the owner's refusal closes it.
 - **Fixed, folded, then filed**: a gap in a PR's own files is fixed in it; one
   in the files of an open issue joins that issue with its evidence, while it stays one
   PR; else it is filed. A fold puts the clause in the target's body and re-labels

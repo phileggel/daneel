@@ -35,8 +35,8 @@ unknown, never as none.
 - **Task**: obsolete (the path is gone or the observation no longer holds: grep the
   code, read the git log), propose closing it with the reason; the owner's call (a visible
   change, a product call), its question goes to **Needs you**. One theme is one line.
-- **Flow**: every open one is proposed first in the batch, or for closing (method § 2);
-  workable once it carries a Decision, otherwise its question goes to **Needs you**.
+- **Flow**: every open one is proposed first in the batch, with its question when it has
+  no Decision yet, or for closing (method § 2).
 
 ## Step 3 — Draft and refine
 
