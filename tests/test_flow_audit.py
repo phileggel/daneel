@@ -695,6 +695,32 @@ class BacklogBeforeTheFirstBatchEndTest(unittest.TestCase):
             code = self.backlog.main(["check", size])
         return code, out.getvalue()
 
+    def run_flow_check(self, issues):
+        out = io.StringIO()
+        with mock.patch.object(self.backlog, "project_root", return_value=Path("/nowhere")), \
+                mock.patch.object(self.backlog, "load_settings", return_value=dict(self.backlog.SETTINGS)), \
+                mock.patch.object(self.backlog, "last_batch_end", return_value=None), \
+                mock.patch.object(self.backlog, "collect_backlog", return_value=issues), \
+                contextlib.redirect_stdout(out):
+            code = self.backlog.main(["check", "S", "--flow"])
+        return code, out.getvalue()
+
+    def flow_issue(self, number, closed=None, labels=("flow",)):
+        return {"number": number, "createdAt": "2026-11-01T00:00:00Z", "closedAt": closed,
+                "stateReason": None, "labels": list(labels), "subIssues": []}
+
+    def test_a_flow_issue_is_refused_while_one_is_open(self):
+        """Daneel ticket #149: the agent holds at most one open flow issue."""
+        code, out = self.run_flow_check([self.flow_issue(12), self.flow_issue(9)])
+        self.assertEqual(code, 1)
+        self.assertIn("#9 is open", out)
+
+    def test_a_flow_issue_fits_once_the_others_are_closed(self):
+        code, out = self.run_flow_check([self.flow_issue(9, closed="2026-11-20T00:00:00Z"),
+                                         self.flow_issue(10, labels=("feature",))])
+        self.assertEqual(code, 0)
+        self.assertIn("fits", out)
+
     def test_no_tag_means_no_batch_end_yet(self):
         done = subprocess.CompletedProcess([], 0, stdout="\n", stderr="")
         with mock.patch.object(self.backlog.subprocess, "run", return_value=done) as run:

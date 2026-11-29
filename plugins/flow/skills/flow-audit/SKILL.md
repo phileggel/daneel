@@ -71,7 +71,7 @@ What the records cannot show is itself a finding: name it, and where it belonged
 
 The owner's six questions (`audit.md`), each answered with its figure or
 "nothing to change". Then each open flow issue: settled by a change of the batch, or
-left. Then the issues to propose — the three strongest (`audit.md`, Hard points), only
+named for `/flow:plan-batch` to propose first. Then the issue to propose — the strongest alone (`audit.md`, Hard points), only
 where a figure moved the wrong way, a rule of the method or the project's guides was not
 followed, a guide was wrong, or the owner corrected the flow. "Keep" is a verdict: propose nothing for it. A rule not followed is
 stated as plainly as a figure — who was to do what, which PR shows it, what it
@@ -84,8 +84,10 @@ cost — and never softened because the same agent family did the work.
   beside the previous one (`35, was 19`), a "Reading" paragraph of three sentences — what
   the figures say, not what was done — then `## Not in the records`.
 - Each settled flow issue: a comment naming the PR that settled it, then closed.
-- Each proposal: a `flow` issue from the project's form, Decision left
-  for the owner; the audit comment links them.
+- The proposal, only when no flow issue is open (`/flow:backlog`, its check with `--flow`): a
+  `flow` issue from the project's form, Decision left for the owner; the audit comment
+  links it. "Nothing to file" is the usual outcome. Into the open flow issue, only a
+  finding of its own rule is folded, as evidence; another proposal never is.
 - Then empty `logs/usage.log` (local, never committed): its figures are recorded.
 
 Reply with the audit's link and the issues filed. Nothing is committed and no proposal

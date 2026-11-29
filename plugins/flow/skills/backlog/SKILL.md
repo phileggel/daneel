@@ -17,7 +17,9 @@ The ceiling binds the coding agent alone; its rules, `backlog.target` included, 
    Fold into a hit holding the same observation; else the issue lists the hits.
 3. Then:
 
-       python3 ${CLAUDE_SKILL_DIR}/scripts/backlog.py check <S|M|L|XL>            # --waived: security, data loss, flaky
+       python3 ${CLAUDE_SKILL_DIR}/scripts/backlog.py check <S|M|L|XL>            # --waived: security, data loss, flaky; --flow: a flow issue
 
+   `--flow` refuses a flow issue while one is open (method § 2): fold into it only a
+   finding of its own rule, as evidence; else the finding stays in the audit's text.
 4. It fits: file the issue with the coder's mark (`agent-filed` unless
    `backlog.coder_mark` is set) and its `size:` label. It does not fit: method § 3.

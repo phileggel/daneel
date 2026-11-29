@@ -21,8 +21,9 @@ and effort. Nothing of it runs during a batch.
   which script, recipe, skill or agent went unused (keep, fold or remove); where a guide
   was false, contradicted another, or grew without earning it; what was done by hand that
   a tool should do, and which finding belongs to another repository.
-- **Hard points** — the three strongest difficulties become `flow` issues with their
-  evidence and a proposal, each through `/flow:backlog` (method § 3); the rest stay in the audit's text. Where nothing should
+- **Hard points** — the strongest difficulty becomes a `flow` issue with its evidence
+  and a proposal, through `/flow:backlog` (method § 2, § 3), when no flow issue is open;
+  the rest stay in the audit's text. Where nothing should
   change, "keep" is a verdict said in the audit, and no issue is filed.
 - **The ceiling** — the open backlog by size (S 1, M 2, L 4, XL 8; no size 2; a parent
   with an open slice 0; `batch-audit` none) at a batch end stays at or under the last

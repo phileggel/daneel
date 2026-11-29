@@ -16,6 +16,13 @@ What a project must act on when it takes a new version of this plugin.
   undoes 0.8.0's "Ready with its Spec validated": an item already Ready stays Ready. To
   take it: the Spec field of the feature and bug forms loses "before Ready";
   `/flow:init`, run again, names the two forms as drifted.
+- The agent holds at most one open flow issue (`method.md` § 2). `/flow:backlog` refuses
+  another while one is open (`backlog.py check <size> --flow`, exit 1); `/flow:flow-audit`
+  proposes the strongest difficulty alone, only when none is open, and never folds into an
+  undecided one; `/flow:plan-batch` proposes every open flow issue first in the batch, or
+  for closing. The owner still files flow issues at any time, and may add one to the
+  batch under way. To take it: the next `/flow:plan-batch` puts the project's open flow
+  issues to the owner, queued first or closed.
 
 ## flow 0.8.0 — 2026-11-28
 

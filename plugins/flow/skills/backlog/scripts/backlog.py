@@ -14,10 +14,15 @@ Before filing, `match` lists the open issues that name each key of the draft (it
 also by folder, its rule IDs, its symbols), read in one call: the agent folds into a hit
 that holds the same observation, or files and lists the hits.
 
+A `flow` issue the agent files waits for no batch: it is settled at the next one, or
+closed. `check --flow` refuses one while a `flow` issue is open, so the agent holds at most
+one.
+
 Usage, from the project's checkout:
     python3 <plugin>/scripts/backlog.py match src/auth/service.rs ORD-010 place_order
     python3 <plugin>/scripts/backlog.py check M            # does an M fit? exit 1 if not
     python3 <plugin>/scripts/backlog.py check S --waived   # a security, data-loss or flaky-test ticket
+    python3 <plugin>/scripts/backlog.py check S --flow     # a flow issue: exit 1 while one is open
 
 What differs between projects is read from `.claude/daneel.json`, key `backlog`
 (`SETTINGS` below).
@@ -40,6 +45,8 @@ UNSIZED_WEIGHT = 2
 OWNER_ASKED = "owner-asked"
 # The batch's audit issue is no work.
 NOT_WORK = "batch-audit"
+# The kind of an issue about how the work moves (method § 2).
+FLOW = "flow"
 
 SETTINGS = {
     # The label the coding agent puts on every ticket it files.
@@ -261,6 +268,7 @@ def main(argv: list[str] | None = None) -> int:
     check = sub.add_parser("check", help="does a ticket of this size fit under the ceiling")
     check.add_argument("size", choices=["S", "M", "L", "XL"])
     check.add_argument("--waived", action="store_true", help="a security, data-loss or flaky-test ticket")
+    check.add_argument("--flow", action="store_true", help="a flow issue: refused while one is open")
     match = sub.add_parser("match", help="the open issues naming each key of a draft")
     match.add_argument("keys", nargs="+", help="the draft's paths, rule IDs and symbols")
     args = parser.parse_args(argv)
@@ -276,6 +284,12 @@ def main(argv: list[str] | None = None) -> int:
     now = datetime.now(timezone.utc)
     since = last_batch_end()
     issues = collect_backlog()
+    if args.flow:
+        held = sorted(i["number"] for i in issues if FLOW in i["labels"] and i["closedAt"] is None)
+        if held:
+            print(f"flow issue #{held[0]} is open: fold the finding into it if it is the same rule,"
+                  " else leave it in the audit's text")
+            return 1
     if since is None:
         # Before the first batch end there is nothing to shrink from: only the target holds.
         at_end = sum(weight(i) for i in issues
