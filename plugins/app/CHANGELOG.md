@@ -12,6 +12,10 @@ What a project must act on when it takes a new version of this plugin.
 - `release.py` ends the changelog in a single newline. A first release, or a changelog
   with no version section yet, ended in a blank line that a formatter checking the file's
   end refused. Nothing for a project to do.
+- The first batch's release sweep reads the whole repository: with no batch end yet,
+  `loop.md` § Release sweep lists `git ls-files` in place of the diff, and `protocol.md`
+  takes a `release-sweep` prompt that says `first batch` with no `<tag>`. Until now the
+  lanes skipped it. Nothing for a project to do.
 
 ## app 0.16.0 — 2026-11-28
 

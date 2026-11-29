@@ -2,6 +2,13 @@
 
 What a project must act on when it takes a new version of this plugin.
 
+## Unreleased
+
+- `/flow:flow-audit` audits a project's first two batches. With one batch end, the window
+  starts at the repository's first commit, which `flow-audit.py` now takes as well as a
+  tag; with two, the audit runs without `--previous`. Until now the first batch could not
+  be audited. Nothing for a project to do.
+
 ## flow 0.8.0 — 2026-11-28
 
 - The feature and bug forms carry a `Spec` field, not required: none, needed, or validated
