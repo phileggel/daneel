@@ -4,6 +4,12 @@ What a project must act on when it takes a new version of this plugin.
 
 ## Unreleased
 
+- `reviewer-infra` checks the Rust toolchain of each workflow job: with a
+  `rust-toolchain.toml`, a job running `cargo` (or `tauri build`, `tauri-action`, …) with
+  no step installing that toolchain first is 🔴, one installing another toolchain
+  (`dtolnay/rust-toolchain@stable`) 🟡. To take it: a project whose jobs install another
+  toolchain moves them to `rustup toolchain install`, run from the file's folder, in a PR
+  of its own.
 - `merge.py` and `lane-reviewed.py` read a section line written without `#`
   (`🟡 Warnings`, `🔵 Suggestions`) as a heading: the items under a 🔴 or 🟡 one need
   their grade, the line itself does not, and a 🔵 or ℹ️ one closes them. Until now the
