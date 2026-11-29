@@ -4,6 +4,11 @@ What a project must act on when it takes a new version of this plugin.
 
 ## Unreleased
 
+- `merge.py` and `lane-reviewed.py` read a section line written without `#`
+  (`🟡 Warnings`, `🔵 Suggestions`) as a heading: the items under a 🔴 or 🟡 one need
+  their grade, the line itself does not, and a 🔵 or ℹ️ one closes them. Until now the
+  line asked for a grade and the warning under it merged with none. Nothing for a
+  project to do.
 - `release.py` ends the changelog in a single newline. A first release, or a changelog
   with no version section yet, ended in a blank line that a formatter checking the file's
   end refused. Nothing for a project to do.

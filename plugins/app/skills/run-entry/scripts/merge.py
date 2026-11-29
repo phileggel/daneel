@@ -419,18 +419,28 @@ def _words(text: str) -> str:
 
 MARK = re.compile("[🔴🟡]")
 COUNTED = re.compile(r"[🔴🟡]\s*\d+\s+(?:critical|warning)")
+# A section line written without `#`: a sign and a section word alone (`🟡 Warnings`,
+# `**🔵 Suggestions**`, `🔴 Critical (must fix)`).
+SECTION = re.compile(
+    r"^\s*(?:\*\*)?\s*([🔴🟡🔵]|ℹ️?)\s*(?:critical|warnings?|suggestions?)\s*(?:\([^)]*\))?"
+    r"\s*:?\s*(?:\*\*)?\s*:?\s*$",
+    re.IGNORECASE,
+)
 
 
 def severe_findings(body: str) -> list[str]:
     """The 🔴 and 🟡 findings of a lane comment, by their opening words: each top-level
     `- ` item under a heading that carries 🔴 or 🟡, and any other line that carries one,
     wherever the reviewer wrote it (`**B — Rule quality**: 🟡 …`). A heading is no finding,
-    nor is a line that only counts them (`🔴 1 critical, 🟡 2 warning(s) …`). The words
-    start after the mark when the line has one. A line read by mistake asks for a grade
-    too many; none read lets a finding merge ungraded. 🔵 and ℹ️ need no grade."""
+    nor is a line that only counts them (`🔴 1 critical, 🟡 2 warning(s) …`). A section line
+    with no `#` (`🟡 Warnings`, `🔵 Suggestions`) is a heading too, opening or closing the
+    severe items by its sign. The words start after the mark when the line has one. A line
+    read by mistake asks for a grade too many; none read lets a finding merge ungraded.
+    🔵 and ℹ️ need no grade."""
     severe, found = False, []
     for line in body.splitlines():
-        if line.lstrip().startswith("#"):
+        section = SECTION.match(line)
+        if line.lstrip().startswith("#") or section:
             severe = bool(MARK.search(line))
             continue
         marks = MARK.findall(line)
