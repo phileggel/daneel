@@ -12,6 +12,13 @@ What a project must act on when it takes a new version of this plugin.
 - `release.py` ends the changelog in a single newline. A first release, or a changelog
   with no version section yet, ended in a blank line that a formatter checking the file's
   end refused. Nothing for a project to do.
+- With `design-proposal.repo`, a new key `design-proposal.views` names the project's doc
+  that lists its views (an English kebab-case ID each). The mocks repository is then laid
+  out by view: a proposal in `proposals/<id>/`, and on the owner's yes `publish.sh promote`
+  copies it to `views/<view-id>/<state>-<theme>.png` and rewrites the README's index of
+  views. A proposal validated in the thread is promoted by `/app:run-entry` Step 1.
+  Without the key nothing changes. To take it: list the views in the frontend spec, set
+  the key, and move the mocks repository's current mocks under `views/`.
 
 ## app 0.16.0 — 2026-11-28
 

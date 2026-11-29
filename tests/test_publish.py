@@ -88,6 +88,70 @@ class Publish(Repos):
         self.assertEqual(self.pushed("project", "main"), [])
         self.assertEqual(git(self.project, "branch", "--show-current"), "main")
 
+    def test_repo_pushes_a_proposal_laid_out_by_view(self):
+        self.mocks(self.clone / "proposals/17")
+        result = publish(self.project, "repo", "acme/design", str(self.clone), "17")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.pushed("design", "main"), ["proposals/17/ORD-1-light-idle.png"])
+
+    def proposal(self, ident, *names):
+        folder = self.clone / "proposals" / ident
+        folder.mkdir(parents=True)
+        for name in names:
+            (folder / name).write_bytes(name.encode())
+        git(self.clone, "add", "-A")
+        git(self.clone, "commit", "-q", "-m", f"design: {ident}")
+
+    def promote(self, ident):
+        return publish(self.project, "promote", "acme/design", str(self.clone), ident, "docs/spec/README.md")
+
+    def test_promote_makes_the_proposal_its_views_current_mock_and_indexes_them(self):
+        self.proposal("17", "accounts-light-empty.png", "accounts-dark-empty.png",
+                      "accounts-light-empty-current.png", "account-form-light-filled.png", "17.md")
+        result = self.promote("17")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(sorted(p for p in self.pushed("design", "main") if not p.startswith("proposals/")), [
+            "README.md",
+            "views/account-form/filled-light.png",
+            "views/accounts/empty-dark.png",
+            "views/accounts/empty-light.png",
+        ])
+        readme = git(self.bare["design"], "show", "main:README.md")
+        self.assertIn("| `accounts` | [views/accounts/](views/accounts/) | docs/spec/README.md § accounts |", readme)
+        self.assertIn("| `account-form` |", readme)
+        self.assertEqual(result.stdout.strip(), git(self.bare["design"], "rev-parse", "main"))
+
+    def test_a_later_proposal_replaces_only_the_states_it_shows_and_keeps_the_readme(self):
+        (self.clone / "README.md").write_text("# Mocks\n\nIntro.\n\n<!-- views -->\nold\n<!-- /views -->\n\nEnd.\n")
+        self.proposal("17", "accounts-light-empty.png", "accounts-light-filled.png")
+        self.assertEqual(self.promote("17").returncode, 0)
+        self.proposal("21", "accounts-light-filled.png")
+        self.assertEqual(self.promote("21").returncode, 0)
+        self.assertEqual(git(self.bare["design"], "show", "main:views/accounts/filled-light.png"),
+                         "accounts-light-filled.png")
+        self.assertIn("views/accounts/empty-light.png", self.pushed("design", "main"))
+        readme = git(self.bare["design"], "show", "main:README.md")
+        self.assertTrue(readme.startswith("# Mocks\n\nIntro.\n\n<!-- views -->\n| View |"), readme)
+        self.assertTrue(readme.endswith("<!-- /views -->\n\nEnd."), readme)
+        self.assertNotIn("old", readme)
+
+    def test_promote_again_pushes_nothing(self):
+        self.proposal("17", "accounts-light-empty.png")
+        self.assertEqual(self.promote("17").returncode, 0)
+        before = git(self.bare["design"], "rev-parse", "main")
+        again = self.promote("17")
+        self.assertEqual(again.returncode, 0, again.stderr)
+        self.assertEqual(git(self.bare["design"], "rev-parse", "main"), before)
+
+    def test_promote_refuses_a_proposal_with_no_view_image(self):
+        result = self.promote("99")
+        self.assertEqual(result.returncode, 1)
+        self.assertEqual(self.pushed("design", "main"), [])
+
+    def test_promote_refuses_the_project_itself(self):
+        result = publish(self.project, "promote", "acme/app", str(self.project), "17", "docs/spec/README.md")
+        self.assertEqual(result.returncode, 1)
+
     def test_branch_refuses_to_start_off_main(self):
         git(self.project, "switch", "-q", "-c", "feat/ORD-2")
         self.mocks(self.project / "screenshots/design")
