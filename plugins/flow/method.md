@@ -54,8 +54,13 @@ says `Closes #123`, so its merge closes the issue.
   the agent files waits for the owner to confirm its User value; a flow issue waits for
   its Decision. The agent does not change, without asking, what the owner confirmed.
 - **A bug is always filed**, even when fixed in the same session: its PR closes
-  it. A chat request that is not a bug needs no issue: the PR is its record. An
-  issue someone else opens is given its label, its form's fields and its size.
+  it. A chat request that is not a bug needs no issue: the PR is its record. A rule
+  about how we work is the exception: it starts with its flow issue. An issue someone
+  else opens is given its label, its form's fields and its size.
+- **At most one open flow issue**: the agent files no flow issue while one is open,
+  whoever filed it; the owner files at any time, and may add one to the batch under way.
+  An open flow issue is proposed first in the next batch, or for closing, and never waits
+  from batch to batch; the owner's refusal closes it.
 - **Fixed, folded, then filed**: a gap in a PR's own files is fixed in it; one
   in the files of an open issue joins that issue with its evidence, while it stays one
   PR; else it is filed. A fold puts the clause in the target's body and re-labels
@@ -89,14 +94,24 @@ says `Closes #123`, so its merge closes the issue.
 - **Status**: Inbox (filed) → Ready → Queued (in the batch) → In progress (its branch
   exists) → In review (a PR is linked) → Done (closed). GitHub sets the last
   two.
-- **Ready**: its form's fields written and its `size:` label set; no `needs-owner`; a
-  feature or bug whose Design is none or validated, and its Spec where the project
-  settles it before Ready; a flow issue with its Decision.
+- **Each status adds to the one before.** Inbox: its kind label, on the Project. Ready, a
+  candidate for a batch: its form's fields written, its `size:` label set, its observation
+  still true in the code, no `needs-owner`; a feature or bug whose User value, Done when
+  and size the owner confirmed, its Design and Spec `none`, `needed` or `validated`; a
+  flow issue with its Decision; an XL sliced, its first slice Ready, the parent in the
+  Inbox. Queued: the decision scan answered on the issue, what it depends on done or
+  queued before it.
+- **At the batch's start**, before any item starts, the project's design and spec steps,
+  if it has them, run for the whole batch: the mocks validated together, then the specs,
+  which name the mocks' states and messages. An item not validated there goes back to
+  Ready.
+- **Going back**: a `needs-owner` question opened on a Ready item sends it to the Inbox; a
+  Queued item not shipped at the batch's end goes back to Ready.
 - **A batch** is the Queued items in row order, their Batch field its date.
   `/flow:plan-batch` proposes it in chat; the owner's yes sets Batch, order and Status,
-  and nothing else makes an item Queued, except a slice split off an item during its run:
-  its own issue, Queued in the same Batch right after its parent. It is the item, not an
-  addition. A cut during a batch is the owner's.
+  and nothing else makes an item Queued, except a slice split off an item during its run
+  (its own issue, Queued in the same Batch right after its parent; it is the item, not an
+  addition) and a flow issue the owner adds in chat. A cut during a batch is the owner's.
 - **Sized by its work**, not its number of items: the sum of the proposal's sizes stops
   at what the last batches merged (their `batch-audit` issues), both figures said. About
   a third of it goes to tasks. A programme enters as its first slice.

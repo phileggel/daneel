@@ -46,10 +46,12 @@ creates none under it.
 
 ## Step 2 — Ask first
 
-For every remaining item, before any of them starts: the decision scan (method § 2), and
-`/app:design-proposal` for each that changes what the user sees and is not `validated`.
-Put the questions and the mocks to the owner one at a time; write each answer on its
-issue. The batch then runs without waiting on the owner.
+For every remaining item, before any of them starts (method § 2, at the batch's start):
+`/app:design-proposal` for each that changes what the user sees and is not `validated`,
+the mocks put to the owner together; then `/app:spec-proposal` for each whose Spec is
+`needed`, together; then what the decision scan leaves open, one question at a time.
+Write each answer on its issue. An item whose mock or spec is not validated goes back to
+Ready and is skipped. The batch then runs without waiting on the owner.
 
 ## Step 3 — Run the items
 

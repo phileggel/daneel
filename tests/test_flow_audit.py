@@ -615,6 +615,21 @@ class RangeEndTest(unittest.TestCase):
             with self.assertRaises(SystemExit):
                 flow_audit.batch_end_moment("batch/2026-10-20")
 
+    def test_the_first_batch_starts_at_a_commit_dated_by_its_commit_date(self):
+        """Before the first batch end there is no tag: the window starts at the repository's
+        first commit."""
+        with mock.patch.object(
+            flow_audit, "_git", side_effect=["\n", "2026-11-01T09:00:00+01:00\n"]
+        ) as git:
+            moment = flow_audit.batch_end_moment("a1b2c3d")
+        self.assertEqual(moment, flow_audit.parse_moment("2026-11-01T08:00:00Z"))
+        git.assert_called_with("log", "-1", "--format=%cI", "a1b2c3d^{commit}", "--")
+
+    def test_a_name_that_is_neither_a_tag_nor_a_commit_stops_the_audit(self):
+        with mock.patch.object(flow_audit, "_git", side_effect=["\n", SystemExit("git log failed")]):
+            with self.assertRaisesRegex(SystemExit, "no tag or commit batch/2026-10-20"):
+                flow_audit.batch_end_moment("batch/2026-10-20")
+
     def test_daneel_ticket_13_a_release_is_dated_by_its_tag_draft_or_not(self):
         with mock.patch.object(
             flow_audit, "_git", return_value="2026-10-17T11:11:19+00:00\n"
@@ -679,6 +694,32 @@ class BacklogBeforeTheFirstBatchEndTest(unittest.TestCase):
                 contextlib.redirect_stdout(out):
             code = self.backlog.main(["check", size])
         return code, out.getvalue()
+
+    def run_flow_check(self, issues):
+        out = io.StringIO()
+        with mock.patch.object(self.backlog, "project_root", return_value=Path("/nowhere")), \
+                mock.patch.object(self.backlog, "load_settings", return_value=dict(self.backlog.SETTINGS)), \
+                mock.patch.object(self.backlog, "last_batch_end", return_value=None), \
+                mock.patch.object(self.backlog, "collect_backlog", return_value=issues), \
+                contextlib.redirect_stdout(out):
+            code = self.backlog.main(["check", "S", "--flow"])
+        return code, out.getvalue()
+
+    def flow_issue(self, number, closed=None, labels=("flow",)):
+        return {"number": number, "createdAt": "2026-11-01T00:00:00Z", "closedAt": closed,
+                "stateReason": None, "labels": list(labels), "subIssues": []}
+
+    def test_a_flow_issue_is_refused_while_one_is_open(self):
+        """Daneel ticket #149: the agent holds at most one open flow issue."""
+        code, out = self.run_flow_check([self.flow_issue(12), self.flow_issue(9)])
+        self.assertEqual(code, 1)
+        self.assertIn("#9 is open", out)
+
+    def test_a_flow_issue_fits_once_the_others_are_closed(self):
+        code, out = self.run_flow_check([self.flow_issue(9, closed="2026-11-20T00:00:00Z"),
+                                         self.flow_issue(10, labels=("feature",))])
+        self.assertEqual(code, 0)
+        self.assertIn("fits", out)
 
     def test_no_tag_means_no_batch_end_yet(self):
         done = subprocess.CompletedProcess([], 0, stdout="\n", stderr="")

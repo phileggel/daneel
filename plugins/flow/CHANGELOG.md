@@ -4,6 +4,25 @@ What a project must act on when it takes a new version of this plugin.
 
 ## Unreleased
 
+- `/flow:flow-audit` audits a project's first two batches. With one batch end, the window
+  starts at the repository's first commit, which `flow-audit.py` now takes as well as a
+  tag; with two, the audit runs without `--previous`. Until now the first batch could not
+  be audited. Nothing for a project to do.
+- Ready no longer waits on a design or a spec (`method.md` § 2). Each status adds to the
+  one before: Ready is a triaged candidate, its Design and Spec `none`, `needed` or
+  `validated`; Queued adds the decision scan and the dependencies. The project's design
+  and spec steps run for the whole batch at its start, mocks before specs, and an item
+  not validated there goes back to Ready. `/flow:plan-batch` no longer runs them. This
+  undoes 0.8.0's "Ready with its Spec validated": an item already Ready stays Ready. To
+  take it: the Spec field of the feature and bug forms loses "before Ready";
+  `/flow:init`, run again, names the two forms as drifted.
+- The agent holds at most one open flow issue (`method.md` § 2). `/flow:backlog` refuses
+  another while one is open (`backlog.py check <size> --flow`, exit 1); `/flow:flow-audit`
+  proposes the strongest difficulty alone, only when none is open, and never folds into an
+  undecided one; `/flow:plan-batch` proposes every open flow issue first in the batch, or
+  for closing. The owner still files flow issues at any time, and may add one to the
+  batch under way. To take it: the next `/flow:plan-batch` puts the project's open flow
+  issues to the owner, queued first or closed.
 - `/flow:flow-audit` says, in a section `## Left at the end`, what GitHub and the Project
   hold that a clean batch end leaves none of: open PRs but Dependabot's, remote branches
   but `main`, Dependabot's and a `design/<n>` whose issue is open, draft releases but the

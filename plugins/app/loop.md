@@ -60,8 +60,9 @@ never reach `main`; the PR's visual proofs are the record.
 
 A new or changed spec rule has the same gate, `/app:spec-proposal`: reviewed by
 `app:spec-reviewer` and accepted by the owner before any branch exists; with
-`spec-proposal.repo`, before Ready, the ticket's Spec then `validated`. Nothing else
-changes a spec: a missing rule returns to the gate.
+`spec-proposal.repo`, the ticket's Spec then `validated`. Nothing else
+changes a spec: a missing rule returns to the gate. Both gates run for the whole batch at
+its start (`/app:run-batch` Step 2), the mocks before the specs.
 
 ## 3. The harness
 
@@ -206,7 +207,13 @@ Before a batch ends, run in `release-sweep` mode the lanes this prints:
     git diff --name-only <tag>...HEAD | bash ${CLAUDE_PLUGIN_ROOT}/scripts/review-lanes.sh
 
 `<tag>` the last batch end (`git describe --tags --abbrev=0 --match 'v*' --match 'batch/*'`), plus
-`reviewer-security`, which reads the whole command surface. Each lane's `## Files read` goes into the closing brief.
+`reviewer-security`, which reads the whole command surface. With no batch end yet, the
+first batch's sweep reads the whole repository, each lane told `first batch`
+(`protocol.md` § Modes):
+
+    git ls-files | bash ${CLAUDE_PLUGIN_ROOT}/scripts/review-lanes.sh
+
+Each lane's `## Files read` goes into the closing brief.
 What they find is folded or filed, not fixed in the batch, except in the method's user-risk
 case; a finding not critical and older than the batch is filed and reported, not asked
 (§ 5 keeps a 🔴 security finding for the owner). Items the owner adds after it get a
