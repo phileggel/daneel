@@ -6,7 +6,7 @@ What a project must act on when it takes a new version of this plugin.
 
 - `method.md` § 5 names a held release: when the owner holds it on a known vulnerability,
   the batch ends on a `batch/<date>` tag, its `feat` and `fix` ride the next release, and
-  the issue that holds it is queued first in the next batch. Nothing for a project to do.
+  the vulnerability's issue is queued first in the next batch. Nothing for a project to do.
 - `/flow:flow-audit` audits a project's first two batches. With one batch end, the window
   starts at the repository's first commit, which `flow-audit.py` now takes as well as a
   tag; with two, the audit runs without `--previous`. Until now the first batch could not

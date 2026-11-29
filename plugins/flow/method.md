@@ -185,7 +185,7 @@ checked again on what it changed, released.
   its chores ride in the next release, no fix is picked to fill a changelog.
 - **A release the owner holds** (a known vulnerability in what ships, not fixed in the
   batch) ends the batch on a `batch/<date>` tag too: its `feat` and `fix` ride the next
-  release, and the issue that holds it is queued first in the next batch.
+  release, and the vulnerability's issue is queued first in the next batch.
 
 A batch is named by its dates, never by a version number, and ends at its tag, never at the release's publication.
 `/flow:flow-audit` audits the range it closes at once after that tag, before the closing

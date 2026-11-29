@@ -70,18 +70,20 @@ findings folded or filed. Then, on the final `main`:
 
     python3 ${CLAUDE_SKILL_DIR}/scripts/release.py --preview
 
-- **Exit 0, a `feat` or `fix` is in the batch:** `just {release_check}` when set,
-  `/app:dep-audit`. A known vulnerability in what ships goes to the owner: a `bug` worked
-  before the batch ends, or the release held (method § 5), then `batch-end.sh` as below
-  and the closing brief names the issue that holds it. Else
+- **Exit 0, a `feat` or `fix` is in the batch:** `just {release_check}` when set, then
+  `/app:dep-audit`.
+  - No known vulnerability in what ships:
 
-      python3 ${CLAUDE_SKILL_DIR}/scripts/release.py
+        python3 ${CLAUDE_SKILL_DIR}/scripts/release.py
 
-  in the background: it lands the version and changelog through a green PR,
-  tags `v<version>` and leaves the draft release; it never publishes. Stopped, it says
-  what to do; `--draft v<version>` redoes the draft alone once the tag is pushed.
-- **Exit 3, no `feat` or `fix`:** `bash ${CLAUDE_SKILL_DIR}/scripts/batch-end.sh` tags
-  the fresh `main` `batch/<UTC date>`.
+    in the background: it lands the version and changelog through a green PR,
+    tags `v<version>` and leaves the draft release; it never publishes. Stopped, it says
+    what to do; `--draft v<version>` redoes the draft alone once the tag is pushed.
+  - A known vulnerability in what ships: the owner decides, a `bug` worked before the
+    batch ends, or the release held (method § 5), then `batch-end.sh` as below; the
+    closing brief names the vulnerability's issue.
+- **Exit 3, no `feat` or `fix`**, or a held release: `bash ${CLAUDE_SKILL_DIR}/scripts/batch-end.sh`
+  tags the fresh `main` `batch/<UTC date>`.
 
 Then, in both cases, `/flow:flow-audit` once the tag is pushed and, for a release, the
 draft made (method § 5). Then check the repository is left clean, each command its own call:
