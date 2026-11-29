@@ -8,6 +8,14 @@ What a project must act on when it takes a new version of this plugin.
   starts at the repository's first commit, which `flow-audit.py` now takes as well as a
   tag; with two, the audit runs without `--previous`. Until now the first batch could not
   be audited. Nothing for a project to do.
+- Ready no longer waits on a design or a spec (`method.md` § 2). Each status adds to the
+  one before: Ready is a triaged candidate, its Design and Spec `none`, `needed` or
+  `validated`; Queued adds the decision scan and the dependencies. The project's design
+  and spec steps run for the whole batch at its start, mocks before specs, and an item
+  not validated there goes back to Ready. `/flow:plan-batch` no longer runs them. This
+  undoes 0.8.0's "Ready with its Spec validated": an item already Ready stays Ready. To
+  take it: the Spec field of the feature and bug forms loses "before Ready";
+  `/flow:init`, run again, names the two forms as drifted.
 
 ## flow 0.8.0 — 2026-11-28
 

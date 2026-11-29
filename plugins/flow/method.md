@@ -89,9 +89,19 @@ says `Closes #123`, so its merge closes the issue.
 - **Status**: Inbox (filed) → Ready → Queued (in the batch) → In progress (its branch
   exists) → In review (a PR is linked) → Done (closed). GitHub sets the last
   two.
-- **Ready**: its form's fields written and its `size:` label set; no `needs-owner`; a
-  feature or bug whose Design is none or validated, and its Spec where the project
-  settles it before Ready; a flow issue with its Decision.
+- **Each status adds to the one before.** Inbox: its kind label, on the Project. Ready, a
+  candidate for a batch: its form's fields written, its `size:` label set, its observation
+  still true in the code, no `needs-owner`; a feature or bug whose User value, Done when
+  and size the owner confirmed, its Design and Spec `none`, `needed` or `validated`; a
+  flow issue with its Decision; an XL sliced, its first slice Ready, the parent in the
+  Inbox. Queued: the decision scan answered on the issue, what it depends on done or
+  queued before it.
+- **At the batch's start**, before any item starts, the project's design and spec steps,
+  if it has them, run for the whole batch: the mocks validated together, then the specs,
+  which name the mocks' states and messages. An item not validated there goes back to
+  Ready.
+- **Going back**: a `needs-owner` question opened on a Ready item sends it to the Inbox; a
+  Queued item not shipped at the batch's end goes back to Ready.
 - **A batch** is the Queued items in row order, their Batch field its date.
   `/flow:plan-batch` proposes it in chat; the owner's yes sets Batch, order and Status,
   and nothing else makes an item Queued, except a slice split off an item during its run:
