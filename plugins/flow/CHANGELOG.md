@@ -23,6 +23,13 @@ What a project must act on when it takes a new version of this plugin.
   for closing. The owner still files flow issues at any time, and may add one to the
   batch under way. To take it: the next `/flow:plan-batch` puts the project's open flow
   issues to the owner, queued first or closed.
+- `/flow:flow-audit` says, in a section `## Left at the end`, what GitHub and the Project
+  hold that a clean batch end leaves none of: open PRs but Dependabot's, remote branches
+  but `main`, Dependabot's and a `design/<n>` whose issue is open, draft releases but the
+  batch's, Project items In progress or In review, closed issues not Done, open issues
+  with no `size:` label, the owner's unrefined Inbox tickets apart. `flow-audit.py`
+  measures them (`leftovers`); a check it cannot run says so. Nothing for a project to
+  do: the Project is `plan-batch`'s.
 
 ## flow 0.8.0 — 2026-11-28
 

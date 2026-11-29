@@ -11,7 +11,8 @@ no longer exist, and the length of the documents and prompts the agent works fro
 beside the batch before. Last, `records`: the window's merged pull requests with their
 commits, comments and reviews, the issues filed, closed or discussed in it with their
 threads, the last two `batch-audit` issues and the open `flow` issues — the records the
-auditor judges, read in a few GitHub calls instead of one per item.
+auditor judges, read in a few GitHub calls instead of one per item. And `leftovers`: what
+GitHub and the Project hold at the audit that a clean batch end leaves none of.
 
 Usage, from the project's checkout:
     python3 <skill>/scripts/flow-audit.py v0.5.0                 # from that batch end to now
@@ -680,6 +681,96 @@ def collect_records(pull_requests: list[dict], since: datetime, until: datetime)
     }
 
 
+def project_settings(root: Path) -> tuple[str, int] | None:
+    """The Project `/flow:plan-batch` reads (`plan-batch.owner`, `.number`); None unset.
+    A file or a number that cannot be read stops this check alone (SystemExit)."""
+    path = root / ".claude" / "daneel.json"
+    try:
+        own = json.loads(path.read_text(encoding="utf-8")).get("plan-batch", {}) if path.exists() else {}
+        return (own["owner"], int(own["number"])) if own.get("owner") and own.get("number") else None
+    except (ValueError, AttributeError) as error:
+        raise SystemExit(f"flow-audit: the Project in {path} cannot be read: {error}") from error
+
+
+def _or_unknown(read: Callable[[], object]) -> object:
+    """What `read` returns, or `{"unknown": why}` when GitHub could not be read."""
+    try:
+        return read()
+    except SystemExit as error:
+        return {"unknown": str(error)}
+
+
+def leftovers(
+    pull_requests: list[dict],
+    open_issues: Callable[[], set[int]],
+    branches: Callable[[], list[str]],
+    releases: Callable[[], list[dict]],
+    items: Callable[[], list[dict]] | None,
+    batch_tag: str | None,
+    coder_mark: str,
+) -> dict:
+    """What a clean batch end leaves none of, each a list (empty is clean) or
+    `{"unknown": why}`: open PRs but Dependabot's; remote branches but `main`, a Dependabot
+    one and a `design/<n>` whose issue `n` is open (a proposal kept there); draft releases
+    but the batch's; on the Project, items In progress or In review, closed issues not
+    Done, open issues with no `size:` label — the owner's Inbox tickets apart, not yet
+    refined. `items` None is no Project set; it may raise SystemExit, as each reader may."""
+    def kept(branch: str, still_open: set[int]) -> bool:
+        design = re.fullmatch(r"design/(\d+)", branch)
+        return (branch == "main" or branch.startswith("dependabot/")
+                or bool(design and int(design[1]) in still_open))
+
+    def project() -> dict:
+        if items is None:
+            return {"unknown": "no Project set (`plan-batch.owner`, `.number`)"}
+        open_issues = still_open()
+        listed = [item for item in items() if (item.get("content") or {}).get("type") == "Issue"]
+        number = lambda item: item["content"]["number"]
+        unsized = [item for item in listed if number(item) in open_issues
+                   and not any(label.startswith("size:") for label in item.get("labels") or [])]
+        owner_inbox = [item for item in unsized if item.get("status") in (None, "Inbox")
+                       and coder_mark not in (item.get("labels") or [])]
+        return {
+            "in_flight": [number(i) for i in listed if i.get("status") in ("In progress", "In review")],
+            "closed_not_done": [number(i) for i in listed
+                                if number(i) not in open_issues and i.get("status") != "Done"],
+            "unsized": [number(i) for i in unsized if i not in owner_inbox],
+            "owner_inbox_unrefined": [number(i) for i in owner_inbox],
+        }
+
+    still_open = functools.lru_cache(maxsize=None)(open_issues)
+    dependabot = dependabot_pull_requests(pull_requests)
+    return {
+        "pull_requests": [pr["number"] for pr in pull_requests if pr.get("state") == "OPEN"
+                          and pr not in dependabot],
+        "branches": _or_unknown(lambda: [b for b in branches() if not kept(b, still_open())]),
+        "draft_releases": _or_unknown(lambda: [r["tagName"] for r in releases()
+                                               if r.get("isDraft") and r.get("tagName") != batch_tag]),
+        "project": _or_unknown(project),
+    }
+
+
+def collect_leftovers(pull_requests: list[dict], batch_tag: str | None) -> dict:
+    """`leftovers`, read from GitHub now: every open issue, apart from the window's list."""
+    def project_items() -> list[dict]:
+        owner, number = project_settings(ROOT)
+        return (_gh_json("project", "item-list", str(number), "--owner", owner,
+                         "--format", "json", "--limit", "500") or {}).get("items", [])
+    try:
+        items = project_items if project_settings(ROOT) else None
+    except SystemExit:
+        items = project_items
+    return leftovers(
+        pull_requests,
+        lambda: {issue["number"] for issue in _gh_json(
+            "issue", "list", "--state", "open", "--limit", "1000", "--json", "number") or []},
+        lambda: [b["name"] for b in _gh_json_lines(
+            "api", "--paginate", "repos/{owner}/{repo}/branches", "--jq", ".[]")],
+        lambda: list(_gh_json("release", "list", "--limit", "100", "--json", "tagName,isDraft") or []),
+        items, batch_tag, backlog.load_settings(ROOT)["coder_mark"],
+    )
+
+
 def collect_release(tag: str | None) -> dict | None:
     """The batch's release as it was left — its notes and assets, draft or published; the
     audit judges what was made, never whether the owner has published it. None for a
@@ -823,6 +914,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     report["records"] = collect_records(pull_requests, since, until)
     report["records"]["release"] = collect_release(args.until)
+    report["leftovers"] = collect_leftovers(pull_requests, args.until)
     report["repository"] = measure_repository(
         since, until, args.until or "HEAD", args.since
     )

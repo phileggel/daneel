@@ -34,6 +34,9 @@ What a project must act on when it takes a new version of this plugin.
   views. A proposal validated in the thread is promoted by `/app:run-entry` Step 1.
   Without the key nothing changes. To take it: list the views in the frontend spec, set
   the key, and move the mocks repository's current mocks under `views/`.
+- `/app:run-batch` Step 4 checks the repository is left clean after the batch's end:
+  nothing uncommitted, `main` even with `origin/main`, no other branch, stash or worktree,
+  each line in the closing brief. Nothing is fixed. Nothing for a project to do.
 
 ## app 0.16.0 — 2026-11-28
 

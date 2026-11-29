@@ -7,6 +7,11 @@ allowed-tools:
   - Bash(bash ${CLAUDE_SKILL_DIR}/scripts/batch-end.sh)
   - Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/review-lanes.sh)
   - Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/review-lanes.sh *)
+  - Bash(git fetch -q origin main)
+  - Bash(git status --short --branch)
+  - Bash(git branch --list)
+  - Bash(git stash list)
+  - Bash(git worktree list)
 ---
 
 # Skill — `run-batch`
@@ -77,14 +82,25 @@ findings folded or filed. Then, on the final `main`:
   the fresh `main` `batch/<UTC date>`.
 
 Then, in both cases, `/flow:flow-audit` once the tag is pushed and, for a release, the
-draft made (method § 5).
+draft made (method § 5). Then check the repository is left clean, each command its own call:
+
+    git fetch -q origin main
+    git status --short --branch
+    git branch --list
+    git stash list
+    git worktree list
+
+Clean is: nothing uncommitted or untracked, `main` checked out and even with
+`origin/main`, no branch but `main`, no stash, no worktree but the main one. Nothing is
+fixed.
 
 ## Step 5 — The closing brief, last
 
 The last thing the run says: what shipped (each issue with
 its PR), what a user notices (the `feat` and `fix` titles, or "nothing"), what
 was filed during the run, what was left — skipped, stopped or not ready — with why, the
-dependency audit's verdict, the flow audit's verdict, and for a release "everything is
+dependency audit's verdict, the flow audit's verdict, the repository's checks (each ✅ or
+what it found), and for a release "everything is
 made except the publishing: <the draft>, <the runs>".
 
 ## Rules
