@@ -29,8 +29,8 @@ unknown, never as none.
 ## Step 2 — Check what is not Ready
 
 - **Inbox**: give each its label, its form's fields and its size, as the method says;
-  one that changes what a user sees, or a business rule, gets the project's design or
-  spec step, if it has one; Ready as
+  one that changes what a user sees, or a business rule, has its Design or Spec
+  `needed`, settled at the batch's start (method § 2), not here; Ready as
   the method defines it.
 - **Task**: obsolete (the path is gone or the observation no longer holds: grep the
   code, read the git log), propose closing it with the reason; the owner's call (a visible
