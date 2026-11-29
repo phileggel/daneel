@@ -9,6 +9,12 @@ What a project must act on when it takes a new version of this plugin.
   cited file holds: `loop.md` § 5's rule, until now unchecked. It reads the branch's diff
   against `origin/main`, or the base given as its second argument; a diff it cannot read
   exits 2. Nothing for a project to do.
+- `reviewer-infra` checks the Rust toolchain of each workflow job: with a
+  `rust-toolchain.toml`, a job running `cargo` (or `tauri build`, `tauri-action`, …) with
+  no step installing that toolchain first is 🔴, one installing another toolchain
+  (`dtolnay/rust-toolchain@stable`) 🟡. To take it: a project whose jobs install another
+  toolchain moves them to `rustup toolchain install`, run from the file's folder, in a PR
+  of its own.
 - `merge.py` and `lane-reviewed.py` read a section line written without `#`
   (`🟡 Warnings`, `🔵 Suggestions`) as a heading: the items under a 🔴 or 🟡 one need
   their grade, the line itself does not, and a 🔵 or ℹ️ one closes them. Until now the
