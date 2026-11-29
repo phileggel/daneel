@@ -84,8 +84,8 @@ cost — and never softened because the same agent family did the work.
 - Each settled flow issue: a comment naming the PR that settled it, then closed.
 - The proposal, only when no flow issue is open (`/flow:backlog`, its check with `--flow`): a
   `flow` issue from the project's form, Decision left for the owner; the audit comment
-  links it. "Nothing to file" is the usual outcome. A proposal is never folded into an
-  open flow issue still without its Decision.
+  links it. "Nothing to file" is the usual outcome. Into the open flow issue, only a
+  finding of its own rule is folded, as evidence; another proposal never is.
 - Then empty `logs/usage.log` (local, never committed): its figures are recorded.
 
 Reply with the audit's link and the issues filed. Nothing is committed and no proposal
