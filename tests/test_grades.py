@@ -1,13 +1,15 @@
 """Tests for app's grades.py — every (b) and (c) grade of a PR body carries its source —
 run with `python3 -m unittest discover -s tests`. The script reads one local file and
-calls nothing."""
+the branch's diff, which the tests stand in for."""
 
 import contextlib
 import importlib.util
 import io
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 SCRIPT = Path(__file__).resolve().parents[1] / "plugins/app/skills/run-entry/scripts/grades.py"
 SPEC = importlib.util.spec_from_file_location("grades", SCRIPT)
@@ -48,6 +50,38 @@ class ARejectedFinding(unittest.TestCase):
         self.assertEqual(lacking("- (c) the error loses its cause - ADR-009\n"), [])
 
 
+class ARejectionOnTheBranchsOwnFiles(unittest.TestCase):
+    """Daneel ticket #161: a (c) on what the branch adds stands on more than the branch's
+    own files (loop § 5)."""
+
+    CHANGED = ("ARCHITECTURE.md", "src-tauri/src/accounts/api.rs")
+    FILES = {"src-tauri/src/accounts/api.rs": "pub fn create(dto: CreateDto) -> Result<Id, AccountError>"}
+
+    def lacking(self, line):
+        return [lacks for _, lacks, _ in grades.unsourced(line, self.CHANGED, self.FILES.get)]
+
+    def test_a_citation_of_only_the_branch_s_files_is_refused(self):
+        for line in ("- 🟡 logging (c) — ARCHITECTURE.md: no logger exists yet",
+                     "- (c) the DTO is loose — `src-tauri/src/accounts/api.rs:12`, as it was",
+                     "- (c) the DTO is loose — api.rs keeps it"):
+            with self.subTest(line):
+                self.assertEqual(self.lacking(line), [grades.BRANCH_ONLY])
+
+    def test_what_lets_it_stand(self):
+        for source in ("ARCHITECTURE.md, measured on this branch: 3 ms",
+                       "ARCHITECTURE.md — the owner, 2026-11-29",
+                       "ARCHITECTURE.md, as #38 asks", "ARCHITECTURE.md and ADR-004",
+                       "api.rs: `-> Result<Id, AccountError>` already names it",
+                       "docs/frontend-rules.md, which the branch leaves alone",
+                       "ARCHITECTURE.md and docs/frontend-rules.md"):
+            with self.subTest(source):
+                self.assertEqual(self.lacking(f"- (c) the error loses its cause — {source}"), [])
+
+    def test_a_quote_the_cited_file_does_not_hold_is_refused(self):
+        self.assertEqual(self.lacking("- (c) the error loses its cause — api.rs: `-> Result<(), String>`"),
+                         [grades.BRANCH_ONLY])
+
+
 class ABody(unittest.TestCase):
     def test_only_b_and_c_lines_are_read(self):
         body = "Closes #12\n\n- (a) the amount is an integer of cents now\n- a line of prose\n"
@@ -64,8 +98,10 @@ class TheExitCode(unittest.TestCase):
             file = Path(folder) / "body.md"
             file.write_text(body, encoding="utf-8")
             out = io.StringIO()
-            with contextlib.redirect_stdout(out):
+            with contextlib.redirect_stdout(out), \
+                    mock.patch.object(grades, "branch_files", return_value=[]) as diff:
                 code = grades.main([str(file)])
+        diff.assert_called_once_with("origin/main")
         return code, out.getvalue()
 
     def test_zero_when_every_line_carries_its_source(self):
@@ -77,6 +113,18 @@ class TheExitCode(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn("line 1: (c) with no citation after a dash", out)
         self.assertIn("grades.py", out.splitlines()[-1])
+
+    def test_two_when_the_branch_s_diff_cannot_be_read(self):
+        with tempfile.TemporaryDirectory() as folder:
+            file = Path(folder) / "body.md"
+            file.write_text("- (a) fixed\n", encoding="utf-8")
+            err = io.StringIO()
+            failed = subprocess.CalledProcessError(128, ["git", "diff"])
+            with contextlib.redirect_stderr(err), \
+                    mock.patch.object(grades, "branch_files", side_effect=failed) as diff:
+                self.assertEqual(grades.main([str(file), "origin/trunk"]), 2)
+        diff.assert_called_once_with("origin/trunk")
+        self.assertIn("diff against origin/trunk could not be read", err.getvalue())
 
     def test_two_when_the_file_cannot_be_read(self):
         err = io.StringIO()
