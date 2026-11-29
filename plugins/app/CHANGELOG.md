@@ -16,6 +16,11 @@ What a project must act on when it takes a new version of this plugin.
   `loop.md` § Release sweep lists `git ls-files` in place of the diff, and `protocol.md`
   takes a `release-sweep` prompt that says `first batch` with no `<tag>`. Until now the
   lanes skipped it. Nothing for a project to do.
+- `/app:dep-audit` also reads `.github/workflows/`: each version a workflow pins outside an
+  action's SHA (runtimes, runner images, tools), checked on the web and classified like
+  the rest, and a pin that disagrees with the file it must match. `DANEEL_REF` gets one
+  line when it differs from the plugin's version, to realign with `/app:init`. Nothing for
+  a project to do.
 
 ## app 0.16.0 — 2026-11-28
 
