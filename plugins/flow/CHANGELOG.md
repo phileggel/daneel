@@ -2,7 +2,7 @@
 
 What a project must act on when it takes a new version of this plugin.
 
-## Unreleased
+## flow 0.9.0 — 2026-11-29
 
 - `method.md` § 5 names a held release: when the owner holds it on a known vulnerability,
   the batch ends on a `batch/<date>` tag, its `feat` and `fix` ride the next release, and
