@@ -1,6 +1,6 @@
 ---
 name: dep-audit
-description: Audits npm and Cargo dependencies for outdated versions and CVEs, with web-verified version data. Run at the point of the batch end the project's workflow names, or periodically during development.
+description: Audits npm and Cargo dependencies and the versions the CI workflows pin, for outdated versions and CVEs, with web-verified version data. Run at the point of the batch end the project's workflow names, or periodically during development.
 allowed-tools:
   - Bash(rustc --version)
   - Bash(npm outdated)
@@ -12,8 +12,8 @@ allowed-tools:
 
 # Skill — `dep-audit`
 
-Outdated versions and known CVEs in `package.json` and `src-tauri/Cargo.toml`. A version is
-never called latest or outdated from model knowledge: each one reported is checked with WebSearch and cited with its source URL. The skill never upgrades.
+Outdated versions and known CVEs in `package.json`, `src-tauri/Cargo.toml` and the CI
+workflows. A version is never called latest or outdated from model knowledge: each one reported is checked with WebSearch and cited with its source URL. The skill never upgrades.
 
 Settings, optional, under `dep-audit` in `.claude/daneel.json`: `licence_check`, the
 project's recipe that checks the shipped dependencies' licences (the project's allow list
@@ -39,6 +39,12 @@ application calls and the reference data copied into the source, which no tool c
 report an item whose terms are unverified, or whose conditions the application no longer
 meets. A project with neither reports neither line.
 
+Then `.github/workflows/`: each version pinned outside an action's SHA (runtimes,
+`runs-on` images, installed tools), and a pin that disagrees with the file it must match
+(`sqlx-cli` and `sqlx` in `Cargo.lock`). Read `DANEEL_REF` in `review.yml` and compare it
+with this plugin's version (`${CLAUDE_PLUGIN_ROOT}/.claude-plugin/plugin.json`); nothing
+else of daneel's is audited here.
+
 A tool with no output and a non-zero exit is not installed: report it
 (`⚠️ {tool} not installed — install with: cargo install {tool}`), never skip it silently.
 
@@ -47,7 +53,8 @@ A tool with no output and a non-zero exit is not installed: report it
 Every package flagged, and always: Rust stable (`rust stable release latest
 site:blog.rust-lang.org`), Tauri (`tauri-apps tauri latest release github`), npm
 (`{package} npm latest version`, npmjs.com), crates (`{crate} crates.io latest version`),
-CVEs (`{package} security advisory CVE`, osv.dev).
+CVEs (`{package} security advisory CVE`, osv.dev), each workflow pin (`{tool} latest
+release`, `{runtime} release schedule`, `github actions {image} runner image`).
 
 ## 3. Classify
 
@@ -56,6 +63,7 @@ CVEs (`{package} security advisory CVE`, osv.dev).
 - 🟡 **Misplaced** — a build-time package (bundler, linter, type checker, test runner, types)
   in `dependencies`, a runtime one (imported in `src/`) in `devDependencies`, a test-only
   crate in `[dependencies]`, two packages in one role. Reported even when current.
+- 🟡 **Mismatch** — a workflow pin that disagrees with the file it must match.
 - 🔵 **Minor drift** — the latest minor above the current one, same major.
 
 What a 🔴 CVE becomes is the owner's call (loop § 5). The report gives its evidence:
@@ -83,6 +91,12 @@ function is called, or never).
 🟡 Major drift: {crate} {current} → {latest} (source: {url})
 🔵 Minor drift: {crate} {current} → {latest} (source: {url})
 
+### CI workflows (`.github/workflows/`)
+🟡 Major drift: {pin} {current} → {latest} in {file} (source: {url})
+🟡 Mismatch: {pin} {version} ≠ {other file} {version}
+🔵 Minor drift: {pin} {current} → {latest} in {file} (source: {url})
+ℹ️ DANEEL_REF {ref} ≠ plugin {version}: realign with `/app:init`
+
 ### Rust toolchain
 Installed: {rustc --version}
 Stable:    {version from the web — source URL}
@@ -90,7 +104,7 @@ Status: ✅ up to date / 🟡 behind (with a `rust-toolchain.toml`: raise its `c
 
 ### Summary
 🔴 {N} CVE(s), {n} reached by the application
-🟡 {N} major drift(s) / misplaced dep(s)
+🟡 {N} major drift(s) / misplaced dep(s) / mismatch(es), CI workflows included
 🔵 {N} minor drift(s)
 Licences: ✅ / ❌ {packages} · External terms: ✅ / ⚠️ {items}   (each only when the project has its file)
 ```

@@ -21,7 +21,9 @@ bash ${CLAUDE_SKILL_DIR}/scripts/batch-ends.sh 3
 python3 ${CLAUDE_SKILL_DIR}/scripts/flow-audit.py <start> <end> --previous <previous> --pretty > logs/flow-audit.json
 ```
 
-`<end>`, `<start>`, `<previous>`: the lines `batch-ends.sh` prints, in that order;
+`<end>`, `<start>`, `<previous>`: the lines `batch-ends.sh` prints, in that order. With
+two lines, drop `--previous`. With one, the first batch, `<start>` is the repository's first
+commit (`git rev-list --max-parents=0 HEAD`), with no batch before to compare;
 `${CLAUDE_SKILL_DIR}/scripts/flow-audit.py` says what each figure is. If it fails, stop
 at once and reply with its message: hand-gathered figures are not comparable. Never wait
 for a release or a CI run, never retry and never publish anything: a release is audited from its tag and its

@@ -615,6 +615,21 @@ class RangeEndTest(unittest.TestCase):
             with self.assertRaises(SystemExit):
                 flow_audit.batch_end_moment("batch/2026-10-20")
 
+    def test_the_first_batch_starts_at_a_commit_dated_by_its_commit_date(self):
+        """Before the first batch end there is no tag: the window starts at the repository's
+        first commit."""
+        with mock.patch.object(
+            flow_audit, "_git", side_effect=["\n", "2026-11-01T09:00:00+01:00\n"]
+        ) as git:
+            moment = flow_audit.batch_end_moment("a1b2c3d")
+        self.assertEqual(moment, flow_audit.parse_moment("2026-11-01T08:00:00Z"))
+        git.assert_called_with("log", "-1", "--format=%cI", "a1b2c3d^{commit}", "--")
+
+    def test_a_name_that_is_neither_a_tag_nor_a_commit_stops_the_audit(self):
+        with mock.patch.object(flow_audit, "_git", side_effect=["\n", SystemExit("git log failed")]):
+            with self.assertRaisesRegex(SystemExit, "no tag or commit batch/2026-10-20"):
+                flow_audit.batch_end_moment("batch/2026-10-20")
+
     def test_daneel_ticket_13_a_release_is_dated_by_its_tag_draft_or_not(self):
         with mock.patch.object(
             flow_audit, "_git", return_value="2026-10-17T11:11:19+00:00\n"
