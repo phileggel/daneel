@@ -71,7 +71,9 @@ findings folded or filed. Then, on the final `main`:
     python3 ${CLAUDE_SKILL_DIR}/scripts/release.py --preview
 
 - **Exit 0, a `feat` or `fix` is in the batch:** `just {release_check}` when set,
-  `/app:dep-audit` (a known vulnerability in what ships blocks the release), then
+  `/app:dep-audit`. A known vulnerability in what ships goes to the owner: a `bug` worked
+  before the batch ends, or the release held (method § 5), then `batch-end.sh` as below
+  and the closing brief names the issue that holds it. Else
 
       python3 ${CLAUDE_SKILL_DIR}/scripts/release.py
 
