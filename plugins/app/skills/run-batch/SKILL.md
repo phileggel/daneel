@@ -70,14 +70,19 @@ findings folded or filed. Then, on the final `main`:
 
     python3 ${CLAUDE_SKILL_DIR}/scripts/release.py --preview
 
-- **Exit 0, a `feat` or `fix` is in the batch:** `just {release_check}` when set,
-  `/app:dep-audit` (a known vulnerability in what ships blocks the release), then
+- **Exit 0, a `feat` or `fix` is in the batch:** `just {release_check}` when set, then
+  `/app:dep-audit`.
+  - No known vulnerability in what ships:
 
-      python3 ${CLAUDE_SKILL_DIR}/scripts/release.py
+        python3 ${CLAUDE_SKILL_DIR}/scripts/release.py
 
-  in the background: it lands the version and changelog through a green PR,
-  tags `v<version>` and leaves the draft release; it never publishes. Stopped, it says
-  what to do; `--draft v<version>` redoes the draft alone once the tag is pushed.
+    in the background: it lands the version and changelog through a green PR,
+    tags `v<version>` and leaves the draft release; it never publishes. Stopped, it says
+    what to do; `--draft v<version>` redoes the draft alone once the tag is pushed.
+  - A known vulnerability in what ships goes to the owner, in chat. A `bug` worked before
+    the batch ends: `/app:dep-audit` again, then `release.py` as above. The release held
+    (method § 5): `bash ${CLAUDE_SKILL_DIR}/scripts/batch-end.sh`, and the closing brief
+    names the vulnerability's issue.
 - **Exit 3, no `feat` or `fix`:** `bash ${CLAUDE_SKILL_DIR}/scripts/batch-end.sh` tags
   the fresh `main` `batch/<UTC date>`.
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# batch-end.sh — end a batch with no `feat` or `fix`: tag the fresh `main` of the project in
+# batch-end.sh — end a batch that publishes no release: tag the fresh `main` of the project in
 # the working directory `batch/<UTC date>` (`batch/<UTC date>.2` for a second batch that
 # day) and push the tag. Nothing is published.
 #

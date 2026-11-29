@@ -15,6 +15,10 @@ What a project must act on when it takes a new version of this plugin.
   (`dtolnay/rust-toolchain@stable`) 🟡. To take it: a project whose jobs install another
   toolchain moves them to `rustup toolchain install`, run from the file's folder, in a PR
   of its own.
+- `/app:run-batch` Step 4: a known vulnerability `/app:dep-audit` finds goes to the owner,
+  a `bug` worked before the batch ends or the release held; a held release ends on
+  `batch-end.sh`, the closing brief naming the vulnerability's issue. Nothing for a project
+  to do.
 - `merge.py` and `lane-reviewed.py` read a section line written without `#`
   (`🟡 Warnings`, `🔵 Suggestions`) as a heading: the items under a 🔴 or 🟡 one need
   their grade, the line itself does not, and a 🔵 or ℹ️ one closes them. Until now the

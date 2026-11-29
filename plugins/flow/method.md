@@ -176,13 +176,16 @@ A security issue that puts users at
 risk is a `fix` instead: a `bug` issue put to the owner, worked before the batch ends,
 checked again on what it changed, released.
 
-- **A batch with a `feat` or `fix` is released**: once every PR of the batch
-  has merged and the workflow runs of `main`'s head are green, the agent cuts it: the
-  `v*` tag and its draft release, with its notes. Its closing brief says everything is
+- **A batch with a `feat` or `fix` is released**, except a release the owner holds:
+  once every PR of the batch has merged and the workflow runs of `main`'s head are
+  green, the agent cuts it: the `v*` tag and its draft release, with its notes. Its closing brief says everything is
   made except the publishing, naming the draft and the runs. The owner publishes it,
   outside the run.
 - **Any other batch** the agent closes with a `batch/<date>` tag: it publishes nothing,
   its chores ride in the next release, no fix is picked to fill a changelog.
+- **A release the owner holds** (a known vulnerability in what ships, not fixed in the
+  batch) ends the batch on a `batch/<date>` tag too: its `feat` and `fix` ride the next
+  release, and the vulnerability's issue is queued first in the next batch.
 
 A batch is named by its dates, never by a version number, and ends at its tag, never at the release's publication.
 `/flow:flow-audit` audits the range it closes at once after that tag, before the closing
