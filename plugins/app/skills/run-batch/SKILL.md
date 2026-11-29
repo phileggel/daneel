@@ -75,7 +75,8 @@ findings folded or filed. Then, on the final `main`:
   the fresh `main` `batch/<UTC date>`.
 
 Then, in both cases, `/flow:flow-audit` once the tag is pushed and, for a release, the
-draft made (method § 5). Then the repository left clean, each its own call (the project's allow list covers them):
+draft made (method § 5). Then check the repository is left clean, each command its own call (the project's allow
+list covers them):
 
     git fetch -q origin main
     git status --short --branch
@@ -84,7 +85,8 @@ draft made (method § 5). Then the repository left clean, each its own call (the
     git worktree list
 
 Clean is: nothing uncommitted or untracked, `main` checked out and even with
-`origin/main`, no branch but `main`, no stash, one worktree. Nothing is fixed.
+`origin/main`, no branch but `main`, no stash, no worktree but the main one. Nothing is
+fixed.
 
 ## Step 5 — The closing brief, last
 

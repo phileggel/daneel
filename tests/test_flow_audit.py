@@ -699,8 +699,7 @@ class BacklogBeforeTheFirstBatchEndTest(unittest.TestCase):
 class LeftoversTest(unittest.TestCase):
     """Daneel ticket #152: what GitHub and the Project hold that a clean batch end leaves none of."""
 
-    ISSUES = [{"number": 5, "closedAt": None}, {"number": 6, "closedAt": None},
-              {"number": 7, "closedAt": "2026-11-20T00:00:00Z"}, {"number": 8, "closedAt": None}]
+    OPEN = {5, 6, 8}
 
     def item(self, number, status, labels=()):
         return {"content": {"type": "Issue", "number": number}, "status": status, "labels": list(labels)}
@@ -710,7 +709,7 @@ class LeftoversTest(unittest.TestCase):
                          {"number": 31, "state": "OPEN", "author": {"login": "app/dependabot"}},
                          {"number": 32, "state": "MERGED", "author": {"login": "acme-owner"}}]
         return flow_audit.leftovers(
-            pull_requests, self.ISSUES,
+            pull_requests, lambda: self.OPEN,
             branches or (lambda: ["main", "dependabot/npm/vite-6", "design/5", "design/7", "feat/9-x"]),
             releases or (lambda: [{"tagName": "v1.2.0", "isDraft": True}, {"tagName": "v1.1.0", "isDraft": True},
                                   {"tagName": "v1.0.0", "isDraft": False}]),
@@ -742,6 +741,14 @@ class LeftoversTest(unittest.TestCase):
             (root / ".claude").mkdir()
             (root / ".claude/daneel.json").write_text('{"plan-batch": {"owner": "acme", "number": 3}}')
             self.assertEqual(flow_audit.project_settings(root), ("acme", 3))
+            (root / ".claude/daneel.json").write_text('{"plan-batch": {"owner": "acme", "number": "three"}}')
+            with self.assertRaisesRegex(SystemExit, "cannot be read"):
+                flow_audit.project_settings(root)
+
+    def test_a_project_that_cannot_be_read_is_unknown(self):
+        def unreadable():
+            raise SystemExit("flow-audit: the Project in daneel.json cannot be read")
+        self.assertIn("cannot be read", self.run_leftovers(items=unreadable)["project"]["unknown"])
 
 
 class CollectReleaseTest(unittest.TestCase):

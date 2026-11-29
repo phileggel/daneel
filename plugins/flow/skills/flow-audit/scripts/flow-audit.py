@@ -682,10 +682,14 @@ def collect_records(pull_requests: list[dict], since: datetime, until: datetime)
 
 
 def project_settings(root: Path) -> tuple[str, int] | None:
-    """The Project `/flow:plan-batch` reads (`plan-batch.owner`, `.number`); None unset."""
+    """The Project `/flow:plan-batch` reads (`plan-batch.owner`, `.number`); None unset.
+    A file or a number that cannot be read stops this check alone (SystemExit)."""
     path = root / ".claude" / "daneel.json"
-    own = json.loads(path.read_text(encoding="utf-8")).get("plan-batch", {}) if path.exists() else {}
-    return (own["owner"], int(own["number"])) if own.get("owner") and own.get("number") else None
+    try:
+        own = json.loads(path.read_text(encoding="utf-8")).get("plan-batch", {}) if path.exists() else {}
+        return (own["owner"], int(own["number"])) if own.get("owner") and own.get("number") else None
+    except (ValueError, AttributeError) as error:
+        raise SystemExit(f"flow-audit: the Project in {path} cannot be read: {error}") from error
 
 
 def _or_unknown(read: Callable[[], object]) -> object:
@@ -698,7 +702,7 @@ def _or_unknown(read: Callable[[], object]) -> object:
 
 def leftovers(
     pull_requests: list[dict],
-    issues: list[dict],
+    open_issues: Callable[[], set[int]],
     branches: Callable[[], list[str]],
     releases: Callable[[], list[dict]],
     items: Callable[[], list[dict]] | None,
@@ -710,17 +714,16 @@ def leftovers(
     one and a `design/<n>` whose issue `n` is open (a proposal kept there); draft releases
     but the batch's; on the Project, items In progress or In review, closed issues not
     Done, open issues with no `size:` label — the owner's Inbox tickets apart, not yet
-    refined."""
-    open_issues = {issue["number"] for issue in issues if issue.get("closedAt") is None}
-
-    def kept(branch: str) -> bool:
+    refined. `items` None is no Project set; it may raise SystemExit, as each reader may."""
+    def kept(branch: str, still_open: set[int]) -> bool:
         design = re.fullmatch(r"design/(\d+)", branch)
         return (branch == "main" or branch.startswith("dependabot/")
-                or bool(design and int(design[1]) in open_issues))
+                or bool(design and int(design[1]) in still_open))
 
     def project() -> dict:
         if items is None:
             return {"unknown": "no Project set (`plan-batch.owner`, `.number`)"}
+        open_issues = still_open()
         listed = [item for item in items() if (item.get("content") or {}).get("type") == "Issue"]
         number = lambda item: item["content"]["number"]
         unsized = [item for item in listed if number(item) in open_issues
@@ -735,26 +738,31 @@ def leftovers(
             "owner_inbox_unrefined": [number(i) for i in owner_inbox],
         }
 
+    still_open = functools.lru_cache(maxsize=None)(open_issues)
     return {
         "pull_requests": [pr["number"] for pr in pull_requests if pr.get("state") == "OPEN"
                           and pr not in dependabot_pull_requests(pull_requests)],
-        "branches": _or_unknown(lambda: [b for b in branches() if not kept(b)]),
+        "branches": _or_unknown(lambda: [b for b in branches() if not kept(b, still_open())]),
         "draft_releases": _or_unknown(lambda: [r["tagName"] for r in releases()
                                                if r.get("isDraft") and r.get("tagName") != batch_tag]),
         "project": _or_unknown(project),
     }
 
 
-def collect_leftovers(pull_requests: list[dict], issues: list[dict], batch_tag: str | None) -> dict:
-    """`leftovers`, read from GitHub now."""
-    found = project_settings(ROOT)
-    items = None
-    if found:
-        owner, number = found
-        items = lambda: (_gh_json("project", "item-list", str(number), "--owner", owner,
-                                  "--format", "json", "--limit", "500") or {}).get("items", [])
+def collect_leftovers(pull_requests: list[dict], batch_tag: str | None) -> dict:
+    """`leftovers`, read from GitHub now: every open issue, apart from the window's list."""
+    def project_items() -> list[dict]:
+        owner, number = project_settings(ROOT)
+        return (_gh_json("project", "item-list", str(number), "--owner", owner,
+                         "--format", "json", "--limit", "500") or {}).get("items", [])
+    try:
+        items = project_items if project_settings(ROOT) else None
+    except SystemExit:
+        items = project_items
     return leftovers(
-        pull_requests, issues,
+        pull_requests,
+        lambda: {issue["number"] for issue in _gh_json(
+            "issue", "list", "--state", "open", "--limit", "1000", "--json", "number") or []},
         lambda: [b["name"] for b in _gh_json_lines(
             "api", "--paginate", "repos/{owner}/{repo}/branches", "--jq", ".[]")],
         lambda: list(_gh_json("release", "list", "--limit", "100", "--json", "tagName,isDraft") or []),
@@ -895,7 +903,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     report["records"] = collect_records(pull_requests, since, until)
     report["records"]["release"] = collect_release(args.until)
-    report["leftovers"] = collect_leftovers(pull_requests, issues, args.until)
+    report["leftovers"] = collect_leftovers(pull_requests, args.until)
     report["repository"] = measure_repository(
         since, until, args.until or "HEAD", args.since
     )
