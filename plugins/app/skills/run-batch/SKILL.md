@@ -7,6 +7,11 @@ allowed-tools:
   - Bash(bash ${CLAUDE_SKILL_DIR}/scripts/batch-end.sh)
   - Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/review-lanes.sh)
   - Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/review-lanes.sh *)
+  - Bash(git fetch -q origin main)
+  - Bash(git status --short --branch)
+  - Bash(git branch --list)
+  - Bash(git stash list)
+  - Bash(git worktree list)
 ---
 
 # Skill — `run-batch`
@@ -75,8 +80,7 @@ findings folded or filed. Then, on the final `main`:
   the fresh `main` `batch/<UTC date>`.
 
 Then, in both cases, `/flow:flow-audit` once the tag is pushed and, for a release, the
-draft made (method § 5). Then check the repository is left clean, each command its own call (the project's allow
-list covers them):
+draft made (method § 5). Then check the repository is left clean, each command its own call:
 
     git fetch -q origin main
     git status --short --branch

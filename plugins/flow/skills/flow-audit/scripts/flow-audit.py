@@ -739,9 +739,10 @@ def leftovers(
         }
 
     still_open = functools.lru_cache(maxsize=None)(open_issues)
+    dependabot = dependabot_pull_requests(pull_requests)
     return {
         "pull_requests": [pr["number"] for pr in pull_requests if pr.get("state") == "OPEN"
-                          and pr not in dependabot_pull_requests(pull_requests)],
+                          and pr not in dependabot],
         "branches": _or_unknown(lambda: [b for b in branches() if not kept(b, still_open())]),
         "draft_releases": _or_unknown(lambda: [r["tagName"] for r in releases()
                                                if r.get("isDraft") and r.get("tagName") != batch_tag]),
