@@ -169,13 +169,16 @@ def changelog_entry(version: str, day: str, commits: list[dict]) -> str:
 
 
 def changelog_with(existing: str | None, entry: str) -> str:
-    """The changelog with the new section above the newest one, under the file's header."""
+    """The changelog with the new section above the newest one, under the file's header,
+    ending in a single newline: the entry's blank line separates it from the section below,
+    and a first section has none."""
     if existing is None or not existing.strip():
-        return CHANGELOG_INTRO + entry
-    newest = re.search(r"^## \[", existing, re.MULTILINE)
-    if newest:
-        return existing[: newest.start()] + entry + existing[newest.start():]
-    return existing.rstrip("\n") + "\n\n" + entry
+        changelog = CHANGELOG_INTRO + entry
+    elif newest := re.search(r"^## \[", existing, re.MULTILINE):
+        changelog = existing[: newest.start()] + entry + existing[newest.start():]
+    else:
+        changelog = existing.rstrip("\n") + "\n\n" + entry
+    return changelog.rstrip("\n") + "\n"
 
 
 def notes(changelog: str, version: str) -> str | None:
