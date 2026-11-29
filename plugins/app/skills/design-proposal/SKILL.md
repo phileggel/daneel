@@ -24,8 +24,8 @@ Settings, optional, in `.claude/daneel.json`: `design-proposal.repo`, a reposito
 (`owner/name`) holding only mocks and notes; without it, `screenshots/design/`. With
 `repo`, `design-proposal.views`, the views doc (`{views}`): the project's doc that lists
 its views. With it the repository is laid out by view: `views/<view-id>/` holds each
-view's current mock, `proposals/<id>/` a proposal. Without it, say so: one folder per
-issue, `{id}/`.
+view's current mock, `proposals/<id>/` a proposal. Without `views`, say so and keep one
+folder per issue, `{id}/`.
 
 `/app:design-proposal <id> promote` runs Step 3's clone, then only
 `bash ${CLAUDE_SKILL_DIR}/scripts/publish.sh promote {repo} {clone} {id} {views}`, for a

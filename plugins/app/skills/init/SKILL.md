@@ -47,7 +47,7 @@ Then, per role, the doc `CLAUDE.md` names, else the default:
 | a lane's own folders | `review.lanes.<lane>` | `review-lanes.sh`'s header |
 | spec repository | `spec-proposal.repo` | none |
 | mocks repository | `design-proposal.repo` | none |
-| list of views | `design-proposal.views` | none |
+| views doc | `design-proposal.views` | none |
 | architecture document | none: the rules name it | `ARCHITECTURE.md` |
 
 ## Step 2 — Ask

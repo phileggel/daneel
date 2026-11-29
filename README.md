@@ -71,8 +71,8 @@ piece: `flow-audit`, `plan-batch`, `backlog`, `review`, `run-entry`, `run-batch`
 `design-proposal`, `spec-proposal`, `visual-proof`, `dep-audit`).
 Each skill's doc names its keys; the docs a project's reviewers read are `review.rules.<lane>`
 (`spec`, `contract` and `adr` naming that kind's README first), `review.glossary`,
-`flow-audit.guides` and `visual-proof.rules`; the doc that lists a project's views is
-`design-proposal.views`.
+`flow-audit.guides` and `visual-proof.rules`; the views doc, which lists a project's
+views, is `design-proposal.views`.
 
 ## In CI
 

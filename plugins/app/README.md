@@ -68,7 +68,7 @@ each line's state: done, added, to do by the project, or the owner's to check or
 | 7 | The deny lines | the owner | `.claude/settings.json` denies publishing a release (below) |
 | 8 | The merge methods | the owner | the repository allows rebase and squash merges: `merge.py` and `release.py` use both |
 | 9 | The ruleset | the owner | a copy of this plugin's `ruleset.json` is applied (below) |
-| 10 | The mocks | to decide | they live in the project (`screenshots/design/`), or `design-proposal.repo` names a repository that holds only mocks and notes; with it, `design-proposal.views` names the doc listing the views, and the repository is laid out by view |
+| 10 | The mocks | to decide | they live in the project (`screenshots/design/`), or `design-proposal.repo` names a repository that holds only mocks and notes; with it, `design-proposal.views` names the views doc, which lists the views, and the repository is laid out by view |
 | 11 | The spec | to decide | it lives in the project, or `spec-proposal.repo` names its own repository (§ A spec in its own repository gives the steps) |
 | 12 | The release | to decide | `run-batch.version_files`, `.changelog`, `.release_workflow` and `.release_check` are set where a default does not fit |
 
