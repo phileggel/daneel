@@ -22,7 +22,7 @@ The loop's design gate (`${CLAUDE_SKILL_DIR}/../../loop.md` § 2).
 
 Settings, optional, in `.claude/daneel.json`: `design-proposal.repo`, a repository
 (`owner/name`) holding only mocks and notes; without it, `screenshots/design/`. With
-`repo`, `design-proposal.views`, the project's doc that lists its views: the repository
+`repo`, `design-proposal.views` (`{views}`), the project's doc that lists its views: the repository
 is then laid out by view, `views/<view-id>/` the current mock, `proposals/<id>/` a
 proposal; without it, say so and lay it out by issue.
 
@@ -70,7 +70,7 @@ per view, `--name {view-id}`. Then `rm -f preview.html` and
 `publish.sh` commits and pushes, never the console-errors file, and prints the sha:
 
 - **With `repo`**: `bash ${CLAUDE_SKILL_DIR}/scripts/publish.sh repo {repo} {clone} {id}`;
-  images from `https://github.com/{repo}/blob/<sha>/<{out} in the clone>/<file>?raw=true`.
+  images from `https://github.com/{repo}/blob/<sha>/<proposals/{id} by view, else {id}>/<file>?raw=true`.
 - **Without**, headless only: `bash ${CLAUDE_SKILL_DIR}/scripts/publish.sh branch {id}`
   (on `design/{id}`, back on `main` after); images from that branch.
 

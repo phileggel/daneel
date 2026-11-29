@@ -11,7 +11,8 @@
 #                                               <view>-<theme>-<state>.png but `-current`
 #                                               copied to views/<view>/<state>-<theme>.png,
 #                                               the README's index of views rewritten, then
-#                                               the clone's `main` pushed; already done,
+#                                               the clone's `main` pushed; already done, or
+#                                               no proposals/<id> (nothing to promote),
 #                                               nothing is pushed
 #   publish.sh branch <id>                      from the project's `main`: commit
 #                                               screenshots/design on `design/<id>`, push
@@ -67,6 +68,11 @@ promote)
     [ $# -eq 5 ] || usage
     repo=$2 clone=$3 id=$4 doc=$5
     checked_clone "$repo" "$clone"
+    if [ ! -d "$clone/proposals/$id" ]; then
+        echo "publish: no $clone/proposals/$id: nothing to promote" >&2
+        git -C "$clone" rev-parse HEAD
+        exit 0
+    fi
     shopt -s nullglob
     found=0
     for image in "$clone/proposals/$id"/*.png; do

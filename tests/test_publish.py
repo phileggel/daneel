@@ -144,8 +144,15 @@ class Publish(Repos):
         self.assertEqual(git(self.bare["design"], "rev-parse", "main"), before)
 
     def test_promote_refuses_a_proposal_with_no_view_image(self):
-        result = self.promote("99")
+        self.proposal("17", "17.md")
+        result = self.promote("17")
         self.assertEqual(result.returncode, 1)
+        self.assertEqual(self.pushed("design", "main"), [])
+
+    def test_an_issue_with_no_proposal_has_nothing_to_promote(self):
+        result = self.promote("99")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("nothing to promote", result.stderr)
         self.assertEqual(self.pushed("design", "main"), [])
 
     def test_promote_refuses_the_project_itself(self):

@@ -77,7 +77,7 @@ Before any branch exists and the item moves (loop § 2): anything the user sees
 changes and `Design` is not `validated` — `/app:design-proposal <id>`; a spec rule is new
 or changed, or `spec-proposal.repo` is set — `/app:spec-proposal <id>`.
 A Design `validated` with `design-proposal.views` set: `/app:design-proposal <id> promote`
-first (it pushes nothing when done).
+first (it pushes nothing when done or when the issue has no proposal).
 
 - Chat: nothing is built before the owner's yes to each; on a no, stop.
 - Headless: the proposal is posted on the issue, its Design set to `needed`; the spec's
