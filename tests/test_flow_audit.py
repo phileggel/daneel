@@ -696,6 +696,54 @@ class BacklogBeforeTheFirstBatchEndTest(unittest.TestCase):
         self.assertIn("does not fit", out)
 
 
+class LeftoversTest(unittest.TestCase):
+    """Daneel ticket #152: what GitHub and the Project hold that a clean batch end leaves none of."""
+
+    ISSUES = [{"number": 5, "closedAt": None}, {"number": 6, "closedAt": None},
+              {"number": 7, "closedAt": "2026-11-20T00:00:00Z"}, {"number": 8, "closedAt": None}]
+
+    def item(self, number, status, labels=()):
+        return {"content": {"type": "Issue", "number": number}, "status": status, "labels": list(labels)}
+
+    def run_leftovers(self, items=None, branches=None, releases=None):
+        pull_requests = [{"number": 30, "state": "OPEN", "author": {"login": "acme-owner"}},
+                         {"number": 31, "state": "OPEN", "author": {"login": "app/dependabot"}},
+                         {"number": 32, "state": "MERGED", "author": {"login": "acme-owner"}}]
+        return flow_audit.leftovers(
+            pull_requests, self.ISSUES,
+            branches or (lambda: ["main", "dependabot/npm/vite-6", "design/5", "design/7", "feat/9-x"]),
+            releases or (lambda: [{"tagName": "v1.2.0", "isDraft": True}, {"tagName": "v1.1.0", "isDraft": True},
+                                  {"tagName": "v1.0.0", "isDraft": False}]),
+            items, "v1.2.0", "agent-filed",
+        )
+
+    def test_each_leftover_is_named(self):
+        found = self.run_leftovers(items=lambda: [
+            self.item(5, "In review", ["size:S"]), self.item(7, "Ready"),
+            self.item(6, "Ready", ["agent-filed"]), self.item(8, "Inbox", ["feature"]),
+        ])
+        self.assertEqual(found["pull_requests"], [30])
+        self.assertEqual(found["branches"], ["design/7", "feat/9-x"])
+        self.assertEqual(found["draft_releases"], ["v1.1.0"])
+        self.assertEqual(found["project"], {"in_flight": [5], "closed_not_done": [7],
+                                            "unsized": [6], "owner_inbox_unrefined": [8]})
+
+    def test_a_check_that_cannot_run_says_so(self):
+        def unreachable():
+            raise SystemExit("flow-audit: gh api failed")
+        found = self.run_leftovers(branches=unreachable)
+        self.assertEqual(found["branches"], {"unknown": "flow-audit: gh api failed"})
+        self.assertIn("no Project set", found["project"]["unknown"])
+
+    def test_the_project_is_the_one_plan_batch_names(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            self.assertIsNone(flow_audit.project_settings(root))
+            (root / ".claude").mkdir()
+            (root / ".claude/daneel.json").write_text('{"plan-batch": {"owner": "acme", "number": 3}}')
+            self.assertEqual(flow_audit.project_settings(root), ("acme", 3))
+
+
 class CollectReleaseTest(unittest.TestCase):
     """Daneel ticket #13: the draft release is audited, its publishing never."""
 

@@ -12,6 +12,9 @@ What a project must act on when it takes a new version of this plugin.
 - `release.py` ends the changelog in a single newline. A first release, or a changelog
   with no version section yet, ended in a blank line that a formatter checking the file's
   end refused. Nothing for a project to do.
+- `/app:run-batch` Step 4 checks the repository is left clean after the batch's end:
+  nothing uncommitted, `main` even with `origin/main`, no other branch, stash or worktree,
+  each line in the closing brief. Nothing is fixed. Nothing for a project to do.
 
 ## app 0.16.0 — 2026-11-28
 

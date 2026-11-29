@@ -80,7 +80,10 @@ cost — and never softened because the same agent family did the work.
 - The audit, as a comment on the batch's `batch-audit` issue (`gh issue create --label
   batch-audit --title "Batch <dates>"` first if it has none): `## Measured`, each figure
   beside the previous one (`35, was 19`), a "Reading" paragraph of three sentences — what
-  the figures say, not what was done — then `## Not in the records`.
+  the figures say, not what was done — then `## Not in the records`, then `## Left at the
+  end`: each of `leftovers` one line, ✅ or what it found, one it could not read said so;
+  the owner's Inbox tickets not yet refined apart, no defect. The Project is the one
+  `plan-batch.owner` and `.number` name.
 - Each settled flow issue: a comment naming the PR that settled it, then closed.
 - Each proposal: a `flow` issue from the project's form, Decision left
   for the owner; the audit comment links them.

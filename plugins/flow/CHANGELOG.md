@@ -2,6 +2,16 @@
 
 What a project must act on when it takes a new version of this plugin.
 
+## Unreleased
+
+- `/flow:flow-audit` says, in a section `## Left at the end`, what GitHub and the Project
+  hold that a clean batch end leaves none of: open PRs but Dependabot's, remote branches
+  but `main`, Dependabot's and a `design/<n>` whose issue is open, draft releases but the
+  batch's, Project items In progress or In review, closed issues not Done, open issues
+  with no `size:` label, the owner's unrefined Inbox tickets apart. `flow-audit.py`
+  measures them (`leftovers`); a check it cannot run says so. Nothing for a project to
+  do: the Project is `plan-batch`'s.
+
 ## flow 0.8.0 — 2026-11-28
 
 - The feature and bug forms carry a `Spec` field, not required: none, needed, or validated
