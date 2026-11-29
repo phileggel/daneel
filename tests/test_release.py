@@ -83,7 +83,12 @@ class Changelog(unittest.TestCase):
         self.assertEqual(release.changelog_with(existing, entry),
                          "# Changelog\n\nIntro.\n\n" + entry + "## [1.0.0] - 2026-10-01\n\n### Fixed\n\n- old\n")
         self.assertTrue(release.changelog_with(None, entry).startswith("# Changelog\n"))
-        self.assertTrue(release.changelog_with(None, entry).endswith(entry))
+
+    def test_a_first_section_ends_the_file_in_a_single_newline(self):
+        entry = "## [0.2.0] - 2026-11-28\n\n### Added\n\n- the first feature\n\n"
+        self.assertEqual(release.changelog_with(None, entry), release.CHANGELOG_INTRO + entry[:-1])
+        self.assertEqual(release.changelog_with("# Changelog\n\nIntro.\n", entry),
+                         "# Changelog\n\nIntro.\n\n" + entry[:-1])
 
     def test_the_notes_are_the_section_of_the_version(self):
         text = "# Changelog\n\n## [0.24.0] - d\n\n### Added\n\n- a\n\n## [0.23.0] - d\n\n### Fixed\n\n- b\n"

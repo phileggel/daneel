@@ -9,6 +9,9 @@ What a project must act on when it takes a new version of this plugin.
   their grade, the line itself does not, and a 🔵 or ℹ️ one closes them. Until now the
   line asked for a grade and the warning under it merged with none. Nothing for a
   project to do.
+- `release.py` ends the changelog in a single newline. A first release, or a changelog
+  with no version section yet, ended in a blank line that a formatter checking the file's
+  end refused. Nothing for a project to do.
 
 ## app 0.16.0 — 2026-11-28
 
