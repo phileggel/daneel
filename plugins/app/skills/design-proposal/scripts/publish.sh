@@ -11,9 +11,12 @@
 #                                               <view>-<theme>-<state>.png but `-current`
 #                                               copied to views/<view>/<state>-<theme>.png,
 #                                               the README's index of views rewritten, then
-#                                               the clone's `main` pushed; already done, or
-#                                               no proposals/<id> (nothing to promote),
-#                                               nothing is pushed
+#                                               the clone's `main` pushed. A promoted
+#                                               proposal is marked (proposals/<id>/
+#                                               .promoted) and never promoted again, so an
+#                                               older one never overwrites a newer mock;
+#                                               marked, or no proposals/<id>, nothing is
+#                                               pushed
 #   publish.sh branch <id>                      from the project's `main`: commit
 #                                               screenshots/design on `design/<id>`, push
 #                                               it, and switch back to `main`
@@ -73,6 +76,11 @@ promote)
         git -C "$clone" rev-parse HEAD
         exit 0
     fi
+    if [ -e "$clone/proposals/$id/.promoted" ]; then
+        echo "publish: proposals/$id was promoted already" >&2
+        git -C "$clone" rev-parse HEAD
+        exit 0
+    fi
     shopt -s nullglob
     found=0
     for image in "$clone/proposals/$id"/*.png; do
@@ -86,13 +94,10 @@ promote)
     done
     [ "$found" = 1 ] || refuse "$clone/proposals/$id holds no <view>-<theme>-<state>.png"
     index "$clone" "$doc"
-    git -C "$clone" add -- views README.md
-    if git -C "$clone" diff --cached --quiet; then
-        echo "publish: proposals/$id is already the current mock of its views" >&2
-    else
-        git -C "$clone" commit -q -m "design: $id validated"
-        git -C "$clone" push -q origin main
-    fi
+    touch "$clone/proposals/$id/.promoted"
+    git -C "$clone" add -- views README.md "proposals/$id/.promoted"
+    git -C "$clone" commit -q -m "design: $id validated"
+    git -C "$clone" push -q origin main
     git -C "$clone" rev-parse HEAD
     ;;
 branch)

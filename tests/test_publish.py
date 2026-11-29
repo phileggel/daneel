@@ -143,6 +143,17 @@ class Publish(Repos):
         self.assertEqual(again.returncode, 0, again.stderr)
         self.assertEqual(git(self.bare["design"], "rev-parse", "main"), before)
 
+    def test_an_older_proposal_promoted_again_never_overwrites_a_newer_mock(self):
+        self.proposal("17", "accounts-light-empty.png")
+        self.assertEqual(self.promote("17").returncode, 0)
+        (self.clone / "proposals/21").mkdir(parents=True)
+        (self.clone / "proposals/21/accounts-light-empty.png").write_bytes(b"newer")
+        self.assertEqual(self.promote("21").returncode, 0)
+        again = self.promote("17")
+        self.assertEqual(again.returncode, 0, again.stderr)
+        self.assertIn("promoted already", again.stderr)
+        self.assertEqual(git(self.bare["design"], "show", "main:views/accounts/empty-light.png"), "newer")
+
     def test_promote_refuses_a_proposal_with_no_view_image(self):
         self.proposal("17", "17.md")
         result = self.promote("17")
