@@ -34,7 +34,7 @@ proposal the owner validated in the thread.
 Load the issue (`gh issue view <id> --json title,body,comments`) or the chat request. From it and
 its Done when, list the screens and states that change: one state per distinct thing the
 owner must see (the row with the new column, the empty case if it changes). With `views`,
-each screen is a view, its ID (an English kebab-case slug, no state in it) from that doc;
+each screen is a view, its ID (an English kebab-case slug, with no state, `light` or `dark` in it) from that doc;
 a new view's ID is named in the note and added to the doc by the PR that builds it.
 
 ## Step 2 — Build the target state as a preview
