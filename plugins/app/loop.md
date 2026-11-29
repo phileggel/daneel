@@ -60,8 +60,9 @@ never reach `main`; the PR's visual proofs are the record.
 
 A new or changed spec rule has the same gate, `/app:spec-proposal`: reviewed by
 `app:spec-reviewer` and accepted by the owner before any branch exists; with
-`spec-proposal.repo`, before Ready, the ticket's Spec then `validated`. Nothing else
-changes a spec: a missing rule returns to the gate.
+`spec-proposal.repo`, the ticket's Spec then `validated`. Nothing else
+changes a spec: a missing rule returns to the gate. Both gates run for the whole batch at
+its start (`/app:run-batch` Step 2), the mocks before the specs.
 
 ## 3. The harness
 

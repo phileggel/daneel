@@ -181,7 +181,7 @@ own, which the project's owner may keep private:
   the folder, and `.claude/settings.json` denies its edits (`"Edit(/docs/spec/**)"` under
   `permissions.deny`, for the default folder). `/app:spec-proposal` checks both each time
   it runs, and updates the clone.
-- A change is settled before its ticket is Ready, as a design is (`loop.md` § 2): the
+- A change is settled at the batch's start, before its ticket's branch exists, as a design is (`loop.md` § 2): the
   ticket's Spec field says `needed`, the change is drafted in another clone, in the
   scratchpad, and its diff is posted on the ticket. On the owner's yes, the skill's
   `publish.sh` commits it and pushes the spec repository's `main`, and the ticket's Spec

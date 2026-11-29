@@ -12,6 +12,12 @@ What a project must act on when it takes a new version of this plugin.
 - `release.py` ends the changelog in a single newline. A first release, or a changelog
   with no version section yet, ended in a blank line that a formatter checking the file's
   end refused. Nothing for a project to do.
+- The design and spec gates run for the whole batch at its start: `/app:run-batch` Step 2
+  puts every mock to the owner together, then every spec change, then the questions left
+  open; an item not validated goes back to Ready and is skipped. With
+  `spec-proposal.repo`, a spec change is no longer settled before Ready (`loop.md` § 2).
+  `/app:run-entry` Step 1 still runs both gates for an item that arrives without. Nothing
+  for a project to do beyond `flow`'s line.
 
 ## app 0.16.0 — 2026-11-28
 
