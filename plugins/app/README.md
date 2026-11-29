@@ -21,7 +21,7 @@ would not. Used with `flow`.
 | `/app:dep-audit` | npm, Cargo and the versions CI workflows pin: outdated versions and CVEs, verified on the web; optional `dep-audit.licence_check`, `.terms_doc` |
 | `/app:run-entry` | One task end to end, branch to merge on green; optional `run-entry.recipes`, `.record_paths` |
 | `/app:run-batch` | A whole batch: every Queued item through `run-entry`, its end (`release.py` to a draft, or `batch-end.sh`), the closing brief last; optional `run-batch.release_check`, `.version_files`, `.changelog`, `.release_workflow` |
-| `/app:design-proposal` | Mocks of the target state, light and dark, beside the current one for an existing screen, and a note, for the owner to validate; optional `design-proposal.repo` |
+| `/app:design-proposal` | Mocks of the target state, light and dark, beside the current one for an existing screen, and a note, for the owner to validate; optional `design-proposal.repo`, `.views` |
 | `/app:spec-proposal` | The spec gate: the change to the rules drafted, read by `app:spec-reviewer`, and its diff shown for the owner to accept, before anything is built; optional `spec-proposal.repo`, a repository of its own for the spec |
 | `/app:init` | After `/flow:init`: the checklist of what a project checks or decides to run `app` (§ Taking it), each line with its state; it asks once, adds only the roles' keys and `required-checks.json` where missing, and builds nothing else of the project; re-run, re-aligns the pins, keys and defaults with the project's docs and this changelog |
 
@@ -68,7 +68,7 @@ each line's state: done, added, to do by the project, or the owner's to check or
 | 7 | The deny lines | the owner | `.claude/settings.json` denies publishing a release (below) |
 | 8 | The merge methods | the owner | the repository allows rebase and squash merges: `merge.py` and `release.py` use both |
 | 9 | The ruleset | the owner | a copy of this plugin's `ruleset.json` is applied (below) |
-| 10 | The mocks | to decide | they live in the project (`screenshots/design/`), or `design-proposal.repo` names a repository that holds only mocks and notes |
+| 10 | The mocks | to decide | they live in the project (`screenshots/design/`), or `design-proposal.repo` names a repository that holds only mocks and notes; with it, `design-proposal.views` names the views doc, which lists the views, and the repository is laid out by view |
 | 11 | The spec | to decide | it lives in the project, or `spec-proposal.repo` names its own repository (§ A spec in its own repository gives the steps) |
 | 12 | The release | to decide | `run-batch.version_files`, `.changelog`, `.release_workflow` and `.release_check` are set where a default does not fit |
 

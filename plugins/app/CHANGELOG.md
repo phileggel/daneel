@@ -27,6 +27,13 @@ What a project must act on when it takes a new version of this plugin.
   `spec-proposal.repo`, a spec change is no longer settled before Ready (`loop.md` § 2).
   `/app:run-entry` Step 1 still runs both gates for an item that arrives without. Nothing
   for a project to do beyond `flow`'s line.
+- With `design-proposal.repo`, a new key `design-proposal.views` names the project's doc
+  that lists its views (an English kebab-case ID each). The mocks repository is then laid
+  out by view: a proposal in `proposals/<id>/`, and on the owner's yes `publish.sh promote`
+  copies it to `views/<view-id>/<state>-<theme>.png` and rewrites the README's index of
+  views. A proposal validated in the thread is promoted by `/app:run-entry` Step 1.
+  Without the key nothing changes. To take it: list the views in the frontend spec, set
+  the key, and move the mocks repository's current mocks under `views/`.
 
 ## app 0.16.0 — 2026-11-28
 
