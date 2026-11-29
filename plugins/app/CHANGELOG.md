@@ -4,6 +4,11 @@ What a project must act on when it takes a new version of this plugin.
 
 ## Unreleased
 
+- `grades.py` refuses a (c) whose every cited path is a file the branch changes, unless it
+  says `measured`, cites `owner`, a `#NNN` or an ADR, or quotes a backticked phrase the
+  cited file holds: `loop.md` § 5's rule, until now unchecked. It reads the branch's diff
+  against `origin/main`, or the base given as its second argument; a diff it cannot read
+  exits 2. Nothing for a project to do.
 - `reviewer-infra` checks the Rust toolchain of each workflow job: with a
   `rust-toolchain.toml`, a job running `cargo` (or `tauri build`, `tauri-action`, …) with
   no step installing that toolchain first is 🔴, one installing another toolchain
