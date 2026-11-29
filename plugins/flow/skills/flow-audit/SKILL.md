@@ -69,7 +69,7 @@ What the records cannot show is itself a finding: name it, and where it belonged
 
 The owner's six questions (`audit.md`), each answered with its figure or
 "nothing to change". Then each open flow issue: settled by a change of the batch, or
-left. Then the issue to propose — the strongest alone (`audit.md`, Hard points), only
+named for `/flow:plan-batch` to propose first. Then the issue to propose — the strongest alone (`audit.md`, Hard points), only
 where a figure moved the wrong way, a rule of the method or the project's guides was not
 followed, a guide was wrong, or the owner corrected the flow. "Keep" is a verdict: propose nothing for it. A rule not followed is
 stated as plainly as a figure — who was to do what, which PR shows it, what it
