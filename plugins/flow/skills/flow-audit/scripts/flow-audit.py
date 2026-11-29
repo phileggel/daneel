@@ -734,10 +734,16 @@ BATCH_TAG_PREFIX = "batch/"
 def batch_end_moment(tag: str) -> datetime:
     """When the batch end `tag` happened: the tag's date, a release's `v*` tag or a
     `batch/<date>` tag alike. A release is the agent's once it is tagged;
-    publishing it is the owner's and no figure waits on it."""
+    publishing it is the owner's and no figure waits on it. A commit, the repository's
+    first before its first batch end, is dated by its commit date."""
     made = _git("for-each-ref", f"refs/tags/{tag}", "--format=%(creatordate:iso-strict)").strip()
     if not made:
-        raise SystemExit(f"flow-audit: no tag {tag} in this checkout (git fetch --tags)")
+        try:
+            made = _git("log", "-1", "--format=%cI", f"{tag}^{{commit}}", "--").strip()
+        except SystemExit:
+            made = ""
+    if not made:
+        raise SystemExit(f"flow-audit: no tag or commit {tag} in this checkout (git fetch --tags)")
     return parse_moment(made)
 
 
@@ -778,7 +784,11 @@ def truncated(
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n", 1)[0])
-    parser.add_argument("since", help="the release (or `batch/<date>` tag) the window starts after")
+    parser.add_argument(
+        "since",
+        help="the release (or `batch/<date>` tag) the window starts after; before the first"
+        " batch end, the repository's first commit",
+    )
     parser.add_argument(
         "until", nargs="?", help="the release (or `batch/<date>` tag) the window ends at (default: now)"
     )

@@ -206,7 +206,13 @@ Before a batch ends, run in `release-sweep` mode the lanes this prints:
     git diff --name-only <tag>...HEAD | bash ${CLAUDE_PLUGIN_ROOT}/scripts/review-lanes.sh
 
 `<tag>` the last batch end (`git describe --tags --abbrev=0 --match 'v*' --match 'batch/*'`), plus
-`reviewer-security`, which reads the whole command surface. Each lane's `## Files read` goes into the closing brief.
+`reviewer-security`, which reads the whole command surface. With no batch end yet, the
+first batch's sweep reads the whole repository, each lane told `first batch`
+(`protocol.md` § Modes):
+
+    git ls-files | bash ${CLAUDE_PLUGIN_ROOT}/scripts/review-lanes.sh
+
+Each lane's `## Files read` goes into the closing brief.
 What they find is folded or filed, not fixed in the batch, except in the method's user-risk
 case; a finding not critical and older than the batch is filed and reported, not asked
 (§ 5 keeps a 🔴 security finding for the owner). Items the owner adds after it get a
