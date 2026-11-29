@@ -554,6 +554,20 @@ class GradedFindings(unittest.TestCase):
         self.assertEqual(merge.severe_findings("🟡 2 warning(s) and 🔴 the amount is a float\n"),
                          ["2 warning(s) and 🔴 the amount is a float"])
 
+    def test_a_section_line_without_a_hash_opens_and_closes_the_severe_items(self):
+        """A report that titles its sections with a plain `🟡 Warnings` line: the items
+        under it are findings, the line is not, and `🔵 Suggestions` closes them."""
+        report = ("<!-- review:guides -->\n🔴 0 critical, 🟡 1 warning, 🔵 1 suggestion(s)\n\n"
+                  "🟡 Warnings\n- `docs/commit-rules.md:11` — writes out a rule it should name\n\n"
+                  "🔵 Suggestions\n- `docs/backend-rules.md:48` — repeats the test rules\n")
+        self.assertEqual(merge.severe_findings(report), ["`docs/commit-rules.md:11` — writes out a"])
+        for opening, closing in (("**🟡 Warnings**", "**🔵 Suggestions**"),
+                                 ("🔴 Critical (must fix)", "🔵 Suggestion (consider)"),
+                                 ("### 🟡 Warnings", "🔵 Suggestions"),
+                                 ("🟡 Warnings", "ℹ️ Suggestions")):
+            self.assertEqual(merge.severe_findings(f"{opening}\n- the finding\n{closing}\n- a hint\n"),
+                             ["the finding"], opening)
+
     def test_a_mark_alone_on_its_line_is_still_a_finding(self):
         self.assertEqual(merge.severe_findings("**C — Errors**: 🔴\n"), ["**C — Errors**: 🔴"])
 
