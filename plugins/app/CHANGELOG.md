@@ -2,7 +2,7 @@
 
 What a project must act on when it takes a new version of this plugin.
 
-## Unreleased
+## app 0.17.0 — 2026-11-29
 
 - `grades.py` refuses a (c) whose every cited path is a file the branch changes, unless it
   says `measured`, cites `owner`, a `#NNN` or an ADR, or quotes a backticked phrase the
@@ -41,7 +41,7 @@ What a project must act on when it takes a new version of this plugin.
   open; an item not validated goes back to Ready and is skipped. With
   `spec-proposal.repo`, a spec change is no longer settled before Ready (`loop.md` § 2).
   `/app:run-entry` Step 1 still runs both gates for an item that arrives without. Nothing
-  for a project to do beyond `flow`'s line.
+  for a project to do beyond `flow` 0.9.0's line.
 - With `design-proposal.repo`, a new key `design-proposal.views` names the project's doc
   that lists its views (an English kebab-case ID each). The mocks repository is then laid
   out by view: a proposal in `proposals/<id>/`, and on the owner's yes `publish.sh promote`
