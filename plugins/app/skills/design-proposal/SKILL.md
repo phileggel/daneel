@@ -22,12 +22,15 @@ The loop's design gate (`${CLAUDE_SKILL_DIR}/../../loop.md` § 2).
 
 Settings, optional, in `.claude/daneel.json`: `design-proposal.repo`, a repository
 (`owner/name`) holding only mocks and notes; without it, `screenshots/design/`. With
-`repo`, `design-proposal.views` (`{views}`), the project's doc that lists its views: the repository
-is then laid out by view, `views/<view-id>/` the current mock, `proposals/<id>/` a
-proposal; without it, say so and lay it out by issue.
+`repo`, `design-proposal.views`, the views doc (`{views}`): the project's doc that lists
+its views. With it the repository is laid out by view: `views/<view-id>/` holds each
+view's current mock, `proposals/<id>/` a proposal. Without it, say so: one folder per
+issue, `{id}/`.
 
-`/app:design-proposal <id> promote`: Step 3's clone, then Step 5's `promote` alone, for a
-proposal the owner validated in the thread.
+`/app:design-proposal <id> promote` runs Step 3's clone, then only
+`bash ${CLAUDE_SKILL_DIR}/scripts/publish.sh promote {repo} {clone} {id} {views}`, for a
+proposal the owner validated in the thread. Exit 0 with nothing pushed when the proposal
+was promoted already (`proposals/<id>/.promoted`) or the issue has none.
 
 ## Step 1 — Read the task
 

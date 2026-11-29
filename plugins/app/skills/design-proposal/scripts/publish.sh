@@ -24,7 +24,8 @@
 # The capture's `.console-errors.json` is never committed. Prints the commit's sha.
 # The index is the README's lines between `<!-- views -->` and `<!-- /views -->`, one row
 # per folder of views/ with its section of <views-doc>; a README without them gets them.
-# Exit codes: 0 published; 1 refused or failed; 2 usage error.
+# Exit codes: 0 published, or for `promote` nothing to push (the sha printed is the clone's
+# HEAD); 1 refused or failed; 2 usage error.
 set -euo pipefail
 
 usage() { echo "usage: publish.sh repo <owner/name> <clone> <id> | publish.sh promote <owner/name> <clone> <id> <views-doc> | publish.sh branch <id>" >&2; exit 2; }
