@@ -1,5 +1,5 @@
-"""The two publish.sh: design-proposal's sends the mocks to the design repository or a
-`design/<id>` branch, never the project's `main`, and never with the console-errors file;
+"""The two publish.sh: design-proposal's sends the mocks to the design repository,
+never the project's `main`, and never with the console-errors file;
 spec-proposal's sends an accepted spec change to the spec repository's `main`."""
 
 import json
@@ -79,14 +79,6 @@ class Publish(Repos):
         result = publish(self.project, "repo", "acme/app", str(self.project), "ORD-1")
         self.assertEqual(result.returncode, 1)
         self.assertEqual(self.pushed("project", "main"), [])
-
-    def test_branch_pushes_design_id_and_returns_to_main(self):
-        self.mocks(self.project / "screenshots/design")
-        result = publish(self.project, "branch", "ORD-1")
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(self.pushed("project", "design/ORD-1"), ["screenshots/design/ORD-1-light-idle.png"])
-        self.assertEqual(self.pushed("project", "main"), [])
-        self.assertEqual(git(self.project, "branch", "--show-current"), "main")
 
     def test_repo_pushes_a_proposal_laid_out_by_view(self):
         self.mocks(self.clone / "proposals/17")
@@ -169,11 +161,6 @@ class Publish(Repos):
     def test_promote_refuses_the_project_itself(self):
         result = publish(self.project, "promote", "acme/app", str(self.project), "17", "docs/spec/README.md")
         self.assertEqual(result.returncode, 1)
-
-    def test_branch_refuses_to_start_off_main(self):
-        git(self.project, "switch", "-q", "-c", "feat/ORD-2")
-        self.mocks(self.project / "screenshots/design")
-        self.assertEqual(publish(self.project, "branch", "ORD-1").returncode, 1)
 
 
 class SpecPublish(Repos):

@@ -32,7 +32,7 @@ and rules in order. Settings (`.claude/daneel.json`): the Project is `plan-batch
 
 ## Step 0 — Preconditions
 
-Chat only. `git status --short` is empty and `main` is fresh (`git pull --ff-only`);
+`git status --short` is empty and `main` is fresh (`git pull --ff-only`);
 otherwise stop and report.
 
 ## Step 1 — Read the batch and show it

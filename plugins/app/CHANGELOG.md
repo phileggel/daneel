@@ -7,6 +7,16 @@ What a project must act on when it takes a new version of this plugin.
 - `plugin.json` sets `engines["claude-code"]` to `>=2.1.325`: Claude Code (2.1.323 or
   later, which reads the key) refuses to install the plugin on an older version. To take
   it: Claude Code 2.1.325 or later.
+- The headless mode is removed (#169): no project ran it. `loop.md` § 8 keeps the chat
+  alone; `/app:run-entry`, `/app:design-proposal`, `/app:spec-proposal`,
+  `/app:visual-proof` and `/app:run-batch` lose their headless branches, and
+  `/app:visual-proof` always asks which component and which states. `/app:run-entry`
+  with no argument still takes the first ready Queued item, in chat. `/app:design-proposal`
+  without `design-proposal.repo` shows its mocks in chat and pushes no `design/<id>`
+  branch: `publish.sh branch` is removed. `loop.md` § Shell calls keeps one command per
+  call, now so that a call asks for no permission in chat and a CI reviewer does not
+  refuse it. The CI reviewers' sessions are unchanged. To take it: drop the `run-entry`
+  recipe from the project's `justfile`, and any cloud routine that runs it.
 
 ## app 0.17.0 — 2026-11-29
 

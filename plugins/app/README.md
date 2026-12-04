@@ -231,20 +231,3 @@ no spec folder, wrote its report in 6 turns, said under the headline that the sp
 absent and which checks it could not run, and raised nothing on that absence. The gate
 itself was not run end to end: it waits for an owner's yes. The path where CI reads the
 spec was not run in a session either: `tests/test_review_scripts.py` covers its two scripts.
-
-## Headless runs
-
-`run-entry` with no argument takes the first ready Queued item, so the headless runner is
-`claude -p "/app:run-entry"` itself and needs no script: the skill's Step 0 checks the
-tree, `main` and the Project. The project's `justfile` adds one run at a time, a budget
-and a log:
-
-```just
-# One Queued item, headless: one run at a time, a 3-hour budget, logged under logs/run-entry/
-run-entry:
-    mkdir -p logs/run-entry && flock -n -E 0 logs/run-entry/.lock timeout --signal=INT --kill-after=60 ${RUN_ENTRY_BUDGET:-3h} claude -p "/app:run-entry" --permission-mode acceptEdits --output-format text >> logs/run-entry/$(date -u +%Y%m%dT%H%M%SZ).log 2>&1
-```
-
-`flock` and `timeout` are Linux's (util-linux, coreutils). The exit is `claude`'s, 124 at
-the budget; a run already holding the lock exits 0. Print mode asks nobody: a command
-outside the project's allow list is denied and the run fails instead of waiting.

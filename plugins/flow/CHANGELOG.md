@@ -7,6 +7,9 @@ What a project must act on when it takes a new version of this plugin.
 - `plugin.json` sets `engines["claude-code"]` to `>=2.1.325`: Claude Code (2.1.323 or
   later, which reads the key) refuses to install the plugin on an older version. To take
   it: Claude Code 2.1.325 or later.
+- The headless mode is removed (#169): `method.md` § 2 no longer turns a question into a
+  comment when nobody is in the chat, and `/flow:plan-batch` loses its "chat only" rule.
+  Nothing for a project to do.
 
 ## flow 0.9.0 — 2026-11-29
 

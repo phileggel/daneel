@@ -19,9 +19,6 @@ The steps of the project's visual-proof rules (`visual-proof.rules`, default
 `docs/visual-proof-rules.md`), which own them. Every state is captured
 in light and dark; the console errors seen during the capture are reported.
 
-Chat, it asks; headless (under `/app:run-entry`), it never does: it
-takes what it infers and says so in the report.
-
 ## Step 0 — The config
 
 `visual-proof` in `.claude/daneel.json`: `vite_preview_port`, `vite_preview_host`,
@@ -32,17 +29,15 @@ takes what it infers and says so in the report.
 
 `bash ${CLAUDE_PLUGIN_ROOT}/scripts/branch.sh files --match {frontend_match}` (with
 `--exclude {frontend_exclude}` when set): one is taken; for
-several, chat asks which with `AskUserQuestion`, headless takes each in turn; for none,
-chat asks for a component path (bug hunting on an unchanged component), headless stops
-and says so. Its name is the file's (`LoginForm.tsx` → `LoginForm`).
+several, it asks which with `AskUserQuestion`; for none, it asks for a component path
+(bug hunting on an unchanged component). Its name is the file's (`LoginForm.tsx` → `LoginForm`).
 
 ## Step 2 — The states
 
 Read the component; infer the states it exposes from its props and logic (loading flags,
-error props, empty data, conditional renders). Idle is always one. Chat asks with
+error props, empty data, conditional renders). Idle is always one. It asks with
 `AskUserQuestion`: which states (the inferred ones proposed) and any selector to mask
-(timestamps, avatars, random ids). Headless takes every inferred state and masks what
-plainly varies between runs (a timestamp, a random id). A hover or an animation is
+(timestamps, avatars, random ids). A hover or an animation is
 captured as its own state, rendered in it; the script takes stills only.
 
 ## Step 3 — The preview
