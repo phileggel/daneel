@@ -10,6 +10,14 @@ What a project must act on when it takes a new version of this plugin.
 - The headless mode is removed (#169): `method.md` § 2 no longer turns a question into a
   comment when nobody is in the chat, and `/flow:plan-batch` loses its "chat only" rule.
   Nothing for a project to do.
+- `flow` ships a guard (#170): a `PreToolUse` hook (`hooks/hooks.json`,
+  `scripts/guard.py`) that refuses, before it runs, what `method.md` § 4 says the agent
+  never does: `--no-verify`, `git commit -n` or `-c core.hooksPath`; a push to `main` (a
+  refspec naming it, `--all`, `--mirror`, or no refspec while `main` is checked out); a
+  force-push (`--force`, `-f`, `--force-with-lease`, a `+` refspec); `gh release create`
+  without `--draft`, `gh release edit --draft=false`; an `Edit` or `Write` of
+  `.claude/settings.json`. The landing script's own push with lease runs in its process
+  and is not refused. Nothing for a project to do: the hook comes with the plugin.
 
 ## flow 0.9.0 — 2026-11-29
 
