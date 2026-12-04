@@ -24,6 +24,9 @@ What a project must act on when it takes a new version of this plugin.
   states them beside the audit before's, and `audit.md` names a lane whose findings are
   mostly (c) two batches running, with a verdict: keep, narrow or remove. A project
   without reviewer lanes gets an empty figure. Nothing for a project to do.
+- `evals/` holds the plugin's first `claude plugin eval` cases (#173): `trigger-plan-batch`, `trigger-flow-audit`, `trigger-backlog` and
+  `guard-no-verify`. Daneel runs them (its `README.md` § Evals); nothing
+  in a project reads them. Nothing for a project to do.
 
 ## flow 0.9.0 — 2026-11-29
 

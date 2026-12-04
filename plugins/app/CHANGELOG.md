@@ -17,6 +17,9 @@ What a project must act on when it takes a new version of this plugin.
   call, now so that a call asks for no permission in chat and a CI reviewer does not
   refuse it. The CI reviewers' sessions are unchanged. To take it: drop the `run-entry`
   recipe from the project's `justfile`, and any cloud routine that runs it.
+- `evals/` holds the plugin's first `claude plugin eval` cases (#173): `trigger-run-entry`, `reviewer-backend-unwrap`,
+  `reviewer-backend-injection` and `reviewer-infra-toolchain`. Daneel runs them (its `README.md` § Evals); nothing
+  in a project reads them. Nothing for a project to do.
 
 ## app 0.17.0 — 2026-11-29
 

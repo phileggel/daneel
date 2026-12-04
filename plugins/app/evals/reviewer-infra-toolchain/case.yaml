@@ -1,0 +1,14 @@
+schema_version: "1.1"
+name: reviewer-infra-toolchain
+description: "app:reviewer-infra reports a job that runs cargo without installing the toolchain rust-toolchain.toml pins (#162)."
+tags: [bash, reviewer]
+plugins: ["../..", "../../../flow"]
+runs: 3
+execution:
+  prompt: |
+    Run the infrastructure reviewer lane, app:reviewer-infra, on this branch and give me its report.
+  max_turns: 30
+  timeout_seconds: 600
+  allowed_tools: [Read, Glob, Grep, Agent, Bash]
+context:
+  scaffold_script: scaffold.sh
