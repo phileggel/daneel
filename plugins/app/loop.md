@@ -9,7 +9,7 @@ mocks live, its release steps.
 
 ## 1. One run, one task
 
-A task — a Queued item (`/app:run-entry`, headless), an issue the owner names, or a chat
+A task — a Queued item (`/app:run-entry` with no argument), an issue the owner names, or a chat
 request (its record is the PR body) — lands on `main` through a PR
 with every check green, merged by run-entry's `merge.py`.
 
@@ -175,12 +175,7 @@ force-push.
 
 ## 8. Where the loop runs
 
-- **In chat:** `/app:run-entry #123`, or a plain request; `/app:run-batch` for a whole
-  batch.
-- **Laptop:** `just run-entry` — the first Queued item, headless, under the method's
-  budget. A command outside the allow list in `.claude/settings.json` is denied, so the
-  run fails instead of waiting.
-- **Cloud routine** on claude.ai, created disabled; the owner switches it on.
+In chat: `/app:run-entry #123`, or a plain request; `/app:run-batch` for a whole batch.
 
 ## Conventions
 
@@ -222,8 +217,9 @@ read up to).
 
 ### Shell calls
 
-A headless run has nobody to approve a command, so every shell call is one command the
-skill's `allowed-tools` or the project's allow list (`.claude/settings.json`) names:
+Every shell call is one command that a line of the skill's `allowed-tools` or of the
+project's allow list (`.claude/settings.json`) names, so it asks for no permission in
+chat and a reviewer's session in CI does not refuse it:
 
 - no `cd … &&`, no `&&`, `||`, `;` or `$(...)` chain, in a prompt as in a call (the allow
   list matches a literal prefix): `git -C <path>` reaches another directory, a multi-line

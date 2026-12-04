@@ -74,19 +74,17 @@ per view, `--name {view-id}`. Then `rm -f preview.html` and
 
 - **With `repo`**: `bash ${CLAUDE_SKILL_DIR}/scripts/publish.sh repo {repo} {clone} {id}`;
   images from `https://github.com/{repo}/blob/<sha>/<proposals/{id} by view, else {id}>/<file>?raw=true`.
-- **Without**, headless only: `bash ${CLAUDE_SKILL_DIR}/scripts/publish.sh branch {id}`
-  (on `design/{id}`, back on `main` after); images from that branch.
+- **Without**: nothing is published; the images stay in `screenshots/design`.
 
-The comment is a scratchpad file (the note, then each image; an existing screen's
-state is a table row per theme, Current left, Proposed right), posted with
-`gh issue comment {id} --body-file <file>`; without an issue, the links go in chat.
+With `repo`, the comment is a scratchpad file (the note, then each image; an existing
+screen's state is a table row per theme, Current left, Proposed right), posted with
+`gh issue comment {id} --body-file <file>`; without `repo` or without an issue, the images
+and the note are shown in chat.
 
-- **Chat:** show or point to the images and the note, and ask. On a yes, by view:
-  `bash ${CLAUDE_SKILL_DIR}/scripts/publish.sh promote {repo} {clone} {id} {views}`. Then set the issue's
-  Design to `validated` (`gh issue edit`; without an issue, say so in the PR body) and
-  continue. On a no, write what the owner wants on the issue and stop.
-- **Headless:** `gh issue edit {id} --add-label needs-owner`. The owner validates in the
-  thread.
+Then ask. On a yes, by view:
+`bash ${CLAUDE_SKILL_DIR}/scripts/publish.sh promote {repo} {clone} {id} {views}`. Then set
+the issue's Design to `validated` (`gh issue edit`; without an issue, say so in the PR
+body) and continue. On a no, write what the owner wants on the issue and stop.
 
 ## Rules
 

@@ -48,7 +48,7 @@ Once per machine:
 
 Then `/flow:init` in the project adds what it lacks, asking first.
 
-In a project's `.claude/settings.json`, so headless runs and teammates get it too:
+In a project's `.claude/settings.json`, so teammates get it too:
 
 ```json
 {
@@ -63,8 +63,6 @@ A skill or an agent is then named by its plugin, `/flow:flow-audit`, `app:spec-r
 A project adds no allow-list line for a plugin's scripts: a skill's `allowed-tools`
 names each one. Never add a line of the shape `Bash(python3 *<script>*)` or
 `Bash(bash *<script>*)`: its leading wildcard also allows `python3 -c '<anything>' <script>`.
-
-What was measured of this under `claude -p` is in [Measurements](#measurements).
 
 What differs between projects is the project's own: `.claude/daneel.json` (one key per
 piece: `flow-audit`, `plan-batch`, `backlog`, `review`, `run-entry`, `run-batch`,
@@ -116,7 +114,7 @@ names the section `## <plugin> <version> — <date>`; once it is merged, the tag
 `tests/test_repo_rules.py` holds both halves: a change with no line, a line outside
 `## Unreleased`, or a `version` that moves while `## Unreleased` stays, fails.
 
-- **Local and headless runs** follow `main`: `claude plugin update flow@daneel` (or the
+- **Local runs** follow `main`: `claude plugin update flow@daneel` (or the
   marketplace's auto-update) takes the newest version. Claude Code caches a plugin by its
   version, so what waits under `## Unreleased` reaches nobody before its release.
 - **CI** pins a tag (`ref: app--v0.2.0`) and moves it in a PR of the project,
@@ -130,34 +128,9 @@ names the section `## <plugin> <version> — <date>`; once it is merged, the tag
 
 ## Measurements
 
-On `allowed-tools` under `claude -p`, and only this:
+On `claude plugin eval`, and only this:
 
-- A forked skill whose `allowed-tools` is plain `Bash` runs (`flow-audit`, 2026-10-25).
-- `/app:run-entry`, 2026-11-14, three runs on an invented Tauri + React app with a canned
-  `gh` (a sandbox since removed, #44): Claude Code 2.1.325, `claude-sonnet-5-5`,
-  `--permission-mode acceptEdits`, the plugins loaded with `--plugin-dir`, the app's allow
-  list holding its `just` recipes only.
-  - **Ran, never denied:** `git status --short`, `git branch --show-current`,
-    `git pull --ff-only`, `git checkout -b`, `git add`, `git commit -m`,
-    `git push -u origin HEAD`, `gh project item-list`, `gh project field-list`,
-    `gh project item-edit`, `gh issue view`, `gh pr list`, `gh pr checkout`,
-    `gh pr create`, and the scoped lines
-    `bash ${CLAUDE_PLUGIN_ROOT}/scripts/branch.sh files | bash ${CLAUDE_PLUGIN_ROOT}/scripts/review-lanes.sh`
-    and `python3 ${CLAUDE_SKILL_DIR}/scripts/watch-pr.py`, each written by the session
-    as the script's absolute path.
-  - **Denied:** a chain of commands with any part not listed, 11 times (#92); the `Read`
-    of the plugin's `loop.md`, `method.md` and `protocol.md`, by the session and by both
-    reviewers it started (#91); the `Write` of a PR's body under `/tmp` and
-    under `.git/` (#93); `gh pr view` and `gh pr checks` on a resumed task, which the skill
-    does not name (#95). No project runs a skill headless, so none of these was fixed.
-  - **Not reached**, so not measured: `merge.py`, `git commit --fixup`, `gh run view`,
-    `gh run rerun`, `gh issue comment`, `gh issue edit`, `gh pr comment`, `gh pr edit`,
-    the reviewers' own `branch.sh` and `review-path.sh` calls, a plugin installed from
-    the marketplace, and every other skill.
-- A project's allow list is ignored in a folder nobody opened interactively ("this
-  workspace has not been trusted"), and applies when the same file is passed as
-  `--settings` (2026-11-14, same version).
-- `claude plugin eval`, 2026-11-14, same version, on the owner's Linux machine: every Bash
+- `claude plugin eval`, 2026-11-14, Claude Code 2.1.325, on the owner's Linux machine: every Bash
   call of a run fails before its command starts (`apply-seccomp: ... nested userns is
   capability-restricted`) while `kernel.apparmor_restrict_unprivileged_userns` is 1; a
   suite run from the repository's root with `--eval-dir` loads both plugins from a case's

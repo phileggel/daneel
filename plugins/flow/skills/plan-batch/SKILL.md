@@ -76,6 +76,5 @@ again. On the yes, on GitHub only:
 
 ## Rules
 
-1. Chat only. A headless run never sets a batch.
-2. Nothing is written before the owner's yes, and nothing beyond what the yes covers.
-3. One proposal per invocation; `/run-batch` runs what was queued.
+1. Nothing is written before the owner's yes, and nothing beyond what the yes covers.
+2. One proposal per invocation; `/run-batch` runs what was queued.

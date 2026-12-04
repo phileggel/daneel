@@ -13,7 +13,7 @@ ROOT = Path(__file__).resolve().parents[1]
 INLINE_CODE = re.compile(r"`([^`\n]+)`")
 COMMAND = re.compile(r"(git|gh|python3|bash|just|npx|npm|claude) ")
 CHAINED = re.compile(r" (&&|\|\|) |; |\$\(")
-HEADLESS = [
+SKILLS = [
     "plugins/app/skills/run-entry/SKILL.md",
     "plugins/app/skills/design-proposal/SKILL.md",
     "plugins/app/skills/spec-proposal/SKILL.md",
@@ -184,10 +184,10 @@ def covered(code: str, patterns: list[str]) -> bool:
     return any(fnmatch.fnmatchcase(code, p) or fnmatch.fnmatchcase(f"{code} ", p) for p in patterns)
 
 
-class EverySkillThatCanRunHeadless(unittest.TestCase):
+class EverySkillWithItsAllowedTools(unittest.TestCase):
     def test_its_allowed_tools_cover_what_it_tells_the_agent_to_run(self):
         missing = []
-        for name in HEADLESS:
+        for name in SKILLS:
             skill = (ROOT / name).read_text(encoding="utf-8")
             patterns = allowed(skill)
             if patterns is None:
@@ -198,11 +198,11 @@ class EverySkillThatCanRunHeadless(unittest.TestCase):
                         missing.append(f"{name}:{number}: {code}: say the project's allow list covers it")
                 elif not covered(code, patterns):
                     missing.append(f"{name}:{number}: {code}")
-        self.assertEqual(missing, [], "a headless run approves nothing")
+        self.assertEqual(missing, [], "a command its allowed-tools lacks asks for permission")
 
     def test_it_reads_a_whole_issue(self):
         """Outside a terminal, `gh issue view --comments` prints the comments and not the body."""
-        for name in HEADLESS:
+        for name in SKILLS:
             with self.subTest(name):
                 self.assertNotRegex((ROOT / name).read_text(encoding="utf-8"), r"gh issue view \S+ --comments")
 

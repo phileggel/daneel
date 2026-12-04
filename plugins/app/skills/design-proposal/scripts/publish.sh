@@ -17,9 +17,6 @@
 #                                               older one never overwrites a newer mock;
 #                                               marked, or no proposals/<id>, nothing is
 #                                               pushed
-#   publish.sh branch <id>                      from the project's `main`: commit
-#                                               screenshots/design on `design/<id>`, push
-#                                               it, and switch back to `main`
 #
 # The capture's `.console-errors.json` is never committed. Prints the commit's sha.
 # The index is the README's lines between `<!-- views -->` and `<!-- /views -->`, one row
@@ -28,7 +25,7 @@
 # HEAD); 1 refused or failed; 2 usage error.
 set -euo pipefail
 
-usage() { echo "usage: publish.sh repo <owner/name> <clone> <id> | publish.sh promote <owner/name> <clone> <id> <views-doc> | publish.sh branch <id>" >&2; exit 2; }
+usage() { echo "usage: publish.sh repo <owner/name> <clone> <id> | publish.sh promote <owner/name> <clone> <id> <views-doc>" >&2; exit 2; }
 refuse() { echo "publish: $*" >&2; exit 1; }
 
 origin_of() { git -C "$1" config remote.origin.url | sed -E 's#^(https://github\.com/|git@github\.com:)##; s#\.git$##'; }
@@ -100,21 +97,6 @@ promote)
     git -C "$clone" commit -q -m "design: $id validated"
     git -C "$clone" push -q origin main
     git -C "$clone" rev-parse HEAD
-    ;;
-branch)
-    [ $# -eq 2 ] || usage
-    id=$2
-    [ "$(git branch --show-current)" = main ] || refuse "start from main"
-    git switch -q -c "design/$id"
-    if git add -- screenshots/design ":!screenshots/design/.console-errors.json" &&
-        git commit -q -m "design: $id" &&
-        git push -q -u origin "refs/heads/design/$id"; then
-        git rev-parse HEAD
-        git switch -q main
-    else
-        git switch -q main
-        refuse "design/$id was not published"
-    fi
     ;;
 *) usage ;;
 esac

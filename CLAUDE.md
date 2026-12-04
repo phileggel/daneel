@@ -30,8 +30,7 @@ simple and portable. `README.md` says what it holds.
   `method.md` link, and names anything else by skill or agent (`/flow:flow-audit`).
 - Every command a skill tells the agent to run is written literally, and its
   `allowed-tools` covers it, or the skill says the
-  project's own allow list covers it. A skill that can run
-  headless never asks: it says what it takes instead.
+  project's own allow list covers it.
 - One command per shell call: no `&&`, `||`, `;`, `$(...)`, retry loop or `kill`
   pipeline, in a skill as in the recovery lines a script prints.
 - What a project's guidelines define (scopes, sections, folders) is read from its docs,

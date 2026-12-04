@@ -75,8 +75,7 @@ says `Closes #123`, so its merge closes the issue.
 ### Questions to the owner
 
 - In chat, one question per call (`AskUserQuestion`): what happened, what each option
-  changes and costs, the recommended one first; the next waits for its answer. Headless,
-  a question is a comment with `needs-owner` and the run moves on.
+  changes and costs, the recommended one first; the next waits for its answer.
 - **The decision scan** — the questions come before the work: the agent reads the issue
   and the code it names, lists every choice that is the owner's — what a user sees, a
   term, a rule's scope, where a programme stops — and asks each once and at its widest,

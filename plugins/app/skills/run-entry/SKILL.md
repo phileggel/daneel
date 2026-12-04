@@ -1,6 +1,6 @@
 ---
 name: run-entry
-description: Runs one task end to end under the loop, to its merge on green. The task is the first ready Queued item of the Project (headless, no argument), an issue the owner names (#123), or a plain request typed in chat.
+description: Runs one task end to end under the loop, to its merge on green. The task is the first ready Queued item of the Project (no argument), an issue the owner names (#123), or a plain request typed in chat.
 argument-hint: "[#123 | a request]"
 allowed-tools:
   - Bash(python3 ${CLAUDE_SKILL_DIR}/scripts/merge.py *)
@@ -55,21 +55,19 @@ Settings (`.claude/daneel.json`): the Project is `plan-batch.owner` and `.number
 
 - `git status --short` is empty, `git branch --show-current` is `main`, and `main` is
   fresh (`git pull --ff-only`). Otherwise stop and report.
-- **Headless** (no argument): `gh project item-list {number} --owner {owner} --format json --limit 500`;
+- **No argument**: `gh project item-list {number} --owner {owner} --format json --limit 500`;
   an In progress or In review item without `needs-owner` and with an open PR
   resumes; else the first Queued item, in row order, that is ready.
-- **Chat, named issue** (`#123`): `gh issue view 123 --json title,body,comments`; one with an
+- **Named issue** (`#123`): `gh issue view 123 --json title,body,comments`; one with an
   open PR resumes.
 - **Resume**: `gh pr list --state open --json number,headRefName` has its branch
   (`<type>/123-<slug>`); `gh pr checkout <number>`, then Step 8 from the watch, without the scan; a Dependabot PR does not resume.
 - **A Dependabot PR** (queued or named): loop § Dependabot PRs, not
   Steps 1 to 10; `python3 ${CLAUDE_SKILL_DIR}/scripts/merge.py` on its branch.
-- **Chat, plain request**: no issue is created; its Done when goes in the opening brief.
+- **Plain request**: no issue is created; its Done when goes in the opening brief.
 - **Decision scan and Ready** (method § 2), for an issue, before the branch exists; a flow
-  issue's Decision and a task's Observation are its Done when. Chat: each open question
+  issue's Decision and a task's Observation are its Done when. Each open question
   alone (method § 2), its answer written on the issue.
-  Headless: each a comment with `needs-owner`; skip what is not ready, and if nothing is,
-  say what blocks each issue and stop.
 
 ## Step 1 — The gates
 
@@ -78,15 +76,12 @@ changes and `Design` is not `validated` — `/app:design-proposal <id>`; a spec 
 or changed, or `spec-proposal.repo` is set — `/app:spec-proposal <id>`. Under
 `/app:run-batch` they ran at the batch's start; here they catch an item that arrives
 without. A Design `validated` with `design-proposal.repo` and `.views` set: `/app:design-proposal <id> promote`
-first (it pushes nothing when done or when the issue has no proposal).
-
-- Chat: nothing is built before the owner's yes to each; on a no, stop.
-- Headless: the proposal is posted on the issue, its Design set to `needed`; the spec's
-  question is posted there with `needs-owner`. The item stays Queued. Then Step 0 again.
+first (it pushes nothing when done or when the issue has no proposal). Nothing is built
+before the owner's yes to each; on a no, stop.
 
 ## Step 2 — Opening brief, branch, task list
 
-- Opening brief (chat: first message; headless: top of the PR body): **Task** — one line · **Scope** — commit type, layers · **Design** — none / validated
+- Opening brief, the first message: **Task** — one line · **Scope** — commit type, layers · **Design** — none / validated
   / needed · **Touching** — the paths.
 - `git checkout -b <type>/123-<slug>` (`<type>/<slug>` for a plain request); the item's Status becomes In progress (`gh project item-edit`, ids
   from `gh project field-list {number} --owner {owner} --format json`).
@@ -129,11 +124,8 @@ spec; it and `app:contract-reviewer` get the ticket's Spec rule IDs, if any. Gra
   before the push that applies it as `fixup!`s.
 - A lane with no verdict, its comment `no report` or stopped by the CI account's usage
   limit (by exit code or comment): nothing to fix. Re-run it alone: `gh run view <run id> --json jobs`
-  for its job id, `gh run rerun --job <job id>`, watch again. At the limit, in chat: a wake-up
+  for its job id, `gh run rerun --job <job id>`, watch again. At the limit: a wake-up
   at the reset time it names (outside Rule 2), or with none given, ask the owner.
-  Headless, at the limit: a file says that time, or that none was given; then `gh issue
-  comment <n> --body-file <file>` and `gh issue edit <n> --add-label needs-owner` (`gh pr`
-  for a plain request); leave the PR open, stop.
 - Any other red: method § 4 (the log first). Fix with `git commit --fixup <sha>`, push, watch again.
 
 ## Step 9 — Closure
