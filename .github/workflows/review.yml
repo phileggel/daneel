@@ -57,7 +57,7 @@ jobs:
         env:
           CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
         run: >-
-          npx --yes @anthropic-ai/claude-code -p
+          npx --yes @anthropic-ai/claude-code@2.1.337 -p
           --restricted --safe-mode --tools Read,Grep,Glob
           --model sonnet --output-format json
           --json-schema "$(cat .github/review/verdict.schema.json)"

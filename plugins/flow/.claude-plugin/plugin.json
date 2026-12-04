@@ -6,5 +6,8 @@
     "name": "phileggel"
   },
   "repository": "https://github.com/phileggel/daneel",
-  "license": "MIT"
+  "license": "MIT",
+  "engines": {
+    "claude-code": ">=2.1.325"
+  }
 }
