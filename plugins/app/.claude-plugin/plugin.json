@@ -7,6 +7,9 @@
   },
   "repository": "https://github.com/phileggel/daneel",
   "license": "MIT",
+  "engines": {
+    "claude-code": ">=2.1.325"
+  },
   "dependencies": [
     "flow"
   ]

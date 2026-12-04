@@ -2,6 +2,12 @@
 
 What a project must act on when it takes a new version of this plugin.
 
+## Unreleased
+
+- `plugin.json` sets `engines["claude-code"]` to `>=2.1.325`: Claude Code (2.1.323 or
+  later, which reads the key) refuses to install the plugin on an older version. To take
+  it: Claude Code 2.1.325 or later.
+
 ## app 0.17.0 — 2026-11-29
 
 - `grades.py` refuses a (c) whose every cited path is a file the branch changes, unless it

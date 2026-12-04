@@ -2,6 +2,12 @@
 
 What a project must act on when it takes a new version of this plugin.
 
+## Unreleased
+
+- `plugin.json` sets `engines["claude-code"]` to `>=2.1.325`: Claude Code (2.1.323 or
+  later, which reads the key) refuses to install the plugin on an older version. To take
+  it: Claude Code 2.1.325 or later.
+
 ## flow 0.9.0 — 2026-11-29
 
 - `method.md` § 5 names a held release: when the owner holds it on a known vulnerability,
