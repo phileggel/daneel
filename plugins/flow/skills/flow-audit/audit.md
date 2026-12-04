@@ -11,9 +11,9 @@ and effort. Nothing of it runs during a batch.
 - **Measures** — `scripts/flow-audit.py` counts every figure beside the batch before:
   the PRs, the batch's length, CI and its rounds sorted by cause, the open
   issues and Dependabot PRs, the backlog by size against its ceiling, the usage
-  log, dead paths and the guides' length; and reads the records the auditor judges (the
-  PRs with their reviews, the issues with their threads) in a few calls, so the
-  auditor reads one document instead of gathering it. The auditor counts from the PRs
+  log, dead paths, the guides' length and each reviewer lane's findings by grade; and reads
+  the records the auditor judges (the PRs with their reviews, the issues with their
+  threads) into one document. The auditor counts from the PRs
   what the reviewers caught, got wrong and left to CI and, if the project has a
   guide that lists the agent's tools, reads each generic piece against its line there.
 - **Six questions**, asked of every batch: what would have avoided a conflict; where it
@@ -21,6 +21,8 @@ and effort. Nothing of it runs during a batch.
   which script, recipe, skill or agent went unused (keep, fold or remove); where a guide
   was false, contradicted another, or grew without earning it; what was done by hand that
   a tool should do, and which finding belongs to another repository.
+- **Lanes** — a lane whose 🔴 and 🟡 are mostly graded (c), in this batch and the one
+  before (its audit's figure), is named with a verdict: keep, narrow or remove.
 - **Hard points** — the strongest difficulty becomes a `flow` issue with its evidence
   and a proposal, through `/flow:backlog` (method § 2, § 3), when no flow issue is open;
   the rest stay in the audit's text. Where nothing should
@@ -33,12 +35,8 @@ and effort. Nothing of it runs during a batch.
   owner, waived) and removed (done, folded, closed). A project that holds no ceiling
   reads the figure and judges nothing from it.
 
-A flow issue (the project's `flow` form) carries `Observed` with its evidence — a count,
-a duration, a PR — then a `Proposal` with what it `Costs` and what it protects.
-A change that buys speed says what it risks; one that buys safety says what it costs. A
-tool nobody used is named, with a verdict: keep, fold or remove. The owner decides each in
-its thread; the agent copies the decision, dated, into its Decision field, and it can be
-queued. One done, or whose verdict is to keep things as they are, is closed.
+A flow issue is written and decided as the method's § 6 says. A tool nobody used is
+named, with a verdict: keep, fold or remove.
 
 ## What the project provides
 

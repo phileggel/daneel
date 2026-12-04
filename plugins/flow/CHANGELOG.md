@@ -18,6 +18,12 @@ What a project must act on when it takes a new version of this plugin.
   without `--draft`, `gh release edit --draft=false`; an `Edit` or `Write` of
   `.claude/settings.json`. The landing script's own push with lease runs in its process
   and is not refused. Nothing for a project to do: the hook comes with the plugin.
+- `flow-audit.py` adds `lanes` (#171): per reviewer lane, over the batch's merged PRs,
+  its reports, its 🔴 and 🟡 findings and how each was graded, (a), (b), (c) or ungraded,
+  read from the lane's report marker and the grade lines that quote a finding. The audit
+  states them beside the audit before's, and `audit.md` names a lane whose findings are
+  mostly (c) two batches running, with a verdict: keep, narrow or remove. A project
+  without reviewer lanes gets an empty figure. Nothing for a project to do.
 
 ## flow 0.9.0 — 2026-11-29
 
