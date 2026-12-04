@@ -175,6 +175,67 @@ class MeasurePullRequestsTest(unittest.TestCase):
         self.assertIsNone(empty["first"])
 
 
+def lane_comment(lane, at, body):
+    return {"author": "github-actions[bot]", "at": at, "body": f"<!-- review:{lane} -->\n{body}"}
+
+
+def grading(at, body):
+    return {"author": "acme-owner", "at": at, "body": body}
+
+
+class MeasureLanesTest(unittest.TestCase):
+    REPORT = (
+        "## reviewer-backend — 2 files reviewed\n\n"
+        "🔴 1 critical, 🟡 2 warning(s) across 2 file(s).\n\n"
+        "## src-tauri/src/auth/login.rs\n"
+        "### 🔴 Critical (must fix)\n"
+        "- Line 42: unwrap() on the session token → return a typed error (B1)\n"
+        "### 🟡 Warning (should fix)\n"
+        "- Line 50: a needless clone of the user → borrow it\n"
+        "- Line 61: anyhow without context → add .context()\n"
+        "### 🔵 Suggestion (consider)\n"
+        "- Line 70: a one-arm match → if let\n"
+    )
+
+    def test_each_severe_finding_is_counted_by_its_grade(self):
+        pr = {"number": 7, "cut": [], "comments": [
+            lane_comment("backend", "2026-10-04T10:00:00Z", self.REPORT),
+            grading("2026-10-04T11:00:00Z",
+                    "- (a) Line 42: unwrap() on the session token → return a typed error — fixed in abc123\n"
+                    "- (c) Line 50: a needless clone of the user → borrow it — the borrow outlives it, ADR-004"),
+        ]}
+        lanes = flow_audit.measure_lanes([pr])
+        self.assertEqual(lanes["by_lane"]["backend"],
+                         {"reports": 1, "findings": 3, "a": 1, "b": 0, "c": 1, "ungraded": 1})
+        self.assertEqual(lanes["cut"], [])
+
+    def test_a_grade_older_than_the_report_and_an_older_report_do_not_count(self):
+        pr = {"number": 8, "cut": ["comments"], "comments": [
+            grading("2026-10-04T09:00:00Z", "- (b) Line 42: unwrap() on the session token — #12"),
+            lane_comment("backend", "2026-10-04T09:30:00Z", "### 🔴 Critical\n- Line 1: old finding"),
+            lane_comment("backend", "2026-10-04T10:00:00Z", self.REPORT),
+        ]}
+        lanes = flow_audit.measure_lanes([pr])
+        self.assertEqual(lanes["by_lane"]["backend"],
+                         {"reports": 1, "findings": 3, "a": 0, "b": 0, "c": 0, "ungraded": 3})
+        self.assertEqual(lanes["cut"], [8])
+
+    def test_lanes_add_up_across_pull_requests_and_a_clean_report_counts_none(self):
+        clean = "## reviewer-sql — 1 files reviewed\n\n✅ No issues found."
+        prs = [
+            {"number": 1, "cut": [], "comments": [lane_comment("sql", "2026-10-04T10:00:00Z", clean)]},
+            {"number": 2, "cut": [], "comments": [
+                lane_comment("sql", "2026-10-04T10:00:00Z", "### 🟡 Warning\n- Line 3: no index on the join"),
+                grading("2026-10-04T12:00:00Z", "(b) Line 3: no index on the join — #40")]},
+        ]
+        self.assertEqual(flow_audit.measure_lanes(prs)["by_lane"],
+                         {"sql": {"reports": 2, "findings": 1, "a": 0, "b": 1, "c": 0, "ungraded": 0}})
+
+    def test_a_project_without_lanes_has_none(self):
+        pr = {"number": 3, "cut": [], "comments": [grading("2026-10-04T10:00:00Z", "LGTM (a)")]}
+        self.assertEqual(flow_audit.measure_lanes([pr]), {"by_lane": {}, "cut": []})
+
+
 class MeasureCiTest(unittest.TestCase):
     def setUp(self):
         self.figures = flow_audit.measure_ci(RUNS, PULL_REQUESTS, SINCE, UNTIL)

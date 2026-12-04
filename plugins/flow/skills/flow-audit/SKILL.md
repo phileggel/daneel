@@ -55,7 +55,8 @@ State a count only when you counted it; otherwise write "not counted".
 - What caused each CI round beyond the first: a rebase, a fix after a review or a
   failed check, a cancelled job — from the commits and the comments.
 - The defects the reviewers found before merge, each in a few words; the claims a PR
-  body rejected with a source; the criticals only CI found.
+  body rejected with a source; the criticals only CI found; per lane, `lanes`' grades
+  beside the audit before's.
 - The owner's answers given during the batch, and which the reading before the work
   should have asked earlier.
 - Every statement in a guide that a PR shows to be false or contradicted and,
@@ -73,7 +74,7 @@ The owner's six questions (`audit.md`), each answered with its figure or
 "nothing to change". Then each open flow issue: settled by a change of the batch, or
 named for `/flow:plan-batch` to propose first. Then the issue to propose — the strongest alone (`audit.md`, Hard points), only
 where a figure moved the wrong way, a rule of the method or the project's guides was not
-followed, a guide was wrong, or the owner corrected the flow. "Keep" is a verdict: propose nothing for it. A rule not followed is
+followed, a guide was wrong, or the owner corrected the flow. A rule not followed is
 stated as plainly as a figure — who was to do what, which PR shows it, what it
 cost — and never softened because the same agent family did the work.
 

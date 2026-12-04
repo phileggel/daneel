@@ -11,8 +11,10 @@ no longer exist, and the length of the documents and prompts the agent works fro
 beside the batch before. Last, `records`: the window's merged pull requests with their
 commits, comments and reviews, the issues filed, closed or discussed in it with their
 threads, the last two `batch-audit` issues and the open `flow` issues — the records the
-auditor judges, read in a few GitHub calls instead of one per item. And `leftovers`: what
-GitHub and the Project hold at the audit that a clean batch end leaves none of.
+auditor judges, read in a few GitHub calls instead of one per item. Then `lanes`: per
+reviewer lane, its 🔴 and 🟡 findings on those pull requests and how each was graded. And
+`leftovers`: what GitHub and the Project hold at the audit that a clean batch end leaves
+none of.
 
 Usage, from the project's checkout:
     python3 <skill>/scripts/flow-audit.py v0.5.0                 # from that batch end to now
@@ -681,6 +683,81 @@ def collect_records(pull_requests: list[dict], since: datetime, until: datetime)
     }
 
 
+# A reviewer lane's report on a pull request starts with this marker; a finding is graded in
+# a newer comment by a line carrying (a), (b) or (c) and the finding's opening words. The
+# shapes are those `app`'s reviewers and merge guard use; a project without them has no lane.
+LANE_REPORT = re.compile(r"^<!-- review:(?P<lane>[\w-]+) -->")
+GRADE_LETTER = re.compile(r"\(([abc])\)")
+SEVERE_MARK = re.compile("[🔴🟡]")
+SEVERE_COUNT = re.compile(r"[🔴🟡]\s*\d+\s+(?:critical|warning)")
+SECTION_LINE = re.compile(
+    r"^\s*(?:\*\*)?\s*([🔴🟡🔵]|ℹ️?)\s*(?:critical|warnings?|suggestions?)\s*(?:\([^)]*\))?"
+    r"\s*:?\s*(?:\*\*)?\s*:?\s*$",
+    re.IGNORECASE,
+)
+OPENING = 40  # the opening characters of a finding its grade line quotes
+
+
+def _spaced(text: str) -> str:
+    return " ".join(text.split())
+
+
+def severe_findings(report: str) -> list[str]:
+    """The opening words of each 🔴 and 🟡 finding of a lane's report: an item under a
+    heading that carries one, or a line that carries one and does not only count them."""
+    severe, found = False, []
+    for line in report.splitlines():
+        if line.lstrip().startswith("#") or SECTION_LINE.match(line):
+            severe = bool(SEVERE_MARK.search(line))
+            continue
+        marks = SEVERE_MARK.findall(line)
+        if marks and len(SEVERE_COUNT.findall(line)) == len(marks):
+            continue
+        if marks:
+            after = _spaced(SEVERE_MARK.split(line, maxsplit=1)[1]).lstrip(":—- ")
+            found.append((after or _spaced(line))[:OPENING])
+        elif severe and line.startswith("- "):
+            found.append(_spaced(line[2:])[:OPENING])
+    return found
+
+
+def measure_lanes(pull_requests: list[dict]) -> dict:
+    """Per reviewer lane, over the window's merged pull requests: the reports it posted, its
+    🔴 and 🟡 findings, and how each was graded — (a) fixed, (b) folded or filed, (c)
+    rejected — or `ungraded`. A lane's newest report on a pull request counts; its grades are
+    the lines of the newer comments. `cut` lists the pull requests whose comments GitHub gave
+    in part, so their figures may be short."""
+    lanes: dict[str, dict] = {}
+    for pr in pull_requests:
+        comments = sorted(pr.get("comments", []), key=lambda comment: comment.get("at") or "")
+        newest: dict[str, dict] = {}
+        for comment in comments:
+            lane = LANE_REPORT.match(comment["body"])
+            if lane:
+                newest[lane["lane"]] = comment
+        for lane, report in newest.items():
+            grades = [
+                _spaced(line)
+                for comment in comments
+                if (comment.get("at") or "") > (report.get("at") or "")
+                and not LANE_REPORT.match(comment["body"])
+                for line in comment["body"].splitlines()
+                if GRADE_LETTER.search(line)
+            ]
+            figures = lanes.setdefault(
+                lane, {"reports": 0, "findings": 0, "a": 0, "b": 0, "c": 0, "ungraded": 0}
+            )
+            figures["reports"] += 1
+            for words in severe_findings(report["body"]):
+                figures["findings"] += 1
+                line = next((grade for grade in grades if words in grade), None)
+                figures[GRADE_LETTER.search(line)[1] if line else "ungraded"] += 1
+    return {
+        "by_lane": dict(sorted(lanes.items())),
+        "cut": [pr["number"] for pr in pull_requests if "comments" in pr.get("cut", [])],
+    }
+
+
 def project_settings(root: Path) -> tuple[str, int] | None:
     """The Project `/flow:plan-batch` reads (`plan-batch.owner`, `.number`); None unset.
     A file or a number that cannot be read stops this check alone (SystemExit)."""
@@ -914,6 +991,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     report["records"] = collect_records(pull_requests, since, until)
     report["records"]["release"] = collect_release(args.until)
+    report["lanes"] = measure_lanes(report["records"]["pull_requests"])
     report["leftovers"] = collect_leftovers(pull_requests, args.until)
     report["repository"] = measure_repository(
         since, until, args.until or "HEAD", args.since
