@@ -19,7 +19,10 @@
 #                          a session that changed folder still writes its report.
 #   the two helpers        `branch.sh` and `review-path.sh` of this plugin, spelled both
 #                          ways a session runs them: from the checkout, and absolute
-#   git, read only         the subcommands the lanes and the protocol name
+#   git, read only         the subcommands the lanes and the protocol name. Not `git
+#                          diff`, `git log` or `git show`: each takes `--output=<file>`
+#                          and writes that file, anywhere. `branch.sh diff`, `log` and
+#                          `show` run them with no option of the session's.
 #   grep, ls, wc, head, tail
 #   infra only             `git ls-remote --tags https://github.com/*`: the lane judges an
 #                          action's pin against its tags
@@ -50,7 +53,6 @@ tools=(
     "Edit(.review/**)" "Edit(/$here/.review/**)"
     "Bash(bash $relative/scripts/branch.sh *)" "Bash(bash $relative/scripts/review-path.sh *)"
     "Bash(bash $plugin/scripts/branch.sh *)" "Bash(bash $plugin/scripts/review-path.sh *)"
-    "Bash(git diff *)" "Bash(git log *)" "Bash(git show *)"
     "Bash(git status)" "Bash(git status *)" "Bash(git rev-parse *)" "Bash(git merge-base *)"
     "Bash(git cat-file *)" "Bash(git ls-files)" "Bash(git ls-files *)"
     "Bash(grep *)" "Bash(ls)" "Bash(ls *)" "Bash(wc *)" "Bash(head *)" "Bash(tail *)"

@@ -10,7 +10,13 @@ set -euo pipefail
 #   bash <plugin>/scripts/branch.sh base                      # print resolved BASE
 #   bash <plugin>/scripts/branch.sh diff <path> [<path>...]   # git diff BASE..HEAD -- paths
 #   bash <plugin>/scripts/branch.sh log                       # git log --oneline BASE..HEAD
+#   bash <plugin>/scripts/branch.sh show [--stat] <commit> [-- <path>...]   # git show
+#   bash <plugin>/scripts/branch.sh show <commit>:<path>      # the file as that commit has it
 #   bash <plugin>/scripts/branch.sh files [--match RE] [--exclude RE] [--uncommitted-only]
+#
+# `diff`, `log` and `show` pass git no option of the caller's: each of the three git
+# commands takes `--output=<file>`, which writes that file, and a CI reviewer, who may
+# write its report only, runs this script in their place.
 #
 # `files` prints a sort-unique list of paths changed on the branch — the branch
 # diff (BASE..HEAD) unioned with uncommitted work (staged, unstaged, untracked)
@@ -21,13 +27,14 @@ set -euo pipefail
 # drops the branch-diff source (in-flight files only). The options compose, in
 # any order.
 #
-# Output: stdout-only. base prints a sha-or-sentinel; diff/log/files forward
+# Output: stdout-only. base prints a sha-or-sentinel; diff/log/show/files forward
 # the underlying git output verbatim. Never fails on base resolution — falls
 # back through merge-base → rev-parse → "HEAD" so detached HEAD / shallow clone
 # / missing-main branches still get a usable BASE.
 #
-# Exit codes: 0 on success; 2 on a usage error (unknown subcommand/flag, or
-# `diff` with no paths). Underlying git failures propagate their own status.
+# Exit codes: 0 on success; 2 on a usage error (unknown subcommand/flag, `diff`
+# with no paths, or `show` given what names neither a commit nor a file of
+# one). Underlying git failures propagate their own status.
 #
 # Why a script (vs inline shell in agent prompts):
 #   Compound shell ($(...), &&, ||, ;) cannot be safely allowlisted in
@@ -37,7 +44,7 @@ set -euo pipefail
 #   never by a leading-wildcard allow-list line.
 
 usage() {
-    echo "usage: bash branch.sh {base|diff <paths>|log|files [--match RE] [--exclude RE] [--uncommitted-only]}" >&2
+    echo "usage: bash branch.sh {base|diff <paths>|log|show [--stat] <commit> [-- <paths>]|show <commit>:<path>|files [--match RE] [--exclude RE] [--uncommitted-only]}" >&2
     exit 2
 }
 
@@ -64,6 +71,39 @@ log)
     [ "$#" -eq 0 ] || usage
     BASE=$(resolve_base)
     git log --oneline "$BASE"..HEAD
+    ;;
+show)
+    shift
+    # One option of this script's own, `--stat`, and none passed through: git
+    # show takes options that write files (--output). What comes after `--` is
+    # a path to git, whatever it looks like.
+    STAT=''
+    if [ "${1:-}" = --stat ]; then
+        STAT=1
+        shift
+    fi
+    [ "$#" -ge 1 ] || usage
+    REV=$1
+    shift
+    case "$REV" in
+    -*) usage ;;
+    esac
+    if [ "$#" -gt 0 ]; then
+        [ "$1" = -- ] || usage
+        shift
+    fi
+    if COMMIT=$(git rev-parse --verify --quiet "$REV^{commit}"); then
+        if [ -n "$STAT" ]; then
+            git show --stat "$COMMIT" -- "$@"
+        else
+            git show "$COMMIT" -- "$@"
+        fi
+    elif [ -z "$STAT" ] && [ "$#" -eq 0 ] && [ "$(git cat-file -t "$REV" 2>/dev/null)" = blob ]; then
+        git cat-file -p "$REV"
+    else
+        echo "branch.sh: show takes a commit, or <commit>:<path> alone; '$REV' is neither" >&2
+        exit 2
+    fi
     ;;
 files)
     shift

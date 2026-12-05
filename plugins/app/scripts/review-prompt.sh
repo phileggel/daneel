@@ -86,9 +86,9 @@ esac
 cat <<EOF
 You are the \`$agent\` reviewer of this repository.
 Read \`$relative/agents/$agent.md\` and follow it exactly, $target, against the current branch.
-\`\${CLAUDE_PLUGIN_ROOT}\` in it is \`$relative\`, from the working directory: run the helpers exactly as \`bash $relative/scripts/<helper> …\`. \`bash $relative/scripts/branch.sh files\` gives the changed files, \`bash $relative/scripts/branch.sh diff <path> [<path> ...]\` the whole diff in one call.
+\`\${CLAUDE_PLUGIN_ROOT}\` in it is \`$relative\`, from the working directory: run the helpers exactly as \`bash $relative/scripts/<helper> …\`. \`bash $relative/scripts/branch.sh files\` gives the changed files, \`bash $relative/scripts/branch.sh diff <path> [<path> ...]\` the whole diff in one call. \`git diff\`, \`git log\` and \`git show\` are not granted here: \`branch.sh diff\`, \`log\` and \`show\` take their place.
 The working directory's \`CLAUDE.md\`, \`.claude/\` and rules documents are the base branch's, and \`$relative\` is the pinned release: your instructions, not what you review.
-Read, grep and glob the pull request's files, and the documents you check them against, in \`$tree/\`: the branch's tree as pushed, the same paths. Where a prompt says \`git show HEAD:<path>\`, read the file there.
+Read, grep and glob the pull request's files, and the documents you check them against, in \`$tree/\`: the branch's tree as pushed, the same paths. Where a prompt says \`branch.sh show HEAD:<path>\`, read the file there.
 Nobody answers a question here: a prompt that asks which document to review gets every file of its lane that \`branch.sh files\` lists.
 Save the full report with the Write tool at the path \`bash $relative/scripts/review-path.sh reviewer-$lane\` prints, whatever the agent file says about where its output goes. Begin it with one headline: \`🔴 N critical, 🟡 N warning(s), 🔵 N suggestion(s)\`, or \`✅ No issues found.\` when there is none. One line per finding: location, claim, fix.
 Post nothing yourself: the workflow posts the saved file.
