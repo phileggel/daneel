@@ -118,8 +118,9 @@ names the section `## <plugin> <version> — <date>`; once it is merged, the tag
 - **Local runs** follow `main`: `claude plugin update flow@daneel` (or the
   marketplace's auto-update) takes the newest version. Claude Code caches a plugin by its
   version, so what waits under `## Unreleased` reaches nobody before its release.
-- **CI** pins a tag (`ref: app--v0.2.0`) and moves it in a PR of the project,
-  so a reviewer change is reviewed where it lands.
+- **CI** pins a release of `app` by its commit, the tag in a comment
+  (`uses: phileggel/daneel/plugins/app/actions/review@<sha> # app--vX.Y.Z`), and moves it
+  in a PR of the project, so a reviewer change is reviewed where it lands.
 - **To pin a machine**, register the marketplace at the ref, once per machine:
   `claude plugin marketplace add phileggel/daneel#<ref>`; `update` keeps it. A `ref` in
   `extraKnownMarketplaces` is ignored once the marketplace is registered: the clone stays on
