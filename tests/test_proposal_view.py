@@ -717,6 +717,117 @@ class TheExamplesPage(View):
             self.assertNotIn(outside, page)
 
 
+STATES = """stateDiagram-v2
+    [*] --> Placed
+    Placed --> Shipped: the parcel leaves
+    Placed --> Cancelled: the customer cancels
+"""
+BUNDLE = SCRIPT.with_name("mermaid.min.js")
+
+
+class TheDiagramsPage(View):
+    """A diagram is a file of Mermaid text: the page holds it, and the browser draws it."""
+
+    def draft(self, files=None):
+        return self.checkout(files={"orders.md": EXAMPLES, "diagrams/order-states.mmd": STATES, **(files or {})})
+
+    def diff(self, *args):
+        return self.written("diff", "--out", str(self.page), *map(str, args))
+
+    def shown(self, page: str) -> str:
+        """The page without what draws it."""
+        return page.split("<script>")[0]
+
+    def test_a_changed_diagram_shows_its_text_before_beside_after_for_the_browser_to_draw(self):
+        repo = self.draft()
+        self.edit(repo, "the parcel leaves", "the carrier takes it", path="diagrams/order-states.mmd")
+        page = self.diff(repo)
+        self.assertIn('<h2><code>diagrams/order-states.mmd</code> <span class="count">changed</span></h2>\n'
+                      '<table class="pair"><tr><th>Before</th><th>After</th></tr><tr>'
+                      f'<td class="diagram"><pre>{STATES.replace(">", "&gt;")}</pre></td>'
+                      f'<td class="diagram"><pre>{STATES.replace(">", "&gt;").replace("the parcel leaves", "the carrier takes it")}</pre></td></tr></table>', page)
+        self.assertIn("diagrams/order-states.mmd, changed: a diagram", self.keys(page))
+
+    def test_a_new_diagram_has_no_before_and_a_removed_one_no_after(self):
+        repo = self.draft()
+        (repo / "diagrams/import.mermaid").write_text("sequenceDiagram\n    User->>Screen: Chooses a file\n", encoding="utf-8")
+        (repo / "diagrams/order-states.mmd").unlink()
+        page = self.shown(self.diff(repo))
+        self.assertIn('<h2><code>diagrams/import.mermaid</code> <span class="count">added</span></h2>\n<table class="pair"><tr><th>After</th></tr>'
+                      '<tr><td class="diagram"><pre>sequenceDiagram\n    User-&gt;&gt;Screen: Chooses a file\n</pre></td></tr></table>', page)
+        self.assertIn('<h2><code>diagrams/order-states.mmd</code> <span class="count">removed</span></h2>\n<table class="pair"><tr><th>Before</th></tr>'
+                      '<tr><td class="diagram"><pre>stateDiagram-v2', page)
+        self.assertEqual(page.count('<td class="diagram">'), 2)
+
+    def test_the_diagrams_come_before_the_examples_and_the_rules(self):
+        repo = self.draft()
+        self.edit(repo, "the parcel leaves", "the carrier takes it", path="diagrams/order-states.mmd")
+        self.edit(repo, "within 14 days.", "within 10 days.", path="orders.md")
+        (repo / "a-first.md").write_text("# First\n\nBy its name, before the diagram.\n", encoding="utf-8")
+        page = self.shown(self.diff("--first", "Examples", repo))
+        self.assertEqual(re.findall(r"<h2><code>([^<]+)</code>", page), ["diagrams/order-states.mmd", "a-first.md", "orders.md"])
+
+    def test_the_page_holds_mermaid_s_bundle_and_fetches_nothing(self):
+        repo = self.draft()
+        self.edit(repo, "the parcel leaves", "the carrier takes it", path="diagrams/order-states.mmd")
+        page = self.diff(repo)
+        self.assertEqual(page.count("<script>"), 2)
+        self.assertNotRegex(page, r"<script\s")
+        bundle, draw = re.findall(r"<script>(.*?)</script>", page, re.S)
+        self.assertEqual(bundle, BUNDLE.read_text(encoding="utf-8"))
+        self.assertIn('mermaid.run({ querySelector: ".diagram pre", suppressErrors: true })', draw)
+        self.assertIn('securityLevel: "strict"', draw)
+        shown = self.shown(page)
+        self.assertEqual(re.findall(r'src="([^"]*)"', shown), [])
+        self.assertEqual([href for href in re.findall(r'href="([^"]*)"', shown) if not href.startswith("#")], [])
+        for outside in ("<link", "<iframe", "<img", "url(", "@import"):
+            self.assertNotIn(outside, shown)
+
+    def test_a_diagram_s_markup_is_text_and_cannot_end_the_page_s_script(self):
+        repo = self.draft()
+        self.edit(repo, "the parcel leaves", "</pre></script><script>alert(1)</script>", path="diagrams/order-states.mmd")
+        page = self.diff(repo)
+        self.assertIn("&lt;/pre&gt;&lt;/script&gt;&lt;script&gt;alert(1)&lt;/script&gt;", page)
+        self.assertEqual(page.count("<script>"), 2)
+
+    def test_a_page_with_no_diagram_holds_no_script(self):
+        repo = self.draft()
+        self.edit(repo, "within 14 days.", "within 10 days.", path="orders.md")
+        page = self.diff(repo)
+        self.assertNotIn("<script", page)
+        self.assertLess(len(page), 100_000)
+
+    def test_without_the_bundle_beside_the_script_each_diagram_shows_as_its_text(self):
+        copy = self.top / "copy"
+        copy.mkdir()
+        for name in ("proposal-view.py", "page.html"):
+            shutil.copy(SCRIPT.with_name(name), copy / name)
+        repo = self.draft()
+        self.edit(repo, "the parcel leaves", "the carrier takes it", path="diagrams/order-states.mmd")
+        env = {"PATH": str(self.bin), "HOME": str(self.top), "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1"}
+        result = subprocess.run([sys.executable, str(copy / "proposal-view.py"), "diff", "--out", str(self.page), str(repo)],
+                                cwd=self.work, env=env, capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        page = self.page.read_text(encoding="utf-8")
+        self.assertNotIn("<script", page)
+        self.assertIn('<p class="warn">mermaid.min.js is not beside the script: each diagram shows as its text.</p>', page)
+        self.assertIn("Placed --&gt; Shipped: the carrier takes it", page)
+
+    def test_the_bundle_can_sit_in_a_script_element(self):
+        """The page puts the bundle in `<script>`: a `</script` in it would end the element,
+        and a `<script` after its `<!--` would keep it open. It holds neither."""
+        text = BUNDLE.read_text(encoding="utf-8")
+        self.assertNotRegex(text, r"(?i)</script")
+        self.assertNotRegex(text, r"(?i)<script")
+        self.assertTrue(text.startswith('"use strict";var __esbuild_esm_mermaid_nm;'))
+        self.assertTrue(SCRIPT.with_name("mermaid.LICENSE").read_text(encoding="utf-8").startswith("The MIT License (MIT)"))
+
+    def test_git_shows_no_diff_of_the_bundle(self):
+        """A reviewer is given the pull request's diff: the bundle's 5.7 MB stay out of it."""
+        root = SCRIPT.parents[3]
+        self.assertIn("plugins/app/proposal-view/mermaid.min.js -diff", (root / ".gitattributes").read_text(encoding="utf-8"))
+
+
 class ThePage(View):
     def changed(self):
         repo = self.checkout()

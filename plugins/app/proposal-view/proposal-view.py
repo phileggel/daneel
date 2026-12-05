@@ -22,6 +22,11 @@ A rule is shown for reading: hard-wrapped lines joined, its title on a line of i
 one sentence per line when a line is long, bold, italics, code and bullets drawn, a table
 row as a small table under its table's header.
 
+A diagram is a file of Mermaid text (`.mmd`, `.mermaid`). The page shows it before any
+other file, drawn, before beside after: it then holds Mermaid's bundle (`mermaid.min.js`,
+beside this script) and the browser draws each diagram from its text. One it cannot draw
+shows its text.
+
 `--first <heading>` names the section that holds a spec's examples. In a file that has
 it, the rows of that section are what the owner reviews: they come first, those `--added`
 names (the examples the agent added to what the task asks) before the others and marked.
@@ -29,8 +34,9 @@ Every other row of the file is folded under a line that says it is not to review
 without that section shows as with no `--first`. An ID `--added` names that is no new or
 changed row of that section is refused; `--added` followed by another option names none.
 
-The page is one HTML file with everything in it (images as `data:` URIs, styles inline):
-it reads no file beside it and fetches nothing. The key points come first: each note, a
+The page is one HTML file with everything in it (images as `data:` URIs, styles inline,
+Mermaid's bundle when it shows a diagram, its only script): it reads no file beside it and
+fetches nothing. The key points come first: each note, a
 missing image, what changed and where. The script reads the folders and git itself, so
 nothing the owner validates is retyped on the way.
 
@@ -55,6 +61,16 @@ import webbrowser
 from pathlib import Path
 
 PAGE = Path(__file__).with_name("page.html")
+MERMAID = Path(__file__).with_name("mermaid.min.js")
+DIAGRAM = (".mmd", ".mermaid")  # files of Mermaid text
+# Draws each diagram in place of its text; one that fails keeps its text, and says so.
+DRAW = """mermaid.initialize({ startOnLoad: false, securityLevel: "strict", suppressErrorRendering: true,
+  theme: matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "default" });
+mermaid.run({ querySelector: ".diagram pre", suppressErrors: true }).finally(() => {
+  for (const text of document.querySelectorAll(".diagram pre")) {
+    text.classList.add(text.querySelector("svg") ? "drawn" : "failed");
+  }
+});"""
 IMAGE = re.compile(r"(?P<name>.+?)-(?P<theme>light|dark)-(?P<state>.+)\.png")
 THEMES = ("light", "dark")
 HEADING = re.compile(r"(#{1,6})\s+(.*)")
@@ -165,7 +181,8 @@ def gather_diff(folders: list[Path], first: str | None = None, added: frozenset[
             if old == new:
                 continue
             files.append(changed_file(now, old, new, first, added))
-        changes.append({"id": folder.resolve().name, "files": sorted(files, key=lambda file: file["path"])})
+        changes.append({"id": folder.resolve().name,
+                        "files": sorted(files, key=lambda file: (file["diagram"] is None, file["path"]))})
     named = {row["label"] for change in changes for file in change["files"] for row in file["rules"] if row["added"]}
     if added - named:
         raise Refused(f"--added names {', '.join(sorted(added - named))}: no new or changed row of the section {first!r}")
@@ -176,7 +193,10 @@ def changed_file(path: str, old: bytes | None, new: bytes | None, first: str | N
                  added: frozenset[str] = frozenset()) -> dict:
     status = "added" if old is None else "removed" if new is None else "changed"
     if b"\0" in (old or b"") + (new or b""):
-        return {"path": path, "status": status, "sections": [], "rules": [], "first": False, "binary": True}
+        return {"path": path, "status": status, "sections": [], "rules": [], "first": False, "binary": True, "diagram": None}
+    if path.endswith(DIAGRAM):
+        texts = {side: None if text is None else text.decode("utf-8", errors="replace") for side, text in (("before", old), ("after", new))}
+        return {"path": path, "status": status, "sections": [], "rules": [], "first": False, "binary": False, "diagram": texts}
     before = (old or b"").decode("utf-8", errors="replace").splitlines()
     after = (new or b"").decode("utf-8", errors="replace").splitlines()
     rules = rule_rows(before, after) if path.endswith(".md") else []
@@ -185,7 +205,7 @@ def changed_file(path: str, old: bytes | None, new: bytes | None, first: str | N
         row["added"] = row["review"] and row["status"] != "removed" and row["label"] in added
     has = bool(rules) and any(under(heading, first) for heading in headings(before) + headings(after))
     return {"path": path, "status": status, "sections": [] if rules else sections(before, after),
-            "rules": rules, "first": has, "binary": False}
+            "rules": rules, "first": has, "binary": False, "diagram": None}
 
 
 def under(heading: str, first: str | None) -> bool:
@@ -667,6 +687,12 @@ def render_diff(changes: list[dict], first: str | None = None) -> str:
             detail.append(f'<h2><code>{esc(file["path"])}</code> <span class="count">{file["status"]}</span></h2>')
             if file["binary"]:
                 detail.append('<p class="none">A binary file: not shown.</p>')
+            if file["diagram"]:
+                sides = [(name, file["diagram"][side]) for side, name in (("before", "Before"), ("after", "After"))
+                         if file["diagram"][side] is not None]
+                detail.append('<table class="pair"><tr>' + "".join(f"<th>{name}</th>" for name, _ in sides) + "</tr><tr>"
+                              + "".join(f'<td class="diagram"><pre>{esc(text)}</pre></td>' for _, text in sides) + "</tr></table>")
+                links.append("a diagram")
             if file["first"]:
                 review = sorted((row for row in file["rules"] if row["review"]), key=lambda row: not row["added"])
                 rest = [row for row in file["rules"] if not row["review"]]
@@ -696,6 +722,17 @@ def render_diff(changes: list[dict], first: str | None = None) -> str:
                         + (": " + " · ".join(links) if links else "") + "</li>")
         keys.append("</ul>")
     return "\n".join(keys + ["</section>"] + detail)
+
+
+def drawing(changes: list[dict]) -> str:
+    """What draws the page's diagrams: Mermaid's bundle and the call, or a line that says
+    the bundle is missing. Nothing for a page with no diagram."""
+    if not any(file["diagram"] for change in changes for file in change["files"]):
+        return ""
+    if not MERMAID.is_file():
+        return f'\n<p class="warn">{esc(MERMAID.name)} is not beside the script: each diagram shows as its text.</p>'
+    bundle = re.sub("(?i)</script", r"<\\/script", MERMAID.read_text(encoding="utf-8"))
+    return f"\n<script>{bundle}</script>\n<script>{DRAW}</script>"
 
 
 def write_page(page: Path, title: str, body: str) -> None:
@@ -754,7 +791,7 @@ def main(argv: list[str] | None = None) -> int:
             changes = gather_diff(args.folders, args.first, added)
             if not any(change["files"] for change in changes):
                 raise Refused("no folder holds a change: there is nothing to show")
-            title, body = "Spec change — " + ", ".join(change["id"] for change in changes), render_diff(changes, args.first)
+            title, body = "Spec change — " + ", ".join(change["id"] for change in changes), render_diff(changes, args.first) + drawing(changes)
         write_page(page, title, body)
     except Refused as refused:
         print(f"proposal-view: {refused}", file=sys.stderr)

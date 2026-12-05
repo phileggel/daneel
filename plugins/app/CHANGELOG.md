@@ -48,6 +48,16 @@ What a project must act on when it takes a new version of this plugin.
   test names. To take it: nothing is migrated, and a spec gains examples as its rules
   change; a project whose spec README names its sections may name this one. Not run in a
   project yet.
+- The spec gate's page draws a change's diagrams (#189). A diagram is a file of Mermaid
+  text (`.mmd`), apart from the spec, which links to it, in the folder the spec README
+  names (default `diagrams/`, beside the specs). `/app:spec-proposal` drafts one for a
+  change with steps between several parts, with states, or across several modules;
+  `proposal-view.py diff` shows each changed diagram first, before beside after, drawn by
+  Mermaid 12.4.1, whose bundle the plugin now ships (5.7 MB) and the page holds: the page
+  still fetches nothing, and holds a script only when it shows a diagram.
+  `app:spec-reviewer` reports a diagram the examples or the rules contradict. To take it:
+  nothing; a project whose spec README names its folders may name this one. A diagram
+  changed alone starts no review lane. No browser has drawn a shipped page yet.
 
 ## app 0.18.0 — 2026-12-05
 
