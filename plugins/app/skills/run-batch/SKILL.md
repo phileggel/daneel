@@ -48,17 +48,17 @@ creates none under it.
 
 For every remaining item, before any starts (method § 2):
 `/app:design-proposal` for each that changes what the user sees and is not `validated`,
-none asking before one page shows every proposal's `{out}`
+none asking before one page shows every `{out}`
 (`python3 ${CLAUDE_PLUGIN_ROOT}/proposal-view/proposal-view.py mocks --out {page} {out}`);
-then `/app:spec-proposal` for each whose Spec is `needed`, none asking before one page shows every `{draft}`
-(`python3 ${CLAUDE_PLUGIN_ROOT}/proposal-view/proposal-view.py diff --out {page} {draft}`);
+then `/app:spec-proposal` for each whose Spec is `needed`, none asking before one page shows every `{draft}` and `{added}`
+(`python3 ${CLAUDE_PLUGIN_ROOT}/proposal-view/proposal-view.py diff --first {examples} --added {added} --out {page} {draft}`);
 then what the decision scan leaves open, one question at a time.
 Write each answer on its issue. An item whose mock or spec is not validated goes back to
 Ready and is skipped.
 
 ## Step 3 — Run the items
 
-For each remaining item that is ready, in order: `/app:run-entry #123` (the next may be
+For each remaining ready item, in order: `/app:run-entry #123` (the next may be
 prepared while one waits, loop § 7).
 
 Stop, and say where, when `/app:run-entry` stops by its own rules (an open question, the
@@ -67,7 +67,7 @@ and skipped.
 
 ## Step 4 — End the batch
 
-When every item of the batch has been run, skipped or stopped on (method § 5):
+When every item has been run, skipped or stopped on (method § 5):
 the release sweep (loop § Release sweep) and the project's batch-end checks, their
 findings folded or filed. Then, on the final `main`:
 

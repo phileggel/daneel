@@ -35,6 +35,19 @@ What a project must act on when it takes a new version of this plugin.
   a bold title that begins a paragraph or in a table row's first cell; a file with no such
   ID keeps the view by line (`proposal-view/README.md`). To take it: nothing; the command
   is the same.
+- At the spec gate the owner reviews examples, not rules (#187). A spec change holds its
+  examples in a section of the spec (`## Examples` by default): one row each, `ID |
+  Situation | Result`, the ID its rule's then a letter. `/app:spec-proposal` drafts them
+  with the rules, one at least for each thing the task asks for and for each added or
+  changed rule that holds a behaviour a user sees or a choice; the owner's yes is to the
+  examples, and the rules derive from them. `proposal-view.py diff` gains `--first
+  <heading>` (that section first, the rules folded as not to review) and `--added
+  <ID>,...` (the examples the agent added, first and marked). `app:spec-reviewer` checks
+  the examples against the rules and the task (group H); each example becomes an
+  acceptance test named by its ID (`loop.md` § 1), and `app:spec-checker` reports one no
+  test names. To take it: nothing is migrated, and a spec gains examples as its rules
+  change; a project whose spec README names its sections may name this one. Not run in a
+  project yet.
 
 ## app 0.18.0 — 2026-12-05
 

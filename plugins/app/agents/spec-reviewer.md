@@ -9,7 +9,8 @@ The project's spec README (the first path of `review.rules.spec`, default
 `docs/spec/README.md`) defines the format, sections, rule-ID pattern, scopes and whether a
 UX Draft is kept; its folder holds the specs. Given a spec path (none: list the folder, ask
 which), verify it is complete, consistent and implementable; never name
-implementation details or rewrite it.
+implementation details or rewrite it. The spec gate gives also the task, the IDs its change
+adds or changes, and those of the examples the agent added to what the task asks.
 
 Follow `${CLAUDE_PLUGIN_ROOT}/protocol.md`'s modes and report rules.
 
@@ -85,6 +86,24 @@ code rules `review.rules` lists, every ADR (default `docs/adr/`), and the other 
 - 🟡 A backend create, update or delete with no failure mode ("rejected if the {entity} is
   unknown"); a state transition implying an event with no event name.
 
+**H — Examples**
+
+The owner reviews a change's examples in place of its rules: rows `ID | Situation | Result`
+of the README's examples section (default `## Examples`), each ID a rule's then a letter.
+
+- 🔴 An example the rules contradict, or do not determine.
+- 🔴 A result that is not concrete ("an error is shown").
+- 🟡 An example that proves more than one point, or a cell longer than one line.
+
+Given the task and the change's IDs:
+
+- 🔴 A Done-when clause or a request of the task with no example.
+- 🔴 An example the task does not ask for, not named as added.
+- 🔴 An added or changed rule that holds a behaviour a user sees or a choice (a limit, an
+  alternative left out, a fallback), with no example: the owner would never see it. A
+  rule the change leaves as it was needs none.
+- 🟡 More than 12 examples in the change: the task is too big for one gate, and splits.
+
 **Not a finding**: a missing command name, return type or error variant name — those are
 the contract's, and the spec states failures as behaviour. A missing "wire shape rule":
 the entity section's table is the wire shape.
@@ -92,7 +111,7 @@ the entity section's table is the wire shape.
 ## Output
 
 Against rule identifiers, not lines, one item per finding (`- 🟡 ORD-020 — scope missing`);
-grouped by category A–G (`✅ None.` when clean), under `## {spec file name}`. End with:
+grouped by category A–H (`✅ None.` when clean), under `## {spec file name}`. End with:
 
 ```
 Review complete: N critical, N warning(s), N suggestion(s).

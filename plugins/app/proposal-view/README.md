@@ -16,7 +16,7 @@ change, or another one can take its place, without a skill changing.
 ## The command
 
     python3 proposal-view.py mocks --out <page> <folder>...
-    python3 proposal-view.py diff --out <page> <folder>...
+    python3 proposal-view.py diff --out <page> [--first <heading> [--added <ID>,...]] <folder>...
 
 - **`mocks`**: each `<folder>` is what `/app:design-proposal` leaves: the images
   `<name>-<light|dark>-<state>.png`, a state's current image as `<state>-current`, and the
@@ -56,6 +56,24 @@ either.
 - A file whose rules all read the same on both sides (only its wrapping moved, say) shows
   by section, as a file with no rule does.
 
+### The examples first, the rules folded
+
+At the spec gate the owner reviews a change's examples, not its rules: an example is a row
+of a table, a situation and its result, its ID its rule's then a small letter
+(`ORD-120a`). The rules derive from the examples; `app:spec-reviewer` answers for them.
+
+- **`--first <heading>`** names the section that holds a spec's examples, whatever its
+  case. In a file that has it, its changed rows come first under "To review", and every
+  other row of the file is folded (`<details>`, no script) under a line that says it is
+  not to review and counts its rules. A file without that section shows as with no
+  `--first`. One whose section did not change says so.
+- **`--added <ID>,...`** names the examples the agent added to what the task asks: a
+  limit, an error case, what the task left open. They come first and are marked, since
+  they are where the owner's judgement is needed; the others restate the task. An ID that
+  is no new or changed row of that section is refused (exit code 1), so a mark never
+  silently goes missing. With no ID before the next option (`--added --out <page>`), it
+  names none: a skill writes the same command whether the agent added an example or not.
+
 The script reads the folders and git itself: nothing the owner validates is retyped by
 the agent on the way.
 
@@ -93,6 +111,7 @@ read the mocks page in it.
 The view by rule follows the page the owner read and chose on 2026-12-05, built then by
 a throwaway script on a real spec change of 7 files. The shipped script was run on
 2026-12-06 on an invented spec only (`tests/test_proposal_view.py`), and its page was not
-opened in a browser: the owner has not read a change in it yet.
+opened in a browser: the owner has not read a change in it yet. The same holds for
+`--first` and `--added`; no spec gate has been run with examples yet.
 
 Not measured: WSL2, macOS, Windows. There the command still prints the page's path.
