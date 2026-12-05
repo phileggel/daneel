@@ -26,7 +26,12 @@
 #   grep, ls, wc, head, tail
 #   infra only             `git ls-remote --tags https://github.com/*`: the lane judges an
 #                          action's pin against its tags
+#   spec only              `spec-check.py lint` of this plugin, both spellings: the
+#                          lane's findings that need no judgement. It reads the spec and
+#                          git, and writes nothing.
 # No interpreter, test runner or build tool: once one runs, this list constrains nothing.
+# `python3` is granted on that one script of the release only, never on a file of the
+# pull request.
 set -euo pipefail
 
 LANES=(backend frontend arch sql infra security e2e spec contract adr guides)
@@ -59,6 +64,9 @@ tools=(
 )
 if [ "$lane" = infra ]; then
     tools+=("Bash(git ls-remote --tags https://github.com/*)")
+fi
+if [ "$lane" = spec ]; then
+    tools+=("Bash(python3 $relative/scripts/spec-check.py lint *)" "Bash(python3 $plugin/scripts/spec-check.py lint *)")
 fi
 
 line=""

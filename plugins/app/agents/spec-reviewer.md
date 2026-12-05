@@ -22,14 +22,16 @@ code rules `review.rules` lists, every ADR (default `docs/adr/`), and the other 
 
 ## Step 2 — Check
 
+First what a script decides:
+`python3 ${CLAUDE_PLUGIN_ROOT}/scripts/spec-check.py lint {spec}`, with `--sections` or
+`--id` where the README requires other sections or another ID pattern than
+`Context,Business Rules` and `[A-Z]{3}-\d{3}`. Each line it prints under a group is a
+finding, reported as it is.
+
 **A — Structure**
 
-- 🔴 A section the README requires missing (default `## Context`, `## Business Rules`), or
-  no rule in its ID pattern.
-- 🔴 The trigram is not registered in the README.
 - 🔴 Prose not in English.
 - 🟡 A rule not in the README's format (default `**TRIGRAM-NNN — Title (scope)**: description`).
-- 🟡 The trigram missing from the title (`# Business Rules — Orders (ORD)`).
 - 🟡 No `## UX Draft` while frontend rules exist, unless the README drops it.
 
 **B — Rule quality**
@@ -58,7 +60,6 @@ code rules `review.rules` lists, every ADR (default `docs/adr/`), and the other 
 - 🔴 The feature or an entity placed against its context in the architecture document; data read
   from another bounded context without a use case.
 - 🔴 A rule contradicting an active ADR.
-- 🟡 A trigram already registered for another spec.
 - 🟡 A new entity that could be a value object; behaviour that already exists in another
   context.
 - 🔵 A technical decision that passes the ADR README's gate: suggest an
@@ -93,7 +94,7 @@ of the README's examples section (default `## Examples`), each ID a rule's then 
 
 - 🔴 An example the rules contradict, or do not determine.
 - 🔴 A result that is not concrete ("an error is shown").
-- 🟡 An example that proves more than one point, or a cell longer than one line.
+- 🟡 An example that proves more than one point.
 - 🔴 A diagram the spec links to that the examples or the rules contradict.
 - 🟡 A diagram too dense to read at a glance.
 
@@ -102,9 +103,8 @@ Given the task and the change's IDs:
 - 🔴 A Done-when clause or a request of the task with no example.
 - 🔴 An example the task does not ask for, not named as added.
 - 🔴 An added or changed rule that holds a behaviour a user sees or a choice (a limit, an
-  alternative left out, a fallback), with no example: the owner would never see it. A
-  rule the change leaves as it was needs none.
-- 🟡 More than 12 examples in the change: the task is too big for one gate, and splits.
+  alternative left out, a fallback), with no example: the owner would never see it. The
+  script's last line lists the rules to judge.
 
 **Not a finding**: a missing command name, return type or error variant name — those are
 the contract's, and the spec states failures as behaviour. A missing "wire shape rule":
