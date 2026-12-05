@@ -224,14 +224,15 @@ class TheMachineScript(unittest.TestCase):
         self.assertIn("is not installed. Nothing was changed", result.stderr)
         self.assertFalse(self.copy.exists())
 
-    def test_undo_removes_what_apply_installed_and_its_empty_folders(self):
+    def test_undo_removes_what_apply_installed_and_its_own_empty_folders(self):
         self.assertEqual(self.machine("apply").returncode, 0)
         result = self.machine("undo")
         self.assertEqual(result.returncode, 0, result.stderr)
-        for gone in (self.settings, self.settings.parent, self.profile, self.copy,
-                     self.copy.parent, self.copy.parent.parent):
+        for gone in (self.settings, self.settings.parent, self.profile, self.copy, self.copy.parent):
             with self.subTest(gone):
                 self.assertFalse(gone.exists())
+        # A standard folder is not apply's own, whether apply made it or the system did.
+        self.assertTrue(self.copy.parent.parent.is_dir())
         self.assertEqual(self.parser_calls(), [f"-r {self.profile}", f"-R {self.profile}"])
         self.assertTrue(self.system.exists())
         self.assertTrue((self.root / "etc/apparmor.d").is_dir())

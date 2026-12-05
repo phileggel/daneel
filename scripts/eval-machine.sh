@@ -8,7 +8,8 @@
 #
 # Usage:
 #   sudo scripts/eval-machine.sh apply    installs the copy, the profile, the setting
-#   sudo scripts/eval-machine.sh undo     removes what apply installed
+#   sudo scripts/eval-machine.sh undo     removes what apply installed; the folder
+#                                         /usr/local/libexec stays
 #
 # scripts/eval-check.sh, run as yourself, says whether the machine is ready.
 #
@@ -100,11 +101,9 @@ do_undo() {
     say "remove $COPY"
     rm "$COPY"
   fi
+  # $LIBEXEC stays, even when apply made it: a standard folder is not apply's own.
   if [ -d "$COPY_DIR" ]; then
     rmdir --ignore-fail-on-non-empty "$COPY_DIR"
-  fi
-  if [ -d "$LIBEXEC" ]; then
-    rmdir --ignore-fail-on-non-empty "$LIBEXEC"
   fi
   say "Done. A Claude Code session already open stops using the copy once restarted."
 }
