@@ -310,6 +310,13 @@ class TheDiffPage(View):
         self.assertIn("credit-notes.md, added: Credit notes +3 −0", self.keys(page))
         self.assertIn('<div class="add">+ - CRN-001 A credit note names its invoice.</div>', page)
 
+    def test_a_new_file_in_a_new_folder_is_shown_too(self):
+        repo = self.checkout()
+        (repo / "returns").mkdir()
+        (repo / "returns/refunds.md").write_text("# Refunds\n\n- REF-001 A refund names its invoice.\n", encoding="utf-8")
+        page = self.diff(repo)
+        self.assertIn("returns/refunds.md, added: Refunds +3 −0", self.keys(page))
+
     def test_a_removed_file_is_shown_as_removed(self):
         repo = self.checkout(files={"invoices.md": SPEC, "old.md": "# Old\n\n- OLD-1 A rule that goes.\n"})
         (repo / "old.md").unlink()

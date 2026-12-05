@@ -72,15 +72,16 @@ per view, `--name {view-id}`. Then `rm -f preview.html` and
 ## Step 5 — Publish, show, then ask
 
 With `repo`, `bash ${CLAUDE_SKILL_DIR}/scripts/publish.sh repo {repo} {clone} {id}` commits
-and pushes, never the console-errors file, and prints the sha; the images are at
+and pushes, never the console-errors file, and prints the sha; images are at
 `https://github.com/{repo}/blob/<sha>/<proposals/{id} by view, else {id}>/<file>?raw=true`.
 For an issue, the comment is a scratchpad file (the note, then each image; an existing
 screen's state is a table row per theme, Current left, Proposed right), posted with
 `gh issue comment {id} --body-file <file>`.
 
-Open the mocks for the owner, except in a batch, where `/app:run-batch` does:
+Open the mocks:
 `python3 ${CLAUDE_PLUGIN_ROOT}/proposal-view/proposal-view.py mocks --out {page} {out}`,
-`{page}` a scratchpad file. Exit 1: say why and stop.
+`{page}` a scratchpad file (exit 1: say why and stop), except in a batch, where
+`/app:run-batch` opens all before any ask.
 
 Then ask. On a yes, by view:
 `bash ${CLAUDE_SKILL_DIR}/scripts/publish.sh promote {repo} {clone} {id} {views}`. Then set

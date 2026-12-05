@@ -46,11 +46,11 @@ creates none under it.
 
 ## Step 2 — Ask first
 
-For every remaining item, before any of them starts (method § 2):
+For every remaining item, before any starts (method § 2):
 `/app:design-proposal` for each that changes what the user sees and is not `validated`,
-then one page of every proposal's `{out}`
+none asking before one page shows every proposal's `{out}`
 (`python3 ${CLAUDE_PLUGIN_ROOT}/proposal-view/proposal-view.py mocks --out {page} {out}`);
-then `/app:spec-proposal` for each whose Spec is `needed`, then one page of every `{draft}`
+then `/app:spec-proposal` for each whose Spec is `needed`, none asking before one page shows every `{draft}`
 (`python3 ${CLAUDE_PLUGIN_ROOT}/proposal-view/proposal-view.py diff --out {page} {draft}`);
 then what the decision scan leaves open, one question at a time.
 Write each answer on its issue. An item whose mock or spec is not validated goes back to
@@ -89,7 +89,7 @@ findings folded or filed. Then, on the final `main`:
 - **Exit 3, no `feat` or `fix`:** `bash ${CLAUDE_SKILL_DIR}/scripts/batch-end.sh` tags
   the fresh `main` `batch/<UTC date>`.
 
-Then, in both cases, `/flow:flow-audit` once the tag is pushed and, for a release, the
+Then `/flow:flow-audit` once the tag is pushed and, for a release, the
 draft made (method § 5). Then check the repository is left clean, each command its own call:
 
     git fetch -q origin main

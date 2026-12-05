@@ -56,11 +56,12 @@ it again until none is left; what the draft leaves open is a question.
 With `repo`, `git -C {draft} diff` goes on the ticket, one comment
 (`gh issue comment {id} --body-file <file>`).
 
-Open the change for the owner, except in a batch, where `/app:run-batch` does:
+Open the change:
 `python3 ${CLAUDE_PLUGIN_ROOT}/proposal-view/proposal-view.py diff --out {page} {draft}`,
-`{page}` a scratchpad file. Exit 1: say why and stop.
+`{page}` a scratchpad file (exit 1: say why and stop), except in a batch, where
+`/app:run-batch` opens all before any ask.
 
-Ask each question alone, then the yes. On a no, write what the owner wants
+Then each question alone, then the yes. On a no, write what the owner wants
 on the issue and stop. On a yes:
 
 - with `repo`: `bash ${CLAUDE_SKILL_DIR}/scripts/publish.sh {repo} {draft} {id}` commits
