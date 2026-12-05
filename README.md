@@ -76,24 +76,25 @@ views, is `design-proposal.views`.
 
 A plugin works from a plain checkout of this repository: every file a skill or an
 agent reads is reached from its own folder, and every script measures the checkout it
-runs in. A CI job checks daneel out beside the project, at a release tag, and its prompt
-reads the agent from there:
+runs in. A project's review workflow calls `app`'s two composite actions at one pinned
+commit of a release, and the reviewer's session reads the agent from that release:
 
 ```yaml
-- uses: actions/checkout@v4
+- uses: phileggel/daneel/plugins/app/actions/review@<sha> # app--vX.Y.Z
   with:
-    repository: phileggel/daneel
-    ref: app--v0.2.0
-    path: .daneel
+    lane: ${{ matrix.lane }}
+    pull-request: ${{ github.event.pull_request.number }}
+    claude-code-oauth-token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
 ```
 
 Read that way the agent file is plain text: Claude Code fills `${CLAUDE_PLUGIN_ROOT}`
 only for an installed or `--plugin-dir` plugin, so the prompt says what it stands for.
-`app` ships what a reviewer's session needs there, so no project writes it by hand
+The action runs what a reviewer's session needs, so no project writes it by hand
 (`plugins/app/README.md` § A reviewer's session in CI): the prompt (`review-prompt.sh`),
-the allowed tools (`review-tools.sh`) and the checkout's preparation
-(`review-prepare.sh`). A pull request (PR) of the project cannot soften a reviewer: the
-reviewer comes from the pinned tag and its rules from the base branch, never the branch.
+the allowed tools (`review-tools.sh`), the checkout's preparation (`review-prepare.sh`),
+the model and its turns, and the report posted (`review-report.py`). A pull request (PR)
+of the project cannot soften a reviewer: the reviewer comes from the pinned commit and its
+rules from the base branch, never the branch.
 
 ## Versions and releases
 

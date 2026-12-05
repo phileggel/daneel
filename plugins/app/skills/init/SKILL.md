@@ -55,7 +55,7 @@ Then, per role, the doc `CLAUDE.md` names, else the default:
 One message: the table, a doc guessed per role or "none → default", and each
 harness item missing or divergent — a required check not reporting on `main`, a deny line
 absent, a ruleset with a bypass actor or no PR rule, a merge method off, `gh`
-below 2.50.0, a review workflow without `review-prepare.sh`, `review-tools.sh`, `review-prompt.sh`. A default beside each line; one reply; nothing is done before it. A blank
+below 2.50.0, a review workflow without `app`'s two actions. A default beside each line; one reply; nothing is done before it. A blank
 role is a conscious default.
 
 ## Step 3 — Add
@@ -84,7 +84,7 @@ owner's to check or decide; each role with its doc or "default"; what was declin
 
 ## Re-run on a set-up project
 
-Step 1 also reads `DANEEL_REF` in `.github/workflows/review.yml`, the pin in
+Step 1 also reads `.github/workflows/review.yml`'s `app--v…` comment, the pin in
 `.claude/settings.json` and the sections of `${CLAUDE_PLUGIN_ROOT}/CHANGELOG.md` newer
 than the pinned version. Step 2 adds three blocks: a key whose doc is gone or no longer
 defines what its reader asks; a default the project's docs contradict with no

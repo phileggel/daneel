@@ -67,7 +67,7 @@ each line's state: done, added, to do by the project, or the owner's to check or
 | 2 | The roles | `/app:init` | `.claude/daneel.json` names the doc of each role the reviewers read: `review.rules.<lane>`, `review.rules.spec`, `.contract`, `.adr`, `review.glossary`, `flow-audit.guides`, `visual-proof.rules`. A role left blank is a default the owner chose |
 | 3 | The harness recipe | the project | `just harness`, or the recipe `run-entry.recipes.harness` names, runs the project's checks (`loop.md` § 3 lists what an app's harness holds) |
 | 4 | The visual proofs | the project | `visual-proof.vite_preview_port`, `.vite_preview_host`, `.global_css_import` and `.i18n_import` are set |
-| 5 | The review workflow | the project | its own workflow runs one job per lane a PR touches and calls, at a pinned tag, `lane-reviewed.py`, `review-prepare.sh`, `review-tools.sh` and `review-prompt.sh` (§ A reviewer's session in CI, § One review per PR), with the secret its sessions use |
+| 5 | The review workflow | the project | its own workflow runs one job per lane a PR touches, each named `reviewer-<lane>` with `timeout-minutes: 15`, and calls the `lanes` and `review` actions at one pinned commit of a release (§ A reviewer's session in CI, § One review per PR), with the secret its sessions use |
 | 6 | The required checks | `/app:init` | `required-checks.json` at the root (`{"checks": [...]}`) holds the real job names, each already reporting on `main` |
 | 7 | The deny lines | the owner | `.claude/settings.json` denies publishing a release (below) |
 | 8 | The merge methods | the owner | the repository allows rebase and squash merges: `merge.py` and `release.py` use both |
@@ -116,42 +116,103 @@ root, which only add to the defaults (a lane name it does not know is an error):
 { "review": { "lanes": { "infra": ["^tools/[^/]*\\.sh$"], "security": ["^src-tauri/src/auth/"] } } }
 ```
 
-In CI the workflow checks daneel out (see daneel's `README.md`), takes `.claude/daneel.json`
+In CI the project's workflow calls the `lanes` action (below): it takes `.claude/daneel.json`
 from the base branch, so a PR cannot turn its own reviewers off, and runs
-`git diff --name-only "origin/$BASE...HEAD" | bash .daneel/plugins/app/scripts/review-lanes.sh --json`.
+`git diff --name-only "origin/$BASE...HEAD" | bash <plugin>/scripts/review-lanes.sh --json`.
 
 ### A reviewer's session in CI
 
-Daneel ships no review workflow. It ships what a lane's session needs, versioned with the
-reviewers at the same tag, so a project's workflow calls three scripts and restates
-nothing. Each runs from the project's checkout, on the commit under review, and its header
-says the rest:
+Daneel ships no review workflow: a project's own keeps its triggers, its runner, the
+lanes it runs, its secret and its checks' names. Daneel ships two composite actions,
+versioned with the reviewers, which that workflow calls at one pinned commit:
+
+| Action | What it does |
+| --- | --- |
+| `plugins/app/actions/lanes` | Maps the files the PR changed to lanes, with the release's lane map and the base branch's settings. Output `lanes`: a JSON object, one key per lane, `true` when the diff touches it; `{}` for a Dependabot PR, which gets no secret (`loop.md` § Conventions). |
+| `plugins/app/actions/review` | Runs one lane on the PR: asks whether the lane already reviewed it (§ One review per PR), prepares the checkout, writes the prompt and the tools, runs the session, posts the report scrubbed of tokens, keeps the session's log for 7 days, and fails the job on a critical or a missing report. |
+
+```yaml
+jobs:
+  lanes:
+    runs-on: ubuntu-latest
+    outputs:
+      lanes: ${{ steps.lanes.outputs.lanes }}
+    steps:
+      - uses: actions/checkout@<sha> # vX.Y.Z
+        with: { fetch-depth: 0, persist-credentials: false }
+      - id: lanes
+        uses: phileggel/daneel/plugins/app/actions/lanes@<sha> # app--vX.Y.Z
+  review:
+    name: reviewer-${{ matrix.lane }}
+    needs: lanes
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions: { contents: read, pull-requests: write }
+    strategy:
+      fail-fast: false
+      matrix:
+        lane: [backend, frontend, arch, sql, infra, security, e2e]
+    steps:
+      - uses: actions/checkout@<sha> # vX.Y.Z
+        if: fromJSON(needs.lanes.outputs.lanes)[matrix.lane]
+        with: { fetch-depth: 0, persist-credentials: false }
+      - uses: phileggel/daneel/plugins/app/actions/review@<sha> # app--vX.Y.Z
+        if: fromJSON(needs.lanes.outputs.lanes)[matrix.lane]
+        with:
+          lane: ${{ matrix.lane }}
+          pull-request: ${{ github.event.pull_request.number }}
+          claude-code-oauth-token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+```
+
+The two `uses:` lines carry the same commit, that of a release of `app`, with its tag in the
+comment: it is the one pin a project moves, and the one `/app:dep-audit` and `/app:init`
+read. The `review` action takes:
+
+| Input | What it is |
+| --- | --- |
+| `lane` | The lane, one of `review-lanes.sh`'s |
+| `pull-request` | The PR's number |
+| `claude-code-oauth-token` | The token the session runs on. Without it the job fails: a review that did not happen must not pass |
+| `github-token` | Reads the PR's comments and posts the report. Default, the workflow's token, which needs `pull-requests: write` |
+| `base` | The base branch's name. Default, the PR's, or `main` |
+| `tools` | The project's own entries for `--allowedTools`, each in double quotes, added after the release's |
+| `prompt` | The project's own lines, added after the release's prompt |
+
+The same in every project, and moved only by the pin: the model (`claude-sonnet-5-5`), its
+turns (80), the version of `claude-code-action` (v1.0.290), the tools and the prompt. The
+reviewers' evals measure that model. The timeout is this release's too, 15 minutes, but the
+job carries it (`timeout-minutes: 15`): a step of a composite action takes none (read on
+2026-12-06 in the runner's schema, `src/Runner.Worker/action_yaml.json` of `actions/runner`).
+
+The action puts the release's plugin in `.daneel/` of the checkout, where the session reads
+its agents, and refuses a repository that tracks that folder. A project that keeps its spec
+in a repository of its own checks it out at the spec folder before the action.
+
+Run by daneel's tests in a temporary project, 2026-12-06: the `lanes` step, and the `review`
+action's steps up to the prompt and the tools. Not run anywhere yet: the session and the
+upload of its log, which need a token and a runner.
+
+Each step is a script of the release. Each runs from the project's checkout, on the commit
+under review, and its header says the rest:
 
 | Script | What it gives | Exit |
 | --- | --- | --- |
 | `review-prepare.sh <base> <tree>` | The checkout made ready: `main` at `<base>` for `branch.sh`; the plugin's folder out of the changed files; the commit under review in `<tree>`, a folder outside the checkout, without its skills and agents; `.review/`; and from `<base>`, `CLAUDE.md`, `.claude/` and every document `review.rules`, `review.glossary`, `review.owners` and `review.setup` name, with the README of each kind `review.rules` leaves out. One that `<base>` does not have is removed. With `spec-proposal.repo`, the spec folder the workflow checked out is left as it is and copied into `<tree>`, its `.git` removed. | 0 prepared · 1 refused, nothing changed · 2 usage |
 | `review-tools.sh <lane>` | One line for `--allowedTools`: `Read`, `Grep`, `Glob`; the report's folder, granted from the session's folder and from the filesystem root, so a session that changed folder still writes it; the two helpers under both spellings; the reading subcommands of `git`, without `git diff`, `git log` and `git show`, which write a file through `--output` and which `branch.sh diff`, `log` and `show` replace; `grep`, `ls`, `wc`, `head`, `tail`; for `infra`, the tags of an action on github.com. | 0 printed · 2 usage or unknown lane |
 | `review-prompt.sh <lane> <tree>` | The instruction: which agent file and on what, what `${CLAUDE_PLUGIN_ROOT}` stands for, what on disk is the base branch's, where the files under review are, where the report goes and how it begins; with `spec-proposal.repo`, the spec, contract and ADR lanes are told how to read a spec that is ahead of the code, or that it is not in the checkout. | 0 printed · 2 usage, unknown lane, unreadable settings or an unknown `spec-proposal` key |
-
-    bash .daneel/plugins/app/scripts/review-prepare.sh "origin/$BASE" "$RUNNER_TEMP/branch"
-    bash .daneel/plugins/app/scripts/review-tools.sh "$LANE"
-    bash .daneel/plugins/app/scripts/review-prompt.sh "$LANE" "$RUNNER_TEMP/branch"
+| `review-report.py <PR> <lane> <run url> [<session log> [<copy>]]` | The lane's newest report under `.review/`, scrubbed of token shapes and of the value of every `SCRUB_…` variable, posted as a new comment that begins with `<!-- review:<lane> -->`; with no report, a comment headed `no report`, or `did not run (usage limit)`, saying how the session ended and what it said last. The session's log is copied, scrubbed, to `<copy>`. | 0 posted, no critical · 1 posted, a critical or no report · 2 usage, or the comment could not be posted |
 
 `review-prepare.sh` replaces files: it is for a CI checkout, and refuses one with
-uncommitted work. The project keeps what is its choice or its budget: the triggers, the
-runner, the lanes it runs, the model and its turns, the secret, the checks' names, what it
-does with the report. It adds its own entries after the tools line, and its own lines after
-the prompt; the session reads the commit under review in `<tree>`, so the workflow gives
-it that folder (`--add-dir`).
+uncommitted work. The session reads the commit under review in `<tree>`, which the action
+gives it (`--add-dir`).
 
 ### One review per PR
 
 In CI a lane reviews a PR once; a fix is validated by the project's tests, never
-by a second review (`loop.md` § 5). Local reviews are run as often as wanted. Daneel ships
-no review workflow: the project's asks, in each lane's job, before it starts the reviewer's
-session:
+by a second review (`loop.md` § 5). Local reviews are run as often as wanted. The
+`review` action asks, before it starts the reviewer's session:
 
-    python3 .daneel/plugins/app/scripts/lane-reviewed.py "$PR_NUMBER" <lane>
+    python3 <plugin>/scripts/lane-reviewed.py "$PR_NUMBER" <lane>
 
 | Exit | The lane | The job |
 | --- | --- | --- |

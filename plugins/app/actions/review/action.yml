@@ -1,0 +1,168 @@
+name: Review one lane
+description: >-
+  Runs one reviewer lane of daneel's app plugin on a pull request, once, and posts its
+  report. The reviewer, its model, its turns and its tools are this release's.
+
+# Use, in a job of the project's review workflow named `reviewer-<lane>`, after a checkout
+# of the pull request with its whole history and no credential left in it
+# (`fetch-depth: 0`, `persist-credentials: false`):
+#   - uses: phileggel/daneel/plugins/app/actions/review@<sha> # app--vX.Y.Z
+#     with:
+#       lane: ${{ matrix.lane }}
+#       pull-request: ${{ github.event.pull_request.number }}
+#       claude-code-oauth-token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+# The job gives its token `pull-requests: write`, and sets `timeout-minutes: 15`: a step of
+# a composite action takes no timeout, so the job carries this release's.
+#
+# What it does, each step a script of this release (their headers say the rest):
+#   1. `lane-reviewed.py`: a lane reviews a pull request once. Already reviewed and
+#      graded, the job passes with no session; a finding ungraded, it fails with none.
+#   2. `review-prepare.sh`: what judges the pull request comes from the base branch.
+#   3. `review-prompt.sh` and `review-tools.sh`, then the project's own lines and tools.
+#   4. The session, on the model and the turns the reviewers' evals measure.
+#   5. `review-report.py`: the report, scrubbed of tokens, is a comment on the pull
+#      request; the job fails on a critical, or when there is no report.
+# The plugin is put in `.daneel/` of the checkout, where the session reads its agents.
+# A project that keeps its spec in a repository of its own checks it out at the spec
+# folder before this action (`review-prepare.sh`, point 6).
+
+inputs:
+  lane:
+    description: The lane, one of `review-lanes.sh`'s.
+    required: true
+  pull-request:
+    description: The pull request's number.
+    required: true
+  claude-code-oauth-token:
+    description: The token the session runs on. Without it the job fails, since a review that did not happen must not pass.
+    required: true
+  github-token:
+    description: Reads the pull request's comments and posts the report.
+    default: ${{ github.token }}
+  base:
+    description: The base branch's name. Default, the pull request's, or `main`.
+    default: ""
+  tools:
+    description: The project's own entries for `--allowedTools`, each in double quotes, added after this release's.
+    default: ""
+  prompt:
+    description: The project's own lines, added after this release's prompt.
+    default: ""
+
+runs:
+  using: composite
+  steps:
+    - name: Require the session's token
+      shell: bash
+      env:
+        TOKEN: ${{ inputs.claude-code-oauth-token }}
+      run: |
+        if [ -z "$TOKEN" ]; then
+          echo "::error::No token for the reviewer's session (claude-code-oauth-token): the reviewer cannot run, and a review that did not happen must not pass."
+          exit 1
+        fi
+
+    - name: Review a pull request once
+      id: once
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.github-token }}
+        GH_REPO: ${{ github.repository }}
+        PR_NUMBER: ${{ inputs.pull-request }}
+        LANE: ${{ inputs.lane }}
+      run: |
+        code=0
+        python3 "$GITHUB_ACTION_PATH/../../scripts/lane-reviewed.py" "$PR_NUMBER" "$LANE" || code=$?
+        case "$code" in
+          3) echo "review=true" >> "$GITHUB_OUTPUT" ;;
+          0) echo "review=false" >> "$GITHUB_OUTPUT" ;;
+          *) exit 1 ;;
+        esac
+
+    - name: Put this release's plugin in the checkout
+      if: steps.once.outputs.review == 'true'
+      shell: bash
+      run: |
+        set -euo pipefail
+        if [ -n "$(git ls-files .daneel)" ]; then
+          echo "::error::The repository tracks .daneel/, the folder this action puts the plugin in."
+          exit 1
+        fi
+        plugins=$(cd "$GITHUB_ACTION_PATH/../../.." && pwd -P)
+        rm -rf .daneel
+        mkdir .daneel
+        cp -R "$plugins" .daneel/plugins
+
+    - name: Prepare the checkout for the session
+      if: steps.once.outputs.review == 'true'
+      shell: bash
+      env:
+        BASE: ${{ inputs.base || github.base_ref || 'main' }}
+      run: bash .daneel/plugins/app/scripts/review-prepare.sh "origin/$BASE" "$RUNNER_TEMP/branch"
+
+    - name: Write the session's prompt and tools
+      id: session
+      if: steps.once.outputs.review == 'true'
+      shell: bash
+      env:
+        LANE: ${{ inputs.lane }}
+        MORE_TOOLS: ${{ inputs.tools }}
+        MORE_PROMPT: ${{ inputs.prompt }}
+      run: |
+        set -euo pipefail
+        prompt=$(bash .daneel/plugins/app/scripts/review-prompt.sh "$LANE" "$RUNNER_TEMP/branch")
+        tools=$(bash .daneel/plugins/app/scripts/review-tools.sh "$LANE")
+        more=$(tr '\n' ' ' <<<"$MORE_TOOLS")
+        end="PROMPT_$(od -An -N8 -tx1 /dev/urandom | tr -d ' \n')"
+        {
+          echo "prompt<<$end"
+          echo "$prompt"
+          if [ -n "$MORE_PROMPT" ]; then
+            echo "$MORE_PROMPT"
+          fi
+          echo "$end"
+          echo "tools=$tools $more"
+        } >> "$GITHUB_OUTPUT"
+
+    - name: Run the reviewer's session
+      id: claude
+      if: steps.once.outputs.review == 'true'
+      uses: anthropics/claude-code-action@4411a9e9b0283becf4b924f7bce360fd7756c78c # v1.0.290
+      with:
+        claude_code_oauth_token: ${{ inputs.claude-code-oauth-token }}
+        # The session gets no GitHub tool: the action needs the token to read the pull request.
+        github_token: ${{ inputs.github-token }}
+        prompt: ${{ steps.session.outputs.prompt }}
+        claude_args: |
+          --model claude-sonnet-5-5
+          --max-turns 80
+          --add-dir ${{ runner.temp }}/branch
+          --allowedTools ${{ steps.session.outputs.tools }}
+          --disallowedTools "WebFetch" "WebSearch" "Skill"
+
+    - name: Post the report and fail on a critical
+      # Runs when the session failed too, so a failed round leaves its comment beside the
+      # red check; not when the checkout could not be prepared, which is no review.
+      if: ${{ !cancelled() && steps.session.outcome == 'success' }}
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.github-token }}
+        GH_REPO: ${{ github.repository }}
+        PR_NUMBER: ${{ inputs.pull-request }}
+        LANE: ${{ inputs.lane }}
+        RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        SESSION_LOG: ${{ steps.claude.outputs.execution_file }}
+        SCRUB_1: ${{ inputs.claude-code-oauth-token }}
+        SCRUB_2: ${{ inputs.github-token }}
+      run: python3 "$GITHUB_ACTION_PATH/../../scripts/review-report.py" "$PR_NUMBER" "$LANE" "$RUN_URL" "${SESSION_LOG:-$RUNNER_TEMP/claude-execution-output.json}" "$RUNNER_TEMP/review-session.json"
+
+    - name: Keep the session's log
+      # Every turn, tool call and refusal of the session, scrubbed by the step above: the
+      # way to see why a lane wrote no report.
+      if: ${{ !cancelled() && steps.session.outcome == 'success' }}
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      with:
+        name: review-session-${{ inputs.lane }}
+        path: ${{ runner.temp }}/review-session.json
+        if-no-files-found: ignore
+        retention-days: 7

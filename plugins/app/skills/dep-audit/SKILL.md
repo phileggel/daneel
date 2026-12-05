@@ -41,7 +41,7 @@ meets. A project with neither reports neither line.
 
 Then `.github/workflows/`: each version pinned outside an action's SHA (runtimes,
 `runs-on` images, installed tools), and a pin that disagrees with the file it must match
-(`sqlx-cli` and `sqlx` in `Cargo.lock`). Read `DANEEL_REF` in `review.yml` and compare it
+(`sqlx-cli` and `sqlx` in `Cargo.lock`). Read `review.yml`'s `app--v…` comment and compare it
 with this plugin's version (`${CLAUDE_PLUGIN_ROOT}/.claude-plugin/plugin.json`); nothing
 else of daneel's is audited here.
 
@@ -95,7 +95,7 @@ function is called, or never).
 🟡 Major drift: {pin} {current} → {latest} in {file} (source: {url})
 🟡 Mismatch: {pin} {version} ≠ {other file} {version}
 🔵 Minor drift: {pin} {current} → {latest} in {file} (source: {url})
-ℹ️ DANEEL_REF {ref} ≠ plugin {version}: realign with `/app:init`
+ℹ️ review.yml {ref} ≠ plugin {version}: realign with `/app:init`
 
 ### Rust toolchain
 Installed: {rustc --version}

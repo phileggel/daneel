@@ -13,6 +13,20 @@ What a project must act on when it takes a new version of this plugin.
   passes `review-tools.sh`'s line as it is. A workflow that adds one of the three after
   that line removes it, and a rules document that tells a lane to run one names
   `branch.sh` instead.
+- Two composite actions run the review in CI (#186): `plugins/app/actions/lanes` maps a
+  PR's files to lanes, and `plugins/app/actions/review` runs one lane's session, from
+  `lane-reviewed.py` to the posted report. The model (`claude-sonnet-5-5`), its turns (80),
+  the version of `claude-code-action` (v1.0.290), the tools and the prompt are now the
+  release's, the same in every project: a project no longer chooses the model or its
+  turns. `review-report.py` is new: it posts the report scrubbed of tokens and says
+  whether the check passes. `review-prepare.sh` no longer refuses a base branch with no
+  `.claude/daneel.json`. `/app:dep-audit` and `/app:init` read the tag in the comment of
+  `review.yml`'s `uses:` pin, in place of `DANEEL_REF`. To take it: in the review workflow,
+  replace the lanes step by the `lanes` action and each lane job's steps, after its
+  checkout, by the `review` action, both at the commit of this release with its tag in a
+  comment; remove `DANEEL_REF` and the checkouts of daneel; set `timeout-minutes: 15` on
+  the lane's job; pass the project's own tools and prompt lines as the inputs `tools` and
+  `prompt` (`README.md` § A reviewer's session in CI). The checks keep their names.
 
 ## app 0.18.0 — 2026-12-05
 
