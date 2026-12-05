@@ -23,6 +23,10 @@ SETTINGS = ROOT / "scripts/eval-machine/managed-settings.json"
 BASH = shutil.which("bash")
 STARTS = "#!/bin/sh\nexit 0\n"
 REFUSED = "#!/bin/sh\necho 'unshare: write failed /proc/self/uid_map: Operation not permitted' >&2\nexit 1\n"
+# One program for both places, as on a prepared machine: the same bytes start a user
+# namespace from the private folder and are refused anywhere else.
+BY_PLACE = ("#!/bin/sh\ncase \"$0\" in */private/*) exit 0 ;; esac\n"
+            "echo 'unshare: write failed /proc/self/uid_map: Operation not permitted' >&2\nexit 1\n")
 
 
 @unittest.skipIf(os.geteuid() == 0, "the check refuses to run as root")
@@ -109,6 +113,38 @@ class TheMachineCheck(unittest.TestCase):
         result = self.check()
         self.assertEqual(result.returncode, 0, result.stdout)
         self.assertIn(f"ok       bwrap: {copy} (sandbox.bwrapPath", result.stdout)
+
+    def prepared(self, system, copy):
+        """A prepared machine: `system` on PATH, `copy` in the private folder managed
+        settings name, and `cmp` reachable."""
+        self.program("bwrap", system)
+        private = self.machine / "private"
+        private.mkdir()
+        path = self.program("bwrap", copy, private)
+        self.settings.write_text(json.dumps({"sandbox": {"bwrapPath": str(path)}}))
+        (self.bin / "cmp").symlink_to(shutil.which("cmp"))
+        return path
+
+    def test_a_copy_that_is_the_system_bwrap_gets_no_note(self):
+        self.prepared(BY_PLACE, BY_PLACE)
+        result = self.check()
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertNotIn("note", result.stdout)
+
+    def test_a_copy_the_system_bwrap_has_moved_on_from_is_noted_and_the_machine_still_ready(self):
+        copy = self.prepared(BY_PLACE + "# a later version\n", BY_PLACE)
+        result = self.check()
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertIn(f"note     bwrap: {copy} differs from {self.bin}/bwrap", result.stdout)
+        self.assertIn("'sudo scripts/eval-machine.sh apply' again", result.stdout)
+        self.assertIn("This machine can run a bash eval case.", result.stdout)
+
+    def test_a_managed_bwrap_with_none_on_path_gets_no_note(self):
+        self.prepared(BY_PLACE, BY_PLACE)
+        (self.bin / "bwrap").unlink()
+        result = self.check()
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertNotIn("note", result.stdout)
 
     def test_a_managed_bwrap_that_is_not_a_program_is_named(self):
         self.settings.write_text(json.dumps({"sandbox": {"bwrapPath": str(self.machine / "gone")}}))
