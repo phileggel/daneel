@@ -7,9 +7,19 @@
       and the note `<id>.md`. A folder is one proposal; a folder holding several notes,
       none named as the folder, is one proposal per name.
   proposal-view.py diff --out <page> <folder>...
-      the change each <folder> under git holds against its HEAD, new files included: by
-      file and by section heading, the changed words marked. A folder inside a checkout
-      shows that folder's change only.
+      the change each <folder> under git holds against its HEAD, new files included. A
+      Markdown file that holds rules shows side by side, by rule: one row per changed, new
+      or removed rule, before on the left, after on the right, the changed words marked.
+      Any other file shows by section heading, its changed lines one under the other. A
+      folder inside a checkout shows that folder's change only.
+
+A rule is known by its ID: capital letters, a hyphen, digits (`ORD-120`), in the bold
+title that begins a paragraph (`**ORD-120 — Title**`) or in the first cell of a table row.
+A rule runs to the next rule, table of rules or heading. What sits outside any rule (a
+paragraph, a heading, a table's header) is paired with its nearest like on the other side.
+A rule is shown for reading: hard-wrapped lines joined, its title on a line of its own,
+one sentence per line when a line is long, bold, italics, code and bullets drawn, a table
+row as a small table under its table's header.
 
 The page is one HTML file with everything in it (images as `data:` URIs, styles inline):
 it reads no file beside it and fetches nothing. The key points come first: each note, a
@@ -45,6 +55,18 @@ LABEL = re.compile(r"(?:[-*] )?(?P<label>[^\s:][^:]{0,23}:)\s+(?P<text>\S.*)")  
 NO_HEADING = "(before the first heading)"
 CONTEXT = 3
 ALIKE = 0.5  # two lines sharing at least this part of their words have the changed ones marked
+RULE_ID = r"[A-Z][A-Z0-9]*-\d+"
+RULE = re.compile(rf"\*\*({RULE_ID})\b")  # a rule's bold title, at the start of a paragraph
+ROW = re.compile(rf"\|\s*\**({RULE_ID})\**\s*\|")  # a rule's row in a table: its first cell
+TITLE = re.compile(rf"(\*\*{RULE_ID}\b.*?\*\*)\s*[:.]?\s+(?=\S)")  # `**ORD-120 — Title**: text`
+SEPARATOR = re.compile(r"\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)*\|?")  # a table's `| --- | --- |`
+ITEM = re.compile(r"(\s*)(?:[-*] |\d+[.)] )")
+FENCES = ("```", "~~~")
+LONG = 160  # a line this long is shown one sentence per line
+CODE = re.compile(r"`[^`\n]+`")
+BOLD = re.compile(r"\*\*(?=\S)(.+?)(?<=\S)\*\*")
+ITALIC = re.compile(r"(?<![*\w])\*(?=[^\s*])(.+?)(?<=[^\s*])\*(?![*\w])")
+SENTENCE = re.compile(r'(?<=[a-z0-9)"”`\'*])([.;]|:(?= [A-Z]))[ ]+(?=[A-Z"“(*`«])')
 
 
 class Refused(Exception):
@@ -141,10 +163,12 @@ def gather_diff(folders: list[Path]) -> list[dict]:
 def changed_file(path: str, old: bytes | None, new: bytes | None) -> dict:
     status = "added" if old is None else "removed" if new is None else "changed"
     if b"\0" in (old or b"") + (new or b""):
-        return {"path": path, "status": status, "sections": [], "binary": True}
+        return {"path": path, "status": status, "sections": [], "rules": [], "binary": True}
     before = (old or b"").decode("utf-8", errors="replace").splitlines()
     after = (new or b"").decode("utf-8", errors="replace").splitlines()
-    return {"path": path, "status": status, "sections": sections(before, after), "binary": False}
+    rules = rule_rows(before, after) if path.endswith(".md") else []
+    return {"path": path, "status": status, "sections": [] if rules else sections(before, after),
+            "rules": rules, "binary": False}
 
 
 def headings(lines: list[str]) -> list[str]:
@@ -207,6 +231,215 @@ def sections(before: list[str], after: list[str]) -> list[dict]:
                 put(now[j], "add", both[k][1] if k < pairs else [(after[j], False)], group)
     return [{key: value for key, value in section.items() if key != "group"}
             for section in found.values() if section["added"] or section["removed"]]
+
+
+def paragraphs(lines: list[str]) -> list[tuple[str, list[str]]]:
+    """The file's paragraphs, each ("heading", [line]) or ("text", lines): blank lines part
+    them, except inside a code fence."""
+    found, current, fenced = [], [], False
+    for line in lines:
+        fence = line.lstrip().startswith(FENCES)
+        plain = not fenced and not fence
+        fenced = fenced != fence
+        if plain and (not line.strip() or HEADING.match(line)):
+            if current:
+                found.append(("text", current))
+            current = []
+            if line.strip():
+                found.append(("heading", [line]))
+            continue
+        current.append(line)
+    if current:
+        found.append(("text", current))
+    return found
+
+
+def blocks(lines: list[str]) -> list[dict]:
+    """The file as blocks, in reading order: a rule, a rule's row in a table, a heading, or
+    any other paragraph. A block has a rule's `id` or None, the `heading` it sits under,
+    the lines it `shows` as (kind, text), and `text`, what makes it the same or changed."""
+    found, stack, rule = [], [], None
+
+    def add(ident: str | None, label: str, shows: list, text: str | None = None) -> dict:
+        block = {"id": ident, "label": label, "heading": " › ".join(text for _, text in stack) or NO_HEADING,
+                 "shows": shows, "text": "\n".join(line for _, line in shows) if text is None else text}
+        found.append(block)
+        return block
+
+    for kind, para in paragraphs(lines):
+        if kind == "heading":
+            match = HEADING.match(para[0])
+            stack = [(level, text) for level, text in stack if level < len(match[1])]
+            stack.append((len(match[1]), match[2].strip()))
+            rule = None
+            add(None, "heading", [("title", para[0].strip())])
+            continue
+        match = RULE.match(para[0])
+        if match:
+            rule = add(match[1], match[1], [])
+            rule["lines"] = list(para)
+            continue
+        rows = [ROW.match(line.strip()) for line in para]
+        if all(line.lstrip().startswith("|") for line in para) and any(rows):
+            header = [line.strip() for line in para[:2]] if len(para) > 1 and SEPARATOR.fullmatch(para[1].strip()) else []
+            body = [(line.strip(), row) for line, row in list(zip(para, rows))[len(header):]]
+            rest = [line for line, row in body if not row]
+            if header or rest:
+                add(None, "table", [("row", line) for line in header + rest])
+            for line, row in body:
+                if row:
+                    add(row[1], row[1], [("row", text) for text in header + [line]], line)
+            rule = None
+            continue
+        if rule:
+            rule["lines"] += ["", *para]
+        else:
+            add(None, "text", for_reading(para))
+    for block in found:
+        if "lines" in block:
+            block["shows"] = for_reading(block.pop("lines"))
+            block["text"] = "\n".join(line for _, line in block["shows"])
+    return found
+
+
+def for_reading(lines: list[str]) -> list[tuple[str, str]]:
+    """A block's lines as they are shown, each (kind, text): hard-wrapped lines joined, so
+    a paragraph, a list item and a table row are one line each; a rule's title on a line
+    of its own; a long line as one sentence per line. A code fence is left as it is."""
+    joined, fenced, open_line = [], False, False
+    for line in lines:
+        text = line.strip()
+        fence = text.startswith(FENCES)
+        if fenced or fence:
+            joined.append(("code", line.rstrip()))
+            fenced, open_line = fenced != fence, False
+        elif not text:
+            joined.append(("blank", ""))
+            open_line = False
+        elif ITEM.match(line):
+            joined.append(("item", ("    " if line[:1] in " \t" else "") + text))
+            open_line = True
+        elif text.startswith("|"):
+            joined.append(("row", text))
+            open_line = False
+        elif open_line:
+            joined[-1] = (joined[-1][0], joined[-1][1] + " " + text)
+        else:
+            joined.append(("text", text))
+            open_line = True
+    if joined and joined[0][0] == "text":
+        title = TITLE.match(joined[0][1])
+        whole = RULE.match(joined[0][1]) and joined[0][1].endswith("**") and joined[0][1].count("**") == 2
+        if title:
+            joined[0:1] = [("title", title[1]), ("blank", ""), ("text", joined[0][1][title.end():])]
+        elif whole:
+            joined[0] = ("title", joined[0][1])
+    shown = []
+    for kind, text in joined:
+        if kind not in ("text", "item") or len(text) < LONG:
+            shown.append((kind, text))
+            continue
+        indent = ITEM.match(text)
+        under = " " * (indent.end() if indent else 0)
+        parts = SENTENCE.split(text[len(under):])
+        sentences = [parts[0]]
+        for k in range(1, len(parts) - 1, 2):
+            sentences[-1] += parts[k]
+            sentences.append(parts[k + 1])
+        shown.append((kind, text[:len(under)] + sentences[0]))
+        shown += [("more" if under else "text", under + sentence) for sentence in sentences[1:]]
+    return shown
+
+
+def changed_marks(old: str, new: str) -> tuple[list[bool], list[bool], bool]:
+    """For each character of the two texts, whether it is part of the change; and whether
+    the two are alike enough to be marked at all. White space alone is never marked."""
+    a, b = TOKEN.findall(old), TOKEN.findall(new)
+    left, right = [False] * len(old), [False] * len(new)
+    words = [[token for token in side if token[0].isalnum() or token[0] == "_"] for side in (a, b)]
+    if difflib.SequenceMatcher(None, *words, autojunk=False).ratio() < ALIKE:
+        return left, right, False
+    starts = [[0], [0]]
+    for side, tokens in zip(starts, (a, b)):
+        for token in tokens:
+            side.append(side[-1] + len(token))
+    for tag, i1, i2, j1, j2 in difflib.SequenceMatcher(None, a, b, autojunk=False).get_opcodes():
+        if tag == "equal":
+            continue
+        for marks, text, start, end in ((left, old, starts[0][i1], starts[0][i2]), (right, new, starts[1][j1], starts[1][j2])):
+            while start < end and text[start].isspace():
+                start += 1
+            while end > start and text[end - 1].isspace():
+                end -= 1
+            marks[start:end] = [True] * (end - start)
+    return left, right, True
+
+
+def paired(before: list[dict], after: list[dict]) -> list[tuple[dict | None, dict | None]]:
+    """Each block with its counterpart on the other side, in reading order. A rule pairs by
+    its ID; what has none pairs with the same text, else with what took its place."""
+    for side in (before, after):
+        seen: dict[str, int] = {}
+        for block in side:
+            if block["id"]:
+                seen[block["id"]] = seen.get(block["id"], 0) + 1
+                block["key"] = (block["id"], seen[block["id"]])
+    loose = [[block for block in side if not block["id"]] for side in (before, after)]
+    matcher = difflib.SequenceMatcher(None, *[[block["text"] for block in side] for side in loose], autojunk=False)
+    number = 0
+    for tag, i1, i2, j1, j2 in matcher.get_opcodes():
+        old, new = loose[0][i1:i2], loose[1][j1:j2]
+        if tag == "equal" or len(old) == len(new):
+            couples = list(zip(old, new))
+        else:  # each old one takes the next new one alike enough
+            couples, at = [], 0
+            for block in old:
+                for k in range(at, len(new)):
+                    if changed_marks(block["text"], new[k]["text"])[2]:
+                        couples.append((block, new[k]))
+                        at = k + 1
+                        break
+        for block in old + new:
+            number += 1
+            block["key"] = ("", number)
+        for one, other in couples:
+            other["key"] = one["key"]
+    was = {block["key"]: block for block in before}
+    now = {block["key"]: block for block in after}
+    pairs = []
+    matcher = difflib.SequenceMatcher(None, [block["key"] for block in before], [block["key"] for block in after], autojunk=False)
+    for _, i1, i2, j1, j2 in matcher.get_opcodes():
+        pairs += [(block, None) for block in before[i1:i2] if block["key"] not in now]
+        pairs += [(was.get(block["key"]), block) for block in after[j1:j2]]
+    return pairs
+
+
+def rule_rows(before: list[str], after: list[str]) -> list[dict]:
+    """The file's change by rule: one row per block that changed, is new or was removed,
+    each side as (kind, text, marks) lines. Empty for a file that holds no rule, or whose
+    blocks read the same on both sides: the file is then shown by section."""
+    old, new = blocks(before), blocks(after)
+    if not any(block["id"] for block in old + new):
+        return []
+    rows = []
+    for was, now in paired(old, new):
+        if was and now and was["text"] == now["text"]:
+            continue
+        texts = ["\n".join(line for _, line in block["shows"]) if block else "" for block in (was, now)]
+        left, right, alike = changed_marks(*texts) if was and now else ([False] * len(texts[0]), [False] * len(texts[1]), True)
+        sides = []
+        for block, marks in ((was, left), (now, right)):
+            lines, at = [], 0
+            for kind, line in block["shows"] if block else []:
+                lines.append((kind, line, marks[at:at + len(line)]))
+                at += len(line) + 1
+            sides.append(lines)
+        rows.append({
+            "label": (now or was)["label"], "heading": (now or was)["heading"],
+            "status": "new" if not was else "removed" if not now else "changed" if alike else "rewritten",
+            "before": sides[0], "after": sides[1],
+        })
+    return rows
 
 
 # ── How it is displayed: one HTML page ──────────────────────────────────────────────────
@@ -276,6 +509,125 @@ def render_line(kind: str, pieces: list) -> str:
     return f'<div class="{kind}">{sign} {text}</div>'
 
 
+def marked_text(text: str, marks: list[bool], tag: str) -> str:
+    """The text as it is, its changed characters marked."""
+    out, at = [], 0
+    while at < len(text):
+        end = at
+        while end < len(text) and marks[end] == marks[at]:
+            end += 1
+        out.append(f"<{tag}>{esc(text[at:end])}</{tag}>" if marks[at] else esc(text[at:end]))
+        at = end
+    return "".join(out)
+
+
+def inline(text: str, marks: list[bool], tag: str) -> str:
+    """One line with its Markdown drawn (code, bold, italics) and its changed characters
+    marked. A marker that changed marks what it holds; anything else is shown as text."""
+    marks, style, hidden, masked = list(marks), [""] * len(text), [False] * len(text), list(text)
+    for pattern, letter, width in ((CODE, "c", 1), (BOLD, "b", 2), (ITALIC, "i", 1)):
+        for match in pattern.finditer("".join(masked)):
+            start, end = match.span()
+            edges, inner = [*range(start, start + width), *range(end - width, end)], range(start + width, end - width)
+            for k in inner:
+                marks[k] = marks[k] or any(marks[edge] for edge in edges)
+                style[k] += letter
+                if letter == "c":  # nothing inside code is a marker
+                    masked[k] = "\0"
+            for k in edges:
+                hidden[k], masked[k] = True, "\0"
+    out, at = [], 0
+    while at < len(text):
+        if hidden[at]:
+            at += 1
+            continue
+        end = at
+        while end < len(text) and not hidden[end] and (style[end], marks[end]) == (style[at], marks[at]):
+            end += 1
+        piece = esc(text[at:end])
+        if marks[at]:
+            piece = f"<{tag}>{piece}</{tag}>"
+        for letter, name in (("c", "code"), ("i", "em"), ("b", "strong")):
+            if letter in style[at]:
+                piece = f"<{name}>{piece}</{name}>"
+        out.append(piece)
+        at = end
+    return "".join(out)
+
+
+def cells(text: str, marks: list[bool]) -> list[tuple[str, list[bool]]]:
+    """A table row's cells, each with its marks; a `|` in code or after a backslash parts none."""
+    cuts, code = [], False
+    for k, char in enumerate(text):
+        if char == "`":
+            code = not code
+        elif char == "|" and not code and text[k - 1:k] != "\\":
+            cuts.append(k)
+    bounds = [-1, *cuts, len(text)]
+    found = []
+    for start, end in zip(bounds, bounds[1:]):
+        start += 1
+        while start < end and text[start].isspace():
+            start += 1
+        while end > start and text[end - 1].isspace():
+            end -= 1
+        found.append((text[start:end], marks[start:end]))
+    return found[cuts[:1] == [0]:len(found) - (cuts[-1:] == [len(text) - 1])]
+
+
+def render_side(lines: list, tag: str) -> str:
+    """One side of a rule: its lines, a run of table rows as a small table."""
+    if not lines:
+        return '<span class="none">—</span>'
+    out, rows = [], []
+
+    def table() -> None:
+        if not rows:
+            return
+        out.append('<table class="cells">')
+        for index, (text, marks) in enumerate(rows):
+            if SEPARATOR.fullmatch(text):
+                continue
+            name = "th" if index + 1 < len(rows) and SEPARATOR.fullmatch(rows[index + 1][0]) else "td"
+            out.append("<tr>" + "".join(f"<{name}>{inline(cell, at, tag)}</{name}>" for cell, at in cells(text, marks)) + "</tr>")
+        out.append("</table>")
+        rows.clear()
+
+    for kind, text, marks in lines:
+        if kind == "row":
+            rows.append((text, marks))
+            continue
+        table()
+        if kind == "blank":
+            out.append('<div class="blank"></div>')
+        elif kind == "code":
+            out.append(f'<div class="code">{marked_text(text, marks, tag)}</div>')
+        else:
+            lead = len(text) - len(text.lstrip(" "))
+            text, marks = text[lead:], marks[lead:]
+            if kind == "item" and text[:2] in ("- ", "* "):
+                text = "• " + text[2:]
+            out.append(f'<div class="{kind}{" deep" if lead >= 4 else ""}">{inline(text, marks, tag)}</div>')
+    table()
+    return "".join(out)
+
+
+def render_rules(rows: list[dict], anchor: int) -> tuple[list[str], list[str]]:
+    """A file's rows as one table, and the key points' link to each."""
+    out = ['<table class="rules"><thead><tr><th></th><th>Before</th><th>After</th></tr></thead><tbody>']
+    links, under = [], None
+    for number, row in enumerate(rows, anchor + 1):
+        if row["heading"] != under:
+            under = row["heading"]
+            out.append(f'<tr class="section"><th colspan="3">{esc(under)}</th></tr>')
+        name = row["label"] if re.fullmatch(RULE_ID, row["label"]) else f'{under.rsplit(" › ")[-1]} ({row["label"]})'
+        links.append(f'<a href="#s{number}">{esc(name)}</a> <span class="count">{row["status"]}</span>')
+        out.append(f'<tr class="{row["status"]}" id="s{number}"><th>{esc(row["label"])}<span>{row["status"]}</span></th>'
+                   f'<td class="before">{render_side(row["before"], "del")}</td><td class="after">{render_side(row["after"], "ins")}</td></tr>')
+    out.append("</tbody></table>")
+    return out, links
+
+
 def render_diff(changes: list[dict]) -> str:
     keys, detail, anchor = ['<section class="keys"><h2>Key points</h2>'], [], 0
     for change in changes:
@@ -289,6 +641,10 @@ def render_diff(changes: list[dict]) -> str:
             detail.append(f'<h2><code>{esc(file["path"])}</code> <span class="count">{file["status"]}</span></h2>')
             if file["binary"]:
                 detail.append('<p class="none">A binary file: not shown.</p>')
+            if file["rules"]:
+                table, links = render_rules(file["rules"], anchor)
+                detail += table
+                anchor += len(links)
             for section in file["sections"]:
                 anchor += 1
                 size = f'+{section["added"]} −{section["removed"]}'
