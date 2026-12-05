@@ -81,6 +81,7 @@ def agent_docs() -> list[Path]:
         path
         for path in (ROOT / "plugins").rglob("*.md")
         if path.name not in ("README.md", "CHANGELOG.md") and not path.is_symlink()
+        and "evals" not in path.relative_to(ROOT).parts
     ]
 
 

@@ -11,12 +11,14 @@ CEILINGS = json.loads((ROOT / "doc-ceilings.json").read_text(encoding="utf-8"))[
 
 def agent_docs() -> list[str]:
     """Every `.md` under `plugins/` but the READMEs (written for people), the changelogs
-    (records a skill scans by version, growing with each one, not instructions it follows)
-    and links to another doc, the root `CLAUDE.md` and the reviewer of this repository."""
+    (records a skill scans by version, growing with each one, not instructions it follows),
+    the eval cases (prompts and graders of `claude plugin eval`, no agent reads them as
+    rules) and links to another doc, the root `CLAUDE.md` and the reviewer of this repository."""
     found = [
         str(path.relative_to(ROOT))
         for path in (ROOT / "plugins").rglob("*.md")
         if path.name not in ("README.md", "CHANGELOG.md") and not path.is_symlink()
+        and "evals" not in path.relative_to(ROOT).parts
     ]
     return sorted(found) + ["CLAUDE.md", ".github/review/reviewer.md"]
 

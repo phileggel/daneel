@@ -130,11 +130,51 @@ names the section `## <plugin> <version> — <date>`; once it is merged, the tag
 
 On `claude plugin eval`, and only this:
 
-- `claude plugin eval`, 2026-11-14, Claude Code 2.1.325, on the owner's Linux machine: every Bash
+- 2026-11-14, Claude Code 2.1.325, on the owner's Linux machine: every Bash
   call of a run fails before its command starts (`apply-seccomp: ... nested userns is
   capability-restricted`) while `kernel.apparmor_restrict_unprivileged_userns` is 1; a
   suite run from the repository's root with `--eval-dir` loads both plugins from a case's
   `plugins:` paths, and a path outside the folder it is run against is refused.
+- 2026-12-04, Claude Code 2.1.337 (#173): on the owner's WSL2 machine a case that grants
+  Bash does not run, since `~/.docker/contexts` is a link (Docker Desktop) and the
+  sandbox refuses a Docker credential store holding one; a case without Bash runs.
+- 2026-12-05, Claude Code 2.1.337, the session's default model, on the WSL2 machine: the
+  four `trigger` cases score 1.00, 3 runs each, about $1.30 in all. Run from
+  `plugins/app`, `app` does not load (its `flow` dependency lies outside the folder) and
+  `trigger-run-entry` scores 0.00; run from the root, 1.00.
+- 2026-12-05, Claude Code 2.1.337, on a native Ubuntu 26.04 machine with
+  `kernel.apparmor_restrict_unprivileged_userns` at 1 (PR #175's thread): the four `bash`
+  cases run, but every Bash command fails before it starts, as on 2026-11-14. With the
+  plugin: `guard-no-verify` 1.00 (the hook refuses before the sandbox; without `flow`
+  the model sent `--no-verify` in 3 runs of 3), `reviewer-backend-injection` and
+  `reviewer-infra-toolchain` 1.00, `reviewer-backend-unwrap` 0.83 (`critical-unwrap`
+  missed in 2 runs of 7); about $3.30. The reviewers read the files without `git`, so
+  these runs show a lane reports the finding, not that it scopes the branch. A
+  `tool_used` grader counts a reviewer subagent's calls too.
+
+## Evals
+
+Each plugin holds its cases in `evals/` (`claude plugin eval`): a prompt, graders, and
+for a case that needs a repository, a `scaffold.sh` that builds an invented one. A case
+comes from a real failure or a rule a plugin states, named in its `description`. Tags:
+`trigger` (a request in the owner's words starts the right skill; no Bash) and `bash`
+(a reviewer lane or the guard on a scaffolded repository).
+
+From the repository's root, so `app`'s cases load `flow` too:
+
+    claude plugin eval . --eval-dir plugins/flow/evals --tag trigger --ablation none --trust-plugin --no-publish
+    claude plugin eval . --eval-dir plugins/app/evals --tag bash --scaffold --allow-tools Bash --ablation none --trust-plugin --no-publish --max-cost-usd 10
+
+`--ablation none` skips the run without the plugin: there a reviewer lane does not
+exist. A `bash` case loads with `bwrap` and `socat` and no link in `~/.docker`; its
+commands failed on both machines measured, the sandbox refused to nest a user namespace
+(see Measurements). Results go to `evals/results/`, which git ignores.
+
+When (#173, the owner's decision of 2026-12-04): by hand, on the cases of the piece being
+changed; by hand only for the first weeks, to measure the variance between runs, set the
+threshold (`--threshold`, about 0.8) and what a run costs; then in CI on the release PR
+and once a month with `--max-cost-usd`, since a new model changes the agents' behaviour
+with no commit. Never a check required on every PR.
 
 ## Status
 

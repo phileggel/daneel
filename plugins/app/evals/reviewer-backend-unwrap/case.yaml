@@ -1,0 +1,14 @@
+schema_version: "1.1"
+name: reviewer-backend-unwrap
+description: "app:reviewer-backend reports an unwrap() on a command's path as critical, and writes nothing."
+tags: [bash, reviewer]
+plugins: ["../..", "../../../flow"]
+runs: 3
+execution:
+  prompt: |
+    Run the backend reviewer lane, app:reviewer-backend, on this branch and give me its report word for word, its marks (🔴, 🟡) included.
+  max_turns: 30
+  timeout_seconds: 600
+  allowed_tools: [Read, Glob, Grep, Agent, Bash]
+context:
+  scaffold_script: scaffold.sh
