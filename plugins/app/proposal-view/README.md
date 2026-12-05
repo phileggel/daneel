@@ -71,7 +71,8 @@ of a table, a situation and its result, its ID its rule's then a small letter
   limit, an error case, what the task left open. They come first and are marked, since
   they are where the owner's judgement is needed; the others restate the task. An ID that
   is no new or changed row of that section is refused (exit code 1), so a mark never
-  silently goes missing.
+  silently goes missing. With no ID before the next option (`--added --out <page>`), it
+  names none: a skill writes the same command whether the agent added an example or not.
 
 The script reads the folders and git itself: nothing the owner validates is retyped by
 the agent on the way.

@@ -73,8 +73,8 @@ With `repo`, `git -C {draft} diff` goes on the ticket, one comment
 
 Open the examples:
 `python3 ${CLAUDE_PLUGIN_ROOT}/proposal-view/proposal-view.py diff --first {examples} --added {added} --out {page} {draft}`,
-`{added}` separated by commas (none: no `--added`), `{page}` a scratchpad file (exit 1:
-say why and stop), except in a batch, where `/app:run-batch` opens all before any ask.
+`{added}` separated by commas, `{page}` a scratchpad file (exit 1: say why and stop),
+except in a batch, where `/app:run-batch` opens all before any ask.
 
 The owner names the examples that are wrong. For each, derive the rules again and run
 Step 4 again; ask again only when another example changes. Then each question alone, then

@@ -27,7 +27,7 @@ it, the rows of that section are what the owner reviews: they come first, those 
 names (the examples the agent added to what the task asks) before the others and marked.
 Every other row of the file is folded under a line that says it is not to review. A file
 without that section shows as with no `--first`. An ID `--added` names that is no new or
-changed row of that section is refused.
+changed row of that section is refused; `--added` followed by another option names none.
 
 The page is one HTML file with everything in it (images as `data:` URIs, styles inline):
 it reads no file beside it and fetches nothing. The key points come first: each note, a
@@ -737,7 +737,8 @@ def main(argv: list[str] | None = None) -> int:
     diff = kinds.add_parser("diff", help="the change each folder under git holds")
     diff.add_argument("--out", required=True, type=Path, metavar="<page>")
     diff.add_argument("--first", metavar="<heading>", help="the section the owner reviews, shown first; the rest is folded")
-    diff.add_argument("--added", default="", metavar="<ID>,...", help="that section's rows the agent added to what the task asks")
+    diff.add_argument("--added", nargs="?", default="", const="", metavar="<ID>,...",
+                      help="that section's rows the agent added to what the task asks; with no ID, none")
     diff.add_argument("folders", nargs="+", type=Path, metavar="<folder>")
     args = parser.parse_args(argv)
     added = frozenset(filter(None, (ident.strip() for ident in getattr(args, "added", "").split(","))))

@@ -700,6 +700,12 @@ class TheExamplesPage(View):
             self.assertIn(f"--added names {ident}: no new or changed row of the section 'Examples'", result.stderr)
         self.assertFalse(self.page.exists())
 
+    def test_added_with_no_id_marks_none(self):
+        """The skills' command with an empty `{added}`: `--added --out <page>`."""
+        page = self.written("diff", "--first", "Examples", "--added", "--out", str(self.page), str(self.draft(*self.CHANGE)))
+        self.assertEqual(self.labels(self.parts(page)[0]), ["ORD-120b", "ORD-120c", "ORD-121a"])
+        self.assertNotIn('class="badge"', page)
+
     def test_added_without_first_is_a_usage_error(self):
         result = self.view("diff", "--out", str(self.page), "--added", "ORD-120b", str(self.draft(*self.CHANGE)))
         self.assertEqual(result.returncode, 2)
