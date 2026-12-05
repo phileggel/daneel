@@ -214,7 +214,8 @@ other content:
 `/usr/bin/bwrap` and Ubuntu's profile stay as they are. What the change costs the
 machine: any local program can run the copy to get a user namespace with capabilities;
 every Claude Code session on the machine uses the copy for its sandbox; and the copy does
-not follow `apt`, so `apply` is run again after a `bubblewrap` update. To undo it:
+not follow `apt`, so `apply` is run again after a `bubblewrap` update, which
+`eval-check.sh` notes when the copy differs from the `bwrap` on `PATH`. To undo it:
 
     sudo scripts/eval-machine.sh undo
 

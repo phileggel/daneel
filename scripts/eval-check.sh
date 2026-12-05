@@ -12,6 +12,9 @@
 #   docker   no symbolic link at `~/.docker` nor in it
 #   userns   a user namespace nested inside that bwrap starts
 #
+# A `note` line says the machine is ready but something is to be done: the managed bwrap
+# differs from the one on PATH, as after a bubblewrap update.
+#
 # Exit codes: 0 the machine is ready; 1 something is missing, each named on its own
 # line; 2 wrong usage (an argument, or run as root).
 #
@@ -22,6 +25,7 @@ SETTINGS=${EVAL_CHECK_SETTINGS:-/etc/claude-code/managed-settings.json}
 missing=0
 
 ok() { printf 'ok       %s\n' "$*"; }
+note() { printf 'note     %s\n' "$*"; }
 miss() {
   printf 'missing  %s\n' "$*"
   missing=1
@@ -49,6 +53,12 @@ if [ -n "$managed" ]; then
   if [ -f "$managed" ] && [ -x "$managed" ]; then
     bwrap=$managed
     ok "bwrap: $bwrap (sandbox.bwrapPath in $SETTINGS)"
+    # The managed bwrap is a copy apt does not update: say when the system's has moved on.
+    if system=$(command -v bwrap) && [ "$system" != "$bwrap" ] && command -v cmp >/dev/null; then
+      if ! cmp -s "$system" "$bwrap"; then
+        note "bwrap: $bwrap differs from $system, as after a bubblewrap update: the owner runs 'sudo scripts/eval-machine.sh apply' again"
+      fi
+    fi
   else
     miss "bwrap: $SETTINGS names $managed, which is not an executable file"
   fi
