@@ -1,0 +1,70 @@
+# proposal view
+
+One page the owner reads before a gate asks for the yes: the mocks of design proposals,
+or a spec change. It exists so that a validation is a reading, not an "LGTM": the key
+points come first, then the detail, in the browser instead of links in chat.
+
+It is a piece of its own. The skills know one command and nothing of how the page is
+made; the script gathers what is shown apart from how it is displayed, so the display can
+change, or another one can take its place, without a skill changing.
+
+| File | What it is |
+| ---- | ---------- |
+| `proposal-view.py` | The command: it gathers, writes the page, asks the browser |
+| `page.html` | The page's frame and its styles |
+
+## The command
+
+    python3 proposal-view.py mocks --out <page> <folder>...
+    python3 proposal-view.py diff --out <page> <folder>...
+
+- **`mocks`**: each `<folder>` is what `/app:design-proposal` leaves: the images
+  `<name>-<light|dark>-<state>.png`, a state's current image as `<state>-current`, and the
+  note `<id>.md`. A folder is one proposal; a folder holding several notes, none named as
+  the folder, is one proposal per name. The page shows each note, its labels (`Adds:`,
+  `Open point:`) in one column and their text in the next, then each state's current image
+  beside the proposed one, per theme. A state with a theme missing, or a changed state
+  with no current image in a theme, is named with the key points.
+- **`diff`**: each `<folder>` is under git. The page shows the change it holds against
+  its `HEAD`, new files included: by file and by section heading, the changed words
+  marked. A folder inside a checkout shows that folder's change only. The script knows
+  Markdown headings, and no project's rule format.
+- **`--out <page>`**: where the page is written, a file of the scratchpad. A page inside
+  the checkout the command is run from is refused: it holds a spec's words, which are
+  private data, or megabytes of images.
+
+The script reads the folders and git itself: nothing the owner validates is retyped by
+the agent on the way.
+
+It prints the page's path, then whether the default browser was asked to open it. On
+Linux with no `DISPLAY`, `WAYLAND_DISPLAY` or `BROWSER`, it asks no browser and says so:
+the path is then given to the owner.
+
+| Exit code | Meaning |
+| --------- | ------- |
+| 0 | The page is written |
+| 1 | Refused or nothing to show, the reason printed |
+| 2 | Usage error |
+
+The page is one file with everything in it: images as `data:` URIs, styles inline, no
+script. It reads no file beside it and fetches nothing. A browser that is handed the one
+file only, as Firefox installed as a snap is, shows it whole.
+
+## Who calls it
+
+`/app:design-proposal` Step 5 and `/app:spec-proposal` Step 5, each with its own
+proposal; `/app:run-batch` Step 2 once with every proposal of the batch, the mocks on one
+page, then the spec changes on one page.
+
+## What needs it
+
+Python 3.10 or later and git; nothing to install.
+
+## Measured
+
+2026-12-05, native Ubuntu 26.04.1, Python 3.14.4, Firefox 161 installed as a snap and set
+as the default browser, with invented mocks and an invented spec: the browser was handed
+each page through the document portal (`/run/user/<uid>/doc/<id>/<page>`), and the owner
+read the mocks page in it.
+
+Not measured: WSL2, macOS, Windows. There the command still prints the page's path.
