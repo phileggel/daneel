@@ -59,7 +59,8 @@ esac
 [ "$(git rev-parse --abbrev-ref HEAD)" != main ] || refuse "the checkout is on main: check out the commit under review"
 
 # The paths step 5 takes from <base>, read from <base>'s settings before anything changes.
-paths=$(git show "$base:.claude/daneel.json" 2>/dev/null | python3 -c '
+# A base with no settings file is read as empty settings: the defaults hold.
+paths=$({ git show "$base:.claude/daneel.json" 2>/dev/null || true; } | python3 -c '
 import json, sys
 text = sys.stdin.read()
 try:

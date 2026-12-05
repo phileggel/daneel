@@ -1,0 +1,46 @@
+name: Lanes a pull request touches
+description: >-
+  Maps the files a pull request changed to the reviewer lanes of daneel's app plugin, with
+  this release's lane map and the base branch's settings, so a pull request cannot switch
+  its own reviewers off.
+
+# Use, in the project's review workflow, after a checkout of the pull request with its
+# whole history (`fetch-depth: 0`):
+#   - id: lanes
+#     uses: phileggel/daneel/plugins/app/actions/lanes@<sha> # app--vX.Y.Z
+# A Dependabot pull request gets no repository secret, so no lane can run on it: every
+# lane is left out, and its green reviewer checks are skips (loop.md § Conventions).
+
+inputs:
+  base:
+    description: The base branch's name. Default, the pull request's, or `main`.
+    default: ""
+
+outputs:
+  lanes:
+    description: A JSON object, one key per lane, `true` when the diff touches it; `{}` for a Dependabot pull request.
+    value: ${{ steps.detect.outputs.lanes }}
+
+runs:
+  using: composite
+  steps:
+    - name: Map the changed files to reviewer lanes
+      id: detect
+      shell: bash
+      env:
+        BASE: ${{ inputs.base || github.base_ref || 'main' }}
+        ACTOR: ${{ github.actor }}
+      run: |
+        set -euo pipefail
+        if [ "$ACTOR" = "dependabot[bot]" ]; then
+          lanes='{}'
+        else
+          rm -f .claude/daneel.json
+          if git cat-file -e "origin/$BASE:.claude/daneel.json" 2>/dev/null; then
+            mkdir -p .claude
+            git show "origin/$BASE:.claude/daneel.json" > .claude/daneel.json
+          fi
+          lanes=$(git diff --name-only "origin/$BASE...HEAD" | bash "$GITHUB_ACTION_PATH/../../scripts/review-lanes.sh" --json)
+        fi
+        echo "lanes=$lanes" >> "$GITHUB_OUTPUT"
+        echo "$lanes"
