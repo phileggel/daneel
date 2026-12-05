@@ -2,7 +2,7 @@
 
 What a project must act on when it takes a new version of this plugin.
 
-## Unreleased
+## app 0.18.0 — 2026-12-05
 
 - `proposal-view/` is new (#179): `proposal-view.py` builds one HTML page, with everything
   in it, and asks the default browser to open it. `/app:design-proposal` Step 5 opens the
@@ -22,8 +22,8 @@ What a project must act on when it takes a new version of this plugin.
   `/app:visual-proof` and `/app:run-batch` lose their headless branches, and
   `/app:visual-proof` always asks which component and which states. `/app:run-entry`
   with no argument still takes the first ready Queued item, in chat. `/app:design-proposal`
-  without `design-proposal.repo` shows its mocks in chat and pushes no `design/<id>`
-  branch: `publish.sh branch` is removed. `loop.md` § Shell calls keeps one command per
+  without `design-proposal.repo` pushes no `design/<id>` branch: `publish.sh branch` is
+  removed. `loop.md` § Shell calls keeps one command per
   call, now so that a call asks for no permission in chat and a CI reviewer does not
   refuse it. The CI reviewers' sessions are unchanged. To take it: drop the `run-entry`
   recipe from the project's `justfile`, and any cloud routine that runs it.
