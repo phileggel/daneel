@@ -167,8 +167,8 @@ From the repository's root, so `app`'s cases load `flow` too:
 
 `--ablation none` skips the run without the plugin: there a reviewer lane does not
 exist. A `bash` case loads with `bwrap` and `socat` and no link in `~/.docker`; its
-commands run only where the sandbox may nest a user namespace, on no machine measured
-yet (see Measurements). Results go to `evals/results/`, which git ignores.
+commands failed on both machines measured, the sandbox refused to nest a user namespace
+(see Measurements). Results go to `evals/results/`, which git ignores.
 
 When (#173, the owner's decision of 2026-12-04): by hand, on the cases of the piece being
 changed; by hand only for the first weeks, to measure the variance between runs, set the
