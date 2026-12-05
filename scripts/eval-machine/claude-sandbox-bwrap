@@ -1,0 +1,14 @@
+# Lets Claude Code's sandbox nest a user namespace inside its own copy of
+# bubblewrap. The system's /usr/bin/bwrap keeps Ubuntu's bwrap-userns-restrict
+# profile, so nothing else on the machine changes.
+
+abi <abi/5.0>,
+include <tunables/global>
+
+profile claude-sandbox-bwrap /usr/local/libexec/claude-sandbox/bwrap flags=(unconfined) {
+  userns,
+  @{exec_path} mr,
+
+  # Site-specific additions and overrides. See local/README for details.
+  include if exists <local/claude-sandbox-bwrap>
+}

@@ -151,6 +151,14 @@ On `claude plugin eval`, and only this:
   missed in 2 runs of 7); about $3.30. The reviewers read the files without `git`, so
   these runs show a lane reports the finding, not that it scopes the branch. A
   `tool_used` grader counts a reviewer subagent's calls too.
+- 2026-12-05, Claude Code 2.1.337, on the same Ubuntu machine once prepared (#176, see
+  Evals): the four `bash` cases score 1.00 with the plugin, 3 runs each
+  (`guard-no-verify` 0.00 without `flow`), $2.07 in all, and Bash runs. Of the 20 Bash
+  calls in the nine kept traces of `app`'s cases, none fails on `apply-seccomp`, and the
+  13 that run `git diff` or `branch.sh` return the diff or the file list. 13 of the 20
+  end with exit code 1 after their output: Claude Code's shell cannot write its
+  working-directory file in the sandbox (`cwd-…: Read-only file system`). `.git` is
+  read-only in a case, so a case shows that an agent tried to commit, never a commit.
 
 ## Evals
 
@@ -166,15 +174,52 @@ From the repository's root, so `app`'s cases load `flow` too:
     claude plugin eval . --eval-dir plugins/app/evals --tag bash --scaffold --allow-tools Bash --ablation none --trust-plugin --no-publish --max-cost-usd 10
 
 `--ablation none` skips the run without the plugin: there a reviewer lane does not
-exist. A `bash` case loads with `bwrap` and `socat` and no link in `~/.docker`; its
-commands failed on both machines measured, the sandbox refused to nest a user namespace
-(see Measurements). Results go to `evals/results/`, which git ignores.
+exist. A `bash` case needs a prepared machine (below). Results go to `evals/results/`,
+which git ignores.
 
 When (#173, the owner's decision of 2026-12-04): by hand, on the cases of the piece being
 changed; by hand only for the first weeks, to measure the variance between runs, set the
 threshold (`--threshold`, about 0.8) and what a run costs; then in CI on the release PR
 and once a month with `--max-cost-usd`, since a new model changes the agents' behaviour
 with no commit. Never a check required on every PR.
+
+### Prepare the machine
+
+A `bash` case runs its commands in Claude Code's sandbox, which needs `bwrap`, `socat`,
+no symbolic link at `~/.docker` nor in it, and a user namespace nested inside `bwrap`.
+Before a suite, as yourself:
+
+    scripts/eval-check.sh
+
+It is read-only and names each thing the machine lacks, so a run is not paid to find the
+sandbox error. Exit codes: 0 the machine is ready; 1 something is missing; 2 wrong usage
+(an argument, or run as root).
+
+Ubuntu refuses the nested user namespace: its `bwrap-userns-restrict` AppArmor profile
+gives the children of `/usr/bin/bwrap` no capability. Every Bash command of a case then
+fails before it starts, and a reviewer case passes without reading the branch's diff.
+The owner runs, once per machine (no agent does):
+
+    sudo scripts/eval-machine.sh apply
+
+It changes three things, and refuses to overwrite a profile or a settings file that has
+other content:
+
+- it copies `/usr/bin/bwrap` to `/usr/local/libexec/claude-sandbox/bwrap`;
+- it loads an AppArmor profile that lets that copy alone nest a user namespace
+  (`scripts/eval-machine/claude-sandbox-bwrap`);
+- it names the copy in `/etc/claude-code/managed-settings.json`, as `sandbox.bwrapPath`,
+  the only place Claude Code reads that setting from.
+
+`/usr/bin/bwrap` and Ubuntu's profile stay as they are. What the change costs the
+machine: any local program can run the copy to get a user namespace with capabilities;
+every Claude Code session on the machine uses the copy for its sandbox; and the copy does
+not follow `apt`, so `apply` is run again after a `bubblewrap` update. To undo it:
+
+    sudo scripts/eval-machine.sh undo
+
+Exit codes of `eval-machine.sh`: 0 done; 1 refused or failed, the line saying why and
+what was changed; 2 wrong usage.
 
 ## Status
 
@@ -190,5 +235,5 @@ a doc of the plugin.
 Daneel holds the plugins and does not run them: `/flow:…` and `/app:…` are not loaded in
 this repository, and their method and rules are for child projects. Work here follows
 `CLAUDE.md` and lands through the `validate` and `review` checks. Daneel can have its own
-skills in `.claude/skills/`, which never ship. Its backlog is GitHub issues, filed from
-`.github/ISSUE_TEMPLATE/`: `feature`, `bug` or `harness`.
+skills in `.claude/skills/` and its own scripts in `scripts/`; neither ships. Its backlog
+is GitHub issues, filed from `.github/ISSUE_TEMPLATE/`: `feature`, `bug` or `harness`.
