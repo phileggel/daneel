@@ -14,17 +14,22 @@
 #
 # Exit codes: 0 done; 1 refused or failed, the line says why and what was changed;
 # 2 wrong usage.
+#
+# EVAL_MACHINE_ROOT names a folder that stands for `/`, for the tests: every path
+# below is taken under it, root is not required, and the user namespace is not tried.
 set -euo pipefail
 
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 PROFILE_SOURCE=$HERE/eval-machine/claude-sandbox-bwrap
 SETTINGS_SOURCE=$HERE/eval-machine/managed-settings.json
 
-SYSTEM_BWRAP=/usr/bin/bwrap
-COPY_DIR=/usr/local/libexec/claude-sandbox
+ROOT_DIR=${EVAL_MACHINE_ROOT:-}
+SYSTEM_BWRAP=$ROOT_DIR/usr/bin/bwrap
+LIBEXEC=$ROOT_DIR/usr/local/libexec
+COPY_DIR=$LIBEXEC/claude-sandbox
 COPY=$COPY_DIR/bwrap
-PROFILE=/etc/apparmor.d/claude-sandbox-bwrap
-SETTINGS_DIR=/etc/claude-code
+PROFILE=$ROOT_DIR/etc/apparmor.d/claude-sandbox-bwrap
+SETTINGS_DIR=$ROOT_DIR/etc/claude-code
 SETTINGS=$SETTINGS_DIR/managed-settings.json
 
 say() { printf '%s\n' "$*"; }
@@ -34,7 +39,7 @@ fail() {
 }
 
 need_root() {
-  if [ "$EUID" -ne 0 ]; then
+  if [ -z "$ROOT_DIR" ] && [ "$EUID" -ne 0 ]; then
     fail "'$1' changes the machine: run it with sudo. Nothing was changed"
   fi
 }
@@ -59,13 +64,13 @@ do_apply() {
   apparmor_parser -r "$PROFILE"
 
   say "3/4 try a user namespace nested inside the copy"
-  if [ -n "${SUDO_USER:-}" ] && [ "$SUDO_USER" != root ]; then
+  if [ -z "$ROOT_DIR" ] && [ -n "${SUDO_USER:-}" ] && [ "$SUDO_USER" != root ]; then
     if ! runuser -u "$SUDO_USER" -- "$COPY" --ro-bind / / --dev /dev --proc /proc unshare --user --map-root-user true; then
       fail "the profile is loaded and the user namespace is still refused: the setting was not written. Run 'undo' to remove the copy and the profile"
     fi
     say "  it starts, as $SUDO_USER"
   else
-    say "  not tried (no SUDO_USER): scripts/eval-check.sh, run as yourself, tries it"
+    say "  not tried here: scripts/eval-check.sh, run as yourself, tries it"
   fi
 
   say "4/4 write $SETTINGS"
@@ -98,8 +103,8 @@ do_undo() {
   if [ -d "$COPY_DIR" ]; then
     rmdir --ignore-fail-on-non-empty "$COPY_DIR"
   fi
-  if [ -d /usr/local/libexec ]; then
-    rmdir --ignore-fail-on-non-empty /usr/local/libexec
+  if [ -d "$LIBEXEC" ]; then
+    rmdir --ignore-fail-on-non-empty "$LIBEXEC"
   fi
   say "Done. A Claude Code session already open stops using the copy once restarted."
 }

@@ -1,8 +1,10 @@
 """Tests for daneel's own eval scripts — run with `python3 -m unittest discover -s tests`.
 
 `scripts/eval-check.sh` is read-only and runs here against a made-up machine: a folder of
-stand-in programs as PATH, a temporary home, a temporary managed settings file. No test
-runs `scripts/eval-machine.sh apply` or `undo` as root: they change the machine."""
+stand-in programs as PATH, a temporary home, a temporary managed settings file.
+`scripts/eval-machine.sh` changes the machine, so `apply` and `undo` run here under a folder
+that stands for `/` (EVAL_MACHINE_ROOT), with a stand-in `apparmor_parser` that records its
+calls. No test runs them as root, and the trial of the user namespace is not run."""
 
 import json
 import os
@@ -122,9 +124,17 @@ class TheMachineCheck(unittest.TestCase):
         self.assertIn("(on PATH)", result.stdout)
 
     def test_it_reads_the_settings_file_the_machine_script_installs(self):
-        copy = json.loads(SETTINGS.read_text(encoding="utf-8"))["sandbox"]["bwrapPath"]
-        self.settings.write_text(SETTINGS.read_text(encoding="utf-8"))
-        self.assertIn(f"bwrap: {copy}" if Path(copy).is_file() else f"names {copy}", self.check().stdout)
+        """The installed file as it is written, its path replaced by a stand-in copy."""
+        self.program("bwrap", REFUSED)
+        private = self.machine / "private"
+        private.mkdir()
+        copy = self.program("bwrap", STARTS, private)
+        installed = SETTINGS.read_text(encoding="utf-8")
+        named = json.loads(installed)["sandbox"]["bwrapPath"]
+        self.settings.write_text(installed.replace(named, str(copy)))
+        result = self.check()
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertIn(f"ok       bwrap: {copy} (sandbox.bwrapPath", result.stdout)
 
     def test_an_argument_is_wrong_usage(self):
         result = self.check("apply")
@@ -133,19 +143,132 @@ class TheMachineCheck(unittest.TestCase):
 
 
 class TheMachineScript(unittest.TestCase):
-    """`eval-machine.sh` changes the machine only as root, and its files name one path."""
+    """`eval-machine.sh` installs a copy of bwrap, its profile and the setting, refuses to
+    overwrite what is not its own, and `undo` removes only what `apply` installs."""
 
-    def machine(self, *args):
-        return subprocess.run([BASH, str(MACHINE), *args], capture_output=True, text=True)
+    def setUp(self):
+        self.folder = tempfile.TemporaryDirectory()
+        self.root = Path(self.folder.name) / "root"
+        self.bin = Path(self.folder.name) / "bin"
+        self.calls = Path(self.folder.name) / "apparmor_parser.calls"
+        self.bin.mkdir()
+        (self.root / "usr/bin").mkdir(parents=True)
+        (self.root / "etc/apparmor.d").mkdir(parents=True)
+        self.system = self.root / "usr/bin/bwrap"
+        self.system.write_text(STARTS)
+        self.system.chmod(0o755)
+        parser = self.bin / "apparmor_parser"
+        parser.write_text(f'#!/bin/sh\necho "$@" >> "{self.calls}"\n')
+        parser.chmod(0o755)
+        self.copy = self.root / "usr/local/libexec/claude-sandbox/bwrap"
+        self.profile = self.root / "etc/apparmor.d/claude-sandbox-bwrap"
+        self.settings = self.root / "etc/claude-code/managed-settings.json"
+
+    def tearDown(self):
+        self.folder.cleanup()
+
+    def machine(self, *args, root=True):
+        env = {"PATH": f"{self.bin}{os.pathsep}{os.environ['PATH']}"}
+        if root:
+            env["EVAL_MACHINE_ROOT"] = str(self.root)
+        return subprocess.run([BASH, str(MACHINE), *args], env=env, capture_output=True, text=True)
+
+    def parser_calls(self):
+        return self.calls.read_text().splitlines() if self.calls.exists() else []
+
+    def foreign(self, path):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("the owner's own\n")
+
+    def test_apply_installs_the_copy_the_profile_and_the_setting(self):
+        result = self.machine("apply")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.copy.read_bytes(), self.system.read_bytes())
+        self.assertEqual(self.copy.stat().st_mode & 0o777, 0o755)
+        self.assertEqual(self.profile.read_bytes(), PROFILE.read_bytes())
+        self.assertEqual(self.settings.read_bytes(), SETTINGS.read_bytes())
+        self.assertEqual(self.parser_calls(), [f"-r {self.profile}"])
+        self.assertEqual(self.system.read_text(), STARTS)
+
+    def test_apply_twice_is_the_same_machine(self):
+        self.assertEqual(self.machine("apply").returncode, 0)
+        result = self.machine("apply")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.settings.read_bytes(), SETTINGS.read_bytes())
+
+    def test_apply_refuses_a_settings_file_with_other_content_and_changes_nothing(self):
+        self.foreign(self.settings)
+        result = self.machine("apply")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("exists with other content", result.stderr)
+        self.assertIn("Nothing was changed", result.stderr)
+        self.assertEqual(self.settings.read_text(), "the owner's own\n")
+        self.assertFalse(self.copy.exists())
+        self.assertFalse(self.profile.exists())
+        self.assertEqual(self.parser_calls(), [])
+
+    def test_apply_refuses_a_profile_with_other_content_and_changes_nothing(self):
+        self.foreign(self.profile)
+        result = self.machine("apply")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("Nothing was changed", result.stderr)
+        self.assertEqual(self.profile.read_text(), "the owner's own\n")
+        self.assertFalse(self.copy.exists())
+        self.assertFalse(self.settings.exists())
+        self.assertEqual(self.parser_calls(), [])
+
+    def test_apply_refuses_a_machine_with_no_bwrap(self):
+        self.system.unlink()
+        result = self.machine("apply")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("is not installed. Nothing was changed", result.stderr)
+        self.assertFalse(self.copy.exists())
+
+    def test_undo_removes_what_apply_installed_and_its_empty_folders(self):
+        self.assertEqual(self.machine("apply").returncode, 0)
+        result = self.machine("undo")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        for gone in (self.settings, self.settings.parent, self.profile, self.copy,
+                     self.copy.parent, self.copy.parent.parent):
+            with self.subTest(gone):
+                self.assertFalse(gone.exists())
+        self.assertEqual(self.parser_calls(), [f"-r {self.profile}", f"-R {self.profile}"])
+        self.assertTrue(self.system.exists())
+        self.assertTrue((self.root / "etc/apparmor.d").is_dir())
+
+    def test_undo_keeps_a_settings_file_that_is_not_its_own(self):
+        self.assertEqual(self.machine("apply").returncode, 0)
+        self.foreign(self.settings)
+        result = self.machine("undo")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("kept", result.stdout)
+        self.assertEqual(self.settings.read_text(), "the owner's own\n")
+        self.assertFalse(self.profile.exists())
+        self.assertFalse(self.copy.exists())
+
+    def test_undo_keeps_a_folder_that_holds_something_else(self):
+        self.assertEqual(self.machine("apply").returncode, 0)
+        other = self.copy.parent.parent / "another-tool"
+        other.mkdir()
+        self.assertEqual(self.machine("undo").returncode, 0)
+        self.assertTrue(other.is_dir())
+        self.assertFalse(self.copy.parent.exists())
+
+    def test_undo_on_an_unprepared_machine_changes_nothing(self):
+        result = self.machine("undo")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.parser_calls(), [])
+        self.assertTrue(self.system.exists())
 
     @unittest.skipIf(os.geteuid() == 0, "as root it would change the machine")
-    def test_apply_and_undo_refuse_without_root_and_say_nothing_changed(self):
+    def test_on_the_real_machine_apply_and_undo_refuse_without_root(self):
         for verb in ("apply", "undo"):
             with self.subTest(verb):
-                result = self.machine(verb)
+                result = self.machine(verb, root=False)
                 self.assertEqual(result.returncode, 1)
                 self.assertIn("run it with sudo. Nothing was changed", result.stderr)
                 self.assertEqual(result.stdout, "")
+                self.assertEqual(self.parser_calls(), [])
 
     def test_no_verb_or_another_is_wrong_usage(self):
         for args in ((), ("status",)):
@@ -154,29 +277,17 @@ class TheMachineScript(unittest.TestCase):
                 self.assertEqual(result.returncode, 2)
                 self.assertIn("apply | undo", result.stderr)
 
-    def test_the_setting_the_profile_and_the_script_name_the_same_copy(self):
+    def test_the_setting_and_the_profile_name_the_copy_apply_installs(self):
         setting = json.loads(SETTINGS.read_text(encoding="utf-8"))
-        self.assertEqual(list(setting), ["sandbox"])
-        self.assertEqual(list(setting["sandbox"]), ["bwrapPath"])
-        copy = setting["sandbox"]["bwrapPath"]
+        self.assertEqual(setting, {"sandbox": {"bwrapPath": setting["sandbox"]["bwrapPath"]}})
+        named = setting["sandbox"]["bwrapPath"]
         attached = re.search(r"^profile claude-sandbox-bwrap (\S+) flags=\(unconfined\) \{$",
                              PROFILE.read_text(encoding="utf-8"), re.MULTILINE)
         self.assertIsNotNone(attached)
-        self.assertEqual(attached.group(1), copy)
-        script = MACHINE.read_text(encoding="utf-8")
-        folder = re.search(r"^COPY_DIR=(\S+)$", script, re.MULTILINE).group(1)
-        self.assertIn("\nCOPY=$COPY_DIR/bwrap\n", script)
-        self.assertEqual(f"{folder}/bwrap", copy)
-
-    def test_it_leaves_the_system_bwrap_and_its_profile_alone(self):
-        """The narrow change: nothing is written to /usr/bin/bwrap or Ubuntu's own profile."""
-        script = MACHINE.read_text(encoding="utf-8")
-        written = re.findall(r"^\s*(?:install|rm|rmdir|apparmor_parser) .*$", script, re.MULTILINE)
-        self.assertTrue(written)
-        for line in written:
-            with self.subTest(line.strip()):
-                self.assertNotIn("bwrap-userns-restrict", line)
-                self.assertNotRegex(line, r"\$SYSTEM_BWRAP\"?\s*$")
+        self.assertEqual(attached.group(1), named)
+        self.assertEqual(self.machine("apply").returncode, 0)
+        self.assertEqual(str(self.copy), f"{self.root}{named}")
+        self.assertTrue(self.copy.is_file())
 
 
 if __name__ == "__main__":
