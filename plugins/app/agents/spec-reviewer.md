@@ -94,6 +94,8 @@ of the README's examples section (default `## Examples`), each ID a rule's then 
 - 🔴 An example the rules contradict, or do not determine.
 - 🔴 A result that is not concrete ("an error is shown").
 - 🟡 An example that proves more than one point, or a cell longer than one line.
+- 🔴 A diagram the spec links to that the examples or the rules contradict.
+- 🟡 A diagram too dense to read at a glance.
 
 Given the task and the change's IDs:
 

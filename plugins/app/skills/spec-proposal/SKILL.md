@@ -60,6 +60,11 @@ table `| ID | Situation | Result |` under `## {examples}`, as
   a fallback). `{added}` lists the IDs of those the task does not ask for.
 - The examples lead: a rule that contradicts one is fixed, never the example.
 
+A change with steps between several parts, with states, or that touches several modules
+gets a diagram too, no other: a file of Mermaid text (`.mmd`) where the README says
+(default `diagrams/`, beside the specs), linked from the spec. It shows the shape of the
+change, not each rule.
+
 ## Step 4 — Review
 
 `app:spec-reviewer` on each drafted file, given its path in `{draft}`, the task, the IDs

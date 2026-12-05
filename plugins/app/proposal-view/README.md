@@ -12,6 +12,8 @@ change, or another one can take its place, without a skill changing.
 | ---- | ---------- |
 | `proposal-view.py` | The command: it gathers, writes the page, asks the browser |
 | `page.html` | The page's frame and its styles |
+| `mermaid.min.js` | Mermaid's browser bundle, 12.4.1, which draws the diagrams (5.7 MB) |
+| `mermaid.LICENSE` | Its licence (MIT) and its third-party notices |
 
 ## The command
 
@@ -56,6 +58,26 @@ either.
 - A file whose rules all read the same on both sides (only its wrapping moved, say) shows
   by section, as a file with no rule does.
 
+### Diagrams
+
+A diagram is a file of Mermaid text (`.mmd` or `.mermaid`), a document apart from the
+spec, which links to it. The page shows each changed diagram before any other file, drawn,
+before beside after; a new one has no before, a removed one no after.
+
+Mermaid draws in the browser. A page that shows a diagram holds Mermaid's bundle and each
+diagram's text, and the browser draws them (`securityLevel: "strict"`, the dark theme when
+the browser asks for dark). A diagram the browser cannot draw keeps its text, under "Not
+drawn". Without `mermaid.min.js` beside the script, each diagram shows as its text and
+the page says so. A page with no diagram holds no script and stays small.
+
+To take a new version of Mermaid: replace `mermaid.min.js` by `dist/mermaid.min.js` of
+the npm package `mermaid`, and `mermaid.LICENSE` by its `LICENSE` then its
+`THIRD_PARTY_NOTICES`; change the version above and the checksum below. The bundle is
+one script that loads nothing else, and holds no `<script` nor `</script`, which a test
+checks. `.gitattributes` keeps it out of `git diff`.
+
+    sha256 9b5293fd4b93ee841010d1089147c585d2a29a7f9605070d2a0d8d3c32f90820  mermaid.min.js
+
 ### The examples first, the rules folded
 
 At the spec gate the owner reviews a change's examples, not its rules: an example is a row
@@ -87,9 +109,10 @@ the path is then given to the owner.
 | 1 | Refused or nothing to show, the reason printed |
 | 2 | Usage error |
 
-The page is one file with everything in it: images as `data:` URIs, styles inline, no
-script. It reads no file beside it and fetches nothing. A browser that is handed the one
-file only, as Firefox installed as a snap is, shows it whole.
+The page is one file with everything in it: images as `data:` URIs, styles inline, and
+no script but Mermaid's bundle when it shows a diagram. It reads no file beside it and
+fetches nothing. A browser that is handed the one file only, as Firefox installed as a
+snap is, shows it whole.
 
 ## Who calls it
 
@@ -113,5 +136,11 @@ a throwaway script on a real spec change of 7 files. The shipped script was run 
 2026-12-06 on an invented spec only (`tests/test_proposal_view.py`), and its page was not
 opened in a browser: the owner has not read a change in it yet. The same holds for
 `--first` and `--added`; no spec gate has been run with examples yet.
+
+Diagrams: on 2026-12-05 the owner read a page that held this bundle (`mermaid.min.js` of
+12.4.1, the same checksum) and three invented diagrams, a sequence, states and boxes, and
+chose its drawing. That page drew through `startOnLoad`; the shipped page calls
+`mermaid.run`, and no browser has drawn a shipped page yet. On 2026-12-06 the tests checked
+what the page holds, and `node --check` the syntax of the call.
 
 Not measured: WSL2, macOS, Windows. There the command still prints the page's path.

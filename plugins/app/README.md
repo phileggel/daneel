@@ -22,12 +22,13 @@ would not. Used with `flow`.
 | `/app:run-entry` | One task end to end, branch to merge on green; optional `run-entry.recipes`, `.record_paths` |
 | `/app:run-batch` | A whole batch: every Queued item through `run-entry`, its end (`release.py` to a draft, or `batch-end.sh`), the closing brief last; optional `run-batch.release_check`, `.version_files`, `.changelog`, `.release_workflow` |
 | `/app:design-proposal` | Mocks of the target state, light and dark, beside the current one for an existing screen, and a note, opened in the browser for the owner to validate; optional `design-proposal.repo`, `.views` |
-| `/app:spec-proposal` | The spec gate: the change to the rules drafted with its examples (a situation and its result, one row each), read by `app:spec-reviewer`, and the examples opened in the browser for the owner to accept in the rules' place, before anything is built; optional `spec-proposal.repo`, a repository of its own for the spec |
+| `/app:spec-proposal` | The spec gate: the change to the rules drafted with its examples (a situation and its result, one row each) and a diagram where it helps, read by `app:spec-reviewer`, and the examples opened in the browser for the owner to accept in the rules' place, before anything is built; optional `spec-proposal.repo`, a repository of its own for the spec |
 | `/app:init` | After `/flow:init`: the checklist of what a project checks or decides to run `app` (§ Taking it), each line with its state; it asks once, adds only the roles' keys and `required-checks.json` where missing, and builds nothing else of the project; re-run, re-aligns the pins, keys and defaults with the project's docs and this changelog |
 
 `proposal-view/` is the page the two gates open in the browser: a batch's mocks, each
-current image beside the proposed one, or its spec changes, the examples first and each
-before beside after, the rules folded, the key points first (`proposal-view/README.md`).
+current image beside the proposed one, or its spec changes, the diagrams drawn, then the
+examples, each before beside after, the rules folded, the key points first
+(`proposal-view/README.md`).
 
 `protocol.md` is what every reviewer shares: modes, steps, output, the CI report.
 `scripts/branch.sh` and `scripts/review-path.sh` are what the reviewers run, always on
@@ -38,7 +39,8 @@ review workflow. The reviewers read the project's own conventions from the docs
 is that kind's README (defaults `docs/spec/README.md`, `docs/contracts/README.md`,
 `docs/adr/README.md`), whose folder holds the documents and whose text defines their
 sections, ID pattern and scopes, and for a spec the heading of its examples section
-(default `Examples`); the stack lanes read `review.rules.<lane>`;
+(default `Examples`) and the folder of its diagrams (default `diagrams/`, beside the
+specs); the stack lanes read `review.rules.<lane>`;
 `reviewer-guides` and the protocol read `flow-audit.guides` and the optional
 `review.owners`, `review.setup` and `review.glossary`.
 
