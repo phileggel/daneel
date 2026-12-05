@@ -26,6 +26,8 @@ its ADRs (default `docs/adr/`) and the code rules `review.rules` lists.
 - **Frontend** (default `src/features/`): the component, hook or gateway call — the right command
   and arguments, an error path, `t()` for text; the structure matches any UX Draft.
 - **Test**: a test that exercises this rule's behaviour — a test file existing is not one.
+- **Examples**: for each example of the rule (a row of the README's examples section,
+  default `## Examples`, its ID the rule's then a letter), a test whose name carries that ID.
 
 A rule whose code allows what the rule forbids, or misses one of its constraints, is
 `⚠️ partial`. Code that violates an active ADR (`f64` for an amount) is 🔴
@@ -46,11 +48,12 @@ ORD-010 ✅ implemented + tested     — PlaceOrder::execute (use_case.rs:96)
 ORD-020 ✅ implemented, ⚠️ no test  — OrderStatus enum (domain.rs:12)
 ORD-030 ⚠️ partial                  — shown, but not read-only in EditModal
 ORD-040 ❌ not found                — no guard on immutable_field on update
+ORD-021b ❌ example: no test names it
 
 get_user    ✅ backend + ✅ frontend + ✅ tested
 delete_user ❌ no backend implementation
 
-Spec coverage: N/total rules fully implemented, N/total tested.
+Spec coverage: N/total rules fully implemented, N/total tested, N/total examples named by a test.
 Contract coverage: N/total commands implemented + tested. (or: no contract)
 Not audited: N other rules.
 Action required: the rules and commands needing attention.

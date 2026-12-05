@@ -26,7 +26,9 @@ with every check green, merged by run-entry's `merge.py`.
 3. **Acceptance first.** Each Done-when clause becomes a failing test in the layers the
    project's test rules ask for (Rust for logic, E2E for what a user does); one no test
    can prove, as a guide's wording, is closed by its diff. Test names carry the issue number or
-   the spec rule. A new or changed command updates its contract. Confirm red.
+   the spec rule. Each example the task's spec change adds or changes (§ 2) becomes one,
+   its name carrying the example's ID. A new or changed command updates its contract.
+   Confirm red.
    A fault met in production: the input that shows it is asked for before any fix is
    designed — a log says what failed, not why — and a failing test that reproduces it is
    the fix's acceptance test; when the input holds private data, the agent says what it
@@ -58,9 +60,10 @@ a five-line note, posted on the issue; an issue whose design needs a mock carrie
 `mock`. Nothing is built before the owner's yes. The mocks show invented data only and
 never reach `main`; the PR's visual proofs are the record.
 
-A new or changed spec rule has the same gate, `/app:spec-proposal`: reviewed by
-`app:spec-reviewer` and accepted by the owner before any branch exists; with
-`spec-proposal.repo`, the ticket's Spec then `validated`. Nothing else
+A new or changed spec rule has the same gate, `/app:spec-proposal`, before any branch
+exists. The owner accepts the change's examples: short concrete cases, a situation and its
+result, from which the rules derive. `app:spec-reviewer` answers for the rules saying what
+the examples show. With `spec-proposal.repo`, the ticket's Spec then `validated`. Nothing else
 changes a spec: a missing rule returns to the gate. Both gates run for the whole batch at
 its start (`/app:run-batch` Step 2), the mocks before the specs.
 

@@ -596,6 +596,121 @@ class TheRulePage(View):
             self.assertNotIn(outside, page)
 
 
+EXAMPLES = RULES + """
+## Examples
+
+| ID | Situation | Result |
+| --- | --- | --- |
+| ORD-120a | An order placed, not packed | Cancelled; its lines go back to stock |
+| ORD-121a | A refund of 80 paid by card | Paid back on the card within 14 days |
+"""
+
+
+class TheExamplesPage(View):
+    """`--first`: the owner reviews the examples; the rules are folded, not to review."""
+
+    CHANGE = (("within 14 days.", "within 10 days."), ("on the card within 14 days", "on the card within 10 days"),
+              ("| ORD-121a |", "| ORD-120b | An order already packed | Refused: \"it is being shipped\" |\n"
+                               "| ORD-120c | An order of another customer | Refused: \"not found\" |\n| ORD-121a |"))
+
+    def draft(self, *edits, name="draft", text=EXAMPLES):
+        repo = self.checkout(name, {"orders.md": text})
+        for old, new in edits:
+            self.edit(repo, old, new, path="orders.md")
+        return repo
+
+    def diff(self, *args, **options):
+        return self.written("diff", "--out", str(self.page), *map(str, args), **options)
+
+    def parts(self, page: str) -> tuple[str, str]:
+        """What is to review, and what is folded."""
+        detail = page.split("</section>", 1)[1]
+        review, _, folded = detail.partition("<details")
+        return review, folded
+
+    def labels(self, part: str) -> list[str]:
+        return re.findall(r'<tr class="\w+" id="s\d+"><th>([^<]+)<span>', part)
+
+    def test_the_examples_come_first_and_the_rules_are_folded_as_not_to_review(self):
+        review, folded = self.parts(self.diff("--first", "Examples", self.draft(*self.CHANGE)))
+        self.assertIn("<h3>To review: Examples</h3>", review)
+        self.assertEqual(self.labels(review), ["ORD-120b", "ORD-120c", "ORD-121a"])
+        self.assertEqual(self.labels(folded), ["ORD-121"])
+        self.assertIn('<details class="fold"><summary>Not to review: 1 rule changed. The rules are the agents\' reference', "<details" + folded)
+        self.assertTrue(folded.rstrip().endswith("</details>\n</main>\n</body>\n</html>"))
+
+    def test_an_example_shows_as_a_row_before_and_after_under_its_table_s_header(self):
+        page = self.diff("--first", "Examples", self.draft(*self.CHANGE))
+        self.assertIn('<td class="after"><table class="cells"><tr><th>ID</th><th>Situation</th><th>Result</th></tr>'
+                      '<tr><td>ORD-121a</td><td>A refund of 80 paid by card</td><td>Paid back on the card within <ins>10</ins> days</td></tr></table></td>', page)
+        self.assertIn('<td class="before"><span class="none">—</span></td><td class="after"><table class="cells"><tr><th>ID</th>'
+                      '<th>Situation</th><th>Result</th></tr><tr><td>ORD-120b</td>', page)
+
+    def test_the_examples_the_agent_added_come_first_and_are_marked(self):
+        page = self.diff("--first", "Examples", "--added", "ORD-121a, ORD-120c", self.draft(*self.CHANGE))
+        review, _ = self.parts(page)
+        self.assertEqual(self.labels(review), ["ORD-120c", "ORD-121a", "ORD-120b"])
+        self.assertEqual(review.count('<span class="badge">added by the agent</span>'), 2)
+        self.assertRegex(review, r'<th>ORD-120c<span>new</span><span class="badge">added by the agent</span></th>')
+        self.assertNotRegex(review, r"<th>ORD-120b<span>new</span><span")
+        keys = self.keys(page)
+        self.assertIn("To review: the section “Examples” of each file.", keys)
+        self.assertIn("ORD-120c new, added by the agent · ORD-121a changed, added by the agent · ORD-120b new · not to review: 1 rule changed", keys)
+
+    def test_without_the_option_the_page_is_the_one_by_rule(self):
+        page = self.diff(self.draft(*self.CHANGE))
+        self.assertNotIn("<details", page)
+        self.assertNotIn("To review", page)
+        self.assertEqual(self.labels(page), ["ORD-121", "ORD-120b", "ORD-120c", "ORD-121a"])
+
+    def test_a_file_with_no_examples_section_is_shown_by_rule(self):
+        page = self.diff("--first", "Examples", self.draft(("within 14 days", "within 10 days"), text=RULES))
+        self.assertNotIn("<details", page)
+        self.assertNotIn("To review", page)
+        self.assertEqual(self.labels(page), ["ORD-121"])
+
+    def test_a_file_whose_examples_did_not_change_says_so_and_folds_its_rules(self):
+        review, folded = self.parts(self.diff("--first", "Examples", self.draft(("within 14 days.", "within 10 days."), ("ten years.", "nine years."))))
+        self.assertIn('<h3>To review: Examples</h3>\n<p class="none">No change in this section.</p>', review)
+        self.assertEqual(self.labels(folded), ["ORD-121", "text"])
+        self.assertIn("Not to review: 1 rule changed, 1 other change.", folded)
+
+    def test_the_section_is_named_whatever_its_case_and_a_section_under_it_is_part_of_it(self):
+        text = EXAMPLES.replace("## Examples\n", "## Cas d'usage\n\n### Refunds\n")
+        review, folded = self.parts(self.diff("--first", "cas d'usage", self.draft(("on the card within 14 days", "on the card within 10 days"),
+                                                                                 ("within 14 days.", "within 10 days."), text=text)))
+        self.assertEqual(self.labels(review), ["ORD-121a"])
+        self.assertEqual(self.labels(folded), ["ORD-121"])
+
+    def test_several_proposals_share_one_page_each_with_its_examples_first(self):
+        one = self.draft(*self.CHANGE)
+        two = self.draft(("| ORD-120a | An order placed, not packed |", "| ORD-120a | An order placed and paid, not packed |"),
+                         ("until it ships", "until it is packed"), name="other")
+        page = self.diff("--first", "Examples", "--added", "ORD-120b", one, two)
+        self.assertEqual(page.count("<h3>To review: Examples</h3>"), 2)
+        self.assertEqual(page.count("<details"), 2)
+        self.assertEqual(self.labels(page), ["ORD-120b", "ORD-120c", "ORD-121a", "ORD-121", "ORD-120a", "ORD-120"])
+        self.assertEqual(len(set(re.findall(r'id="(s\d+)"', page))), 6)
+
+    def test_an_added_id_that_is_no_new_or_changed_example_is_refused(self):
+        repo = self.draft(*self.CHANGE)
+        for ident in ("ORD-999a", "ORD-121", "ORD-120a"):  # unknown, a rule, an example that did not change
+            result = self.view("diff", "--out", str(self.page), "--first", "Examples", "--added", f"ORD-120b,{ident}", str(repo))
+            self.assertEqual(result.returncode, 1, ident)
+            self.assertIn(f"--added names {ident}: no new or changed row of the section 'Examples'", result.stderr)
+        self.assertFalse(self.page.exists())
+
+    def test_added_without_first_is_a_usage_error(self):
+        result = self.view("diff", "--out", str(self.page), "--added", "ORD-120b", str(self.draft(*self.CHANGE)))
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("--added needs --first", result.stderr)
+
+    def test_the_page_still_holds_no_script(self):
+        page = self.diff("--first", "Examples", self.draft(*self.CHANGE))
+        for outside in ("<link", "<script", "<iframe", "<img", "url(", "@import"):
+            self.assertNotIn(outside, page)
+
+
 class ThePage(View):
     def changed(self):
         repo = self.checkout()
