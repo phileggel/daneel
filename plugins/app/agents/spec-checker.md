@@ -20,14 +20,16 @@ its ADRs (default `docs/adr/`) and the code rules `review.rules` lists.
 
 ## Step 2 — Check each rule
 
+Start from `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/spec-check.py tests {spec}`: the places
+that name each rule and example, or none.
+
 - **Backend** (default `src-tauri/src/`): the logic matches the rule — status transitions, field
   values, constraints; factories used, the right service called, the right event
   published; the active ADRs respected.
 - **Frontend** (default `src/features/`): the component, hook or gateway call — the right command
   and arguments, an error path, `t()` for text; the structure matches any UX Draft.
-- **Test**: a test that exercises this rule's behaviour — a test file existing is not one.
-- **Examples**: for each example of the rule (a row of the README's examples section,
-  default `## Examples`, its ID the rule's then a letter), a test whose name carries that ID.
+- **Test**: a test that exercises this rule's behaviour — a test file existing is not
+  one — and, for each of its examples, one whose name carries the example's ID.
 
 A rule whose code allows what the rule forbids, or misses one of its constraints, is
 `⚠️ partial`. Code that violates an active ADR (`f64` for an amount) is 🔴

@@ -344,6 +344,19 @@ class ReviewToolsTest(SessionPiece):
             if lane != "infra":
                 self.assertNotIn(remote, self.tools(lane), lane)
 
+    def test_only_the_spec_lane_runs_python_and_only_this_plugin_s_spec_check(self):
+        """`python3` on one script of the release, which reads and prints: never an
+        interpreter on a file of the pull request."""
+        for lane in LANES:
+            python = [tool for tool in self.tools(lane) if "python" in tool]
+            if lane != "spec":
+                self.assertEqual(python, [], lane)
+                continue
+            self.assertEqual(len(python), 2)
+            for tool in python:
+                self.assertRegex(tool, r"^Bash\(python3 \S*plugins/app/scripts/spec-check\.py lint \*\)$")
+        self.assertTrue((SCRIPTS / "spec-check.py").is_file())
+
     def test_an_unknown_lane_or_no_lane_is_a_usage_error(self):
         self.assertEqual(self.piece("review-tools.sh", "rust").returncode, 2)
         self.assertEqual(self.piece("review-tools.sh").returncode, 2)
