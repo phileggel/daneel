@@ -139,7 +139,8 @@ On `claude plugin eval`, and only this:
   Bash does not run, since `~/.docker/contexts` is a link (Docker Desktop) and the
   sandbox refuses a Docker credential store holding one; a case without Bash runs. On a
   native Ubuntu 26.04 machine, with `kernel.apparmor_restrict_unprivileged_userns` at 1,
-  a case that grants Bash runs and passes.
+  a throwaway one-case plugin that grants Bash scores 1.00 (#173's thread); this suite's
+  `bash` cases had not run there.
 - 2026-12-05, Claude Code 2.1.337, the session's default model, on the WSL2 machine: the
   four `trigger` cases score 1.00, 3 runs each, about $1.30 in all. Run from
   `plugins/app`, `app` does not load (its `flow` dependency lies outside the folder) and
