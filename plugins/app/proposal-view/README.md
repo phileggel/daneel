@@ -26,12 +26,35 @@ change, or another one can take its place, without a skill changing.
   beside the proposed one, per theme. A state with a theme missing, or a changed state
   with no current image in a theme, is named with the key points.
 - **`diff`**: each `<folder>` is under git. The page shows the change it holds against
-  its `HEAD`, new files included: by file and by section heading, the changed words
-  marked. A folder inside a checkout shows that folder's change only. The script knows
-  Markdown headings, and no project's rule format.
+  its `HEAD`, new files included. A folder inside a checkout shows that folder's change
+  only. A Markdown file that holds rules shows side by side, by rule (below); any other
+  file shows by section heading, its changed lines one under the other, the changed words
+  marked.
 - **`--out <page>`**: where the page is written, a file of the scratchpad. A page inside
   the checkout the command is run from is refused: it holds a spec's words, which are
   private data, or megabytes of images.
+
+### A spec change, by rule
+
+One row per rule that changed, is new or was removed: the rule before on the left, after
+on the right, the changed words marked, as the mocks page sets the current image beside
+the proposed one. A rule that did not change has no row; one that only moved has none
+either.
+
+- **A rule** is known by its ID: capital letters, a hyphen, digits (`ORD-120`), in the
+  bold title that begins a paragraph (`**ORD-120 — Title**`) or in the first cell of a
+  table row. It runs to the next rule, table of rules or heading. The script knows that
+  shape and Markdown headings, and no project's rule format beyond them.
+- **Outside any rule**, a paragraph, a heading and a table's header each pair with the
+  same text on the other side, else with what took its place.
+- **For reading**: hard-wrapped lines are joined; a rule's title stands on a line of its
+  own; a line of 160 characters or more shows one sentence per line; bold, italics, code
+  and list bullets are drawn; a table row shows as a small table under its table's header,
+  the marks within each cell. Any other markup shows as text.
+- **`rewritten`** is a rule whose two sides share less than half their words: both show
+  whole, no word marked.
+- A file whose rules all read the same on both sides (only its wrapping moved, say) shows
+  by section, as a file with no rule does.
 
 The script reads the folders and git itself: nothing the owner validates is retyped by
 the agent on the way.
@@ -66,5 +89,10 @@ Python 3.10 or later and git; nothing to install.
 as the default browser, with invented mocks and an invented spec: the browser was handed
 each page through the document portal (`/run/user/<uid>/doc/<id>/<page>`), and the owner
 read the mocks page in it.
+
+The view by rule follows the page the owner read and chose on 2026-12-05, built then by
+a throwaway script on a real spec change of 7 files. The shipped script was run on
+2026-12-06 on an invented spec only (`tests/test_proposal_view.py`), and its page was not
+opened in a browser: the owner has not read a change in it yet.
 
 Not measured: WSL2, macOS, Windows. There the command still prints the page's path.

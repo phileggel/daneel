@@ -392,6 +392,210 @@ class TheDiffPage(View):
             self.assertNotIn(outside, page)
 
 
+RULES = """# Orders
+
+An order is what a customer asked for.
+
+## Rules
+
+**ORD-120 — Cancelling**: a customer cancels an order until it ships. A cancelled
+order keeps its number, and its lines are released to stock the same day.
+
+**ORD-121 — Refund**
+
+A refund is paid within 14 days.
+
+- by the *same* means as the payment;
+- never in `cash` above 100.
+
+**ORD-122 — Archive**
+
+A shipped order is archived after 90 days.
+
+## States
+
+| ID | From | To | When |
+| --- | --- | --- | --- |
+| ORD-200 | draft | placed | the customer confirms |
+| ORD-201 | placed | shipped | the parcel leaves |
+
+## Notes
+
+Orders are kept ten years.
+"""
+
+
+class TheRulePage(View):
+    """A spec file that holds rules is read side by side, by rule."""
+
+    def diff(self, *edits, name="draft"):
+        repo = self.checkout(name, {"orders.md": RULES})
+        for old, new in edits:
+            self.edit(repo, old, new, path="orders.md")
+        return self.written("diff", "--out", str(self.page), str(repo))
+
+    def row(self, page: str, label: str) -> tuple[str, str]:
+        """The row of that label: its before and its after, as HTML."""
+        found = re.search(rf'<tr class="\w+" id="s\d+"><th>{re.escape(label)}<span>\w+</span></th><td class="before">(.*?)</td><td class="after">(.*?)</td></tr>\n', page, re.S)
+        self.assertIsNotNone(found, label)
+        return found[1], found[2]
+
+    def labels(self, page: str) -> list[str]:
+        return re.findall(r'<tr class="(\w+)" id="s\d+"><th>([^<]+)<span>', page)
+
+    def test_a_changed_rule_is_one_row_before_on_the_left_after_on_the_right(self):
+        page = self.diff(("within 14 days", "within 10 days"))
+        self.assertEqual(self.labels(page), [("changed", "ORD-121")])
+        before, after = self.row(page, "ORD-121")
+        self.assertIn("A refund is paid within <del>14</del> days.", before)
+        self.assertIn("A refund is paid within <ins>10</ins> days.", after)
+        self.assertNotIn("<ins>", before)
+        self.assertNotIn("<del>", after)
+        self.assertIn("<thead><tr><th></th><th>Before</th><th>After</th></tr></thead>", page)
+        self.assertNotIn('class="diff"', page)
+
+    def test_a_rule_is_shown_whole_with_the_paragraphs_and_the_list_under_its_title(self):
+        before, after = self.row(self.diff(("above 100", "above 150")), "ORD-121")
+        for side in (before, after):
+            self.assertIn('<div class="title"><strong>ORD-121 — Refund</strong></div>', side)
+            self.assertIn("A refund is paid within 14 days.", side)
+            self.assertIn("by the <em>same</em> means as the payment;", side)
+        self.assertIn("never in <code>cash</code> above <ins>150</ins>.", after)
+
+    def test_the_rule_s_section_heads_its_row_and_the_key_points_link_to_it(self):
+        page = self.diff(("within 14 days", "within 10 days"))
+        self.assertIn('<tr class="section"><th colspan="3">Orders › Rules</th></tr>\n<tr class="changed" id="s1">', page)
+        self.assertIn('orders.md, changed: ORD-121 changed', self.keys(page))
+        self.assertIn('<a href="#s1">ORD-121</a>', page)
+
+    def test_a_new_rule_has_no_before_and_a_removed_one_no_after(self):
+        page = self.diff(("**ORD-122 — Archive**\n\nA shipped order is archived after 90 days.\n\n", ""),
+                         ("## States", "**ORD-123 — Returns**\n\nA parcel comes back within 30 days.\n\n## States"))
+        self.assertEqual(self.labels(page), [("removed", "ORD-122"), ("new", "ORD-123")])
+        before, after = self.row(page, "ORD-122")
+        self.assertIn("A shipped order is archived after 90 days.", before)
+        self.assertEqual(after, '<span class="none">—</span>')
+        before, after = self.row(page, "ORD-123")
+        self.assertEqual(before, '<span class="none">—</span>')
+        self.assertIn("A parcel comes back within 30 days.", after)
+        self.assertNotIn("<ins>", after)
+
+    def test_hard_wrapped_lines_are_joined_and_a_title_stands_on_its_own_line(self):
+        before, after = self.row(self.diff(("until it ships", "until it is packed")), "ORD-120")
+        self.assertEqual(before, '<div class="title"><strong>ORD-120 — Cancelling</strong></div><div class="blank"></div>'
+                                 '<div class="text">a customer cancels an order until it <del>ships</del>. A cancelled order keeps '
+                                 'its number, and its lines are released to stock the same day.</div>')
+        self.assertIn("until it <ins>is packed</ins>. A cancelled order keeps", after)
+
+    def test_a_rule_wrapped_at_another_place_is_no_change(self):
+        """Only the wrapping moved: no row for the rule, and the file falls back to its lines."""
+        page = self.diff(("it ships. A cancelled\norder keeps", "it ships. A\ncancelled order keeps"))
+        self.assertEqual(self.labels(page), [])
+        self.assertIn('class="diff"', page)
+        page = self.diff(("it ships. A cancelled\norder keeps", "it ships. A\ncancelled order keeps"), ("within 14 days", "within 10 days"), name="second")
+        self.assertEqual(self.labels(page), [("changed", "ORD-121")])
+
+    def test_a_long_line_is_shown_one_sentence_per_line(self):
+        long = "A parcel comes back within 30 days. " * 3 + "It is checked; then it is put back in stock. A refund follows: The customer is told."
+        page = self.diff(("## States", f"**ORD-123 — Returns**\n\n{long}\n\n- {long}\n\n## States"))
+        _, after = self.row(page, "ORD-123")
+        self.assertEqual(after.count('<div class="text">A parcel comes back within 30 days.</div>'), 3)
+        self.assertIn('<div class="text">It is checked; then it is put back in stock.</div><div class="text">A refund follows:</div>'
+                      '<div class="text">The customer is told.</div>', after)
+        self.assertIn('<div class="item">• A parcel comes back within 30 days.</div><div class="more">A parcel comes back', after)
+
+    def test_a_short_line_keeps_its_sentences_together(self):
+        _, after = self.row(self.diff(("within 14 days.", "within 10 days. Never later.")), "ORD-121")
+        self.assertIn('<div class="text">A refund is paid within <ins>10</ins> days<ins>. Never later</ins>.</div>', after)
+
+    def test_a_changed_table_row_is_a_small_table_under_its_header_marked_in_its_cell(self):
+        page = self.diff(("the parcel leaves", "the carrier takes the parcel"))
+        self.assertEqual(self.labels(page), [("changed", "ORD-201")])
+        before, after = self.row(page, "ORD-201")
+        head = '<table class="cells"><tr><th>ID</th><th>From</th><th>To</th><th>When</th></tr>'
+        self.assertEqual(before, head + "<tr><td>ORD-201</td><td>placed</td><td>shipped</td><td>the parcel <del>leaves</del></td></tr></table>")
+        self.assertEqual(after, head + "<tr><td>ORD-201</td><td>placed</td><td>shipped</td><td>the <ins>carrier takes the</ins> parcel</td></tr></table>")
+        self.assertNotIn("| ORD-201 |", page)
+        self.assertIn('<th colspan="3">Orders › States</th>', page)
+
+    def test_a_table_s_changed_header_is_a_row_of_its_own(self):
+        page = self.diff(("| ID | From | To | When |", "| ID | From | To | Trigger |"))
+        self.assertEqual(self.labels(page), [("changed", "table")])
+        _, after = self.row(page, "table")
+        self.assertIn("<th><ins>Trigger</ins></th>", after)
+
+    def test_a_paragraph_outside_any_rule_is_paired_and_shown_under_its_section(self):
+        page = self.diff(("kept ten years.", "kept ten years, then deleted."))
+        self.assertEqual(self.labels(page), [("changed", "text")])
+        self.assertIn('<th colspan="3">Orders › Notes</th>', page)
+        self.assertIn("Orders are kept ten years<ins>, then deleted</ins>.", self.row(page, "text")[1])
+        self.assertIn('<a href="#s1">Notes (text)</a>', page)
+
+    def test_a_renamed_heading_is_shown_and_its_unchanged_rules_are_not(self):
+        page = self.diff(("## States", "## Transitions"))
+        self.assertEqual(self.labels(page), [("rewritten", "heading")])
+        before, after = self.row(page, "heading")
+        self.assertEqual((before, after), ('<div class="title">## States</div>', '<div class="title">## Transitions</div>'))
+
+    def test_a_rule_rewritten_whole_has_no_word_marked(self):
+        page = self.diff(("A shipped order is archived after 90 days.", "Nothing is ever deleted from the books."))
+        self.assertEqual(self.labels(page), [("rewritten", "ORD-122")])
+        self.assertNotRegex("".join(self.row(page, "ORD-122")), "<ins>|<del>")
+
+    def test_a_marker_that_changed_marks_what_it_holds(self):
+        _, after = self.row(self.diff(("within 14 days", "within **14** days")), "ORD-121")
+        self.assertIn("within <strong><ins>14</ins></strong> days.", after)
+
+    def test_a_rule_s_markup_is_shown_as_text_and_code_keeps_its_stars(self):
+        _, after = self.row(self.diff(("above 100", "above <b>150</b> & `a*b*c` | more")), "ORD-121")
+        self.assertIn("&lt;b&gt;", after)
+        self.assertIn("&amp;", after)
+        self.assertIn("<code><ins>a*b*c</ins></code>", after)
+        self.assertNotIn("<b>", after)
+
+    def test_a_code_fence_in_a_rule_is_left_as_it_is(self):
+        page = self.diff(("## States", "**ORD-123 — Export**\n\nThe file reads:\n\n```text\n  id;   **total**\n\n  7;    12\n```\n\n## States"))
+        _, after = self.row(page, "ORD-123")
+        self.assertIn('<div class="code">```text</div><div class="code">  id;   **total**</div><div class="code"></div>'
+                      '<div class="code">  7;    12</div><div class="code">```</div>', after)
+
+    def test_a_nested_item_keeps_its_indent(self):
+        _, after = self.row(self.diff(("- never in `cash` above 100.", "- never in `cash` above 100:\n  - but for a\n    return in a shop.")), "ORD-121")
+        self.assertIn('<div class="item deep"><ins>• but for a return in a shop</ins>.</div>', after)
+
+    def test_a_rule_that_moved_and_did_not_change_has_no_row(self):
+        page = self.diff(("**ORD-122 — Archive**\n\nA shipped order is archived after 90 days.\n\n", ""),
+                         ("## Notes", "**ORD-122 — Archive**\n\nA shipped order is archived after 90 days.\n\n## Notes"),
+                         ("within 14 days", "within 10 days"))
+        self.assertEqual(self.labels(page), [("changed", "ORD-121")])
+
+    def test_a_new_file_of_rules_shows_every_rule_as_new(self):
+        repo = self.checkout()
+        (repo / "orders.md").write_text(RULES, encoding="utf-8")
+        page = self.written("diff", "--out", str(self.page), str(repo))
+        rules = [label for status, label in self.labels(page) if label.startswith("ORD-")]
+        self.assertEqual(rules, ["ORD-120", "ORD-121", "ORD-122", "ORD-200", "ORD-201"])
+        self.assertEqual({status for status, _ in self.labels(page)}, {"new"})
+
+    def test_a_file_with_no_rule_and_a_file_that_is_no_markdown_keep_the_view_by_line(self):
+        repo = self.checkout(files={"orders.md": RULES, "invoices.md": SPEC, "orders.txt": RULES})
+        self.edit(repo, "within 14 days", "within 10 days", path="orders.md")
+        self.edit(repo, "within 14 days", "within 10 days", path="orders.txt")
+        self.edit(repo, "due 30 days", "due 45 days")
+        page = self.written("diff", "--out", str(self.page), str(repo))
+        self.assertEqual(self.labels(page), [("changed", "ORD-121")])
+        self.assertEqual(page.count('<div class="diff">'), 2)
+        self.assertIn("invoices.md, changed: Invoices › Due date +1 −1", self.keys(page))
+        self.assertIn("orders.txt, changed: Orders › Rules +1 −1", self.keys(page))
+
+    def test_the_page_reads_no_file_beside_it_and_fetches_nothing(self):
+        page = self.diff(("within 14 days", "within 10 days, see https://example.com/x and ![a](https://example.com/a.png)"))
+        self.assertEqual(re.findall(r'src="([^"]*)"', page), [])
+        self.assertEqual([href for href in re.findall(r'href="([^"]*)"', page) if not href.startswith("#")], [])
+        for outside in ("<link", "<script", "<iframe", "<img", "url(", "@import"):
+            self.assertNotIn(outside, page)
+
+
 class ThePage(View):
     def changed(self):
         repo = self.checkout()

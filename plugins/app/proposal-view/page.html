@@ -47,6 +47,26 @@ code { font: 13px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
 .diff .gap { color: var(--muted); text-align: center; text-indent: 0; padding: 0; }
 .diff ins { background: var(--add-mark); text-decoration: none; border-radius: 2px; }
 .diff del { background: var(--del-mark); text-decoration: none; border-radius: 2px; }
+table.rules { border-collapse: collapse; width: 100%; table-layout: fixed; margin: 6px 0 18px; background: var(--panel); }
+table.rules > * > tr > th, table.rules > * > tr > td { border: 1px solid var(--line); padding: 8px 10px; vertical-align: top; text-align: left; overflow-wrap: anywhere; }
+table.rules thead th { font-size: 13px; color: var(--muted); font-weight: 600; }
+table.rules thead th:first-child { width: 124px; }
+table.rules tbody th { font: 600 13px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+table.rules tbody th span { display: block; font: 11px system-ui, sans-serif; color: var(--muted); text-transform: uppercase; }
+table.rules tr.section th { background: var(--bg); color: var(--muted); font: 600 13px system-ui, sans-serif; }
+table.rules tr.new > td.after { background: var(--add-bg); }
+table.rules tr.removed > td.before { background: var(--del-bg); }
+.rules ins { background: var(--add-mark); text-decoration: none; border-radius: 2px; }
+.rules del { background: var(--del-mark); text-decoration: line-through; border-radius: 2px; }
+.rules .blank { height: 0.6em; }
+.rules .item { padding-left: 1.1em; text-indent: -1.1em; }
+.rules .more { padding-left: 1.1em; }
+.rules .deep { margin-left: 1.5em; }
+.rules .code { white-space: pre-wrap; font: 13px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+.rules code { background: var(--bg); padding: 0 3px; border-radius: 3px; }
+table.cells { border-collapse: collapse; margin: 4px 0; font-size: 13px; }
+table.cells th, table.cells td { border: 1px solid var(--line); padding: 2px 7px; vertical-align: top; text-align: left; }
+table.cells th { color: var(--muted); font-weight: 600; }
 </style>
 </head>
 <body>

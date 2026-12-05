@@ -27,6 +27,14 @@ What a project must act on when it takes a new version of this plugin.
   comment; remove `DANEEL_REF` and the checkouts of daneel; set `timeout-minutes: 15` on
   the lane's job; pass the project's own tools and prompt lines as the inputs `tools` and
   `prompt` (`README.md` § A reviewer's session in CI). The checks keep their names.
+- The spec gate's page shows a spec change side by side, by rule (#185): one row per
+  rule that changed, is new or was removed, before on the left, after on the right, the
+  changed words marked; hard-wrapped lines joined, a title on its own line, a long line
+  one sentence per line, bold, italics, code and bullets drawn, a table row as a small
+  table under its header. A rule is known by its ID (capital letters, a hyphen, digits) in
+  a bold title that begins a paragraph or in a table row's first cell; a file with no such
+  ID keeps the view by line (`proposal-view/README.md`). To take it: nothing; the command
+  is the same.
 
 ## app 0.18.0 — 2026-12-05
 

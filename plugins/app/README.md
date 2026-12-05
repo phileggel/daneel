@@ -26,8 +26,8 @@ would not. Used with `flow`.
 | `/app:init` | After `/flow:init`: the checklist of what a project checks or decides to run `app` (§ Taking it), each line with its state; it asks once, adds only the roles' keys and `required-checks.json` where missing, and builds nothing else of the project; re-run, re-aligns the pins, keys and defaults with the project's docs and this changelog |
 
 `proposal-view/` is the page the two gates open in the browser: a batch's mocks, each
-current image beside the proposed one, or its spec changes by file and section, the key
-points first (`proposal-view/README.md`).
+current image beside the proposed one, or its spec changes, each rule before beside
+after, the key points first (`proposal-view/README.md`).
 
 `protocol.md` is what every reviewer shares: modes, steps, output, the CI report.
 `scripts/branch.sh` and `scripts/review-path.sh` are what the reviewers run, always on
