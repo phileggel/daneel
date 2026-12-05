@@ -7,6 +7,7 @@ allowed-tools:
   - Bash(bash ${CLAUDE_SKILL_DIR}/scripts/batch-end.sh)
   - Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/review-lanes.sh)
   - Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/review-lanes.sh *)
+  - Bash(python3 ${CLAUDE_PLUGIN_ROOT}/proposal-view/proposal-view.py *)
   - Bash(git fetch -q origin main)
   - Bash(git status --short --branch)
   - Bash(git branch --list)
@@ -17,8 +18,7 @@ allowed-tools:
 # Skill — `run-batch`
 
 A batch from its Queued items to its closing brief (`flow`'s method, `${CLAUDE_SKILL_DIR}/../../method.md`, § 5; the
-loop, `${CLAUDE_SKILL_DIR}/../../loop.md`, § 1 and § 8); this file only puts existing skills
-and rules in order. Settings (`.claude/daneel.json`): the Project is `plan-batch.owner` and
+loop, `${CLAUDE_SKILL_DIR}/../../loop.md`, § 1 and § 8). Settings (`.claude/daneel.json`): the Project is `plan-batch.owner` and
 `.number`; under `run-batch`, all optional:
 
 - `release_check` — a recipe run before a release's hand-over (`just {release_check}`);
@@ -46,12 +46,15 @@ creates none under it.
 
 ## Step 2 — Ask first
 
-For every remaining item, before any of them starts (method § 2, at the batch's start):
+For every remaining item, before any of them starts (method § 2):
 `/app:design-proposal` for each that changes what the user sees and is not `validated`,
-the mocks put to the owner together; then `/app:spec-proposal` for each whose Spec is
-`needed`, together; then what the decision scan leaves open, one question at a time.
+then one page of every proposal's `{out}`
+(`python3 ${CLAUDE_PLUGIN_ROOT}/proposal-view/proposal-view.py mocks --out {page} {out}`);
+then `/app:spec-proposal` for each whose Spec is `needed`, then one page of every `{draft}`
+(`python3 ${CLAUDE_PLUGIN_ROOT}/proposal-view/proposal-view.py diff --out {page} {draft}`);
+then what the decision scan leaves open, one question at a time.
 Write each answer on its issue. An item whose mock or spec is not validated goes back to
-Ready and is skipped. The batch then runs without waiting on the owner.
+Ready and is skipped.
 
 ## Step 3 — Run the items
 

@@ -4,6 +4,16 @@ What a project must act on when it takes a new version of this plugin.
 
 ## Unreleased
 
+- `proposal-view/` is new (#179): `proposal-view.py` builds one HTML page, with everything
+  in it, and asks the default browser to open it. `/app:design-proposal` Step 5 opens the
+  proposal's mocks, each state's current image beside the proposed one, per theme, the note
+  and any missing image first; `/app:spec-proposal` Step 5 opens the spec change by file
+  and section, new files included, the changed words marked; in a batch,
+  `/app:run-batch` Step 2 opens one page for all the mocks, then one for all the spec
+  changes. Neither gate shows its proposal in chat any more, and `/app:spec-proposal` no
+  longer runs `git diff -- {folder}`. With no display the page's path is printed instead.
+  Measured on Ubuntu with Firefox as a snap only (`proposal-view/README.md`). To take it:
+  Python 3.10 or later on the machine; nothing else.
 - `plugin.json` sets `engines["claude-code"]` to `>=2.1.325`: Claude Code (2.1.323 or
   later, which reads the key) refuses to install the plugin on an older version. To take
   it: Claude Code 2.1.325 or later.

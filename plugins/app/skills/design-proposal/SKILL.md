@@ -1,6 +1,6 @@
 ---
 name: design-proposal
-description: Produces the design proposal required before anything the user sees changes — rendered mocks of the target state in light and dark, plus a five-line note, posted on the issue — for an issue or a chat request. Invoked as `/app:design-proposal <id>` (an issue number, or a slug for a chat request). The owner validates; nothing visible is built before.
+description: Produces the design proposal required before anything the user sees changes — rendered mocks of the target state in light and dark, plus a five-line note, posted on the issue. Invoked as `/app:design-proposal <id>` (an issue number, or a slug for a chat request). The owner validates; nothing visible is built before.
 argument-hint: "[123 | slug] [promote]"
 allowed-tools:
   - Bash(gh issue view *)
@@ -9,6 +9,7 @@ allowed-tools:
   - Bash(gh repo clone *)
   - Bash(git -C * pull --ff-only)
   - Bash(bash ${CLAUDE_SKILL_DIR}/scripts/publish.sh *)
+  - Bash(python3 ${CLAUDE_PLUGIN_ROOT}/proposal-view/proposal-view.py *)
   - Bash(node ${CLAUDE_SKILL_DIR}/../visual-proof/scripts/visual-proof-capture.mjs *)
   - Bash(npx vite *)
   - Bash(curl *)
@@ -68,18 +69,18 @@ per view, `--name {view-id}`. Then `rm -f preview.html` and
 
 `{out}/{id}.md`, five lines at most: what moves, is added, is removed, stays; one open point.
 
-## Step 5 — Publish, then ask or record
+## Step 5 — Publish, show, then ask
 
-`publish.sh` commits and pushes, never the console-errors file, and prints the sha:
-
-- **With `repo`**: `bash ${CLAUDE_SKILL_DIR}/scripts/publish.sh repo {repo} {clone} {id}`;
-  images from `https://github.com/{repo}/blob/<sha>/<proposals/{id} by view, else {id}>/<file>?raw=true`.
-- **Without**: nothing is published; the images stay in `screenshots/design`.
-
-With `repo`, the comment is a scratchpad file (the note, then each image; an existing
+With `repo`, `bash ${CLAUDE_SKILL_DIR}/scripts/publish.sh repo {repo} {clone} {id}` commits
+and pushes, never the console-errors file, and prints the sha; the images are at
+`https://github.com/{repo}/blob/<sha>/<proposals/{id} by view, else {id}>/<file>?raw=true`.
+For an issue, the comment is a scratchpad file (the note, then each image; an existing
 screen's state is a table row per theme, Current left, Proposed right), posted with
-`gh issue comment {id} --body-file <file>`; without `repo` or without an issue, the images
-and the note are shown in chat.
+`gh issue comment {id} --body-file <file>`.
+
+Open the mocks for the owner, except in a batch, where `/app:run-batch` does:
+`python3 ${CLAUDE_PLUGIN_ROOT}/proposal-view/proposal-view.py mocks --out {page} {out}`,
+`{page}` a scratchpad file. Exit 1: say why and stop.
 
 Then ask. On a yes, by view:
 `bash ${CLAUDE_SKILL_DIR}/scripts/publish.sh promote {repo} {clone} {id} {views}`. Then set

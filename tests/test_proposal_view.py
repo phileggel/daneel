@@ -1,0 +1,438 @@
+"""app's proposal view: one page with a batch's mocks, or its spec changes, for the owner
+to read before a gate asks for the yes. The script runs with a PATH that holds git and a
+stand-in browser only: no test opens a real browser."""
+
+import base64
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+SCRIPT = Path(__file__).resolve().parents[1] / "plugins/app/proposal-view/proposal-view.py"
+ASKED = "the default browser was asked to open it"
+SPEC = """# Invoices
+
+An invoice is what a customer owes.
+
+## Due date
+
+- INV-010 An invoice is due 30 days after its issue date.
+- INV-011 A due date on a weekend moves to the next Monday.
+
+```text
+# not a heading
+kept: 1
+```
+
+## Reminders
+
+- INV-020 A reminder is sent 7 days before the due date.
+- INV-021 No reminder is sent for a paid invoice.
+
+## Archive
+
+- INV-030 A paid invoice is archived after 90 days.
+"""
+
+
+def git(repo, *args):
+    return subprocess.run(["git", *args], cwd=repo, check=True, capture_output=True, text=True).stdout
+
+
+def data(content: bytes) -> str:
+    return "data:image/png;base64," + base64.b64encode(content).decode("ascii")
+
+
+def text_of(page: str) -> str:
+    """The page as its reader sees it: no tag, one line per block."""
+    return re.sub(r"<[^>]+>", lambda tag: "\n" if tag[0].startswith(("<div", "<h", "<li", "<tr", "<p")) else "", page)
+
+
+class View(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.top = Path(folder.name).resolve()
+        self.bin = self.top / "bin"
+        self.bin.mkdir()
+        (self.bin / "git").symlink_to(shutil.which("git"))
+        self.opened = self.top / "opened"
+        self.browser = self.bin / "browser"
+        self.browser.write_text(f'#!/bin/sh\nprintf "%s\\n" "$@" >> "{self.opened}"\n')
+        self.browser.chmod(0o755)
+        # Whatever a test's settings leave webbrowser to find on PATH is this stand-in too.
+        (self.bin / "xdg-open").symlink_to(self.browser)
+        self.page = self.top / "scratchpad" / "page.html"
+        self.work = self.top / "work"
+        self.work.mkdir()
+
+    def view(self, *args, display=True, browser=True, cwd=None):
+        env = {"PATH": str(self.bin), "HOME": str(self.top), "GIT_CEILING_DIRECTORIES": str(self.top),
+               "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1"}
+        if display:
+            env["DISPLAY"] = ":0"
+        if display and browser:
+            env["BROWSER"] = str(self.browser)
+        return subprocess.run([sys.executable, str(SCRIPT), *args], cwd=cwd or self.work, env=env,
+                              capture_output=True, text=True)
+
+    def written(self, *args, **options) -> str:
+        result = self.view(*args, **options)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        return self.page.read_text(encoding="utf-8")
+
+    def checkout(self, name="draft", files=None):
+        repo = self.top / name
+        repo.mkdir()
+        git(repo, "init", "-q", "-b", "main")
+        git(repo, "config", "user.email", "t@example.com")
+        git(repo, "config", "user.name", "t")
+        for path, text in (files or {"invoices.md": SPEC}).items():
+            (repo / path).parent.mkdir(parents=True, exist_ok=True)
+            (repo / path).write_text(text, encoding="utf-8")
+        git(repo, "add", "-A")
+        git(repo, "commit", "-q", "-m", "start")
+        return repo
+
+    def edit(self, repo, old, new, path="invoices.md"):
+        text = (repo / path).read_text(encoding="utf-8")
+        self.assertIn(old, text)
+        (repo / path).write_text(text.replace(old, new), encoding="utf-8")
+
+    def keys(self, page: str) -> str:
+        """The key points: what the page puts first."""
+        return text_of(page.split('<section class="keys">')[1].split("</section>")[0])
+
+
+class TheMocksPage(View):
+    def proposal(self, name, files, notes=None):
+        """A proposal's folder: each image holds its own name as bytes, so a test can tell which is where."""
+        folder = self.top / name
+        folder.mkdir(parents=True)
+        for file in files:
+            (folder / file).write_bytes(file.encode())
+        for stem, note in (notes or {}).items():
+            (folder / f"{stem}.md").write_text(note, encoding="utf-8")
+        return folder
+
+    def mocks(self, *folders, **options):
+        return self.written("mocks", "--out", str(self.page), *map(str, folders), **options)
+
+    def test_a_changed_state_shows_its_current_image_beside_the_proposed_one_in_both_themes(self):
+        files = [f"orders-{theme}-rows{side}.png" for theme in ("light", "dark") for side in ("", "-current")]
+        page = self.mocks(self.proposal("proposals/12", files, {"12": "Adds: a Due column.\nOpen point: a narrow window."}))
+        self.assertIn("rows — changed", text_of(page))
+        rows = page.split('<table class="pair">')[1].split("</table>")[0].split("<tr>")[1:]
+        self.assertEqual([re.findall(r"<th[^>]*>([^<]*)</th>", row) for row in rows],
+                         [["", "Current", "Proposed"], ["light"], ["dark"]])
+        for row, theme in zip(rows[1:], ("light", "dark")):
+            self.assertEqual(re.findall(r'src="([^"]+)"', row),
+                             [data(f"orders-{theme}-rows-current.png".encode()), data(f"orders-{theme}-rows.png".encode())])
+
+    def test_the_note_and_the_count_of_states_come_first(self):
+        files = ["orders-light-rows.png", "orders-dark-rows.png", "orders-light-rows-current.png",
+                 "orders-dark-rows-current.png", "orders-light-empty.png", "orders-dark-empty.png"]
+        page = self.mocks(self.proposal("proposals/12", files, {"12": "Adds: a Due column.\nOpen point: a narrow window."}))
+        keys = self.keys(page)
+        self.assertIn("12 2 states: 1 changed, 1 new", keys)
+        self.assertIn("Adds:a Due column.Open point:a narrow window.", keys)
+        self.assertLess(page.index("Open point"), page.index("<table"))
+        self.assertEqual(page.count("Open point"), 1, "one proposal: its note is not repeated above its images")
+
+    def test_a_note_s_labels_are_one_column_and_their_text_the_next(self):
+        note = "Adds: a Due column.\n- Open point: a narrow window.\n\nA line with no label.\nSee https://example.com/x for more."
+        page = self.mocks(self.proposal("proposals/12", ["a-light-x.png", "a-dark-x.png"], {"12": note}))
+        self.assertIn('<div class="note">'
+                      '<span class="label">Adds:</span><span>a Due column.</span>'
+                      '<span class="label">Open point:</span><span>a narrow window.</span>'
+                      '<span class="whole">A line with no label.</span>'
+                      '<span class="whole">See https://example.com/x for more.</span></div>', page)
+
+    def test_a_new_state_has_no_current_column(self):
+        page = self.mocks(self.proposal("proposals/12", ["orders-light-empty.png", "orders-dark-empty.png"], {"12": "n"}))
+        self.assertIn("empty — new", text_of(page))
+        self.assertNotIn("Current", page)
+        self.assertEqual(len(re.findall(r"<img ", page)), 2)
+
+    def test_a_state_with_a_theme_missing_is_named_in_the_key_points(self):
+        files = ["orders-light-rows.png", "orders-light-rows-current.png", "orders-dark-rows-current.png"]
+        page = self.mocks(self.proposal("proposals/12", files, {"12": "n"}))
+        self.assertIn("orders, rows: no dark mock", self.keys(page))
+        self.assertIn('<span class="warn">missing</span>', page)
+
+    def test_a_changed_state_with_no_current_image_in_a_theme_is_named_too(self):
+        files = ["orders-light-rows.png", "orders-dark-rows.png", "orders-light-rows-current.png"]
+        page = self.mocks(self.proposal("proposals/12", files, {"12": "n"}))
+        self.assertIn("orders, rows: no dark image of the current state", self.keys(page))
+
+    def test_a_complete_proposal_has_no_warning(self):
+        files = [f"orders-{theme}-rows{side}.png" for theme in ("light", "dark") for side in ("", "-current")]
+        page = self.mocks(self.proposal("proposals/12", files, {"12": "n"}))
+        self.assertNotIn('class="warn"', page)
+
+    def test_a_view_and_a_state_with_hyphens_in_their_names_pair_up(self):
+        files = [f"order-list-{theme}-row-hover{side}.png" for theme in ("light", "dark") for side in ("", "-current")]
+        page = self.mocks(self.proposal("proposals/12", files, {"12": "n"}))
+        shown = text_of(page)
+        self.assertIn("order-list", shown)
+        self.assertIn("row-hover — changed", shown)
+        self.assertIn("1 state: 1 changed, 0 new", self.keys(page))
+
+    def test_several_proposals_share_one_page_each_with_its_note_above_its_images(self):
+        one = self.proposal("proposals/12", ["orders-light-rows.png", "orders-dark-rows.png"], {"12": "The note of twelve."})
+        two = self.proposal("proposals/15", ["settings-light-saved.png", "settings-dark-saved.png"], {"15": "The note of fifteen."})
+        page = self.mocks(one, two)
+        keys = self.keys(page)
+        self.assertLess(keys.index("The note of twelve."), keys.index("The note of fifteen."))
+        self.assertIn("<title>Mocks — 12, 15</title>", page)
+        after = page.split("</section>")[1]
+        first, second = after.split('<h2 id="p2">')
+        self.assertIn("The note of twelve.", first)
+        self.assertIn(data(b"orders-light-rows.png"), first)
+        self.assertIn("The note of fifteen.", second)
+        self.assertIn(data(b"settings-dark-saved.png"), second)
+        self.assertNotIn("settings", first)
+
+    def test_a_folder_several_proposals_share_is_one_proposal_per_note(self):
+        files = ["12-light-rows.png", "12-dark-rows.png", "15-light-saved.png", "15-dark-saved.png"]
+        page = self.mocks(self.proposal("screenshots/design", files, {"12": "The note of twelve.", "15": "The note of fifteen."}))
+        self.assertIn("<title>Mocks — 12, 15</title>", page)
+        first, second = page.split("</section>")[1].split('<h2 id="p2">')
+        self.assertIn("The note of twelve.", first)
+        self.assertNotIn("15-light-saved.png", first)
+        self.assertIn("The note of fifteen.", second)
+        self.assertIn(data(b"15-light-saved.png"), second)
+
+    def test_a_folder_with_one_note_is_named_by_it(self):
+        page = self.mocks(self.proposal("screenshots/design", ["12-light-rows.png", "12-dark-rows.png"], {"12": "n"}))
+        self.assertIn("<title>Mocks — 12</title>", page)
+
+    def test_a_note_s_markup_is_shown_as_text(self):
+        page = self.mocks(self.proposal("proposals/12", ["a-light-x.png", "a-dark-x.png"], {"12": "<script>alert(1)</script> & <b>"}))
+        self.assertIn("&lt;script&gt;alert(1)&lt;/script&gt; &amp; &lt;b&gt;", page)
+        self.assertNotIn("<script", page)
+
+    def test_the_page_reads_no_file_beside_it_and_fetches_nothing(self):
+        files = [f"orders-{theme}-rows{side}.png" for theme in ("light", "dark") for side in ("", "-current")]
+        page = self.mocks(self.proposal("proposals/12", files, {"12": "See https://example.com/x for more."}))
+        self.assertEqual([src for src in re.findall(r'src="([^"]*)"', page) if not src.startswith("data:")], [])
+        self.assertEqual([href for href in re.findall(r'href="([^"]*)"', page) if not href.startswith("#")], [])
+        for outside in ("<link", "<script", "<iframe", "url(", "@import"):
+            self.assertNotIn(outside, page)
+
+    def test_a_folder_with_no_mock_is_refused_and_no_page_written(self):
+        result = self.view("mocks", "--out", str(self.page), str(self.proposal("proposals/12", ["notes.png"], {"12": "n"})))
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("holds no mock", result.stderr)
+        self.assertFalse(self.page.exists())
+        self.assertFalse(self.opened.exists())
+
+    def test_what_is_no_folder_is_refused(self):
+        result = self.view("mocks", "--out", str(self.page), str(self.top / "nowhere"))
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("is not a folder", result.stderr)
+
+
+class TheDiffPage(View):
+    def diff(self, *args, **options):
+        return self.written("diff", "--out", str(self.page), *map(str, args), **options)
+
+    def test_a_changed_line_sits_under_its_section_with_its_changed_words_marked(self):
+        repo = self.checkout()
+        self.edit(repo, "due 30 days", "due 45 days")
+        page = self.diff(repo)
+        self.assertIn("invoices.md, changed: Invoices › Due date +1 −1", self.keys(page))
+        self.assertIn('<div class="del">- - INV-010 An invoice is due <del>30</del> days after its issue date.</div>', page)
+        self.assertIn('<div class="add">+ - INV-010 An invoice is due <ins>45</ins> days after its issue date.</div>', page)
+        self.assertIn("<title>Spec change — draft</title>", page)
+
+    def test_a_key_point_links_to_its_section(self):
+        repo = self.checkout()
+        self.edit(repo, "due 30 days", "due 45 days")
+        page = self.diff(repo)
+        self.assertIn('<a href="#s1">Invoices › Due date</a>', page)
+        self.assertIn('<h3 id="s1">Invoices › Due date', page)
+
+    def test_a_line_rewritten_whole_has_no_word_marked(self):
+        repo = self.checkout()
+        self.edit(repo, "- INV-030 A paid invoice is archived after 90 days.", "- INV-031 Nothing is ever deleted.")
+        page = self.diff(repo)
+        self.assertIn('<div class="add">+ - INV-031 Nothing is ever deleted.</div>', page)
+        self.assertNotIn("<ins>", page)
+
+    def test_each_section_that_changes_is_named_and_one_that_does_not_is_left_out(self):
+        repo = self.checkout()
+        self.edit(repo, "- INV-021 No reminder is sent for a paid invoice.\n",
+                  "- INV-021 No reminder is sent for a paid invoice.\n- INV-022 A second reminder follows the due date.\n")
+        self.edit(repo, "- INV-030 A paid invoice is archived after 90 days.\n", "")
+        keys = self.keys(self.diff(repo))
+        self.assertIn("Invoices › Reminders +1 −0 · Invoices › Archive +0 −1", keys)
+        self.assertNotIn("Due date", keys)
+
+    def test_a_section_reached_by_context_lines_only_is_left_out(self):
+        repo = self.checkout()
+        self.edit(repo, "## Archive\n\n- INV-030 A paid", "## Archive\n\n- INV-030 An unpaid")
+        page = self.diff(repo)
+        self.assertEqual(re.findall(r'<h3 id="s\d+">([^<]*)<', page), ["Invoices › Archive "])
+        self.assertNotIn("INV-021", page.split("</section>")[1], "the lines above the heading belong to Reminders")
+
+    def test_two_changes_far_apart_in_one_section_are_one_section_with_a_gap(self):
+        body = "".join(f"- LINE-{number:03} stays.\n" for number in range(40))
+        repo = self.checkout(files={"rules.md": "# Rules\n\n" + body})
+        self.edit(repo, "LINE-002 stays", "LINE-002 moves", "rules.md")
+        self.edit(repo, "LINE-035 stays", "LINE-035 moves", "rules.md")
+        page = self.diff(repo)
+        self.assertIn("Rules +2 −2", self.keys(page))
+        self.assertEqual(page.count('<div class="gap">'), 1)
+        self.assertNotIn("LINE-020", page)
+
+    def test_a_heading_inside_a_code_fence_is_no_section(self):
+        repo = self.checkout()
+        self.edit(repo, "kept: 1", "kept: 2")
+        keys = self.keys(self.diff(repo))
+        self.assertIn("Invoices › Due date +1 −1", keys)
+        self.assertNotIn("not a heading", keys)
+
+    def test_a_line_above_the_first_heading_has_its_own_place(self):
+        repo = self.checkout(files={"rules.md": "A first line.\n\n# Rules\n\n- R-1 A rule.\n"})
+        self.edit(repo, "A first line.", "Another first line.", "rules.md")
+        self.assertIn("(before the first heading) +1 −1", self.keys(self.diff(repo)))
+
+    def test_a_new_file_is_shown_whole_though_git_diff_leaves_it_out(self):
+        repo = self.checkout()
+        (repo / "credit-notes.md").write_text("# Credit notes\n\n- CRN-001 A credit note names its invoice.\n", encoding="utf-8")
+        self.assertEqual(git(repo, "diff"), "")
+        page = self.diff(repo)
+        self.assertIn("credit-notes.md, added: Credit notes +3 −0", self.keys(page))
+        self.assertIn('<div class="add">+ - CRN-001 A credit note names its invoice.</div>', page)
+
+    def test_a_removed_file_is_shown_as_removed(self):
+        repo = self.checkout(files={"invoices.md": SPEC, "old.md": "# Old\n\n- OLD-1 A rule that goes.\n"})
+        (repo / "old.md").unlink()
+        page = self.diff(repo)
+        self.assertIn("old.md, removed: Old +0 −3", self.keys(page))
+        self.assertIn('<div class="del">- - OLD-1 A rule that goes.</div>', page)
+
+    def test_a_renamed_file_shows_only_what_changed_in_it(self):
+        repo = self.checkout()
+        git(repo, "mv", "invoices.md", "billing.md")
+        self.edit(repo, "due 30 days", "due 45 days", "billing.md")
+        page = self.diff(repo)
+        self.assertIn("billing.md, changed: Invoices › Due date +1 −1", self.keys(page))
+        self.assertNotIn("invoices.md", self.keys(page))
+
+    def test_a_staged_change_is_shown_too(self):
+        repo = self.checkout()
+        self.edit(repo, "due 30 days", "due 45 days")
+        git(repo, "add", "-A")
+        self.assertIn("Invoices › Due date +1 −1", self.keys(self.diff(repo)))
+
+    def test_a_binary_file_is_named_and_not_shown(self):
+        repo = self.checkout()
+        (repo / "logo.bin").write_bytes(b"\0\1\2")
+        page = self.diff(repo)
+        self.assertIn("logo.bin, added", self.keys(page))
+        self.assertIn("A binary file: not shown.", page)
+
+    def test_a_folder_inside_a_checkout_shows_that_folder_s_change_only(self):
+        repo = self.checkout("project", {"docs/spec/invoices.md": SPEC, "src/notes.md": "# Notes\n\nA line.\n"})
+        self.edit(repo, "due 30 days", "due 45 days", "docs/spec/invoices.md")
+        self.edit(repo, "A line.", "Another line.", "src/notes.md")
+        (repo / "src/new.md").write_text("# New\n", encoding="utf-8")
+        page = self.diff("docs/spec", cwd=repo)
+        self.assertIn("docs/spec/invoices.md, changed: Invoices › Due date +1 −1", self.keys(page))
+        self.assertNotIn("notes.md", page)
+        self.assertNotIn("new.md", page)
+        self.assertIn("<title>Spec change — spec</title>", page)
+
+    def test_several_checkouts_share_one_page_and_one_with_no_change_says_so(self):
+        one, two = self.checkout("draft-12"), self.checkout("draft-15")
+        self.edit(one, "due 30 days", "due 45 days")
+        keys = self.keys(self.diff(one, two))
+        self.assertIn("draft-12 1 file changed", keys)
+        self.assertRegex(keys, r"draft-15 0 files changed\s+No change\.")
+
+    def test_no_change_in_any_checkout_is_refused_and_no_page_written(self):
+        result = self.view("diff", "--out", str(self.page), str(self.checkout()))
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("nothing to show", result.stderr)
+        self.assertFalse(self.page.exists())
+        self.assertFalse(self.opened.exists())
+
+    def test_a_folder_that_is_no_checkout_is_refused(self):
+        result = self.view("diff", "--out", str(self.page), str(self.work))
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("is not a folder under git", result.stderr)
+
+    def test_a_rule_s_markup_is_shown_as_text(self):
+        repo = self.checkout()
+        self.edit(repo, "due 30 days", "due <b>45</b> days & more")
+        page = self.diff(repo)
+        self.assertIn("&lt;b&gt;", page)
+        self.assertNotIn("<b>", page)
+
+    def test_the_page_reads_no_file_beside_it_and_fetches_nothing(self):
+        repo = self.checkout()
+        self.edit(repo, "due 30 days", "due 45 days, see https://example.com/x")
+        page = self.diff(repo)
+        self.assertEqual(re.findall(r'src="([^"]*)"', page), [])
+        self.assertEqual([href for href in re.findall(r'href="([^"]*)"', page) if not href.startswith("#")], [])
+        for outside in ("<link", "<script", "<iframe", "<img", "url(", "@import"):
+            self.assertNotIn(outside, page)
+
+
+class ThePage(View):
+    def changed(self):
+        repo = self.checkout()
+        self.edit(repo, "due 30 days", "due 45 days")
+        return repo
+
+    def test_its_path_is_printed_and_the_browser_asked_for_that_page(self):
+        result = self.view("diff", "--out", str(self.page), str(self.changed()))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.splitlines(), [str(self.page), ASKED])
+        self.assertEqual(self.opened.read_text().splitlines(), [self.page.as_uri()])
+
+    def test_with_no_display_no_browser_is_asked_and_the_page_is_written_all_the_same(self):
+        result = self.view("diff", "--out", str(self.page), str(self.changed()), display=False)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.splitlines(),
+                         [str(self.page), "not opened: there is no display; the page is to be opened by hand"])
+        self.assertTrue(self.page.is_file())
+        self.assertFalse(self.opened.exists())
+
+    def test_with_a_display_and_no_browser_found_it_says_so(self):
+        (self.bin / "xdg-open").unlink()
+        result = self.view("diff", "--out", str(self.page), str(self.changed()), browser=False)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.splitlines(),
+                         [str(self.page), "not opened: no browser was found; the page is to be opened by hand"])
+        self.assertFalse(self.opened.exists())
+
+    def test_a_page_inside_the_project_s_checkout_is_refused(self):
+        repo = self.changed()
+        result = self.view("diff", "--out", "docs/page.html", ".", cwd=repo)
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("inside the project's checkout", result.stderr)
+        self.assertFalse((repo / "docs").exists())
+        self.assertFalse(self.opened.exists())
+
+    def test_a_page_is_written_into_a_folder_that_does_not_exist_yet(self):
+        self.assertFalse(self.page.parent.exists())
+        self.view("diff", "--out", str(self.page), str(self.changed()))
+        self.assertTrue(self.page.is_file())
+
+    def test_a_missing_argument_is_a_usage_error(self):
+        for args in ([], ["mocks"], ["mocks", "--out", str(self.page)], ["diff", str(self.work)], ["other", "--out", str(self.page), "x"]):
+            with self.subTest(args):
+                result = self.view(*args)
+                self.assertEqual(result.returncode, 2)
+                self.assertFalse(self.opened.exists())
+
+
+if __name__ == "__main__":
+    unittest.main()

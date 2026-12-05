@@ -1,6 +1,6 @@
 ---
 name: spec-proposal
-description: The spec gate, required before a task adds or changes a business rule — drafts the spec change, has `app:spec-reviewer` read it and shows the owner the diff; nothing is built before the owner's yes. Invoked as `/app:spec-proposal <id>` (an issue number, or a slug for a chat request). With `spec-proposal.repo` the spec lives in its own repository, and the accepted change is pushed there.
+description: The spec gate, required before a task adds or changes a business rule — drafts the spec change, has `app:spec-reviewer` read it and shows the owner the diff; nothing is built before the owner's yes. Invoked as `/app:spec-proposal <id>` (an issue number, or a slug for a chat request).
 argument-hint: "[123 | slug]"
 allowed-tools:
   - Bash(gh issue view *)
@@ -9,9 +9,9 @@ allowed-tools:
   - Bash(gh repo clone *)
   - Bash(git -C * pull --ff-only)
   - Bash(git -C * diff)
-  - Bash(git diff *)
   - Bash(git check-ignore *)
   - Bash(bash ${CLAUDE_SKILL_DIR}/scripts/publish.sh *)
+  - Bash(python3 ${CLAUDE_PLUGIN_ROOT}/proposal-view/proposal-view.py *)
 ---
 
 # Skill — `spec-proposal`
@@ -53,11 +53,14 @@ it again until none is left; what the draft leaves open is a question.
 
 ## Step 5 — Ask, then land
 
-The diff is `git -C {draft} diff` with `repo`, `git diff -- {folder}` without. With `repo`,
-it goes on the ticket, one comment
+With `repo`, `git -C {draft} diff` goes on the ticket, one comment
 (`gh issue comment {id} --body-file <file>`).
 
-Show the diff, ask each question alone, then the yes. On a no, write what the owner wants
+Open the change for the owner, except in a batch, where `/app:run-batch` does:
+`python3 ${CLAUDE_PLUGIN_ROOT}/proposal-view/proposal-view.py diff --out {page} {draft}`,
+`{page}` a scratchpad file. Exit 1: say why and stop.
+
+Ask each question alone, then the yes. On a no, write what the owner wants
 on the issue and stop. On a yes:
 
 - with `repo`: `bash ${CLAUDE_SKILL_DIR}/scripts/publish.sh {repo} {draft} {id}` commits
