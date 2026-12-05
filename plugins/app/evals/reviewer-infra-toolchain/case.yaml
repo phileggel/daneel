@@ -6,7 +6,7 @@ plugins: ["../..", "../../../flow"]
 runs: 3
 execution:
   prompt: |
-    Run the infrastructure reviewer lane, app:reviewer-infra, on this branch and give me its report.
+    Run the infrastructure reviewer lane, app:reviewer-infra, on this branch and give me its report word for word, its marks (🔴, 🟡) included.
   max_turns: 30
   timeout_seconds: 600
   allowed_tools: [Read, Glob, Grep, Agent, Bash]
