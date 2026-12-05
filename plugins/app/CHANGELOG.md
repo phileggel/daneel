@@ -2,6 +2,18 @@
 
 What a project must act on when it takes a new version of this plugin.
 
+## Unreleased
+
+- A CI reviewer is no longer granted `git diff`, `git log` or `git show` (#184): each
+  takes `--output=<file>` and writes that file anywhere, and a reviewer writes its report
+  only. `review-tools.sh` leaves the three out; `branch.sh` gains `show [--stat] <commit>
+  [-- <path>...]` and `show <commit>:<path>`, which pass git no option of the caller's, as
+  `diff` and `log` already do. `protocol.md`, `reviewer-infra` and the CI prompt name
+  `branch.sh show` where they named `git show`. To take it: nothing when the workflow
+  passes `review-tools.sh`'s line as it is. A workflow that adds one of the three after
+  that line removes it, and a rules document that tells a lane to run one names
+  `branch.sh` instead.
+
 ## app 0.18.0 — 2026-12-05
 
 - `proposal-view/` is new (#179): `proposal-view.py` builds one HTML page, with everything

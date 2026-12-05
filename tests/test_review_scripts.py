@@ -68,6 +68,49 @@ class BranchFilesTest(unittest.TestCase):
         self.assertEqual(script(self.repo, "branch.sh", "log", "--output=x").returncode, 2)
         self.assertIn("work", script(self.repo, "branch.sh", "log").stdout)
 
+    def show(self, *args):
+        return script(self.repo, "branch.sh", "show", *args)
+
+    def test_show_prints_a_commit_whole_narrowed_to_paths_or_as_a_stat(self):
+        whole = self.show("HEAD")
+        self.assertEqual(whole.returncode, 0, whole.stderr)
+        self.assertIn("+a", whole.stdout)
+        self.assertIn("+b", whole.stdout)
+        narrowed = self.show("HEAD", "--", "src/a.ts").stdout
+        self.assertIn("+a", narrowed)
+        self.assertNotIn("b.test.ts", narrowed)
+        stat = self.show("--stat", "HEAD").stdout
+        self.assertIn("src/a.ts", stat)
+        self.assertNotIn("+a", stat)
+
+    def test_show_prints_a_file_as_a_commit_has_it(self):
+        (self.repo / "src" / "a.ts").write_text("edited since\n")
+        shown = self.show("HEAD:src/a.ts")
+        self.assertEqual((shown.returncode, shown.stdout), (0, "a\n"))
+
+    def test_show_passes_git_no_option_since_some_write_files(self):
+        """`git show --output=<file>` writes that file: no spelling of it gets through."""
+        attempts = (
+            ["--output=leak", "HEAD"],
+            ["HEAD", "--output=leak"],
+            ["--stat", "--output=leak", "HEAD"],
+            ["--stat", "HEAD", "--output=leak"],
+            ["HEAD", "-p"],
+            ["--format=%H", "HEAD"],
+        )
+        for attempt in attempts:
+            self.assertEqual(self.show(*attempt).returncode, 2, attempt)
+        self.assertFalse((self.repo / "leak").exists())
+        # After `--`, what looks like an option is a path to git: nothing is written.
+        self.assertEqual(self.show("HEAD", "--", "--output=leak").returncode, 0)
+        self.assertFalse((self.repo / "leak").exists())
+
+    def test_show_refuses_what_names_neither_a_commit_nor_a_file(self):
+        for attempt in (["nope"], ["HEAD:nope"], ["HEAD:src"], ["--stat", "HEAD:src/a.ts"], ["HEAD:src/a.ts", "--", "x"], []):
+            result = self.show(*attempt)
+            self.assertEqual(result.returncode, 2, attempt)
+            self.assertEqual(result.stdout, "", attempt)
+
 
 class ReviewPathTest(unittest.TestCase):
     """Each report of a day gets the next number, under the project's `.review/`."""
@@ -282,6 +325,17 @@ class ReviewToolsTest(SessionPiece):
         self.assertTrue(all("/scripts/branch.sh *" in tool or "/scripts/review-path.sh *" in tool for tool in granted_bash))
         writers = [tool for tool in tools if re.match(r"Bash\(git (push|commit|checkout|reset|add|rm|fetch|pull|config|clone)", tool)]
         self.assertEqual(writers, [])
+
+    def test_no_lane_is_granted_a_git_command_that_writes_a_file_through_output(self):
+        """`git diff`, `git log` and `git show` take `--output=<file>`: a session reaches
+        them through `branch.sh`, which passes none of its options."""
+        for lane in LANES:
+            granted = [tool for tool in self.tools(lane) if re.match(r"Bash\(git (diff|log|show)\b", tool)]
+            self.assertEqual(granted, [], lane)
+
+    def test_the_branch_helper_gives_a_session_what_the_three_git_commands_gave(self):
+        self.assertIn("b()", self.piece("branch.sh", "show", "HEAD", "--", "src/a.rs").stdout)
+        self.assertEqual(self.piece("branch.sh", "show", "HEAD:CLAUDE.md").stdout, "loosened rules\n")
 
     def test_only_the_infra_lane_reaches_the_network_and_only_for_tags(self):
         remote = "Bash(git ls-remote --tags https://github.com/*)"
