@@ -89,7 +89,7 @@ class Lint(Check):
         self.edit("## Context", "## Background")
         self.assertEqual(self.lint(), "A — Structure\n- 🔴 the section `Context` is missing\n")
         self.assertEqual(self.lint("--sections", "background, Business rules"), "No finding.\n")
-        self.assertIn("- 🔴 the section `Entity Definition` is missing", self.lint("--sections", "Entity Definition"))
+        self.assertIn("- 🔴 the section `Entity Definition` is missing", self.lint("--sections", "Entity Definition", "--all"))
 
     def test_a_spec_with_no_rule_is_critical(self):
         self.write("docs/spec/orders.md", "# Orders (ORD)\n\n## Context\n\n## Business Rules\n\n- ORD-010 a rule with no bold title\n")
@@ -120,11 +120,21 @@ class Lint(Check):
         self.write("docs/spec/invoices.md", "# Invoices (INV)\n\n**INV-010 — Due date**\n\nSee ORD-010.\n")
         self.assertEqual(self.lint(), "D — DDD and architecture\n- 🟡 ORD — the trigram of archive.md too\n")
 
-    def test_should_and_may_in_a_rule_are_warnings_but_in_a_quoted_message(self):
-        self.assertNotIn("may", self.lint())
-        self.edit("A customer cancels an order", "A customer should cancel an order, and May cancel twice;")
-        self.assertEqual(self.lint(), 'B — Rule quality\n- 🟡 ORD-010 — "may": a rule states what happens\n'
-                                      '- 🟡 ORD-010 — "should": a rule states what happens\n')
+    def test_a_finding_the_spec_had_before_the_change_is_not_the_change_s(self):
+        self.edit("# Business Rules — Orders (ORD)", "# Business Rules — Orders")
+        self.edit("| ORD-020a |", "| ORD-030a | A parcel comes back | Put back in stock |\n| ORD-020a |")
+        self.commit("two old faults")
+        self.assertIn("ORD-030a", self.lint())  # the spec as it stands: every finding
+        self.edit("## Context", "## Background")
+        self.assertEqual(self.lint(), "A — Structure\n- 🔴 the section `Context` is missing\n")
+        self.assertEqual(self.lint("--all"), "A — Structure\n- 🔴 the section `Context` is missing\n"
+                                             "- 🟡 ORD — the trigram is missing from the title\n"
+                                             "H — Examples\n- 🔴 ORD-030a — no rule ORD-030 in this spec\n")
+
+    def test_should_and_may_are_left_to_the_reviewer(self):
+        """Most rules that hold "may" state what is allowed: a script cannot tell."""
+        self.edit("A customer cancels an order", "A customer may cancel an order, and should;")
+        self.assertEqual(self.lint(), "No finding.\n")
 
     def test_an_example_of_no_rule_is_critical(self):
         self.edit("| ORD-020a |", "| ORD-030a | A parcel comes back | Put back in stock |\n| ORD-020a |")
@@ -234,6 +244,23 @@ class Tests(Check):
         self.assertIn("ORD-010   ❌ no file names it", self.named())
         self.write("src/new.test.ts", "it('ORD-010 cancels')\n")
         self.assertIn("ORD-010   src/new.test.ts:1", self.named())
+
+    def test_a_spec_in_a_repository_of_its_own_is_checked_against_the_project(self):
+        """The spec folder is a clone the project ignores: the places are the project's."""
+        git(self.repo, "rm", "-rq", "docs/spec")
+        self.write(".gitignore", "docs/spec/\n")
+        self.commit("the spec leaves")
+        clone = self.repo / "docs/spec"
+        clone.mkdir(parents=True)
+        git(clone, "init", "-q", "-b", "main")
+        git(clone, "config", "user.email", "t@example.com")
+        git(clone, "config", "user.name", "t")
+        self.write("docs/spec/orders.md", SPEC)
+        git(clone, "add", "-A")
+        git(clone, "commit", "-q", "-m", "the spec")
+        self.write("e2e/orders.test.ts", "test('ORD-020 a refund is paid within 14 days', async () => {})\n")
+        self.assertIn("ORD-020   e2e/orders.test.ts:1\n", self.named())
+        self.assertEqual(self.out("lint", "docs/spec/orders.md"), "A — Structure\n- 🔴 ORD — no spec README at docs/spec/README.md: the trigram is registered nowhere\n")
 
     def test_many_places_are_cut_short_and_a_binary_file_is_skipped(self):
         self.write("tests/many.rs", "".join(f"fn ord_010_case_{n}() {{}}\n" for n in range(8)))

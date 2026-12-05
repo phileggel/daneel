@@ -41,6 +41,7 @@ finding, reported as it is.
   `frontend + backend`), or inaccurate — `(backend)` on UI or navigation behaviour,
   `(frontend)` on server-side validation, persistence or authorisation; with no frontend
   scope allowed, a screen clause.
+- 🟡 "should" or "may" for a rule.
 - 🟡 A frontend rule that reads or writes data with no backend rule.
 - 🟡 Terminology drift — one concept under two names.
 - 🟡 Contract or runtime vocabulary in a rule (`command`, `request`, `payload`, `thread`,

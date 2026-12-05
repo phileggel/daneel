@@ -34,7 +34,7 @@ examples, each before beside after, the rules folded, the key points first
 `scripts/branch.sh` and `scripts/review-path.sh` are what the reviewers run, always on
 the project of the working directory; `scripts/spec-check.py` decides what needs no
 judgement about a spec (`lint`, for `app:spec-reviewer`: a section, the trigram, an ID's
-pattern, "should" and "may", an example's size and count; `tests`, for `app:spec-checker`:
+pattern, an example's size and count; `tests`, for `app:spec-checker`:
 the places that name each rule and example); `scripts/review-lanes.sh` reads changed paths on
 stdin and prints the lanes they need (`--json` for CI), for `run-entry` and the project's
 review workflow. The reviewers read the project's own conventions from the docs

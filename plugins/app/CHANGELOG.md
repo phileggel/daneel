@@ -62,12 +62,14 @@ What a project must act on when it takes a new version of this plugin.
   so the two spec agents no longer do it by reading. `lint`, run by `app:spec-reviewer`,
   prints as findings a required section missing, a spec with no rule, an ID outside the
   pattern, a trigram missing from the spec README or the title or used by another spec,
-  "should" or "may" in a rule, an example of no rule, a cell of more than 12 words and
-  more than 12 examples in a change; it lists the changed rules with no example for the
-  reviewer to judge. `tests`, run by `app:spec-checker`, prints the places that name each
+  an example of no rule, a cell of more than 12 words and more than 12 examples in a
+  change; of a spec that changed, only the findings the change brings. It lists the
+  changed rules with no example for the reviewer to judge. `tests`, run by `app:spec-checker`, prints the places that name each
   rule's and example's ID outside the spec's folder, or that none does. The two agents'
   docs lose those lines. In CI the `spec` lane is granted `python3` on that script's
-  `lint` only (`review-tools.sh`). To take it: nothing when the workflow calls the
+  `lint` only (`review-tools.sh`): the script is the release's, never a file of the pull
+  request, so `reviewer-infra`'s rule on a command that runs code from the PR does not
+  apply to it. To take it: nothing when the workflow calls the
   `review` action; a project whose spec README requires other sections or another ID
   pattern than `Context`, `Business Rules` and `[A-Z]{3}-\d{3}` has nothing to set, the
   reviewer passes them to the script.

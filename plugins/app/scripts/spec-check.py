@@ -1,19 +1,22 @@
 #!/usr/bin/env python3
 """spec-check.py — what a script can decide about a spec, so no agent decides it by reading.
 
-  spec-check.py lint <spec> [--readme <file>] [--sections <a,b>] [--id <regex>] [--base <commit>]
+  spec-check.py lint <spec> [--readme <file>] [--sections <a,b>] [--id <regex>] [--base <commit>] [--all]
       the findings of `app:spec-reviewer` that need no judgement, one per line, under the
       reviewer's own groups:
         A  a required section missing; no rule; a rule's ID not in the pattern; the
            trigram not in the spec README; the trigram missing from the title
-        B  "should" or "may" in a rule
         D  the trigram used by another spec of the folder
         H  an example whose ID names no rule; a cell of more than 12 words; more than 12
            examples added or changed
       then, for the reviewer to judge, the added or changed rules that have no example.
+      Of a spec that changed, only the findings the change brings: one the spec had
+      before is not the change's. `--all` prints those too. A spec that is new, or the
+      same as before, has every finding printed.
   spec-check.py tests <spec> [<ID>...]
-      for each rule and example of the spec (or the IDs given), the places that name its
-      ID outside the spec's folder, or that none does. A place is no proof of a test: the
+      for each rule and example of the spec (or the IDs given), the places of the project
+      in the working directory that name its ID outside the spec's folder, or that none
+      does. The spec may sit in a repository of its own, cloned in the project. A place is no proof of a test: the
       agent reads it. No place is proof that no test names the ID.
 
 A rule is a paragraph that begins with a bold title holding its ID (`**ORD-010 — Title**`),
@@ -48,8 +51,6 @@ SHAPE = r"[A-Z][A-Z0-9]*-\d+"  # what an ID looks like, whatever the project's p
 RULE = re.compile(rf"\*\*({SHAPE})(?![A-Za-z0-9])")
 ROW = re.compile(rf"\|\s*\**({SHAPE})([a-z]?)\**\s*\|")  # a rule's row, or with a letter an example's
 FENCES = ("```", "~~~")
-MODAL = re.compile(r"\b(should|may)\b", re.IGNORECASE)
-QUOTED = re.compile(r"`[^`]*`|\"[^\"]*\"|“[^”]*”")
 CELL_WORDS = 12
 EXAMPLES_AT_MOST = 12
 PLACES_SHOWN = 5
@@ -130,33 +131,25 @@ def flat(text: str) -> str:
     return " ".join(text.split())
 
 
-def lint(args: argparse.Namespace) -> list[str]:
-    spec_file = Path(args.spec)
-    if not spec_file.is_file():
-        raise Unreadable(f"{args.spec} is not a file")
-    try:
-        pattern = re.compile(args.id)
-    except re.error as error:
-        raise Unreadable(f"--id is not a regular expression: {error}") from error
-    spec = parse(spec_file.read_text(encoding="utf-8", errors="replace"))
-    was = parse(before(spec_file, args.base))
-    groups: dict[str, list[str]] = {"A — Structure": [], "B — Rule quality": [], "D — DDD and architecture": [], "H — Examples": []}
-    a, b, d, h = groups.values()
+GROUPS = ("A — Structure", "D — DDD and architecture", "H — Examples")
 
+
+def findings(spec: dict, spec_file: Path, readme: Path, sections: list[str], pattern: re.Pattern) -> dict[str, list[str]]:
+    """What one version of the spec holds, by group."""
+    a, d, h = [], [], []
     headings = {heading.casefold() for heading in spec["headings"]}
-    for section in filter(None, (name.strip() for name in args.sections.split(","))):
+    for section in sections:
         if section.casefold() not in headings:
             a.append(f"🔴 the section `{section}` is missing")
     if not spec["rules"]:
         a.append("🔴 no rule: no ID in a bold title that begins a paragraph (`**ORD-010 — Title**`) nor in a table row's first cell")
     for rule in spec["rules"]:
         if not pattern.fullmatch(rule):
-            a.append(f"🔴 {rule} — its ID is not in the pattern `{args.id}`")
+            a.append(f"🔴 {rule} — its ID is not in the pattern `{pattern.pattern}`")
     trigrams = Counter(rule.split("-")[0] for rule in spec["rules"])
     trigram = trigrams.most_common(1)[0][0] if trigrams else None
     if trigram:
         word = re.compile(rf"(?<![A-Za-z0-9]){re.escape(trigram)}(?![A-Za-z0-9])")
-        readme = Path(args.readme) if args.readme else spec_file.with_name("README.md")
         if not readme.is_file():
             a.append(f"🔴 {trigram} — no spec README at {readme}: the trigram is registered nowhere")
         elif not word.search(readme.read_text(encoding="utf-8", errors="replace")):
@@ -169,11 +162,6 @@ def lint(args: argparse.Namespace) -> list[str]:
             theirs = parse(other.read_text(encoding="utf-8", errors="replace"))["rules"]
             if any(rule.split("-")[0] == trigram for rule in theirs):
                 d.append(f"🟡 {trigram} — the trigram of {other.name} too")
-
-    for rule, text in spec["rules"].items():
-        for modal in sorted({found.lower() for found in MODAL.findall(QUOTED.sub("", text))}):
-            b.append(f'🟡 {rule} — "{modal}": a rule states what happens')
-
     for example, cells in spec["examples"].items():
         rule = example[:-1]
         if rule not in spec["rules"]:
@@ -181,14 +169,33 @@ def lint(args: argparse.Namespace) -> list[str]:
         longest = max((len(cell.split()) for cell in cells), default=0)
         if longest > CELL_WORDS:
             h.append(f"🟡 {example} — a cell of {longest} words: {CELL_WORDS} at most")
+    return dict(zip(GROUPS, (a, d, h)))
+
+
+def lint(args: argparse.Namespace) -> list[str]:
+    spec_file = Path(args.spec)
+    if not spec_file.is_file():
+        raise Unreadable(f"{args.spec} is not a file")
+    try:
+        pattern = re.compile(args.id)
+    except re.error as error:
+        raise Unreadable(f"--id is not a regular expression: {error}") from error
+    sections = [name.strip() for name in args.sections.split(",") if name.strip()]
+    readme = Path(args.readme) if args.readme else spec_file.with_name("README.md")
+    now_text, was_text = spec_file.read_text(encoding="utf-8", errors="replace"), before(spec_file, args.base)
+    spec, was = parse(now_text), parse(was_text)
+    found = findings(spec, spec_file, readme, sections, pattern)
+    if was_text.strip() and was_text != now_text and not args.all:
+        had = findings(was, spec_file, readme, sections, pattern)
+        found = {group: [finding for finding in lines if finding not in had[group]] for group, lines in found.items()}
     changed = [example for example, cells in spec["examples"].items() if was["examples"].get(example) != cells]
     if len(changed) > EXAMPLES_AT_MOST:
-        h.append(f"🟡 {len(changed)} examples added or changed: {EXAMPLES_AT_MOST} at most in one change, the task splits")
+        found[GROUPS[2]].append(f"🟡 {len(changed)} examples added or changed: {EXAMPLES_AT_MOST} at most in one change, the task splits")
 
     lines = []
-    for title, findings in groups.items():
-        if findings:
-            lines += [title, *(f"- {finding}" for finding in findings)]
+    for title, group in found.items():
+        if group:
+            lines += [title, *(f"- {finding}" for finding in group)]
     lines = lines or ["No finding."]
     proved = {example[:-1] for example in spec["examples"]}
     bare = [rule for rule, text in spec["rules"].items() if flat(text) != flat(was["rules"].get(rule, "")) and rule not in proved]
@@ -201,9 +208,9 @@ def tests(args: argparse.Namespace) -> list[str]:
     spec_file = Path(args.spec)
     if not spec_file.is_file():
         raise Unreadable(f"{args.spec} is not a file")
-    top = git(spec_file.parent, "rev-parse", "--show-toplevel")
+    top = git(Path.cwd(), "rev-parse", "--show-toplevel")
     if top.returncode != 0:
-        raise Unreadable(f"{args.spec} is not under git")
+        raise Unreadable("the working directory is not a git checkout")
     root = Path(top.stdout.decode().rstrip("\n")).resolve()
     spec = parse(spec_file.read_text(encoding="utf-8", errors="replace"))
     idents = args.ids or [*spec["rules"], *spec["examples"]]
@@ -248,6 +255,7 @@ def main(argv: list[str] | None = None) -> int:
     one.add_argument("--sections", default="Context,Business Rules", metavar="<a,b>")
     one.add_argument("--id", default=r"[A-Z]{3}-\d{3}", metavar="<regex>")
     one.add_argument("--base", metavar="<commit>")
+    one.add_argument("--all", action="store_true", help="also the findings the spec had before the change")
     two = kinds.add_parser("tests", help="the places that name each rule and example")
     two.add_argument("spec")
     two.add_argument("ids", nargs="*", metavar="<ID>")
