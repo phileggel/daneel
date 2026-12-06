@@ -9,7 +9,7 @@
     "plugins/app/agents/reviewer-guides.md": 682,
     "plugins/app/agents/reviewer-infra.md": 1507,
     "plugins/app/agents/reviewer-security.md": 765,
-    "plugins/app/agents/reviewer-sql.md": 427,
+    "plugins/app/agents/reviewer-sql.md": 379,
     "plugins/app/agents/spec-checker.md": 462,
     "plugins/app/agents/spec-reviewer.md": 938,
     "plugins/app/loop.md": 2266,

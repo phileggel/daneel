@@ -1,0 +1,247 @@
+#!/usr/bin/env python3
+"""sql-check.py — what a script can decide about a SQLite migration, so no agent decides it by reading.
+
+  sql-check.py <migration>...
+      the findings of `app:reviewer-sql` that need no judgement, under each file, one per
+      line with its line number:
+        Idempotency     `CREATE TABLE` or `CREATE INDEX` without `IF NOT EXISTS` 🟡
+        Destructive     a migration `main` already has, edited 🔴 `[DECISION]`
+        Foreign keys    a `REFERENCES` column with no index in the same migration 🟡
+        Type affinity   `BOOLEAN`, `DATETIME`, `DATE`, `TIMESTAMP` 🟡; `VARCHAR(n)` 🔵
+        Primary keys    a table without one 🔴
+      then, for the reviewer to judge: each `DROP TABLE`, `DROP COLUMN` and `RENAME
+      COLUMN` of a migration that holds no `-- IRREVERSIBLE:` comment, and each key other
+      than `id TEXT PRIMARY KEY`.
+
+A column is indexed when it is the primary key, is `UNIQUE`, or comes first in a composite
+primary key, in a `UNIQUE (...)` constraint or in a `CREATE INDEX` of the same migration,
+on the table's name or on the name an `ALTER TABLE ... RENAME TO` of the migration gives
+it. A temporary table and a `CREATE TABLE ... AS SELECT` have no column read. Comments
+and quoted strings are not read as SQL.
+
+Of a migration `main` already has, only the findings the edit brings are printed, after
+the edit itself. A path that is no file (a deleted migration) is skipped.
+
+The findings are this plugin's defaults: where the project's SQL conventions say
+otherwise, the agent drops the finding.
+
+It reads the files and git, and writes nothing. Exit codes: 0 it ran, the findings or "No
+finding." printed; 2 usage error.
+"""
+
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+NAME = r'(?:"[^"]+"|`[^`]+`|\[[^\]]+\]|[\w.]+)'
+TABLE = re.compile(rf"CREATE\s+(TEMP(?:ORARY)?\s+)?TABLE\s+(IF\s+NOT\s+EXISTS\s+)?({NAME})\s*(\(.*\))?", re.I | re.S)
+INDEX = re.compile(rf"CREATE\s+(?:UNIQUE\s+)?INDEX\s+(IF\s+NOT\s+EXISTS\s+)?{NAME}\s+ON\s+({NAME})\s*\(\s*({NAME})", re.I | re.S)
+ADD = re.compile(rf"ALTER\s+TABLE\s+({NAME})\s+ADD\s+(?:COLUMN\s+)?(.*)", re.I | re.S)
+RENAME = re.compile(rf"ALTER\s+TABLE\s+({NAME})\s+RENAME\s+TO\s+({NAME})", re.I | re.S)
+DESTRUCTIVE = re.compile(rf"\b(DROP\s+TABLE(?:\s+IF\s+EXISTS)?\s+{NAME}|DROP\s+COLUMN\s+{NAME}|RENAME\s+COLUMN\s+{NAME})", re.I)
+TRIGGER = re.compile(r"\s*CREATE\s+(?:TEMP(?:ORARY)?\s+)?TRIGGER\b", re.I)
+CONSTRAINT = re.compile(r"(CONSTRAINT|PRIMARY|UNIQUE|FOREIGN|CHECK)\b", re.I)
+AFTER_TYPE = re.compile(r"\b(CONSTRAINT|PRIMARY|NOT|NULL|UNIQUE|CHECK|DEFAULT|COLLATE|REFERENCES|GENERATED|AS)\b", re.I)
+COLUMNS = re.compile(rf"\(\s*({NAME})")
+AFFINITY = (
+    (re.compile(r"BOOLEAN$", re.I), "🟡", "NUMERIC affinity: `INTEGER` 0/1"),
+    (re.compile(r"(DATETIME|DATE|TIMESTAMP)$", re.I), "🟡", "NUMERIC affinity: `TEXT` ISO-8601"),
+    (re.compile(r"VARCHAR\s*\(\s*\d+\s*\)$", re.I), "🔵", "the length is ignored: `TEXT`"),
+)
+IRREVERSIBLE = re.compile(r"--\s*IRREVERSIBLE:", re.I)
+
+
+def bare(name: str) -> str:
+    return name.strip().strip('"`[]').lower()
+
+
+def masked(text: str) -> str:
+    """The SQL with comments and quoted strings blanked, lines kept."""
+    out, i = [], 0
+    while i < len(text):
+        if text.startswith("--", i):
+            end = text.find("\n", i)
+            end = len(text) if end == -1 else end
+        elif text.startswith("/*", i):
+            end = text.find("*/", i + 2)
+            end = len(text) if end == -1 else end + 2
+        elif text[i] == "'":
+            end = i + 1
+            while end < len(text):
+                if text[end] == "'":
+                    if text.startswith("''", end):
+                        end += 2
+                        continue
+                    break
+                end += 1
+            end += 1
+        else:
+            out.append(text[i])
+            i += 1
+            continue
+        out.append(re.sub(r"[^\n]", " ", text[i:end]))
+        i = end
+    return "".join(out)
+
+
+def split(text: str, at: str) -> list[tuple[int, str]]:
+    """The pieces of text between `at` outside parentheses, each with its offset."""
+    pieces, depth, start = [], 0, 0
+    for i, char in enumerate(text):
+        if char == "(":
+            depth += 1
+        elif char == ")":
+            depth -= 1
+        elif char == at and depth <= 0:
+            pieces.append((start, text[start:i]))
+            start = i + 1
+    pieces.append((start, text[start:]))
+    return pieces
+
+
+def statements(sql: str) -> list[tuple[int, str]]:
+    """Each statement with its offset; a trigger's body stays in its statement."""
+    found, pending = [], None
+    for offset, piece in split(sql, ";"):
+        if pending:
+            pending = (pending[0], pending[1] + ";" + piece)
+            if piece.strip().upper() == "END":
+                found.append(pending)
+                pending = None
+        elif TRIGGER.match(piece):
+            pending = (offset, piece)
+        elif piece.strip():
+            found.append((offset, piece))
+    return found + ([pending] if pending else [])
+
+
+def column(item: str) -> tuple[str, str, str]:
+    """A column definition's name, type and what follows the type."""
+    name = re.match(rf"\s*({NAME})", item)
+    rest = item[name.end():]
+    stop = AFTER_TYPE.search(rest)
+    kind = rest[: stop.start()] if stop else rest
+    return bare(name.group(1)), " ".join(kind.split()), rest[len(kind):]
+
+
+def read(text: str) -> tuple[list[str], list[str]]:
+    """One migration's findings and what is left to judge."""
+    sql = masked(text)
+    line = lambda offset: sql.count("\n", 0, offset) + 1  # noqa: E731
+    found, judge = [], []
+    renamed, indexed, foreign = {}, set(), []  # foreign: (line, table, column)
+
+    def typed(at: int, table: str, name: str, kind: str) -> None:
+        for shape, sign, why in AFFINITY:
+            if shape.match(kind):
+                found.append(f"{sign} line {at} — `{table}.{name}` is `{kind.upper()}` ({why})")
+
+    for offset, statement in statements(sql):
+        start = offset + len(statement) - len(statement.lstrip())
+        at = line(start)
+        if move := RENAME.match(statement.strip()):
+            renamed[bare(move.group(1))] = bare(move.group(2))
+        elif index := INDEX.match(statement.strip()):
+            if not index.group(1):
+                found.append(f"🟡 line {at} — `CREATE INDEX` without `IF NOT EXISTS`")
+            indexed.add((bare(index.group(2)), bare(index.group(3))))
+        elif add := ADD.match(statement.strip()):
+            table = bare(add.group(1))
+            name, kind, rest = column(add.group(2))
+            typed(at, table, name, kind)
+            if re.search(r"\bREFERENCES\b", rest, re.I) and not re.search(r"\b(UNIQUE|PRIMARY\s+KEY)\b", rest, re.I):
+                foreign.append((at, table, name))
+        elif table := TABLE.match(statement.strip()):
+            temporary, guarded, name, body = table.groups()
+            name = bare(name)
+            if not guarded and not temporary:
+                found.append(f"🟡 line {at} — `CREATE TABLE {name}` without `IF NOT EXISTS`")
+            if temporary or not body:
+                continue
+            inside = start + table.start(4) + 1
+            key = None  # (line, text) of the primary key
+            for where, item in split(body[1 : body.rindex(")")], ","):
+                if not item.strip():
+                    continue
+                here = line(inside + where + len(item) - len(item.lstrip()))
+                if CONSTRAINT.match(item.strip()):
+                    first = COLUMNS.search(item)
+                    if re.search(r"\b(PRIMARY\s+KEY|UNIQUE)\b", item, re.I) and first:
+                        indexed.add((name, bare(first.group(1))))
+                    if re.search(r"\bPRIMARY\s+KEY\b", item, re.I):
+                        key = (here, " ".join(item.split()))
+                    elif re.search(r"\bFOREIGN\s+KEY\b", item, re.I) and first:
+                        foreign.append((here, name, bare(first.group(1))))
+                    continue
+                col, kind, rest = column(item)
+                typed(here, name, col, kind)
+                if re.search(r"\b(PRIMARY\s+KEY|UNIQUE)\b", rest, re.I):
+                    indexed.add((name, col))
+                if re.search(r"\bPRIMARY\s+KEY\b", rest, re.I):
+                    usual = col == "id" and kind.upper() == "TEXT" and not re.search(r"\bAUTOINCREMENT\b", rest, re.I)
+                    key = None if usual else (here, " ".join(item.split()))
+                    key = key or (here, "")
+                if re.search(r"\bREFERENCES\b", rest, re.I):
+                    foreign.append((here, name, col))
+            if key is None:
+                found.append(f"🔴 line {at} — `{name}` has no primary key")
+            elif key[1]:
+                judge.append(f"line {key[0]} — `{name}`'s key is `{key[1]}`, not `id TEXT PRIMARY KEY`")
+        for hit in DESTRUCTIVE.finditer(statement):
+            if not IRREVERSIBLE.search(text):
+                judge.append(f"line {line(offset + hit.start())} — `{' '.join(hit.group(1).split())}`, and no `-- IRREVERSIBLE:` comment in the migration")
+
+    for at, table, name in foreign:
+        names = {table, renamed.get(table, table)}
+        if not any((one, name) in indexed for one in names):
+            found.append(f"🟡 line {at} — `{table}.{name}` references a table and has no index in this migration")
+    order = lambda finding: int(re.search(r"line (\d+)", finding).group(1))  # noqa: E731
+    return sorted(found, key=order), sorted(judge, key=order)
+
+
+def on_main(path: Path) -> str | None:
+    """The migration as `main` has it where the branch left it, or nothing."""
+
+    def git(*args: str) -> subprocess.CompletedProcess:
+        return subprocess.run(["git", "-C", str(path.parent), *args], capture_output=True, check=False)
+
+    top, fork = git("rev-parse", "--show-toplevel"), git("merge-base", "HEAD", "main")
+    if top.returncode != 0 or fork.returncode != 0:
+        return None
+    inside = path.resolve().relative_to(Path(top.stdout.decode().rstrip("\n")).resolve()).as_posix()
+    blob = git("cat-file", "blob", f"{fork.stdout.decode().strip()}:{inside}")
+    return blob.stdout.decode("utf-8", errors="replace") if blob.returncode == 0 else None
+
+
+def main(argv: list[str] | None = None) -> int:
+    paths = sys.argv[1:] if argv is None else argv
+    if not paths or any(path.startswith("-") for path in paths):
+        print("usage: sql-check.py <migration>...", file=sys.stderr)
+        return 2
+    lines, judged = [], []
+    for name in paths:
+        path = Path(name)
+        if not path.is_file():
+            continue
+        text = path.read_text(encoding="utf-8", errors="replace")
+        found, judge = read(text)
+        was = on_main(path)
+        if was is not None and was != text:
+            had, had_judge = read(was)
+            found = ["🔴 `[DECISION]` a migration `main` already has, edited: fix forward with a new one"] + [
+                finding for finding in found if finding not in had
+            ]
+            judge = [one for one in judge if one not in had_judge]
+        if found:
+            lines += [name, *(f"- {finding}" for finding in found)]
+        if judge:
+            judged += [name, *(f"- {one}" for one in judge)]
+    print("\n".join(lines or ["No finding."]))
+    if judged:
+        print("\nTo judge:\n" + "\n".join(judged))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

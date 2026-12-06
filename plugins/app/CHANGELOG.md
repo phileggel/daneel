@@ -73,6 +73,17 @@ What a project must act on when it takes a new version of this plugin.
   `review` action; a project whose spec README requires other sections or another ID
   pattern than `Context`, `Business Rules` and `[A-Z]{3}-\d{3}` has nothing to set, the
   reviewer passes them to the script.
+- `scripts/sql-check.py` is new (#188): it decides what needs no judgement about a SQLite
+  migration, so `app:reviewer-sql` no longer does it by reading: `CREATE TABLE` or
+  `CREATE INDEX` without `IF NOT EXISTS`, a `REFERENCES` column with no index in the
+  migration, `BOOLEAN`, `DATETIME`, `DATE`, `TIMESTAMP` and `VARCHAR(n)`, a table without
+  a primary key, and a migration `main` already has that the branch edits. It lists, for
+  the reviewer to judge, each destructive statement of a migration with no
+  `-- IRREVERSIBLE:` comment and each key other than `id TEXT PRIMARY KEY`. The agent's
+  doc loses those lines; a finding the project's SQL conventions contradict is dropped by
+  the agent. In CI the `sql` lane is granted `python3` on that script only, as the `spec`
+  lane on `spec-check.py`. To take it: nothing when the workflow calls the `review`
+  action.
 
 ## app 0.18.0 — 2026-12-05
 
