@@ -10,8 +10,11 @@ What a project must act on when it takes a new version of this plugin.
   sets the approved batch by one `set <date> <item>...` instead of commands and a GraphQL
   mutation built by hand, with ids looked up in three lists. `set` adds an item that is
   not on the Project, puts the first item in the Project's first row, and sends every
-  other Queued item back to Ready. A key under `plan-batch` that no piece reads is now
-  refused (the keys are `owner`, `number`, `workflow`). The skill's `allowed-tools` name
+  other Queued item back to Ready. The script reads the Project by one query that asks
+  only for what it reads: measured on 2026-12-06 on one Project of 86 items, that read
+  took about 1 of GitHub's 5,000 GraphQL points an hour, where `gh project item-list`
+  and `gh project field-list` took about 100 each. A key under `plan-batch` that no
+  piece reads is now refused (the keys are `owner`, `number`, `workflow`). The skill's `allowed-tools` name
   the two subcommands and no longer `gh project item-edit`, `gh project item-add`,
   `gh api graphql`, `gh issue list` or `gh pr list`. To take it: nothing, unless
   `plan-batch` holds another key in `.claude/daneel.json`: remove it.
