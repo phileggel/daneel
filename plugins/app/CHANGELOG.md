@@ -2,7 +2,7 @@
 
 What a project must act on when it takes a new version of this plugin.
 
-## Unreleased
+## app 0.19.0 — 2026-12-06
 
 - A CI reviewer is no longer granted `git diff`, `git log` or `git show` (#184): each
   takes `--output=<file>` and writes that file anywhere, and a reviewer writes its report
@@ -95,9 +95,9 @@ What a project must act on when it takes a new version of this plugin.
   the README's, and a row's title, which an index may shorten. In CI the `adr` lane is
   granted `python3` on that script only. To take it: nothing when the workflow calls the
   `review` action.
-- `/app:run-entry` and `/app:spec-proposal` allow the three scripts above
-  (`allowed-tools`), so a reviewer they launch runs its script without asking. To take
-  it: nothing.
+- `/app:run-entry` allows the three scripts above and `/app:spec-proposal` allows
+  `spec-check.py lint` (`allowed-tools`), so a reviewer they launch runs its script
+  without asking. To take it: nothing.
 
 ## app 0.18.0 — 2026-12-05
 
