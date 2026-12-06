@@ -4,6 +4,11 @@ What a project must act on when it takes a new version of this plugin.
 
 ## Unreleased
 
+- The mocks page no longer opens on a "Key points" section (#205): the owner did not read
+  it. `proposal-view.py mocks` opens on the first proposal; under each proposal's heading
+  come its note, then its states, and a state with a missing image says so above its
+  images. The count of states is gone. The `diff` page keeps its key points. To take it:
+  nothing; the command is the same.
 - `/app:run-batch` allows `git status --short`, `git pull --ff-only` and
   `gh project item-list` (`allowed-tools`, #199), which its Step 0 runs, and says the
   project's allow list covers `just {release_check}`. To take it: nothing; a project

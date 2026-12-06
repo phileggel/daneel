@@ -1,8 +1,9 @@
 # proposal view
 
 One page the owner reads before a gate asks for the yes: the mocks of design proposals,
-or a spec change. It exists so that a validation is a reading, not an "LGTM": the key
-points come first, then the detail, in the browser instead of links in chat.
+or a spec change. It exists so that a validation is a reading, not an "LGTM": a spec
+change's key points come first, then the detail; a proposal's note heads its mocks; all
+in the browser instead of links in chat.
 
 It is a piece of its own. The skills know one command and nothing of how the page is
 made; the script gathers what is shown apart from how it is displayed, so the display can
@@ -23,10 +24,11 @@ change, or another one can take its place, without a skill changing.
 - **`mocks`**: each `<folder>` is what `/app:design-proposal` leaves: the images
   `<name>-<light|dark>-<state>.png`, a state's current image as `<state>-current`, and the
   note `<id>.md`. A folder is one proposal; a folder holding several notes, none named as
-  the folder, is one proposal per name. The page shows each note, its labels (`Adds:`,
+  the folder, is one proposal per name. The page opens on the first proposal, with no
+  summary above it: under each proposal's heading its note, its labels (`Adds:`,
   `Open point:`) in one column and their text in the next, then each state's current image
   beside the proposed one, per theme. A state with a theme missing, or a changed state
-  with no current image in a theme, is named with the key points.
+  with no current image in a theme, says so above its images.
 - **`diff`**: each `<folder>` is under git. The page shows the change it holds against
   its `HEAD`, new files included. A folder inside a checkout shows that folder's change
   only. A Markdown file that holds rules shows side by side, by rule (below); any other

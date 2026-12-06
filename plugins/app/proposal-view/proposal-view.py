@@ -36,9 +36,10 @@ changed row of that section is refused; `--added` followed by another option nam
 
 The page is one HTML file with everything in it (images as `data:` URIs, styles inline,
 Mermaid's bundle when it shows a diagram, its only script): it reads no file beside it and
-fetches nothing. The key points come first: each note, a
-missing image, what changed and where. The script reads the folders and git itself, so
-nothing the owner validates is retyped on the way.
+fetches nothing. A spec change's key points come first: what changed and where. The
+mocks page opens on the first proposal: its note, then its states, a missing image named
+beside its state. The script reads the folders and git itself, so nothing the owner
+validates is retyped on the way.
 
 It prints the page's path, then whether the default browser was asked to open it. It
 asks no browser when there is no display (Linux with no DISPLAY, WAYLAND_DISPLAY or
@@ -129,25 +130,27 @@ def gather_mocks(folders: list[Path]) -> list[dict]:
 
 
 def proposal(ident: str, note: str, names: dict) -> dict:
-    views, warnings = [], []
+    views = []
     for name, found in names.items():
         states = []
         for state, themes in found.items():
             changed = any("current" in sides for sides in themes.values())
+            warnings = []
             for theme in THEMES:
                 sides = themes.get(theme, {})
                 if "proposed" not in sides:
-                    warnings.append(f"{name}, {state}: no {theme} mock")
+                    warnings.append(f"no {theme} mock")
                 if changed and "current" not in sides:
-                    warnings.append(f"{name}, {state}: no {theme} image of the current state")
+                    warnings.append(f"no {theme} image of the current state")
             states.append({
                 "state": state,
                 "kind": "changed" if changed else "new",
+                "warnings": warnings,
                 "themes": [{"theme": theme, **{side: themes.get(theme, {}).get(side) for side in ("current", "proposed")}}
                            for theme in THEMES],
             })
         views.append({"name": name, "states": states})
-    return {"id": ident, "note": note, "views": views, "warnings": warnings}
+    return {"id": ident, "note": note, "views": views}
 
 
 def git(checkout: Path, *args: str) -> subprocess.CompletedProcess:
@@ -515,31 +518,26 @@ def count(number: int, word: str) -> str:
 
 
 def render_mocks(proposals: list[dict]) -> str:
-    keys, detail = ['<section class="keys"><h2>Key points</h2>'], []
+    """Each proposal in turn: its heading, its note, its states. Nothing sums them up above."""
+    detail = []
     for index, entry in enumerate(proposals, 1):
-        states = [state for view in entry["views"] for state in view["states"]]
-        changed = sum(state["kind"] == "changed" for state in states)
-        keys.append(f'<h3><a href="#p{index}">{esc(entry["id"])}</a> <span class="count">'
-                    f'{count(len(states), "state")}: {changed} changed, {len(states) - changed} new</span></h3>')
-        keys.append(note_of(entry))
-        if entry["warnings"]:
-            keys.append('<ul class="warn">' + "".join(f"<li>{esc(warning)}</li>" for warning in entry["warnings"]) + "</ul>")
         detail.append(f'<h2 id="p{index}">{esc(entry["id"])}</h2>')
-        if len(proposals) > 1:
-            detail.append(note_of(entry))
+        detail.append(note_of(entry))
         for view in entry["views"]:
             if len(entry["views"]) > 1 or view["name"] != entry["id"]:
                 detail.append(f'<h3>{esc(view["name"])}</h3>')
             for state in view["states"]:
                 sides = ("current", "proposed") if state["kind"] == "changed" else ("proposed",)
                 detail.append(f'<h4>{esc(state["state"])} — {state["kind"]}</h4>')
+                if state["warnings"]:
+                    detail.append('<ul class="warn">' + "".join(f"<li>{esc(warning)}</li>" for warning in state["warnings"]) + "</ul>")
                 detail.append('<table class="pair"><tr><th class="theme"></th>'
                               + "".join(f"<th>{side.capitalize()}</th>" for side in sides) + "</tr>")
                 for theme in state["themes"]:
                     detail.append(f'<tr><th class="theme">{theme["theme"]}</th>'
                                   + "".join(f"<td>{image(theme[side])}</td>" for side in sides) + "</tr>")
                 detail.append("</table>")
-    return "\n".join(keys + ["</section>"] + detail)
+    return "\n".join(detail)
 
 
 def render_line(kind: str, pieces: list) -> str:
