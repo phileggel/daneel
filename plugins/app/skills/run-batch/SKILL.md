@@ -15,7 +15,7 @@ allowed-tools:
   - Bash(git worktree list)
   - Bash(git status --short)
   - Bash(git pull --ff-only)
-  - Bash(gh project item-list *)
+  - Bash(python3 ${CLAUDE_PLUGIN_ROOT}/scripts/project.py batch)
 ---
 
 # Skill — `run-batch`
@@ -40,9 +40,9 @@ otherwise stop and report.
 
 ## Step 1 — Read the batch and show it
 
-`gh project item-list {number} --owner {owner} --format json --limit 500`: the items with
-Status Queued and the latest Batch date, in row order, and those already Done.
-`TaskCreate` one task per remaining item in order, then "Batch end", "Flow audit" and
+`python3 ${CLAUDE_PLUGIN_ROOT}/scripts/project.py batch`: the batch's items in row order, each
+with its Status (exit 1: refused, the reason printed; stop and report).
+`TaskCreate` one task per item not Done, in order, then "Batch end", "Flow audit" and
 "Closing brief".
 Mark each task `in_progress` when it starts, `completed` once merged; `/app:run-entry`
 creates none under it.

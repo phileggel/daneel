@@ -2,14 +2,11 @@
 name: plan-batch
 description: Shows where the Project stands (Ready, Inbox, needs-owner, open PRs), refines the candidates against their code and proposes the next batch for the owner to approve in chat; on the yes, sets the batch on the Project. Chat only. Use when the batch is empty or short, after a batch ends, or when returning to the project.
 allowed-tools:
-  - Bash(gh project item-list *)
-  - Bash(gh issue list *)
-  - Bash(gh pr list *)
+  - Bash(python3 ${CLAUDE_PLUGIN_ROOT}/scripts/project.py board)
+  - Bash(python3 ${CLAUDE_PLUGIN_ROOT}/scripts/project.py set *)
+  - Bash(gh issue view *)
   - Bash(gh issue edit *)
   - Bash(gh issue comment *)
-  - Bash(gh project item-edit *)
-  - Bash(gh api graphql *)
-  - Bash(gh project item-add *)
 ---
 
 # Skill — `plan-batch`
@@ -21,19 +18,14 @@ item stands and proposes an order; it never decides, and never commits.
 ## Step 1 — Collect
 
 The Project is the project's: `.claude/daneel.json`, key `plan-batch`, gives its `owner`
-and `number`, and optionally `workflow` (`{"plan-batch": {"owner": "acme", "number": 1, "workflow": "docs/workflow.md"}}`);
-with no `owner` or `number`, stop and say so (`/flow:init` sets them).
+and `number`, and optionally `workflow` (`{"plan-batch": {"owner": "acme", "number": 1, "workflow": "docs/workflow.md"}}`).
 
-```bash
-gh project item-list {number} --owner {owner} --format json --limit 500
-gh issue list --state open --limit 500 --json number,title,labels,body
-gh pr list --state open --json number,title,headRefName,author,statusCheckRollup
-```
-
-From them: the items by Status, the `needs-owner` issues, open issues not on the Project,
-open Dependabot PRs, open PRs with their checks, and what the last
-batches merged (the last two `batch-audit` issues). A call that fails is reported as
-unknown, never as none.
+`python3 ${CLAUDE_PLUGIN_ROOT}/scripts/project.py board` prints where it stands: the items by
+Status, the `needs-owner` issues, open issues not on the Project, open Dependabot PRs,
+open PRs with their checks, the last two batches' sizes and `batch-audit` issues. A part
+it marks `unknown` is reported as unknown, never as none. Exit 1: refused, the reason
+printed (no `owner` or `number`: `/flow:init` sets them); stop and say so.
+An issue's text: `gh issue view 123 --json title,body,labels,comments`.
 
 ## Step 2 — Check what is not Ready
 
@@ -77,10 +69,10 @@ again. On the yes, on GitHub only:
 
 - each answer and accepted draft on its issue (`gh issue edit`, `gh issue comment`),
   `needs-owner` removed once nothing is open, its `size:` label set;
-- each item of the batch: Batch = the date, Status = Queued, in the approved row order
-  (`gh project item-edit`; the order through `gh api graphql`,
-  `updateProjectV2ItemPosition`); what the batch before left unshipped goes back to Ready;
-- a Dependabot PR added as itself (`gh project item-add`);
+- the batch: `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/project.py set <date> 123 pr:45`, every
+  item in the approved order, a Dependabot PR as `pr:` and its number. Each gets Batch =
+  the date, Status = Queued and its row; what the batch before left Queued goes back to
+  Ready. Exit 1: refused, the reason printed; once it is fixed, the same command again;
 - the obsolete issues closed with their reason, once the owner agrees.
 
 ## Rules
