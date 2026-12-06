@@ -2,7 +2,7 @@
 
 What a project must act on when it takes a new version of this plugin.
 
-## Unreleased
+## flow 0.10.1 — 2026-12-06
 
 - `/flow:plan-batch` and `/flow:init` gain `allowed-tools` (#199): the `gh` and `git`
   commands they tell the agent to run no longer ask for permission, the writes to GitHub
