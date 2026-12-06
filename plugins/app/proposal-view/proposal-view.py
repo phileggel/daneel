@@ -6,7 +6,7 @@
       `<name>-<light|dark>-<state>.png`, a state's current image as `<state>-current`,
       and the note `<id>.md`. A folder is one proposal; a folder holding several notes,
       none named as the folder, is one proposal per name.
-  proposal-view.py diff --out <page> [--first <heading> [--added <ID>,...]] <folder>...
+  proposal-view.py diff --out <page> [--first <heading>] <folder>...
       the change each <folder> under git holds against its HEAD, new files included. A
       Markdown file that holds rules shows side by side, by rule: one row per changed, new
       or removed rule, before on the left, after on the right, the changed words marked.
@@ -25,15 +25,16 @@ row as a small table under its table's header.
 
 A diagram is a file of Mermaid text (`.mmd`, `.mermaid`). The page shows it before any
 other file, drawn, before beside after: it then holds Mermaid's bundle (`mermaid.min.js`,
-beside this script) and the browser draws each diagram from its text. One it cannot draw
-shows its text.
+beside this script) and the browser draws each diagram from its text. A `\n` in a label
+is drawn as a line break, and a label wraps at 440 pixels, a sequence diagram's note at
+its participants. One the browser cannot draw shows its text.
 
-`--first <heading>` names the section that holds a spec's examples. In a file that has
-it, the rows of that section are what the owner reviews: they come first, those `--added`
-names (the examples the agent added to what the task asks) before the others and marked.
-Every other row of the file is folded under a line that says it is not to review. A file
-without that section shows as with no `--first`. An ID `--added` names that is no new or
-changed row of that section is refused; `--added` followed by another option names none.
+`--first <heading>` names the section that holds a spec's examples: the table rows under
+it whose first cell is an ID. In a file that has it, those are what the owner reviews:
+one table for the file, every example in it, each with its status against HEAD (new,
+changed, unchanged, removed). A changed cell shows what it held, struck, above what it
+holds; a removed example is struck. Every other row of the file is folded under a line
+that says it is not to review. A file without that section shows as with no `--first`.
 
 The page is one HTML file with everything in it (images as `data:` URIs, styles inline,
 Mermaid's bundle when it shows a diagram, its only script): it reads no file beside it and
@@ -66,11 +67,20 @@ PAGE = Path(__file__).with_name("page.html")
 MERMAID = Path(__file__).with_name("mermaid.min.js")
 DIAGRAM = (".mmd", ".mermaid")  # files of Mermaid text
 # Draws each diagram in place of its text; one that fails keeps its text, and says so.
-DRAW = """mermaid.initialize({ startOnLoad: false, securityLevel: "strict", suppressErrorRendering: true,
+# A `\n` in a label becomes the `<br/>` Mermaid draws in every diagram; a label wraps wide.
+DRAW = """const diagrams = [...document.querySelectorAll(".diagram pre")];
+for (const text of diagrams) {
+  text.dataset.text = text.textContent;
+  text.textContent = text.textContent.replaceAll("\\\\n", "<br/>");
+}
+mermaid.initialize({ startOnLoad: false, securityLevel: "strict", suppressErrorRendering: true,
+  flowchart: { wrappingWidth: 440 }, state: { wrappingWidth: 440 }, sequence: { wrap: true },
   theme: matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "default" });
 mermaid.run({ querySelector: ".diagram pre", suppressErrors: true }).finally(() => {
-  for (const text of document.querySelectorAll(".diagram pre")) {
-    text.classList.add(text.querySelector("svg") ? "drawn" : "failed");
+  for (const text of diagrams) {
+    const drawn = text.querySelector("svg");
+    if (!drawn) text.textContent = text.dataset.text;
+    text.classList.add(drawn ? "drawn" : "failed");
   }
 });"""
 IMAGE = re.compile(r"(?P<name>.+?)-(?P<theme>light|dark)-(?P<state>.+)\.png")
@@ -158,9 +168,9 @@ def git(checkout: Path, *args: str) -> subprocess.CompletedProcess:
     return subprocess.run(["git", "-C", str(checkout), *args], capture_output=True)
 
 
-def gather_diff(folders: list[Path], first: str | None = None, added: frozenset[str] = frozenset()) -> list[dict]:
+def gather_diff(folders: list[Path], first: str | None = None) -> list[dict]:
     """One entry per folder: its changed files, each cut into the sections that change.
-    With `first`, the rows of that section are marked to review, those of `added` too."""
+    With `first`, the rows of that section are marked to review, and its examples listed."""
     changes = []
     for folder in folders:
         top = git(folder, "rev-parse", "--show-toplevel")
@@ -184,32 +194,28 @@ def gather_diff(folders: list[Path], first: str | None = None, added: frozenset[
             new = file.read_bytes() if file.is_file() else None
             if old == new:
                 continue
-            files.append(changed_file(now, old, new, first, added))
+            files.append(changed_file(now, old, new, first))
         changes.append({"id": folder.resolve().name,
                         "files": sorted(files, key=lambda file: (file["diagram"] is None, file["path"]))})
-    named = {row["label"] for change in changes for file in change["files"] for row in file["rules"] if row["added"]}
-    if added - named:
-        raise Refused(f"--added names {', '.join(sorted(added - named))}: no new or changed row of the section {first!r}")
     return changes
 
 
-def changed_file(path: str, old: bytes | None, new: bytes | None, first: str | None = None,
-                 added: frozenset[str] = frozenset()) -> dict:
-    status = "added" if old is None else "removed" if new is None else "changed"
+def changed_file(path: str, old: bytes | None, new: bytes | None, first: str | None = None) -> dict:
+    file = {"path": path, "status": "added" if old is None else "removed" if new is None else "changed",
+            "sections": [], "rules": [], "first": False, "examples": None, "binary": False, "diagram": None}
     if b"\0" in (old or b"") + (new or b""):
-        return {"path": path, "status": status, "sections": [], "rules": [], "first": False, "binary": True, "diagram": None}
+        return file | {"binary": True}
     if path.endswith(DIAGRAM):
-        texts = {side: None if text is None else text.decode("utf-8", errors="replace") for side, text in (("before", old), ("after", new))}
-        return {"path": path, "status": status, "sections": [], "rules": [], "first": False, "binary": False, "diagram": texts}
+        return file | {"diagram": {side: None if text is None else text.decode("utf-8", errors="replace")
+                                   for side, text in (("before", old), ("after", new))}}
     before = (old or b"").decode("utf-8", errors="replace").splitlines()
     after = (new or b"").decode("utf-8", errors="replace").splitlines()
     rules = rule_rows(before, after) if path.endswith(".md") else []
     for row in rules:
         row["review"] = under(row["heading"], first)
-        row["added"] = row["review"] and row["status"] != "removed" and row["label"] in added
     has = bool(rules) and any(under(heading, first) for heading in headings(before) + headings(after))
-    return {"path": path, "status": status, "sections": [] if rules else sections(before, after),
-            "rules": rules, "first": has, "binary": False, "diagram": None}
+    return file | {"sections": [] if rules else sections(before, after), "rules": rules, "first": has,
+                   "examples": examples(before, after, first) if has else None}
 
 
 def under(heading: str, first: str | None) -> bool:
@@ -483,9 +489,38 @@ def rule_rows(before: list[str], after: list[str]) -> list[dict]:
         rows.append({
             "label": (now or was)["label"], "heading": (now or was)["heading"],
             "status": "new" if not was else "removed" if not now else "changed" if alike else "rewritten",
-            "before": sides[0], "after": sides[1],
+            "before": sides[0], "after": sides[1], "table": is_row(now or was) or (now or was)["label"] == "table",
         })
     return rows
+
+
+def is_row(block: dict) -> bool:
+    """Whether the block is a table row that holds an ID."""
+    return bool(block["id"]) and all(kind == "row" for kind, _ in block["shows"])
+
+
+def examples(before: list[str], after: list[str], first: str) -> dict:
+    """Every example of the file, changed or not: the table rows that hold an ID under the
+    section `first`, in reading order, a removed one where it was. Each has its status
+    against the other side and its cells but the ID's, as (text, marks), before and after.
+    With them, the header of the first table that has one."""
+    found, headers = {"header": [], "rows": []}, {}
+    for was, now in paired(blocks(before), blocks(after)):
+        block = now or was
+        if not is_row(block) or not under(block["heading"], first):
+            continue
+        if len(block["shows"]) > 2:  # the row's table has a header: the file's as it is now, else as it was
+            headers.setdefault(bool(now), [text for text, _ in cells(block["shows"][0][1], [False] * len(block["shows"][0][1]))])
+        same = bool(was and now) and was["text"] == now["text"]
+        texts = [[text for text, _ in cells(side["text"], [False] * len(side["text"]))][1:] if side else None for side in (was, now)]
+        sides = [[(text, [False] * len(text)) for text in side] if side is not None else None for side in texts]
+        for at in range(min(map(len, texts)) if was and now else 0):  # a cell's changed words are marked against that cell
+            left, right, _ = changed_marks(texts[0][at], texts[1][at])
+            sides[0][at], sides[1][at] = (texts[0][at], left), (texts[1][at], right)
+        found["rows"].append({"label": block["label"], "heading": block["heading"], "before": sides[0], "after": sides[1],
+                              "status": "new" if not was else "removed" if not now else "unchanged" if same else "changed"})
+    found["header"] = headers.get(True) or headers.get(False) or []
+    return found
 
 
 # ── How it is displayed: one HTML page ──────────────────────────────────────────────────
@@ -672,10 +707,40 @@ def render_rules(rows: list[dict], anchor: int) -> tuple[list[str], list[str]]:
             place = row["heading"]
             out.append(f'<tr class="section"><th colspan="3">{esc(place)}</th></tr>')
         name = row["label"] if re.fullmatch(RULE_ID, row["label"]) else f'{place.rsplit(" › ")[-1]} ({row["label"]})'
-        badge = '<span class="badge">added by the agent</span>' if row["added"] else ""
-        links.append(f'<a href="#s{number}">{esc(name)}</a> <span class="count">{row["status"]}{", added by the agent" if badge else ""}</span>')
-        out.append(f'<tr class="{row["status"]}" id="s{number}"><th>{esc(row["label"])}<span>{row["status"]}</span>{badge}</th>'
+        links.append(f'<a href="#s{number}">{esc(name)}</a> <span class="count">{row["status"]}</span>')
+        out.append(f'<tr class="{row["status"]}" id="s{number}"><th>{esc(row["label"])}<span>{row["status"]}</span></th>'
                    f'<td class="before">{render_side(row["before"], "del")}</td><td class="after">{render_side(row["after"], "ins")}</td></tr>')
+    out.append("</tbody></table>")
+    return out, links
+
+
+def render_examples(found: dict, anchor: int) -> tuple[list[str], list[str]]:
+    """A file's examples as one table: a column for the ID, one for the status, then the
+    table's own. And the key points' link to each example that is not as it was."""
+    width = max([len(found["header"]) - 1] + [len(side) for row in found["rows"] for side in (row["before"], row["after"]) if side])
+    names = [esc(name) for name in found["header"][1:]] + [""] * width
+    out = ['<table class="rules examples"><thead><tr>' + f'<th>{esc((found["header"] or ["ID"])[0])}</th><th class="status">Status</th>'
+           + "".join(f"<th>{name}</th>" for name in names[:width]) + "</tr></thead><tbody>"]
+    links, place = [], None
+    several = len({row["heading"] for row in found["rows"]}) > 1
+    for row in found["rows"]:
+        if several and row["heading"] != place:
+            place = row["heading"]
+            out.append(f'<tr class="section"><th colspan="{width + 2}">{esc(place)}</th></tr>')
+        mark = ""
+        if row["status"] != "unchanged":
+            anchor += 1
+            mark = f' id="s{anchor}"'
+            links.append(f'<a href="#s{anchor}">{esc(row["label"])}</a> <span class="count">{row["status"]}</span>')
+        shown = []
+        for at in range(width):
+            was, now = [side[at] if side and at < len(side) else None for side in (row["before"], row["after"])]
+            if was and now and was[0] != now[0]:
+                shown.append(f'<div class="was">{inline(*was, "del")}</div><div>{inline(*now, "ins")}</div>')
+            else:
+                shown.append(inline(*(now or was), "ins") if now or was else "")
+        out.append(f'<tr class="{row["status"]}"{mark}><th>{esc(row["label"])}</th><td class="status">{row["status"]}</td>'
+                   + "".join(f"<td>{cell}</td>" for cell in shown) + "</tr>")
     out.append("</tbody></table>")
     return out, links
 
@@ -683,8 +748,8 @@ def render_rules(rows: list[dict], anchor: int) -> tuple[list[str], list[str]]:
 def render_diff(changes: list[dict], first: str | None = None) -> str:
     keys, detail, anchor = ['<section class="keys"><h2>Key points</h2>'], [], 0
     if any(file["first"] for change in changes for file in change["files"]):
-        keys.append(f'<p>To review: the section “{esc(first.strip())}” of each file. Its rows the agent added to what '
-                    'the task asks come first. The rules derive from it and are not to review.</p>')
+        keys.append(f'<p>To review: the section “{esc(first.strip())}” of each file, every example with its status. '
+                    'The rules derive from it and are not to review.</p>')
     for change in changes:
         keys.append(f'<h3>{esc(change["id"])} <span class="count">{count(len(change["files"]), "file")} changed</span></h3>')
         if not change["files"]:
@@ -703,12 +768,21 @@ def render_diff(changes: list[dict], first: str | None = None) -> str:
                               + "".join(f'<td class="diagram"><pre>{esc(text)}</pre></td>' for _, text in sides) + "</tr></table>")
                 links.append("a diagram")
             if file["first"]:
-                review = sorted((row for row in file["rules"] if row["review"]), key=lambda row: not row["added"])
+                loose = [row for row in file["rules"] if row["review"] and not row["table"]]  # what the section holds beside its tables
                 rest = [row for row in file["rules"] if not row["review"]]
                 detail.append(f'<h3>To review: {esc(first.strip())}</h3>')
-                table, links = render_rules(review, anchor) if review else (['<p class="none">No change in this section.</p>'], [])
+                if file["examples"]["rows"]:
+                    table, links = render_examples(file["examples"], anchor)
+                    links = links or ['<span class="count">no example changed</span>']
+                else:
+                    table, links = ['<p class="none">No example in this section.</p>'], []
                 detail += table
-                anchor += len(review)
+                anchor += sum(row["status"] != "unchanged" for row in file["examples"]["rows"])
+                if loose:
+                    table, more = render_rules(loose, anchor)
+                    detail += table
+                    links += more
+                    anchor += len(loose)
                 if rest:
                     rules = sum(bool(re.fullmatch(RULE_ID, row["label"])) for row in rest)
                     line = f'{count(rules, "rule")} changed' + (f', {count(len(rest) - rules, "other change")}' if len(rest) > rules else "")
@@ -782,14 +856,9 @@ def main(argv: list[str] | None = None) -> int:
     mocks.add_argument("folders", nargs="+", type=Path, metavar="<folder>")
     diff = kinds.add_parser("diff", help="the change each folder under git holds")
     diff.add_argument("--out", required=True, type=Path, metavar="<page>")
-    diff.add_argument("--first", metavar="<heading>", help="the section the owner reviews, shown first; the rest is folded")
-    diff.add_argument("--added", nargs="?", default="", const="", metavar="<ID>,...",
-                      help="that section's rows the agent added to what the task asks; with no ID, none")
+    diff.add_argument("--first", metavar="<heading>", help="the section that holds the examples the owner reviews; the rest is folded")
     diff.add_argument("folders", nargs="+", type=Path, metavar="<folder>")
     args = parser.parse_args(argv)
-    added = frozenset(filter(None, (ident.strip() for ident in getattr(args, "added", "").split(","))))
-    if added and not args.first:
-        parser.error("--added needs --first")
     page = args.out.resolve()
     try:
         outside_the_project(page)
@@ -797,7 +866,7 @@ def main(argv: list[str] | None = None) -> int:
             proposals = gather_mocks(args.folders)
             title, body = "Mocks — " + ", ".join(entry["id"] for entry in proposals), render_mocks(proposals)
         else:
-            changes = gather_diff(args.folders, args.first, added)
+            changes = gather_diff(args.folders, args.first)
             if not any(change["files"] for change in changes):
                 raise Refused("no folder holds a change: there is nothing to show")
             title, body = "Spec change — " + ", ".join(change["id"] for change in changes), render_diff(changes, args.first) + drawing(changes)

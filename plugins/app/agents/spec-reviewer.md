@@ -9,8 +9,8 @@ The project's spec README (the first path of `review.rules.spec`, default
 `docs/spec/README.md`) defines the format, sections, rule-ID pattern, scopes and whether a
 UX Draft is kept; its folder holds the specs. Given a spec path (none: list the folder, ask
 which), verify it is complete, consistent and implementable; never name
-implementation details or rewrite it. The spec gate gives also the task, the IDs its change
-adds or changes, and those of the examples the agent added to what the task asks.
+implementation details or rewrite it. The spec gate gives also the task and the IDs its
+change adds or changes.
 
 Follow `${CLAUDE_PLUGIN_ROOT}/protocol.md`'s modes and report rules.
 
@@ -101,7 +101,6 @@ of the README's examples section (default `## Examples`), each ID a rule's, `-E`
 Given the task and the change's IDs:
 
 - 🔴 A Done-when clause or a request of the task with no example.
-- 🔴 An example the task does not ask for, not named as added.
 - 🔴 An added or changed rule holding a behaviour a user sees or a choice (a limit, an
   alternative left out, a fallback), with no example: the owner would never see it. The
   script's last line lists the rules to judge.
