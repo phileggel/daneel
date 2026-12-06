@@ -93,7 +93,7 @@ findings folded or filed. Then, on the final `main`:
   the fresh `main` `batch/<UTC date>`.
 
 Then `/flow:flow-audit` once the tag is pushed and, for a release, the
-draft made (method § 5). Then check the repository is left clean, each command its own call:
+draft made (method § 5). Then check the repository is clean, each command its own call:
 
     git fetch -q origin main
     git status --short --branch
@@ -107,7 +107,7 @@ fixed.
 
 ## Step 5 — The closing brief, last
 
-The run says: what shipped (each issue with
+The run says last: what shipped (each issue with
 its PR), what a user notices (the `feat` and `fix` titles, or "nothing"), what
 was filed during the run, what was left — skipped, stopped or not ready — with why, the
 dependency audit's verdict, the flow audit's verdict, the repository's checks (each ✅ or
