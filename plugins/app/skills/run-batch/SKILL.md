@@ -13,6 +13,9 @@ allowed-tools:
   - Bash(git branch --list)
   - Bash(git stash list)
   - Bash(git worktree list)
+  - Bash(git status --short)
+  - Bash(git pull --ff-only)
+  - Bash(gh project item-list *)
 ---
 
 # Skill — `run-batch`
@@ -21,13 +24,13 @@ A batch from its Queued items to its closing brief (`flow`'s method, `${CLAUDE_S
 loop, `${CLAUDE_SKILL_DIR}/../../loop.md`, § 1 and § 8). Settings (`.claude/daneel.json`): the Project is `plan-batch.owner` and
 `.number`; under `run-batch`, all optional:
 
-- `release_check` — a recipe run before a release's hand-over (`just {release_check}`);
-- `version_files` — the files that carry the version, the first read for the current one
-  (default `["package.json"]`): `package.json`, `package-lock.json` (its two places), any
+- `release_check` — a recipe run before a release's hand-over (`just {release_check}`, on the project's allow list);
+- `version_files` — the files carrying the version, the first read for the current one
+  (default `["package.json"]`): `package.json`, `package-lock.json` (its two places),
   other `*.json` with a top-level `"version"` (`tauri.conf.json`), a `Cargo.toml` (its
   `[package]` version; its `Cargo.lock` follows);
-- `changelog` — the file the release writes its section in (default `CHANGELOG.md`);
-- `release_workflow` — the workflow a `v*` tag starts, which makes the draft release (its
+- `changelog` — where the release writes its section (default `CHANGELOG.md`);
+- `release_workflow` — the workflow a `v*` tag starts, making the draft release (its
   file name, `release.yml`); unset, `release.py` makes the draft itself.
 
 ## Step 0 — Preconditions
