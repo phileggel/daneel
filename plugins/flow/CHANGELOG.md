@@ -2,6 +2,14 @@
 
 What a project must act on when it takes a new version of this plugin.
 
+## Unreleased
+
+- `/flow:plan-batch` names the command that closes an obsolete issue (#219),
+  `gh issue close 123 --reason "not planned" --comment "<why>"`, and allows it: the step
+  said to close the issues and named no command, so the agent was asked for permission.
+  `scripts/project.py` gains `back <issue>`, which sets an issue's Status to Ready, for
+  `app`'s `run-batch`. To take it: nothing.
+
 ## flow 0.11.0 — 2026-12-06
 
 - One script reads and moves the Project's items (#200): `scripts/project.py`, with
