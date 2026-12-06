@@ -12,6 +12,7 @@ allowed-tools:
   - Bash(git check-ignore *)
   - Bash(bash ${CLAUDE_SKILL_DIR}/scripts/publish.sh *)
   - Bash(python3 ${CLAUDE_PLUGIN_ROOT}/proposal-view/proposal-view.py *)
+  - Bash(python3 ${CLAUDE_PLUGIN_ROOT}/scripts/spec-check.py lint *)
 ---
 
 # Skill — `spec-proposal`
@@ -22,9 +23,9 @@ The loop's spec gate (`${CLAUDE_SKILL_DIR}/../../loop.md` § 2).
 `.claude/daneel.json` (default `docs/spec`). Its README holds the conventions.
 `{examples}` is the heading it gives the section of a spec's examples (default `Examples`).
 
-Setting, optional: `spec-proposal.repo`, a repository (`owner/name`) holding the spec and
-nothing else. With it, `{folder}` is a clone of that repository, which git ignores and the
-agent never edits; without it, `{folder}` is part of the project.
+Setting, optional: `spec-proposal.repo`, a repository (`owner/name`) holding only the
+spec. With it, `{folder}` is a clone of it, which git ignores and the
+agent never edits; without it, `{folder}` is the project's.
 
 ## Step 1 — With `repo`: the spec at hand, and protected
 

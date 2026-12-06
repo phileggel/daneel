@@ -33,20 +33,21 @@ allowed-tools:
   - Bash(gh pr comment *)
   - Bash(gh pr edit *)
   - Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/branch.sh *)
+  - Bash(python3 ${CLAUDE_PLUGIN_ROOT}/scripts/*-check.py *)
   - Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/review-lanes.sh)
   - Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/review-lanes.sh *)
 ---
 
 # Skill — `run-entry`
 
-The rules are the loop
+Rules: the loop
 (`${CLAUDE_SKILL_DIR}/../../loop.md`), `flow`'s method (`${CLAUDE_SKILL_DIR}/../../method.md`) and the project's
 rules document.
 
 Settings (`.claude/daneel.json`): the Project is `plan-batch.owner` and `.number`; under
 `run-entry`, each optional:
 
-- `recipes` — the project's `just` recipes by role: `harness` (default `harness`),
+- `recipes` — `just` recipes by role: `harness` (default `harness`),
   `push_harness` (default none; `harness` runs once more before the first push).
 - `record_paths` — the files whose move of `main` leaves the checks standing (default
   `["docs/adr/"]`; an entry ending in `/` is a folder of `.md` files).
