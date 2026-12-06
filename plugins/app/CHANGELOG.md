@@ -2,7 +2,7 @@
 
 What a project must act on when it takes a new version of this plugin.
 
-## Unreleased
+## app 0.21.0 — 2026-12-06
 
 - `/app:run-entry` and `/app:run-batch` read and move the Project's items through
   `flow`'s script (#200), reached by `app`'s own link `scripts/project.py`: `next` names
@@ -11,7 +11,7 @@ What a project must act on when it takes a new version of this plugin.
   and the ids looked up by hand in three lists, are gone. `start` adds an issue that is
   not on the Project; `slice` leaves alone a slice whose parent holds no Batch, and says
   so. The skills' `allowed-tools` name those subcommands and no longer the `gh project`
-  commands or `gh api graphql`. To take it: take `flow`'s version that ships the script
+  commands or `gh api graphql`. To take it: take `flow` 0.11.0, which ships the script,
   with it; nothing else.
 
 ## app 0.20.0 — 2026-12-06

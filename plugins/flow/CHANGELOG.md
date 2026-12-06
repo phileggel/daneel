@@ -2,7 +2,7 @@
 
 What a project must act on when it takes a new version of this plugin.
 
-## Unreleased
+## flow 0.11.0 — 2026-12-06
 
 - One script reads and moves the Project's items (#200): `scripts/project.py`, with
   `board` (where the Project stands), `batch`, `next`, `start`, `slice` and `set`.
