@@ -35,9 +35,11 @@ examples, each before beside after, the rules folded, the key points first
 the project of the working directory; `scripts/spec-check.py` decides what needs no
 judgement about a spec (`lint`, for `app:spec-reviewer`: a section, the trigram, an ID's
 pattern, an example's size and count; `tests`, for `app:spec-checker`:
-the places that name each rule and example) and `scripts/sql-check.py` about a migration
+the places that name each rule and example), `scripts/sql-check.py` about a migration
 (for `app:reviewer-sql`: `IF NOT EXISTS`, a foreign key's index, type affinity, a missing
-key, a migration of `main` edited); `scripts/review-lanes.sh` reads changed paths on
+key, a migration of `main` edited) and `scripts/adr-check.py` about the folder of ADRs
+(for `app:adr-reviewer`: supersedes links, dates, the index against the files);
+`scripts/review-lanes.sh` reads changed paths on
 stdin and prints the lanes they need (`--json` for CI), for `run-entry` and the project's
 review workflow. The reviewers read the project's own conventions from the docs
 `.claude/daneel.json` names: the first path of `review.rules.spec`, `.contract` and `.adr`
@@ -206,7 +208,7 @@ under review, and its header says the rest:
 | Script | What it gives | Exit |
 | --- | --- | --- |
 | `review-prepare.sh <base> <tree>` | The checkout made ready: `main` at `<base>` for `branch.sh`; the plugin's folder out of the changed files; the commit under review in `<tree>`, a folder outside the checkout, without its skills and agents; `.review/`; and from `<base>`, `CLAUDE.md`, `.claude/` and every document `review.rules`, `review.glossary`, `review.owners` and `review.setup` name, with the README of each kind `review.rules` leaves out. One that `<base>` does not have is removed. With `spec-proposal.repo`, the spec folder the workflow checked out is left as it is and copied into `<tree>`, its `.git` removed. | 0 prepared · 1 refused, nothing changed · 2 usage |
-| `review-tools.sh <lane>` | One line for `--allowedTools`: `Read`, `Grep`, `Glob`; the report's folder, granted from the session's folder and from the filesystem root, so a session that changed folder still writes it; the two helpers under both spellings; the reading subcommands of `git`, without `git diff`, `git log` and `git show`, which write a file through `--output` and which `branch.sh diff`, `log` and `show` replace; `grep`, `ls`, `wc`, `head`, `tail`; for `infra`, the tags of an action on github.com; for `spec`, `spec-check.py lint`; for `sql`, `sql-check.py`. | 0 printed · 2 usage or unknown lane |
+| `review-tools.sh <lane>` | One line for `--allowedTools`: `Read`, `Grep`, `Glob`; the report's folder, granted from the session's folder and from the filesystem root, so a session that changed folder still writes it; the two helpers under both spellings; the reading subcommands of `git`, without `git diff`, `git log` and `git show`, which write a file through `--output` and which `branch.sh diff`, `log` and `show` replace; `grep`, `ls`, `wc`, `head`, `tail`; for `infra`, the tags of an action on github.com; for `spec`, `spec-check.py lint`; for `sql`, `sql-check.py`; for `adr`, `adr-check.py`. | 0 printed · 2 usage or unknown lane |
 | `review-prompt.sh <lane> <tree>` | The instruction: which agent file and on what, what `${CLAUDE_PLUGIN_ROOT}` stands for, what on disk is the base branch's, where the files under review are, where the report goes and how it begins; with `spec-proposal.repo`, the spec, contract and ADR lanes are told how to read a spec that is ahead of the code, or that it is not in the checkout. | 0 printed · 2 usage, unknown lane, unreadable settings or an unknown `spec-proposal` key |
 | `review-report.py <PR> <lane> <run url> [<session log> [<copy>]]` | The lane's newest report under `.review/`, scrubbed of token shapes and of the value of every `SCRUB_…` variable, posted as a new comment that begins with `<!-- review:<lane> -->`; with no report, a comment headed `no report`, or `did not run (usage limit)`, saying how the session ended and what it said last. The session's log is copied, scrubbed, to `<copy>`. | 0 posted, no critical · 1 posted, a critical or no report · 2 usage, or the comment could not be posted |
 

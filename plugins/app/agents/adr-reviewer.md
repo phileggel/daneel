@@ -14,6 +14,10 @@ the architecture document (default `ARCHITECTURE.md`), the spec README and its s
 
 ## Checks
 
+First what a script decides: `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/adr-check.py {README}`.
+Report its findings as they are: it decides supersedes links, dates and the index against
+the files, so add none of those. An ADR it lists as not read is checked by hand.
+
 **A — Structure**
 
 - 🔴 A filename, heading, section or line the README's structure requires, missing or wrong
@@ -33,15 +37,10 @@ the architecture document (default `ARCHITECTURE.md`), the spec README and its s
 
 - 🔴 A `Status` other than `Accepted`, `Accepted — supersedes ADR-{NNN}` or
   `Superseded by ADR-{NNN}`.
-- 🔴 A supersedes link, in either direction, naming an ADR that does not exist or whose
-  status does not point back.
-- 🟡 A `Date` in the future, or before a lower-numbered ADR's.
 
 **D — Index**
 
-- 🔴 No index while ADRs exist; an ADR missing from it; a row for an ADR that does not exist.
-- 🟡 A row whose status or title differs from the file's.
-- 🔵 An index not the table `ADR | Title | Status`.
+- 🟡 A row whose title differs from the file's, beyond a shortening.
 
 **E — Content**
 

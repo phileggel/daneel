@@ -32,9 +32,12 @@
 #   sql only               `sql-check.py` of this plugin, both spellings: the same for a
 #                          migration. It takes paths and no option, reads them and git,
 #                          and writes nothing.
+#   adr only               `adr-check.py` of this plugin, both spellings: the same for
+#                          the folder of ADRs. It takes the README's path and `--all`,
+#                          reads the folder and git, and writes nothing.
 # No interpreter, test runner or build tool: once one runs, this list constrains nothing.
-# `python3` is granted on those two scripts of the release only, each for its lane, never
-# on a file of the pull request.
+# `python3` is granted on those three scripts of the release only, each for its lane,
+# never on a file of the pull request.
 set -euo pipefail
 
 LANES=(backend frontend arch sql infra security e2e spec contract adr guides)
@@ -73,6 +76,9 @@ if [ "$lane" = spec ]; then
 fi
 if [ "$lane" = sql ]; then
     tools+=("Bash(python3 $relative/scripts/sql-check.py *)" "Bash(python3 $plugin/scripts/sql-check.py *)")
+fi
+if [ "$lane" = adr ]; then
+    tools+=("Bash(python3 $relative/scripts/adr-check.py *)" "Bash(python3 $plugin/scripts/adr-check.py *)")
 fi
 
 line=""
