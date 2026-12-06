@@ -635,8 +635,11 @@ def render_side(lines: list, tag: str) -> str:
             if SEPARATOR.fullmatch(text):
                 continue
             name = "th" if index + 1 < len(rows) and SEPARATOR.fullmatch(rows[index + 1][0]) else "td"
-            out.append("<tr>" + "".join(f"<{name}{' class=\"id\"' if re.fullmatch(RULE_ID, cell.strip('*')) else ''}>"
-                                        f"{inline(cell, at, tag)}</{name}>" for cell, at in cells(text, marks)) + "</tr>")
+            out.append("<tr>")
+            for cell, at in cells(text, marks):
+                kind = ' class="id"' if re.fullmatch(RULE_ID, cell.strip("*")) else ""  # an ID does not wrap
+                out.append(f"<{name}{kind}>{inline(cell, at, tag)}</{name}>")
+            out.append("</tr>")
         out.append("</table>")
         rows.clear()
 
