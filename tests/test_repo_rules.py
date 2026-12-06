@@ -201,6 +201,22 @@ class EverySkillWithItsAllowedTools(unittest.TestCase):
                     missing.append(f"{name}:{number}: {code}")
         self.assertEqual(missing, [], "a command its allowed-tools lacks asks for permission")
 
+    def test_the_skills_that_launch_a_reviewer_allow_the_scripts_its_doc_names(self):
+        """A reviewer runs in the session of the skill that launched it: `run-entry` for
+        every lane, `spec-proposal` for `app:spec-reviewer` at the gate. `review-path.sh`
+        is the CI report's, where `review-tools.sh` grants it."""
+        launched = {"plugins/app/skills/run-entry/SKILL.md": sorted((ROOT / "plugins/app/agents").glob("*.md")),
+                    "plugins/app/skills/spec-proposal/SKILL.md": [ROOT / "plugins/app/agents/spec-reviewer.md"]}
+        missing = []
+        for name, docs in launched.items():
+            patterns = allowed((ROOT / name).read_text(encoding="utf-8"))
+            self.assertTrue(docs)
+            for doc in docs:
+                for number, code in commands(doc.read_text(encoding="utf-8")):
+                    if "${CLAUDE_PLUGIN_ROOT}/scripts/" in code and "review-path.sh" not in code and not covered(code, patterns):
+                        missing.append(f"{name}: {doc.name}:{number}: {code}")
+        self.assertEqual(missing, [], "a script a reviewer runs and the launching skill's allowed-tools lacks")
+
     def test_it_reads_a_whole_issue(self):
         """Outside a terminal, `gh issue view --comments` prints the comments and not the body."""
         for name in SKILLS:
