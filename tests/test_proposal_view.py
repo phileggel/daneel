@@ -520,8 +520,8 @@ class TheRulePage(View):
         self.assertEqual(self.labels(page), [("changed", "ORD-201")])
         before, after = self.row(page, "ORD-201")
         head = '<table class="cells"><tr><th>ID</th><th>From</th><th>To</th><th>When</th></tr>'
-        self.assertEqual(before, head + "<tr><td>ORD-201</td><td>placed</td><td>shipped</td><td>the parcel <del>leaves</del></td></tr></table>")
-        self.assertEqual(after, head + "<tr><td>ORD-201</td><td>placed</td><td>shipped</td><td>the <ins>carrier takes the</ins> parcel</td></tr></table>")
+        self.assertEqual(before, head + '<tr><td class="id">ORD-201</td><td>placed</td><td>shipped</td><td>the parcel <del>leaves</del></td></tr></table>')
+        self.assertEqual(after, head + '<tr><td class="id">ORD-201</td><td>placed</td><td>shipped</td><td>the <ins>carrier takes the</ins> parcel</td></tr></table>')
         self.assertNotIn("| ORD-201 |", page)
         self.assertIn('<th colspan="3">Orders › States</th>', page)
 
@@ -649,9 +649,9 @@ class TheExamplesPage(View):
     def test_an_example_shows_as_a_row_before_and_after_under_its_table_s_header(self):
         page = self.diff("--first", "Examples", self.draft(*self.CHANGE))
         self.assertIn('<td class="after"><table class="cells"><tr><th>ID</th><th>Situation</th><th>Result</th></tr>'
-                      '<tr><td>ORD-121a</td><td>A refund of 80 paid by card</td><td>Paid back on the card within <ins>10</ins> days</td></tr></table></td>', page)
+                      '<tr><td class="id">ORD-121a</td><td>A refund of 80 paid by card</td><td>Paid back on the card within <ins>10</ins> days</td></tr></table></td>', page)
         self.assertIn('<td class="before"><span class="none">—</span></td><td class="after"><table class="cells"><tr><th>ID</th>'
-                      '<th>Situation</th><th>Result</th></tr><tr><td>ORD-120b</td>', page)
+                      '<th>Situation</th><th>Result</th></tr><tr><td class="id">ORD-120b</td>', page)
 
     def test_the_examples_the_agent_added_come_first_and_are_marked(self):
         page = self.diff("--first", "Examples", "--added", "ORD-121a, ORD-120c", self.draft(*self.CHANGE))
@@ -663,6 +663,23 @@ class TheExamplesPage(View):
         keys = self.keys(page)
         self.assertIn("To review: the section “Examples” of each file.", keys)
         self.assertIn("ORD-120c new, added by the agent · ORD-121a changed, added by the agent · ORD-120b new · not to review: 1 rule changed", keys)
+
+    def test_an_example_of_a_rule_whose_id_ends_in_a_capital_letter_is_a_row_of_its_own(self):
+        text = EXAMPLES.replace("**ORD-121 ", "**ORD-121A ").replace("| ORD-121a |", "| ORD-121Aa |")
+        draft = self.draft(("| ORD-121Aa |", "| ORD-121Ab | A refund of 80 paid in cash | Paid back by transfer |\n| ORD-121Aa |"), text=text)
+        page = self.diff(draft, "--first", "Examples", "--added", "ORD-121Ab")
+        self.assertRegex(page, r'<tr class="new"[^>]*><th>ORD-121Ab<span>new</span><span class="badge">added by the agent</span>')
+        refused = self.view("diff", "--out", str(self.page), "--first", "Examples", "--added", "ORD-121Ac", str(draft))
+        self.assertEqual(refused.returncode, 1)
+
+    def test_a_break_in_a_cell_is_a_line_break_and_a_cell_that_holds_an_id_stays_on_one_line(self):
+        """A use case's steps, one a line: `<br>` is drawn, in a changed step too, and is text inside code."""
+        row = "| ORD-120b | 1. The customer opens the order.<br>2. The customer cancels `a<br>b`.<BR/>3. Done | Refused |\n| ORD-121a |"
+        page = self.diff("--first", "Examples", self.draft(("| ORD-121a |", row)))
+        self.assertIn('<td class="id">ORD-120b</td><td>1. The customer opens the order.<br>2. The customer cancels '
+                      '<code>a&lt;br&gt;b</code>.<br>3. Done</td>', page.replace("<ins>", "").replace("</ins>", ""))
+        self.assertNotIn("&lt;br&gt;2.", page)
+        self.assertIn("table.cells td.id { white-space: nowrap;", page)
 
     def test_without_the_option_the_page_is_the_one_by_rule(self):
         page = self.diff(self.draft(*self.CHANGE))

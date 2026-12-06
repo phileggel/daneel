@@ -7,8 +7,8 @@
         A  a required section missing; no rule; a rule's ID not in the pattern; the
            trigram not in the spec README; the trigram missing from the title
         D  the trigram used by another spec of the folder
-        H  an example whose ID names no rule; a cell of more than 12 words; more than 12
-           examples added or changed
+        H  an example whose ID names no rule; a line of a cell holding more than one
+           sentence; more than 12 examples added or changed
       then, for the reviewer to judge, the added or changed rules that have no example.
       Of a spec that changed, only the findings the change brings: one the spec had
       before is not the change's. `--all` prints those too. A spec that is new, or the
@@ -22,7 +22,11 @@
 A rule is a paragraph that begins with a bold title holding its ID (`**ORD-010 — Title**`),
 up to the next rule or heading, or a table row whose first cell is its ID. An example is
 a table row whose first cell is a rule's ID then a small letter (`ORD-010a`), whatever
-its section. The trigram is what precedes the hyphen in the rules' IDs.
+its section; a rule's ID may end in a capital letter (`ORD-010A`, its example
+`ORD-010Aa`). The trigram is what precedes the hyphen in the rules' IDs. A cell's lines
+are what `<br>` parts: a use case's steps, one a line, each after its number (`1. `).
+A line's sentences are counted outside what it quotes (`code`, "a message", « un
+message »), which may hold several.
 
 What a project's spec README defines is given by the agent, which reads it; the defaults:
   --readme    `README.md` beside the spec
@@ -47,11 +51,15 @@ from collections import Counter
 from pathlib import Path
 
 HEADING = re.compile(r"(#{1,6})\s+(.*)")
-SHAPE = r"[A-Z][A-Z0-9]*-\d+"  # what an ID looks like, whatever the project's pattern
+SHAPE = r"[A-Z][A-Z0-9]*-\d+[A-Z]?"  # what an ID looks like, whatever the project's pattern
 RULE = re.compile(rf"\*\*({SHAPE})(?![A-Za-z0-9])")
 ROW = re.compile(rf"\|\s*\**({SHAPE})([a-z]?)\**\s*\|")  # a rule's row, or with a letter an example's
 FENCES = ("```", "~~~")
-CELL_WORDS = 12
+QUOTED = re.compile(r"`[^`]*`|\"[^\"]*\"|“[^”]*”|«[^»]*»")
+SHORTENED = re.compile(r"\b(e\.g|i\.e|etc|vs|cf)\.", re.IGNORECASE)
+SENTENCE_END = re.compile(r"[.!?…][)\]]*\s+(?=\S)")
+BREAK = re.compile(r"<br\s*/?>", re.IGNORECASE)
+NUMBER = re.compile(r"\s*\d+[.)]\s+")
 EXAMPLES_AT_MOST = 12
 PLACES_SHOWN = 5
 
@@ -134,6 +142,13 @@ def flat(text: str) -> str:
 GROUPS = ("A — Structure", "D — DDD and architecture", "H — Examples")
 
 
+def sentences(cell: str) -> int:
+    """How many sentences the fullest line of a cell holds, what it quotes left out and a
+    step's number aside."""
+    plain = SHORTENED.sub(lambda short: short.group(1), QUOTED.sub("Q", cell))
+    return max(len(SENTENCE_END.findall(NUMBER.sub("", line, count=1).strip())) + 1 for line in BREAK.split(plain))
+
+
 def findings(spec: dict, spec_file: Path, readme: Path, sections: list[str], pattern: re.Pattern) -> dict[str, list[str]]:
     """What one version of the spec holds, by group."""
     a, d, h = [], [], []
@@ -166,9 +181,9 @@ def findings(spec: dict, spec_file: Path, readme: Path, sections: list[str], pat
         rule = example[:-1]
         if rule not in spec["rules"]:
             h.append(f"🔴 {example} — no rule {rule} in this spec")
-        longest = max((len(cell.split()) for cell in cells), default=0)
-        if longest > CELL_WORDS:
-            h.append(f"🟡 {example} — a cell of {longest} words: {CELL_WORDS} at most")
+        longest = max((sentences(cell) for cell in cells), default=0)
+        if longest > 1:
+            h.append(f"🟡 {example} — a line of {longest} sentences: one sentence a line, a step each (`<br>` between two)")
     return dict(zip(GROUPS, (a, d, h)))
 
 
