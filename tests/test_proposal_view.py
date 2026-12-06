@@ -133,15 +133,16 @@ class TheMocksPage(View):
             self.assertEqual(re.findall(r'src="([^"]+)"', row),
                              [data(f"orders-{theme}-rows-current.png".encode()), data(f"orders-{theme}-rows.png".encode())])
 
-    def test_the_note_and_the_count_of_states_come_first(self):
+    def test_the_page_opens_on_the_proposal_its_note_then_its_states_with_no_key_points(self):
         files = ["orders-light-rows.png", "orders-dark-rows.png", "orders-light-rows-current.png",
                  "orders-dark-rows-current.png", "orders-light-empty.png", "orders-dark-empty.png"]
         page = self.mocks(self.proposal("proposals/12", files, {"12": "Adds: a Due column.\nOpen point: a narrow window."}))
-        keys = self.keys(page)
-        self.assertIn("12 2 states: 1 changed, 1 new", keys)
-        self.assertIn("Adds:a Due column.Open point:a narrow window.", keys)
+        self.assertNotIn("Key points", page)
+        self.assertNotIn('class="keys"', page)
+        self.assertNotIn("states:", text_of(page))
+        self.assertLess(page.index('<h2 id="p1">12</h2>'), page.index("Open point"))
         self.assertLess(page.index("Open point"), page.index("<table"))
-        self.assertEqual(page.count("Open point"), 1, "one proposal: its note is not repeated above its images")
+        self.assertEqual(page.count("Open point"), 1)
 
     def test_a_note_s_labels_are_one_column_and_their_text_the_next(self):
         note = "Adds: a Due column.\n- Open point: a narrow window.\n\nA line with no label.\nSee https://example.com/x for more."
@@ -158,16 +159,24 @@ class TheMocksPage(View):
         self.assertNotIn("Current", page)
         self.assertEqual(len(re.findall(r"<img ", page)), 2)
 
-    def test_a_state_with_a_theme_missing_is_named_in_the_key_points(self):
-        files = ["orders-light-rows.png", "orders-light-rows-current.png", "orders-dark-rows-current.png"]
-        page = self.mocks(self.proposal("proposals/12", files, {"12": "n"}))
-        self.assertIn("orders, rows: no dark mock", self.keys(page))
-        self.assertIn('<span class="warn">missing</span>', page)
+    def state(self, page, name):
+        """What the page holds from a state's heading to the end of its images."""
+        return page.split(f"<h4>{name} — ")[1].split("</table>")[0]
 
-    def test_a_changed_state_with_no_current_image_in_a_theme_is_named_too(self):
+    def test_a_state_with_a_theme_missing_says_so_above_its_images_and_no_other_state_does(self):
+        files = ["orders-light-rows.png", "orders-light-rows-current.png", "orders-dark-rows-current.png",
+                 "orders-light-empty.png", "orders-dark-empty.png"]
+        page = self.mocks(self.proposal("proposals/12", files, {"12": "n"}))
+        rows = self.state(page, "rows")
+        self.assertIn('<ul class="warn"><li>no dark mock</li></ul>', rows)
+        self.assertLess(rows.index("no dark mock"), rows.index('<table class="pair">'))
+        self.assertIn('<span class="warn">missing</span>', rows)
+        self.assertNotIn("warn", self.state(page, "empty"))
+
+    def test_a_changed_state_with_no_current_image_in_a_theme_says_so_too(self):
         files = ["orders-light-rows.png", "orders-dark-rows.png", "orders-light-rows-current.png"]
         page = self.mocks(self.proposal("proposals/12", files, {"12": "n"}))
-        self.assertIn("orders, rows: no dark image of the current state", self.keys(page))
+        self.assertIn("<li>no dark image of the current state</li>", self.state(page, "rows"))
 
     def test_a_complete_proposal_has_no_warning(self):
         files = [f"orders-{theme}-rows{side}.png" for theme in ("light", "dark") for side in ("", "-current")]
@@ -180,17 +189,15 @@ class TheMocksPage(View):
         shown = text_of(page)
         self.assertIn("order-list", shown)
         self.assertIn("row-hover — changed", shown)
-        self.assertIn("1 state: 1 changed, 0 new", self.keys(page))
 
     def test_several_proposals_share_one_page_each_with_its_note_above_its_images(self):
         one = self.proposal("proposals/12", ["orders-light-rows.png", "orders-dark-rows.png"], {"12": "The note of twelve."})
         two = self.proposal("proposals/15", ["settings-light-saved.png", "settings-dark-saved.png"], {"15": "The note of fifteen."})
         page = self.mocks(one, two)
-        keys = self.keys(page)
-        self.assertLess(keys.index("The note of twelve."), keys.index("The note of fifteen."))
         self.assertIn("<title>Mocks — 12, 15</title>", page)
-        after = page.split("</section>")[1]
-        first, second = after.split('<h2 id="p2">')
+        self.assertNotIn("Key points", page)
+        self.assertEqual((page.count("The note of twelve."), page.count("The note of fifteen.")), (1, 1))
+        first, second = page.split('<h2 id="p1">')[1].split('<h2 id="p2">')
         self.assertIn("The note of twelve.", first)
         self.assertIn(data(b"orders-light-rows.png"), first)
         self.assertIn("The note of fifteen.", second)
@@ -201,7 +208,7 @@ class TheMocksPage(View):
         files = ["12-light-rows.png", "12-dark-rows.png", "15-light-saved.png", "15-dark-saved.png"]
         page = self.mocks(self.proposal("screenshots/design", files, {"12": "The note of twelve.", "15": "The note of fifteen."}))
         self.assertIn("<title>Mocks — 12, 15</title>", page)
-        first, second = page.split("</section>")[1].split('<h2 id="p2">')
+        first, second = page.split('<h2 id="p1">')[1].split('<h2 id="p2">')
         self.assertIn("The note of twelve.", first)
         self.assertNotIn("15-light-saved.png", first)
         self.assertIn("The note of fifteen.", second)
