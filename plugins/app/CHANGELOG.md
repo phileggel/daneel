@@ -4,6 +4,13 @@ What a project must act on when it takes a new version of this plugin.
 
 ## Unreleased
 
+- `app:spec-reviewer` no longer reports a rule with no scope where the project's spec
+  README allows it (#211): in a spec that describes one layer alone, a scope on every
+  rule says nothing. Unsaid, a scope is still required. An inaccurate scope stays a
+  finding, and so does a screen clause in a rule with no frontend scope, whether its
+  scope is another or none. To take it: nothing; a project that wants rules without a
+  scope says so in its spec README, with what such a rule is.
+
 - An example's ID is its rule's, then `-E` and a number (`ORD-120-E1`), no longer a small
   letter (`ORD-120a`) (#212): a spec may hold rules whose ID ends in a small letter, so a
   reader could not tell an example from a rule. `/app:spec-proposal` drafts the new

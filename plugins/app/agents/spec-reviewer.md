@@ -37,10 +37,10 @@ finding, reported as it is.
 **B — Rule quality**
 
 - 🔴 A rule holding several behaviours, or not testable ("the UI should be nice").
-- 🔴 A scope missing, not one the README allows (unsaid: `frontend`, `backend`,
-  `frontend + backend`), or inaccurate — `(backend)` on UI or navigation behaviour,
-  `(frontend)` on server-side validation, persistence or authorisation; with no frontend
-  scope allowed, a screen clause.
+- 🔴 A scope missing unless the README allows none, not one it allows (unsaid:
+  `frontend`, `backend`, `frontend + backend`), or inaccurate — `(backend)` on UI or
+  navigation behaviour, `(frontend)` on server-side validation, persistence or
+  authorisation; a screen clause in a rule with no frontend scope.
 - 🟡 "should" or "may" for a rule.
 - 🟡 A frontend rule that reads or writes data with no backend rule.
 - 🟡 Terminology drift — one concept under two names.
@@ -62,7 +62,7 @@ finding, reported as it is.
 - 🔴 A rule contradicting an active ADR.
 - 🟡 A new entity that could be a value object; behaviour that already exists in another
   context.
-- 🔵 A technical decision that passes the ADR README's gate: suggest an
+- 🔵 A technical decision passing the ADR README's gate: suggest an
   `ADR-SUGGESTED` open question. Only when all three clearly hold.
 
 **E — Conflicts**
@@ -95,14 +95,14 @@ of the README's examples section (default `## Examples`), each ID a rule's, `-E`
 - 🔴 An example the rules contradict, or do not determine.
 - 🔴 A result that is not concrete ("an error is shown").
 - 🟡 An example that proves more than one point.
-- 🔴 A diagram the spec links to that the examples or the rules contradict.
+- 🔴 A linked diagram the examples or the rules contradict.
 - 🟡 A diagram too dense to read at a glance.
 
 Given the task and the change's IDs:
 
 - 🔴 A Done-when clause or a request of the task with no example.
 - 🔴 An example the task does not ask for, not named as added.
-- 🔴 An added or changed rule that holds a behaviour a user sees or a choice (a limit, an
+- 🔴 An added or changed rule holding a behaviour a user sees or a choice (a limit, an
   alternative left out, a fallback), with no example: the owner would never see it. The
   script's last line lists the rules to judge.
 
