@@ -13,14 +13,8 @@ ROOT = Path(__file__).resolve().parents[1]
 INLINE_CODE = re.compile(r"`([^`\n]+)`")
 COMMAND = re.compile(r"(git|gh|python3|bash|just|npx|npm|claude) ")
 CHAINED = re.compile(r" (&&|\|\|) |; |\$\(")
-SKILLS = [
-    "plugins/app/skills/run-entry/SKILL.md",
-    "plugins/app/skills/design-proposal/SKILL.md",
-    "plugins/app/skills/spec-proposal/SKILL.md",
-    "plugins/app/skills/visual-proof/SKILL.md",
-    "plugins/app/skills/dep-audit/SKILL.md",
-    "plugins/flow/skills/flow-audit/SKILL.md",
-]
+SKILLS = sorted(path.relative_to(ROOT).as_posix() for path in ROOT.glob("plugins/*/skills/*/SKILL.md"))
+OWNER_RUNS = "the owner runs"
 
 
 def git(*args: str) -> subprocess.CompletedProcess:
@@ -173,6 +167,18 @@ class EveryDoc(unittest.TestCase):
         self.assertEqual(found, ["git pull && git push", "gh pr view; gh pr merge"])
 
 
+def the_owner_s(text: str) -> set[str]:
+    """The commands a doc gives the owner to run: those its sentence introduces by "the
+    owner runs". The agent does not run them, so no `allowed-tools` covers them."""
+    found = set()
+    for code in INLINE_CODE.finditer(text):
+        before = INLINE_CODE.sub(lambda span: " " * len(span.group(0)), text[: code.start()])
+        sentence = re.split(r"[.!?]\s|\n\s*\n", before)[-1]
+        if OWNER_RUNS in " ".join(sentence.split()):
+            found.add(code.group(1))
+    return found
+
+
 def allowed(skill: str) -> list[str] | None:
     """The patterns of a skill's `allowed-tools`, None when it allows every Bash command."""
     front = skill.split("---")[1]
@@ -193,7 +199,10 @@ class EverySkillWithItsAllowedTools(unittest.TestCase):
             patterns = allowed(skill)
             if patterns is None:
                 continue
+            owner_s = the_owner_s(skill)
             for number, code in commands(skill):
+                if code in owner_s:
+                    continue
                 if code.startswith("just "):
                     if "allow list" not in skill:
                         missing.append(f"{name}:{number}: {code}: say the project's allow list covers it")
@@ -222,6 +231,16 @@ class EverySkillWithItsAllowedTools(unittest.TestCase):
         for name in SKILLS:
             with self.subTest(name):
                 self.assertNotRegex((ROOT / name).read_text(encoding="utf-8"), r"gh issue view \S+ --comments")
+
+    def test_every_skill_the_plugins_ship_is_held(self):
+        self.assertGreaterEqual(len(SKILLS), 11)
+        for plugin in ("app", "flow"):
+            self.assertTrue([name for name in SKILLS if name.startswith(f"plugins/{plugin}/")], plugin)
+
+    def test_a_command_the_owner_runs_is_told_from_one_the_agent_runs(self):
+        doc = ("Run `gh pr list`. The file is written; the owner runs\n`gh api x --method POST` (none yet) or\n"
+               "`gh api x --method PUT`. Then `gh pr view`.\n\nNext, `gh pr create`.\n")
+        self.assertEqual(the_owner_s(doc), {"gh api x --method POST", "gh api x --method PUT"})
 
     def test_a_pattern_covers_what_it_should_and_no_more(self):
         patterns = ["gh issue edit *", "git push -u origin HEAD"]

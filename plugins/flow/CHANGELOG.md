@@ -2,6 +2,15 @@
 
 What a project must act on when it takes a new version of this plugin.
 
+## Unreleased
+
+- `/flow:plan-batch` and `/flow:init` gain `allowed-tools` (#199): the `gh` and `git`
+  commands they tell the agent to run no longer ask for permission, the writes to GitHub
+  included (`gh issue edit`, `gh project item-edit`, `gh api graphql`, `gh project
+  create`, `gh label create`), which each skill still does only after the owner's reply.
+  To take it: nothing; a project that allowed those commands in its own settings may
+  drop the lines.
+
 ## flow 0.10.0 — 2026-12-05
 
 - `plugin.json` sets `engines["claude-code"]` to `>=2.1.325`: Claude Code (2.1.323 or

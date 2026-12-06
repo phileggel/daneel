@@ -1,6 +1,15 @@
 ---
 name: plan-batch
 description: Shows where the Project stands (Ready, Inbox, needs-owner, open PRs), refines the candidates against their code and proposes the next batch for the owner to approve in chat; on the yes, sets the batch on the Project. Chat only. Use when the batch is empty or short, after a batch ends, or when returning to the project.
+allowed-tools:
+  - Bash(gh project item-list *)
+  - Bash(gh issue list *)
+  - Bash(gh pr list *)
+  - Bash(gh issue edit *)
+  - Bash(gh issue comment *)
+  - Bash(gh project item-edit *)
+  - Bash(gh api graphql *)
+  - Bash(gh project item-add *)
 ---
 
 # Skill — `plan-batch`

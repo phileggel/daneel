@@ -2,6 +2,14 @@
 
 What a project must act on when it takes a new version of this plugin.
 
+## Unreleased
+
+- `/app:run-batch` allows `git status --short`, `git pull --ff-only` and
+  `gh project item-list` (`allowed-tools`, #199), which its Step 0 runs, and says the
+  project's allow list covers `just {release_check}`. To take it: nothing; a project
+  that sets `run-batch.release_check` allows that recipe in its own settings, as it
+  does `run-entry`'s.
+
 ## app 0.19.0 — 2026-12-06
 
 - A CI reviewer is no longer granted `git diff`, `git log` or `git show` (#184): each

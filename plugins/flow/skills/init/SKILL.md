@@ -2,6 +2,14 @@
 name: init
 description: Sets a project up for daneel's flow, adding only what it lacks — the GitHub Project and its fields, the flow's labels, the issue forms, `.claude/daneel.json`, the usage log, a line in CLAUDE.md — after asking the owner about each missing part. Never overwrites. Use when a project adopts the flow, and again when its rules or daneel's version move: a re-run re-aligns it.
 disable-model-invocation: true
+allowed-tools:
+  - Bash(gh repo view --json nameWithOwner)
+  - Bash(gh label list *)
+  - Bash(gh project list *)
+  - Bash(gh project field-list *)
+  - Bash(git tag -l *)
+  - Bash(gh project create *)
+  - Bash(gh label create *)
 ---
 
 # Skill — `init`
