@@ -48,23 +48,24 @@ In `{draft}`, as the README says: with `repo`, a clone in the scratchpad
 (`gh repo clone {repo} {draft}`, or `git -C {draft} pull --ff-only` on an existing one);
 without, `{folder}`, on `main`, before any branch.
 
-With the rules, their examples, which the owner reviews in the rules' place: rows of the
-table `| ID | Situation | Result |` under `## {examples}`, as
-`| ORD-021b | A file of 51 lines | Refused: "50 lines at most" |`.
+With the rules, their examples, which the owner reviews in their place: rows
+`| ID | Use case | Result |` under `## {examples}`, as
+`| ORD-021b | The user imports 51 lines. | Refused: "50 at most"; nothing imported. |`.
 
-- The ID is the rule's, then a letter. An example proves one point, in the user's words,
-  with invented data and the real result (the value, the message).
-- A cell is one line of 12 words at most, with no "given", "when", "then" and no
-  explanation. A situation that needs more is two examples.
+- The ID is the rule's, then a letter. An example is a use case proving one point: what
+  the user does, in a natural sentence with the screen's words and invented data, then
+  the precise result (the message, what is not written).
+- One sentence a cell, no "given", "when", "then". A case needing more is two examples;
+  one no screen reaches says so.
 - At least one example for each thing the task asks for, and for each added or changed
-  rule that holds a behaviour a user sees or a choice (a limit, an alternative left out,
-  a fallback). `{added}` lists the IDs of those the task does not ask for.
+  rule holding a behaviour a user sees or a choice (a limit, an alternative left out,
+  a fallback). `{added}` lists the IDs the task does not ask for.
 - The examples lead: a rule that contradicts one is fixed, never the example.
 
-A change with steps between several parts, with states, or that touches several modules
-gets a diagram too, no other: a file of Mermaid text (`.mmd`) where the README says
-(default `diagrams/`, beside the specs), linked from the spec. It shows the shape of the
-change, not each rule.
+A change with steps between several parts, with states, or touching several modules
+gets a diagram too, no other: a Mermaid text file (`.mmd`) where the README says
+(default `diagrams/`, beside the specs), linked from the spec. It shows the change's
+shape, not each rule.
 
 ## Step 4 — Review
 

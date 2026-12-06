@@ -140,9 +140,24 @@ class Lint(Check):
         self.edit("| ORD-020a |", "| ORD-030a | A parcel comes back | Put back in stock |\n| ORD-020a |")
         self.assertIn("H — Examples\n- 🔴 ORD-030a — no rule ORD-030 in this spec\n", self.lint())
 
-    def test_a_cell_of_more_than_12_words_is_a_warning(self):
-        self.edit("An order placed, not packed", "An order that the customer placed on a Monday and that nobody packed yet")
-        self.assertIn("- 🟡 ORD-010a — a cell of 14 words: 12 at most", self.lint())
+    def test_a_cell_of_more_than_one_sentence_is_a_warning_however_long_one_sentence_is(self):
+        self.edit("An order placed, not packed", "The customer opens the order placed on Monday 12/01/2026, which nobody "
+                  "packed yet (2.5 kg, i.e. one parcel), and cancels it.")
+        self.assertEqual(self.lint(), "No finding.\n")
+        self.edit("and cancels it.", "and cancels it. Then the customer leaves.")
+        self.assertIn("- 🟡 ORD-010a — a cell of 2 sentences: one a cell", self.lint())
+
+    def test_what_a_cell_quotes_may_hold_several_sentences(self):
+        self.edit("Cancelled; its lines go back to stock", 'Refused: "Too late. Call us." under the button, '
+                  "« Trop tard. Appelez-nous. » in French, `a. b` in the log; nothing is cancelled.")
+        self.assertEqual(self.lint(), "No finding.\n")
+
+    def test_a_rule_s_id_may_end_in_a_capital_letter_and_its_example_adds_a_small_one(self):
+        self.edit("**ORD-020 — Refund (backend)**", "**ORD-020A — Refund (backend)**")
+        self.edit("| ORD-020a |", "| ORD-020Aa |")
+        self.assertEqual(self.lint("--id", r"[A-Z]{3}-\d{3}[A-Z]?"), "No finding.\n")
+        self.edit("| ORD-020Aa |", "| ORD-020Ba |")
+        self.assertIn("- 🔴 ORD-020Ba — no rule ORD-020B in this spec", self.lint("--id", r"[A-Z]{3}-\d{3}[A-Z]?"))
 
     def test_more_than_12_examples_in_one_change_is_a_warning_counted_against_the_commit(self):
         rows = "".join(f"| ORD-010{letter} | Situation {letter} | Result {letter} |\n" for letter in "bcdefghijklm")

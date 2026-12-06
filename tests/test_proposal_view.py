@@ -664,6 +664,14 @@ class TheExamplesPage(View):
         self.assertIn("To review: the section “Examples” of each file.", keys)
         self.assertIn("ORD-120c new, added by the agent · ORD-121a changed, added by the agent · ORD-120b new · not to review: 1 rule changed", keys)
 
+    def test_an_example_of_a_rule_whose_id_ends_in_a_capital_letter_is_a_row_of_its_own(self):
+        text = EXAMPLES.replace("**ORD-121 ", "**ORD-121A ").replace("| ORD-121a |", "| ORD-121Aa |")
+        draft = self.draft(("| ORD-121Aa |", "| ORD-121Ab | A refund of 80 paid in cash | Paid back by transfer |\n| ORD-121Aa |"), text=text)
+        page = self.diff(draft, "--first", "Examples", "--added", "ORD-121Ab")
+        self.assertRegex(page, r'<tr class="new"[^>]*><th>ORD-121Ab<span>new</span><span class="badge">added by the agent</span>')
+        refused = self.view("diff", "--out", str(self.page), "--first", "Examples", "--added", "ORD-121Ac", str(draft))
+        self.assertEqual(refused.returncode, 1)
+
     def test_without_the_option_the_page_is_the_one_by_rule(self):
         page = self.diff(self.draft(*self.CHANGE))
         self.assertNotIn("<details", page)

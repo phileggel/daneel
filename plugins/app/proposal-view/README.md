@@ -83,8 +83,8 @@ checks. `.gitattributes` keeps it out of `git diff`.
 ### The examples first, the rules folded
 
 At the spec gate the owner reviews a change's examples, not its rules: an example is a row
-of a table, a situation and its result, its ID its rule's then a small letter
-(`ORD-120a`). The rules derive from the examples; `app:spec-reviewer` answers for them.
+of a table, a use case and its result, its ID its rule's then a small letter
+(`ORD-120a`; `ORD-120Aa` for a rule whose ID ends in a capital letter). The rules derive from the examples; `app:spec-reviewer` answers for them.
 
 - **`--first <heading>`** names the section that holds a spec's examples, whatever its
   case. In a file that has it, its changed rows come first under "To review", and every

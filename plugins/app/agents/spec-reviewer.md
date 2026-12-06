@@ -89,7 +89,7 @@ finding, reported as it is.
 
 **H — Examples**
 
-The owner reviews a change's examples in place of its rules: rows `ID | Situation | Result`
+The owner reviews a change's examples in its rules' place: rows `ID | Use case | Result`
 of the README's examples section (default `## Examples`), each ID a rule's then a letter.
 
 - 🔴 An example the rules contradict, or do not determine.

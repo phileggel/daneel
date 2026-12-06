@@ -61,7 +61,7 @@ a five-line note, posted on the issue; an issue whose design needs a mock carrie
 never reach `main`; the PR's visual proofs are the record.
 
 A new or changed spec rule has the same gate, `/app:spec-proposal`, before any branch
-exists. The owner accepts the change's examples: short concrete cases, a situation and its
+exists. The owner accepts the change's examples: natural-language use cases with their precise
 result, from which the rules derive. `app:spec-reviewer` answers for the rules saying what
 the examples show. With `spec-proposal.repo`, the ticket's Spec then `validated`. Nothing else
 changes a spec: a missing rule returns to the gate. Both gates run for the whole batch at
