@@ -136,6 +136,16 @@ class SqlCheck(unittest.TestCase):
         self.commit("the edit, committed")
         self.assertIn("`[DECISION]`", self.run_script(ONE).stdout)
 
+    def test_a_finding_main_had_is_not_the_edit_s_when_lines_above_it_move(self):
+        git(self.repo, "checkout", "-q", "main")
+        self.write(ONE, CLEAN.replace("INDEX IF NOT EXISTS", "INDEX") + "DROP TABLE carts;\n")
+        self.commit("the first migration")
+        git(self.repo, "checkout", "-q", "feat/1-orders")
+        git(self.repo, "merge", "-q", "main")
+        out = self.check("-- a note\n\n" + CLEAN.replace("INDEX IF NOT EXISTS", "INDEX") + "DROP TABLE carts;\nCREATE INDEX idx_two ON orders(paid);\n")
+        self.assertEqual(out, f"{ONE}\n- 🔴 `[DECISION]` a migration `main` already has, edited: fix forward with a new one\n"
+                              "- 🟡 line 12 — `CREATE INDEX` without `IF NOT EXISTS`\n")
+
     def test_several_migrations_are_read_and_a_deleted_one_is_skipped(self):
         self.write("migrations/0002_lines.sql", "CREATE TABLE lines (id TEXT PRIMARY KEY);\n")
         out = self.run_script(ONE, "migrations/0002_lines.sql")

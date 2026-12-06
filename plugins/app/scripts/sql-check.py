@@ -32,6 +32,7 @@ finding." printed; 2 usage error.
 import re
 import subprocess
 import sys
+from collections import Counter
 from pathlib import Path
 
 NAME = r'(?:"[^"]+"|`[^`]+`|\[[^\]]+\]|[\w.]+)'
@@ -200,6 +201,19 @@ def read(text: str) -> tuple[list[str], list[str]]:
     return sorted(found, key=order), sorted(judge, key=order)
 
 
+def brought(now: list[str], had: list[str]) -> list[str]:
+    """The lines of now that had does not hold, whatever line of the migration each names."""
+    what = lambda finding: re.sub(r"line \d+ — ", "", finding, count=1)  # noqa: E731
+    left = Counter(what(finding) for finding in had)
+    kept = []
+    for finding in now:
+        if left[what(finding)]:
+            left[what(finding)] -= 1
+        else:
+            kept.append(finding)
+    return kept
+
+
 def on_main(path: Path) -> str | None:
     """The migration as `main` has it where the branch left it, or nothing."""
 
@@ -229,10 +243,8 @@ def main(argv: list[str] | None = None) -> int:
         was = on_main(path)
         if was is not None and was != text:
             had, had_judge = read(was)
-            found = ["🔴 `[DECISION]` a migration `main` already has, edited: fix forward with a new one"] + [
-                finding for finding in found if finding not in had
-            ]
-            judge = [one for one in judge if one not in had_judge]
+            found = ["🔴 `[DECISION]` a migration `main` already has, edited: fix forward with a new one", *brought(found, had)]
+            judge = brought(judge, had_judge)
         if found:
             lines += [name, *(f"- {finding}" for finding in found)]
         if judge:
