@@ -84,6 +84,17 @@ What a project must act on when it takes a new version of this plugin.
   the agent. In CI the `sql` lane is granted `python3` on that script only, as the `spec`
   lane on `spec-check.py`. To take it: nothing when the workflow calls the `review`
   action.
+- `scripts/adr-check.py` is new (#188): it decides what needs no judgement about the
+  folder of ADRs, so `app:adr-reviewer` no longer does it by reading: a supersedes link
+  naming an ADR that does not exist or whose status does not point back, a `Date` in the
+  future or before the ADR's of the number below, no index, an ADR missing from the
+  index, a row for no ADR, a row whose status differs from the file's, an index that is
+  not the table `ADR | Title | Status`; of a folder that changed, only the findings the
+  change brings. An ADR that is itself superseded owes no link back to the one it
+  superseded. The agent's doc loses those lines and keeps the status values, which are
+  the README's, and a row's title, which an index may shorten. In CI the `adr` lane is
+  granted `python3` on that script only. To take it: nothing when the workflow calls the
+  `review` action.
 
 ## app 0.18.0 — 2026-12-05
 
