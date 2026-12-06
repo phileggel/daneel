@@ -81,6 +81,14 @@ class Refused(Exception):
     """Exit code 1; the message says why."""
 
 
+def told(args: tuple[str, ...]) -> str:
+    """A `gh` call as a refusal names it: a query by what it does, not by its text."""
+    if args[:2] != ("api", "graphql"):
+        return f"gh {' '.join(args[:3])}"
+    moved = next((arg[2:] for arg in args if arg.startswith("i=")), None)
+    return f"gh api graphql (the move of item {moved})" if moved else "gh api graphql (the read of the Project)"
+
+
 def gh(*args: str) -> str:
     """What `gh` prints. A call that fails is refused with what `gh` said."""
     if not shutil.which("gh"):
@@ -88,10 +96,10 @@ def gh(*args: str) -> str:
     try:
         result = subprocess.run(["gh", *args], capture_output=True, text=True, timeout=120)
     except subprocess.TimeoutExpired as error:
-        raise Refused(f"gh {' '.join(args[:3])} gave no answer in 120 seconds") from error
+        raise Refused(f"{told(args)} gave no answer in 120 seconds") from error
     if result.returncode != 0:
         said = (result.stderr.strip() or result.stdout.strip() or f"exit code {result.returncode}").splitlines()[0]
-        raise Refused(f"gh {' '.join(args[:3])} failed: {said}")
+        raise Refused(f"{told(args)} failed: {said}")
     return result.stdout
 
 
@@ -99,7 +107,7 @@ def read(*args: str) -> object:
     try:
         return json.loads(gh(*args) or "null")
     except ValueError as error:
-        raise Refused(f"gh {' '.join(args[:3])} did not answer in JSON: {error}") from error
+        raise Refused(f"{told(args)} did not answer in JSON: {error}") from error
 
 
 def settings(root: Path) -> tuple[str, str]:

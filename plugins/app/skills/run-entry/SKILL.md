@@ -55,7 +55,7 @@ Settings (`.claude/daneel.json`): the Project is `plan-batch.owner` and `.number
   fresh (`git pull --ff-only`). Otherwise stop and report.
 - **No argument**: `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/project.py next` names the item
   that resumes (In progress or In review, without `needs-owner`, with an open PR); else
-  the Queued items in row order, the first that is ready the one to take. Exit 1, here
+  it lists the Queued items in row order: take the first that is ready. Exit 1, here
   as below: refused, the reason printed; stop and report.
 - **Named issue** (`#123`): `gh issue view 123 --json title,body,comments`; one with an
   open PR resumes.

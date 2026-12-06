@@ -72,7 +72,7 @@ class Gh:
     def __call__(self, *args):
         self.calls.append(args)
         if self.fail and self.fail(args):
-            raise project.Refused(f"gh {' '.join(args[:3])} failed: boom")
+            raise project.Refused(f"{project.told(args)} failed: boom")
         if args[:4] == ("api", "graphql", "-f", f"query={project.BOARD}"):
             if self.items == "no project":
                 return json.dumps({"data": {"repositoryOwner": {"projectV2": None}}})
@@ -249,7 +249,7 @@ class SetBatch(Board):
         code, out, err = self.run_it("set", "2026-01-24", "30", "22", "21")
         self.assertEqual(code, 1)
         self.assertEqual(out, "#30: Batch 2026-01-24, Queued, row 1\n")
-        self.assertEqual(err, "project: gh api graphql -f failed: boom\n")
+        self.assertEqual(err, "project: gh api graphql (the move of item I_22) failed: boom\n")
         self.assertEqual(len(self.gh.writes), 6)  # the first item's three, then two of the second and the one that failed
 
 
@@ -330,7 +330,7 @@ class TheBoard(Board):
     def test_a_project_github_refused_is_asked_once_and_each_of_its_parts_is_unknown(self):
         self.use(Gh(fail=lambda args: args[:2] == ("api", "graphql")))
         out = self.done("board")
-        self.assertEqual(out.count("unknown: gh api graphql -f failed: boom"), 3)  # by Status, not on the Project, the batches
+        self.assertEqual(out.count("unknown: gh api graphql (the read of the Project) failed: boom"), 3)  # by Status, not on the Project, the batches
         self.assertEqual(len([call for call in self.gh.calls if call[:2] == ("api", "graphql")]), 1)
         self.assertIn("## needs-owner\n#30  Title of 30\n", out)
 
@@ -348,6 +348,14 @@ class WhatGhSays(unittest.TestCase):
                 project.gh("project", "item-edit", "--id", "I_1")
         self.assertEqual(str(refused.exception), "gh project item-edit --id failed: GraphQL: no such project")
         self.assertEqual(run.call_args.args[0], ["gh", "project", "item-edit", "--id", "I_1"])
+
+    def test_a_failed_query_is_named_by_what_it_does(self):
+        answer = unittest.mock.Mock(returncode=1, stdout="", stderr="GraphQL: rate limit exceeded\n")
+        with unittest.mock.patch.object(project.shutil, "which", return_value="/usr/bin/gh"), \
+                unittest.mock.patch.object(project.subprocess, "run", return_value=answer):
+            with self.assertRaises(project.Refused) as refused:
+                project.gh("api", "graphql", "-f", f"query={project.BOARD}", "-f", "owner=acme", "-F", "number=7")
+        self.assertEqual(str(refused.exception), "gh api graphql (the read of the Project) failed: GraphQL: rate limit exceeded")
 
     def test_without_gh_it_refuses(self):
         with unittest.mock.patch.object(project.shutil, "which", return_value=None):

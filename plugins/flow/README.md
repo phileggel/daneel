@@ -18,7 +18,7 @@ link to it), so none builds a `gh project` command or looks up an id by hand: `b
 `batch` and `next` read; `start`, `slice` and `set` write, and with `--dry-run` print each
 command instead of running it. It reads the Project by one query of its own, which
 costs far fewer of GitHub's GraphQL points than `gh project item-list` (the changelog
-has the measure). Its header says each one and the exit codes. `flow-audit` ships its scripts (`scripts/flow-audit.py`,
+has the measure). The script's header describes each subcommand and its exit codes. `flow-audit` ships its scripts (`scripts/flow-audit.py`,
 `scripts/batch-ends.sh`) and its method (`audit.md`, which also says what the project provides and the settings of
 `.claude/daneel.json`). What one kind of project shares, and others do not, is an addon
 beside `flow` (`app`). See the repository's `README.md` for enabling the plugin.
