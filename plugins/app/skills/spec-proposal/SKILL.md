@@ -50,11 +50,11 @@ without, `{folder}`, on `main`, before any branch.
 
 With the rules, their examples, which the owner reviews in their place: rows
 `| ID | Use case | Result |` under `## {examples}`, as
-`| ORD-021b | The user imports 51 lines. | Refused: "50 at most"; nothing imported. |`.
+`| ORD-021-E2 | The user imports 51 lines. | Refused: "50 at most"; nothing imported. |`.
 
-- The ID is the rule's, then a letter. An example is a use case proving one point: what
-  the user does, in natural sentences with the screen's words and invented data, then
-  the precise result (the message, what is not written).
+- The ID is the rule's, `-E`, a number. An example is a use case proving one point:
+  what the user does, in natural sentences with the screen's words and invented data,
+  then the precise result (the message, what is not written).
 - One sentence a step; several steps are numbered, one a line (`<br>`). No "given",
   "when", "then". A case no screen reaches says so.
 - At least one example for each thing the task asks for, and for each added or changed

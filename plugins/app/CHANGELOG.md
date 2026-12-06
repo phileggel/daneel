@@ -2,6 +2,18 @@
 
 What a project must act on when it takes a new version of this plugin.
 
+## Unreleased
+
+- An example's ID is its rule's, then `-E` and a number (`ORD-120-E1`), no longer a small
+  letter (`ORD-120a`) (#212): a spec may hold rules whose ID ends in a small letter, so a
+  reader could not tell an example from a rule. `/app:spec-proposal` drafts the new
+  form; `spec-check.py` and `proposal-view.py` read it, and read a rule's ID that ends
+  in a letter of either case. `spec-check.py tests` finds a test named `ord_120_e1`, and
+  that place does not name the rule `ORD-120`. To take it: rename each example written
+  with a letter, in the spec and in the test that names it (`ORD-120a` to `ORD-120-E1`,
+  `ord_120a` to `ord_120_e1`). Until then `spec-check.py lint` reads such a row as a
+  rule, and reports its ID as not in the pattern, with the form to give it.
+
 ## app 0.19.1 — 2026-12-06
 
 - An example at the spec gate is a use case (#207): the rule's ID, what the user does in
