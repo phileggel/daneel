@@ -50,7 +50,7 @@ ORD-010 ✅ implemented + tested     — PlaceOrder::execute (use_case.rs:96)
 ORD-020 ✅ implemented, ⚠️ no test  — OrderStatus enum (domain.rs:12)
 ORD-030 ⚠️ partial                  — shown, but not read-only in EditModal
 ORD-040 ❌ not found                — no guard on immutable_field on update
-ORD-021b ❌ example: no test names it
+ORD-021-E2 ❌ example: no test names it
 
 get_user    ✅ backend + ✅ frontend + ✅ tested
 delete_user ❌ no backend implementation

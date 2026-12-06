@@ -15,7 +15,8 @@
 
 A rule is known by its ID: capital letters, a hyphen, digits (`ORD-120`), in the bold
 title that begins a paragraph (`**ORD-120 — Title**`) or in the first cell of a table row.
-An example's ID is its rule's, then a small letter (`ORD-120a`).
+A rule's ID may end in a letter (`ORD-120A`). An example's ID is its rule's, then `-E`
+and a number (`ORD-120-E1`).
 A rule runs to the next rule, table of rules or heading. What sits outside any rule (a
 paragraph, a heading, a table's header) is paired with its nearest like on the other side.
 A rule is shown for reading: hard-wrapped lines joined, its title on a line of its own,
@@ -80,7 +81,7 @@ LABEL = re.compile(r"(?:[-*] )?(?P<label>[^\s:][^:]{0,23}:)\s+(?P<text>\S.*)")  
 NO_HEADING = "(before the first heading)"
 CONTEXT = 3
 ALIKE = 0.5  # two lines sharing at least this part of their words have the changed ones marked
-RULE_ID = r"[A-Z][A-Z0-9]*-\d+[A-Z]?[a-z]?"  # a rule's (`ORD-120`, `ORD-120A`), or an example's: its rule's and a small letter
+RULE_ID = r"[A-Z][A-Z0-9]*-\d+[A-Za-z]?(?:-E\d+)?"  # a rule's (`ORD-120`, `ORD-120A`), or an example's: its rule's, `-E` and a number
 RULE = re.compile(rf"\*\*({RULE_ID})\b")  # a rule's bold title, at the start of a paragraph
 ROW = re.compile(rf"\|\s*\**({RULE_ID})\**\s*\|")  # a rule's row in a table: its first cell
 TITLE = re.compile(rf"(\*\*{RULE_ID}\b.*?\*\*)\s*[:.]?\s+(?=\S)")  # `**ORD-120 — Title**: text`

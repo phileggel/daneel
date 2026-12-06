@@ -21,9 +21,9 @@
 
 A rule is a paragraph that begins with a bold title holding its ID (`**ORD-010 — Title**`),
 up to the next rule or heading, or a table row whose first cell is its ID. An example is
-a table row whose first cell is a rule's ID then a small letter (`ORD-010a`), whatever
-its section; a rule's ID may end in a capital letter (`ORD-010A`, its example
-`ORD-010Aa`). The trigram is what precedes the hyphen in the rules' IDs. A cell's lines
+a table row whose first cell is a rule's ID, then `-E` and a number (`ORD-010-E1`),
+whatever its section; a rule's ID may end in a letter (`ORD-010A`, its example
+`ORD-010A-E1`). The trigram is what precedes the hyphen in the rules' IDs. A cell's lines
 are what `<br>` parts: a use case's steps, one a line, each after its number (`1. `).
 A line's sentences are counted outside what it quotes (`code`, "a message", « un
 message »), which may hold several.
@@ -35,9 +35,9 @@ What a project's spec README defines is given by the agent, which reads it; the 
   --base      what the change is measured against: `HEAD` when the spec differs from it
               (a draft not committed yet), else where the branch left `main`
 
-`tests` matches an ID whatever its case, with `-`, `_` or nothing at its hyphen
-(`ORD-010a`, `ord_010a`), in every file git tracks or would track, but Markdown and the
-spec's folder.
+`tests` matches an ID whatever its case, with `-`, `_` or nothing at each hyphen
+(`ORD-010-E1`, `ord_010_e1`), in every file git tracks or would track, but Markdown and
+the spec's folder. A place that names an example does not name its rule.
 
 It reads files and git, and writes nothing. Exit codes: 0 it ran, the findings or "No
 finding." printed; 2 usage error, or a spec or a commit that cannot be read.
@@ -51,9 +51,10 @@ from collections import Counter
 from pathlib import Path
 
 HEADING = re.compile(r"(#{1,6})\s+(.*)")
-SHAPE = r"[A-Z][A-Z0-9]*-\d+[A-Z]?"  # what an ID looks like, whatever the project's pattern
+SHAPE = r"[A-Z][A-Z0-9]*-\d+[A-Za-z]?"  # what a rule's ID looks like, whatever the project's pattern
+EXAMPLE = r"-E\d+"  # what an example's ID adds to its rule's
 RULE = re.compile(rf"\*\*({SHAPE})(?![A-Za-z0-9])")
-ROW = re.compile(rf"\|\s*\**({SHAPE})([a-z]?)\**\s*\|")  # a rule's row, or with a letter an example's
+ROW = re.compile(rf"\|\s*\**({SHAPE})({EXAMPLE})?\**\s*\|")  # a rule's row, or an example's
 FENCES = ("```", "~~~")
 QUOTED = re.compile(r"`[^`]*`|\"[^\"]*\"|“[^”]*”|«[^»]*»")
 SHORTENED = re.compile(r"\b(e\.g|i\.e|etc|vs|cf)\.", re.IGNORECASE)
@@ -135,6 +136,11 @@ def before(spec: Path, base: str | None) -> str:
     return (at(fork.stdout.decode().strip()) or "") if fork.returncode == 0 else (head or "")
 
 
+def rule_of(example: str) -> str:
+    """The ID of the rule an example is of."""
+    return example.rsplit("-E", 1)[0]
+
+
 def flat(text: str) -> str:
     return " ".join(text.split())
 
@@ -160,7 +166,9 @@ def findings(spec: dict, spec_file: Path, readme: Path, sections: list[str], pat
         a.append("🔴 no rule: no ID in a bold title that begins a paragraph (`**ORD-010 — Title**`) nor in a table row's first cell")
     for rule in spec["rules"]:
         if not pattern.fullmatch(rule):
-            a.append(f"🔴 {rule} — its ID is not in the pattern `{pattern.pattern}`")
+            lettered = rule[-1].islower() and rule[:-1] in spec["rules"]  # an example as it was written before
+            a.append(f"🔴 {rule} — its ID is not in the pattern `{pattern.pattern}`"
+                     + (f"; an example of {rule[:-1]} is `{rule[:-1]}-E` and a number" if lettered else ""))
     trigrams = Counter(rule.split("-")[0] for rule in spec["rules"])
     trigram = trigrams.most_common(1)[0][0] if trigrams else None
     if trigram:
@@ -178,7 +186,7 @@ def findings(spec: dict, spec_file: Path, readme: Path, sections: list[str], pat
             if any(rule.split("-")[0] == trigram for rule in theirs):
                 d.append(f"🟡 {trigram} — the trigram of {other.name} too")
     for example, cells in spec["examples"].items():
-        rule = example[:-1]
+        rule = rule_of(example)
         if rule not in spec["rules"]:
             h.append(f"🔴 {example} — no rule {rule} in this spec")
         longest = max((sentences(cell) for cell in cells), default=0)
@@ -212,7 +220,7 @@ def lint(args: argparse.Namespace) -> list[str]:
         if group:
             lines += [title, *(f"- {finding}" for finding in group)]
     lines = lines or ["No finding."]
-    proved = {example[:-1] for example in spec["examples"]}
+    proved = {rule_of(example) for example in spec["examples"]}
     bare = [rule for rule, text in spec["rules"].items() if flat(text) != flat(was["rules"].get(rule, "")) and rule not in proved]
     if bare:
         lines += ["", "To judge: added or changed rules with no example: " + ", ".join(bare) + "."]
@@ -235,7 +243,8 @@ def tests(args: argparse.Namespace) -> list[str]:
     if listed.returncode != 0:
         raise Unreadable(f"git ls-files failed: {listed.stderr.decode().strip()}")
     folder = spec_file.parent.resolve()
-    names = {ident: re.compile(r"(?<![A-Za-z0-9])" + r"[-_]?".join(map(re.escape, ident.split("-"))) + r"(?![A-Za-z0-9])", re.IGNORECASE)
+    names = {ident: re.compile(r"(?<![A-Za-z0-9])" + r"[-_]?".join(map(re.escape, ident.split("-")))
+                               + r"(?![A-Za-z0-9])(?![-_]?E\d)", re.IGNORECASE)  # its example's ID is not the rule's
              for ident in idents}
     places: dict[str, list[str]] = {ident: [] for ident in idents}
     for path in sorted(set(filter(None, listed.stdout.decode("utf-8", errors="replace").split("\0")))):
