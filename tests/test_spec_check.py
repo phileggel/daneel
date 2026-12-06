@@ -145,7 +145,14 @@ class Lint(Check):
                   "packed yet (2.5 kg, i.e. one parcel), and cancels it.")
         self.assertEqual(self.lint(), "No finding.\n")
         self.edit("and cancels it.", "and cancels it. Then the customer leaves.")
-        self.assertIn("- 🟡 ORD-010a — a cell of 2 sentences: one a cell", self.lint())
+        self.assertIn("- 🟡 ORD-010a — a line of 2 sentences: one sentence a line, a step each (`<br>` between two)", self.lint())
+
+    def test_a_use_case_s_steps_are_one_a_line_each_after_its_number(self):
+        self.edit("An order placed, not packed", "1. The customer opens the order of 12/01/2026.<br>2. The customer cancels it.<BR/>"
+                  "3) The customer confirms.")
+        self.assertEqual(self.lint(), "No finding.\n")
+        self.edit("2. The customer cancels it.", "2. The customer cancels it. The page reloads.")
+        self.assertIn("- 🟡 ORD-010a — a line of 2 sentences", self.lint())
 
     def test_what_a_cell_quotes_may_hold_several_sentences(self):
         self.edit("Cancelled; its lines go back to stock", 'Refused: "Too late. Call us." under the button, '

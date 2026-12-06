@@ -4,17 +4,20 @@ What a project must act on when it takes a new version of this plugin.
 
 ## Unreleased
 
-- An example at the spec gate is a use case (#207): the rule's ID, one natural sentence of
-  what the user does (the screen's words, invented data), and the precise result (the
-  message, what is not written). The column is `Use case`, and the limit is one sentence
-  a cell, no longer 12 words: at the first gate run in a project, the owner did not read
-  12-word cells as examples. `/app:spec-proposal` drafts them so; `spec-check.py lint`
-  reports a cell of more than one sentence, what the cell quotes left out, and no longer
-  counts words. A rule's ID may end in a capital letter (`ORD-120A`, its example
-  `ORD-120Aa`): `proposal-view.py` refused such an example named by `--added` and showed
-  those rows as one block, and `spec-check.py` did not read such a rule. To take it:
-  nothing is migrated; an example already written keeps its row, and a spec's examples
-  take the new form as its rules change.
+- An example at the spec gate is a use case (#207): the rule's ID, what the user does in
+  natural sentences (the screen's words, invented data), and the precise result (the
+  message, what is not written). The column is `Use case`; a step is one sentence, and
+  several steps are numbered, one a line (`<br>` in the cell). The limit of 12 words a
+  cell is gone: at the first gate run in a project, the owner did not read such cells as
+  examples. `/app:spec-proposal` drafts them so; `spec-check.py lint` reports a line of
+  a cell that holds more than one sentence, what it quotes left out, and no longer
+  counts words. `proposal-view.py diff` draws a `<br>` in a cell as a line break, where
+  it showed its text, and keeps a cell that holds an ID on one line. A rule's ID may end
+  in a capital letter (`ORD-120A`, its example `ORD-120Aa`): `proposal-view.py` refused
+  such an example named by `--added` and showed those rows as one block, and
+  `spec-check.py` did not read such a rule. To take it: nothing is migrated; an example
+  already written keeps its row, and a spec's examples take the new form as its rules
+  change.
 - The mocks page no longer opens on a "Key points" section (#205): the owner did not read
   it. `proposal-view.py mocks` opens on the first proposal; under each proposal's heading
   come its note, then its states, and a state with a missing image says so above its

@@ -561,9 +561,13 @@ def marked_text(text: str, marks: list[bool], tag: str) -> str:
     return "".join(out)
 
 
+BREAK = re.compile(r"&lt;br\s*/?&gt;", re.IGNORECASE)  # `<br>` once escaped: a cell's line break
+
+
 def inline(text: str, marks: list[bool], tag: str) -> str:
-    """One line with its Markdown drawn (code, bold, italics) and its changed characters
-    marked. A marker that changed marks what it holds; anything else is shown as text."""
+    """One line with its Markdown drawn (code, bold, italics, a `<br>` outside code as a
+    line break) and its changed characters marked. A marker that changed marks what it
+    holds; anything else is shown as text."""
     marks, style, hidden, masked = list(marks), [""] * len(text), [False] * len(text), list(text)
     for pattern, letter, width in ((CODE, "c", 1), (BOLD, "b", 2), (ITALIC, "i", 1)):
         for match in pattern.finditer("".join(masked)):
@@ -585,6 +589,8 @@ def inline(text: str, marks: list[bool], tag: str) -> str:
         while end < len(text) and not hidden[end] and (style[end], marks[end]) == (style[at], marks[at]):
             end += 1
         piece = esc(text[at:end])
+        if "c" not in style[at]:
+            piece = BREAK.sub("<br>", piece)
         if marks[at]:
             piece = f"<{tag}>{piece}</{tag}>"
         for letter, name in (("c", "code"), ("i", "em"), ("b", "strong")):
@@ -629,7 +635,8 @@ def render_side(lines: list, tag: str) -> str:
             if SEPARATOR.fullmatch(text):
                 continue
             name = "th" if index + 1 < len(rows) and SEPARATOR.fullmatch(rows[index + 1][0]) else "td"
-            out.append("<tr>" + "".join(f"<{name}>{inline(cell, at, tag)}</{name}>" for cell, at in cells(text, marks)) + "</tr>")
+            out.append("<tr>" + "".join(f"<{name}{' class=\"id\"' if re.fullmatch(RULE_ID, cell.strip('*')) else ''}>"
+                                        f"{inline(cell, at, tag)}</{name}>" for cell, at in cells(text, marks)) + "</tr>")
         out.append("</table>")
         rows.clear()
 

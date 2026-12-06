@@ -53,14 +53,14 @@ With the rules, their examples, which the owner reviews in their place: rows
 `| ORD-021b | The user imports 51 lines. | Refused: "50 at most"; nothing imported. |`.
 
 - The ID is the rule's, then a letter. An example is a use case proving one point: what
-  the user does, in a natural sentence with the screen's words and invented data, then
+  the user does, in natural sentences with the screen's words and invented data, then
   the precise result (the message, what is not written).
-- One sentence a cell, no "given", "when", "then". A case needing more is two examples;
-  one no screen reaches says so.
+- One sentence a step; several steps are numbered, one a line (`<br>`). No "given",
+  "when", "then". A case no screen reaches says so.
 - At least one example for each thing the task asks for, and for each added or changed
   rule holding a behaviour a user sees or a choice (a limit, an alternative left out,
   a fallback). `{added}` lists the IDs the task does not ask for.
-- The examples lead: a rule that contradicts one is fixed, never the example.
+- The examples lead: a rule contradicting one is fixed, never the example.
 
 A change with steps between several parts, with states, or touching several modules
 gets a diagram too, no other: a Mermaid text file (`.mmd`) where the README says
