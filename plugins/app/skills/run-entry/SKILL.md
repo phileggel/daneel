@@ -16,12 +16,9 @@ allowed-tools:
   - Bash(git commit -m *)
   - Bash(git commit --fixup *)
   - Bash(git push -u origin HEAD)
-  - Bash(gh project item-list *)
-  - Bash(gh project item-edit *)
-  - Bash(gh project item-add *)
-  - Bash(gh project view *)
-  - Bash(gh api graphql *)
-  - Bash(gh project field-list *)
+  - Bash(python3 ${CLAUDE_PLUGIN_ROOT}/scripts/project.py next)
+  - Bash(python3 ${CLAUDE_PLUGIN_ROOT}/scripts/project.py start *)
+  - Bash(python3 ${CLAUDE_PLUGIN_ROOT}/scripts/project.py slice *)
   - Bash(gh issue view *)
   - Bash(gh pr list *)
   - Bash(gh pr checkout *)
@@ -56,9 +53,10 @@ Settings (`.claude/daneel.json`): the Project is `plan-batch.owner` and `.number
 
 - `git status --short` is empty, `git branch --show-current` is `main`, and `main` is
   fresh (`git pull --ff-only`). Otherwise stop and report.
-- **No argument**: `gh project item-list {number} --owner {owner} --format json --limit 500`;
-  an In progress or In review item without `needs-owner` and with an open PR
-  resumes; else the first Queued item, in row order, that is ready.
+- **No argument**: `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/project.py next` names the item
+  that resumes (In progress or In review, without `needs-owner`, with an open PR); else
+  the Queued items in row order, the first that is ready the one to take. Exit 1, here
+  as below: refused, the reason printed; stop and report.
 - **Named issue** (`#123`): `gh issue view 123 --json title,body,comments`; one with an
   open PR resumes.
 - **Resume**: `gh pr list --state open --json number,headRefName` has its branch
@@ -84,8 +82,8 @@ before the owner's yes to each; on a no, stop.
 
 - Opening brief, the first message: **Task** — one line · **Scope** — commit type, layers · **Design** — none / validated
   / needed · **Touching** — the paths.
-- `git checkout -b <type>/123-<slug>` (`<type>/<slug>` for a plain request); the item's Status becomes In progress (`gh project item-edit`, ids
-  from `gh project field-list {number} --owner {owner} --format json`).
+- `git checkout -b <type>/123-<slug>` (`<type>/<slug>` for a plain request); the item's Status becomes In progress
+  (`python3 ${CLAUDE_PLUGIN_ROOT}/scripts/project.py start 123`).
 - `TaskCreate` one task per step below (none under `/app:run-batch`).
 
 ## Step 3 — Acceptance first
@@ -133,16 +131,8 @@ spec; it and `app:contract-reviewer` get the ticket's Spec rule IDs, if any. Gra
 
 - **The source docs still match the code** (spec, contract, ADR, architecture doc), a spec changed at Step 1 only; the PR body says which, or "docs: none needed".
 - What the task met and did not fix is folded or filed as loop § 5 says; a task issue the work resolved is `Closes #NN` too.
-- A slice split off the item, once its issue is filed, is Queued right after it (method § 2),
-  each line its own call; the project id from `gh project view {number} --owner {owner} --format json`,
-  the others from Step 2's field list and Step 0's item list:
-
-```bash
-gh project item-add {number} --owner {owner} --url <the slice's issue> --format json
-gh project item-edit --project-id <project id> --id <its item id> --field-id <Status's id> --single-select-option-id <Queued's id>
-gh project item-edit --project-id <project id> --id <its item id> --field-id <Batch's id> --text <the parent's Batch>
-gh api graphql -f query='mutation($p:ID!,$i:ID!,$a:ID!){updateProjectV2ItemPosition(input:{projectId:$p,itemId:$i,afterId:$a}){clientMutationId}}' -f p=<project id> -f i=<its item id> -f a=<the parent's item id>
-```
+- A slice split off the item, once its issue is filed, is Queued right after it (method § 2):
+  `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/project.py slice <the slice's number> 123`.
 
 A closure commit is a `fixup!`.
 

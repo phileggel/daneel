@@ -12,7 +12,11 @@ instead of copied into each repository.
 | `/flow:flow-audit` | After a batch ends, judges it from its records alone — `flow-audit.py`'s figures and records — in a forked context, posts the audit on the batch's `batch-audit` issue and files the flow issues it proposes. Says what GitHub and the Project hold that a clean batch end leaves none of, the Project read from `plan-batch.owner` and `.number`. |
 
 `method.md` is the batch method the pieces follow, and ends with what the project
-provides for them. `flow-audit` ships its scripts (`scripts/flow-audit.py`,
+provides for them. `scripts/project.py` reads and moves the Project's items for the skills
+that do (`/flow:plan-batch` here; `app`'s `run-entry` and `run-batch` through `app`'s own
+link to it), so none builds a `gh project` command or looks up an id by hand: `board`,
+`batch` and `next` read; `start`, `slice` and `set` write, and with `--dry-run` print each
+command instead of running it. Its header says each one and the exit codes. `flow-audit` ships its scripts (`scripts/flow-audit.py`,
 `scripts/batch-ends.sh`) and its method (`audit.md`, which also says what the project provides and the settings of
 `.claude/daneel.json`). What one kind of project shares, and others do not, is an addon
 beside `flow` (`app`). See the repository's `README.md` for enabling the plugin.

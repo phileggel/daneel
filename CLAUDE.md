@@ -26,8 +26,8 @@ simple and portable. `README.md` says what it holds.
   `${CLAUDE_SKILL_DIR}` or `${CLAUDE_PLUGIN_ROOT}`, never a bare `scripts/` and never the
   project's checkout. A script measures the checkout it runs in, and works from a plain
   checkout too.
-- A plugin never reads another plugin's folder: `app` reads `flow`'s method through its own
-  `method.md` link, and names anything else by skill or agent (`/flow:flow-audit`).
+- A plugin never reads another plugin's folder: `app` links to `flow`'s method and Project
+  script, and names anything else by skill or agent (`/flow:flow-audit`).
 - Every command a skill tells the agent to run is written literally, and its
   `allowed-tools` covers it, or the skill says the
   project's own allow list covers it.
