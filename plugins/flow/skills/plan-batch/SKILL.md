@@ -7,6 +7,7 @@ allowed-tools:
   - Bash(gh issue view *)
   - Bash(gh issue edit *)
   - Bash(gh issue comment *)
+  - Bash(gh issue close *)
 ---
 
 # Skill — `plan-batch`
@@ -22,7 +23,7 @@ and `number`, and optionally `workflow` (`{"plan-batch": {"owner": "acme", "numb
 
 `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/project.py board` prints where it stands: the items by
 Status, the `needs-owner` issues, open issues not on the Project, open Dependabot PRs,
-open PRs with their checks, the last two batches' sizes and `batch-audit` issues. A part
+open PRs and checks, the last two batches' sizes and `batch-audit` issues. A part
 it marks `unknown` is reported as unknown, never as none. Exit 1: refused, the reason
 printed (no `owner` or `number`: `/flow:init` sets them); stop and say so.
 An issue's text: `gh issue view 123 --json title,body,labels,comments`.
@@ -70,10 +71,11 @@ again. On the yes, on GitHub only:
 - each answer and accepted draft on its issue (`gh issue edit`, `gh issue comment`),
   `needs-owner` removed once nothing is open, its `size:` label set;
 - the batch: `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/project.py set <date> 123 pr:45`, every
-  item in the approved order, a Dependabot PR as `pr:` and its number. Each gets Batch =
-  the date, Status = Queued and its row; what the batch before left Queued goes back to
-  Ready. Exit 1: refused, the reason printed; once it is fixed, the same command again;
-- the obsolete issues closed with their reason, once the owner agrees.
+  item in the approved order, a Dependabot PR as `pr:` and its number. Each gets the
+  Batch, Queued and its row; what the batch before left Queued goes back to Ready.
+  Exit 1: refused, the reason printed; once fixed, the same command again;
+- the obsolete issues closed:
+  `gh issue close 123 --reason "not planned" --comment "<why>"`.
 
 ## Rules
 

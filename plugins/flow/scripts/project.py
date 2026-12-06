@@ -20,6 +20,8 @@ builds those commands, or looks up their ids, by hand.
   project.py start <issue> [--dry-run]
       the issue's Status becomes In progress; an issue that is not on the Project is
       added first.
+  project.py back <issue> [--dry-run]
+      the issue's Status becomes Ready: an item of the batch that is not run.
   project.py slice <slice> <parent> [--dry-run]
       the slice's issue is added to the Project if it is not on it, Queued, in its
       parent's Batch, in the row right after its parent. A parent that holds no Batch
@@ -44,7 +46,8 @@ stops it there: what was written before stays written, each done step is printed
 running the same command again does the whole of it again, to the same end.
 
 Exit codes: 0 done, or what was asked printed; 1 refused, the reason printed (no
-Project set, a parent not on the Project, a field missing, a `gh` call that failed);
+Project set, a parent or an issue sent back that is not on the Project, a field missing,
+a `gh` call that failed);
 2 usage error.
 """
 
@@ -366,6 +369,14 @@ def start(project: Project, issue: int) -> list[str]:
     return [f"#{issue}: In progress" + ("" if item else ", added to the Project")]
 
 
+def back(project: Project, issue: int) -> list[str]:
+    item = project.find("Issue", issue)
+    if not item:
+        raise Refused(f"#{issue} is not on the Project {project.owner}/{project.number}")
+    project.set_status(item["id"], "Ready")
+    return [f"#{issue}: back to Ready"]
+
+
 def slice_after(project: Project, issue: int, parent: int) -> list[str]:
     above = project.find("Issue", parent)
     if not above:
@@ -419,13 +430,15 @@ def main(argv: list[str] | None = None) -> int:
         kinds.add_parser(kind, help=text)
     one = kinds.add_parser("start", help="an issue's Status becomes In progress")
     one.add_argument("issue", type=int, metavar="<issue>")
+    four = kinds.add_parser("back", help="an issue's Status becomes Ready")
+    four.add_argument("issue", type=int, metavar="<issue>")
     two = kinds.add_parser("slice", help="a slice is Queued right after its parent")
     two.add_argument("issue", type=int, metavar="<slice>")
     two.add_argument("parent", type=int, metavar="<parent>")
     three = kinds.add_parser("set", help="the batch the owner approved")
     three.add_argument("batch", metavar="<batch>")
     three.add_argument("items", nargs="+", metavar="<item>")
-    for writer in (one, two, three):
+    for writer in (one, two, three, four):
         writer.add_argument("--dry-run", action="store_true", help="print each command that would write, and run none")
     args = parser.parse_args(argv)
     try:
@@ -440,6 +453,8 @@ def main(argv: list[str] | None = None) -> int:
             lines = show_next(project)
         elif args.kind == "start":
             lines = start(project, args.issue)
+        elif args.kind == "back":
+            lines = back(project, args.issue)
         elif args.kind == "slice":
             lines = slice_after(project, args.issue, args.parent)
         else:

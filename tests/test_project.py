@@ -189,6 +189,22 @@ class Start(Board):
         self.assertEqual(len(self.gh.writes), 1)
 
 
+class Back(Board):
+    def test_the_issue_s_status_becomes_ready_by_one_command(self):
+        self.assertEqual(self.done("back", "21"), "#21: back to Ready\n")
+        self.assertEqual(self.gh.writes, [status("I_21", "O_ready")])
+
+    def test_an_issue_that_is_not_on_the_project_is_refused_and_nothing_is_written(self):
+        self.assertEqual(self.refused("back", "40"), "project: #40 is not on the Project acme/7\n")
+        self.assertEqual(self.gh.writes, [])
+
+    def test_with_dry_run_it_prints_the_command_and_runs_none(self):
+        self.assertEqual(self.done("back", "21", "--dry-run").splitlines(), [
+            "would run: gh project item-edit --project-id P_1 --id I_21 --field-id F_status --single-select-option-id O_ready",
+            "#21: back to Ready"])
+        self.assertEqual(self.gh.writes, [])
+
+
 class Slice(Board):
     def test_a_slice_already_on_the_project_is_queued_in_its_parent_s_batch_right_after_it(self):
         self.assertEqual(self.done("slice", "31", "20"), "#31: Queued, Batch 2026-01-17, right after #20\n")

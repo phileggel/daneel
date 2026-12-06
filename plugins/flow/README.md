@@ -15,7 +15,7 @@ instead of copied into each repository.
 provides for them. `scripts/project.py` reads and moves the Project's items for the skills
 that do (`/flow:plan-batch` here; `app`'s `run-entry` and `run-batch` through `app`'s own
 link to it), so none builds a `gh project` command or looks up an id by hand: `board`,
-`batch` and `next` read; `start`, `slice` and `set` write, and with `--dry-run` print each
+`batch` and `next` read; `start`, `back`, `slice` and `set` write, and with `--dry-run` print each
 command instead of running it. It reads the Project by one query of its own, which
 costs far fewer of GitHub's GraphQL points than `gh project item-list` (the changelog
 has the measure). The script's header describes each subcommand and its exit codes.

@@ -16,6 +16,7 @@ allowed-tools:
   - Bash(git status --short)
   - Bash(git pull --ff-only)
   - Bash(python3 ${CLAUDE_PLUGIN_ROOT}/scripts/project.py batch)
+  - Bash(python3 ${CLAUDE_PLUGIN_ROOT}/scripts/project.py back *)
 ---
 
 # Skill — `run-batch`
@@ -56,8 +57,8 @@ none asking before one page shows every `{out}`
 then `/app:spec-proposal` for each whose Spec is `needed`, none asking before one page shows every `{draft}`
 (`python3 ${CLAUDE_PLUGIN_ROOT}/proposal-view/proposal-view.py diff --first {examples} --out {page} {draft}`);
 then what the decision scan leaves open, one question at a time.
-Write each answer on its issue. An item whose mock or spec is not validated goes back to
-Ready and is skipped.
+Write each answer on its issue. An item not validated there goes back to Ready
+(`python3 ${CLAUDE_PLUGIN_ROOT}/scripts/project.py back 123`) and is skipped.
 
 ## Step 3 — Run the items
 
@@ -65,8 +66,7 @@ For each remaining ready item, in order: `/app:run-entry #123` (the next may be
 prepared while one waits, loop § 7).
 
 Stop, and say where, when `/app:run-entry` stops by its own rules (an open question, the
-same gate red three times, the three-hour budget). An item that is not ready is named
-and skipped.
+same gate red three times, the three-hour budget). An item not ready is named and skipped.
 
 ## Step 4 — End the batch
 
@@ -107,7 +107,7 @@ fixed.
 
 ## Step 5 — The closing brief, last
 
-The last thing the run says: what shipped (each issue with
+The run says: what shipped (each issue with
 its PR), what a user notices (the `feat` and `fix` titles, or "nothing"), what
 was filed during the run, what was left — skipped, stopped or not ready — with why, the
 dependency audit's verdict, the flow audit's verdict, the repository's checks (each ✅ or

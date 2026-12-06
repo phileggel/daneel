@@ -2,6 +2,14 @@
 
 What a project must act on when it takes a new version of this plugin.
 
+## Unreleased
+
+- `/app:run-batch` names the command that sends an item back to Ready (#219),
+  `project.py back 123`, and allows it: Step 2 said that an item whose mock or spec is
+  not validated goes back to Ready and named no command, so the agent built
+  `gh project item-edit` by hand and was asked for permission. To take it: take the
+  version of `flow` released with this one, whose script has `back`; nothing else.
+
 ## app 0.21.0 — 2026-12-06
 
 - `/app:run-entry` and `/app:run-batch` read and move the Project's items through
