@@ -2,7 +2,7 @@
 
 What a project must act on when it takes a new version of this plugin.
 
-## Unreleased
+## app 0.19.1 — 2026-12-06
 
 - An example at the spec gate is a use case (#207): the rule's ID, what the user does in
   natural sentences (the screen's words, invented data), and the precise result (the
