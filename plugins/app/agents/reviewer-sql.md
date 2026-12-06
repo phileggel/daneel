@@ -17,16 +17,14 @@ You review SQLite migrations, not schema design (that is a spec or ADR concern).
 
 ## Checks
 
+First what a script decides: `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/sql-check.py {files}`. Report its findings as they are, except one the project's SQL conventions contradict; it decides `IF NOT EXISTS`, foreign-key indexes, type affinity, a missing key and an edited migration, so add none of those. What it lists to judge is checked below.
+
 **Transactions** — SQLx runs each migration in one transaction unless its first line is `-- no-transaction`, and in SQLite a schema change rolls back with it: a missing `BEGIN; … COMMIT;` is never a finding (an explicit one would fail). A `-- no-transaction` migration with more than one statement outside its own `BEGIN; … COMMIT;` 🔴.
 
-**Idempotency** — `CREATE TABLE` / `CREATE INDEX` without `IF NOT EXISTS` 🟡; a one-way data transform without `-- IRREVERSIBLE: <reason>` 🟡.
+**Idempotency** — a one-way data transform without `-- IRREVERSIBLE: <reason>` 🟡.
 
-**Destructive DDL** — `DROP COLUMN`, `RENAME COLUMN` or `DROP TABLE` with no backup table, data migration or `-- IRREVERSIBLE:` comment, in this migration or an earlier one 🔴; editing a migration that already exists on the base branch 🔴 `[DECISION]` — fix forward with a new one.
+**Destructive DDL** — `DROP COLUMN`, `RENAME COLUMN` or `DROP TABLE` with no backup table, data migration or `-- IRREVERSIBLE:` comment, in this migration or an earlier one 🔴.
 
-**Foreign keys** — a `REFERENCES` column, not itself the primary key, without its `CREATE INDEX` in the same migration 🟡 (SQLite does not create one).
-
-**Type affinity** — `BOOLEAN` (NUMERIC affinity; use `INTEGER` 0/1) 🟡; `DATETIME` / `DATE` / `TIMESTAMP` (NUMERIC; use `TEXT` ISO-8601) 🟡; `VARCHAR(n)` (length ignored; use `TEXT`) 🔵. `CHAR`, `BIGINT`, `FLOAT` and the like get the right affinity by chance: no finding.
-
-**Primary keys** — a new table without one 🔴; anything but `id TEXT PRIMARY KEY` without a comment saying why 🟡 (`INTEGER PRIMARY KEY` for a join table, `AUTOINCREMENT` for its cost).
+**Primary keys** — a key other than `id TEXT PRIMARY KEY` without a comment saying why 🟡 (`INTEGER PRIMARY KEY` for a join table, `AUTOINCREMENT` for its cost).
 
 **NOT NULL** — a clearly required column (`name`, `created_at`, `status`, a parent id) that is nullable 🟡; optional columns are fine.

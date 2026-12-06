@@ -29,9 +29,12 @@
 #   spec only              `spec-check.py lint` of this plugin, both spellings: the
 #                          lane's findings that need no judgement. It reads the spec and
 #                          git, and writes nothing.
+#   sql only               `sql-check.py` of this plugin, both spellings: the same for a
+#                          migration. It takes paths and no option, reads them and git,
+#                          and writes nothing.
 # No interpreter, test runner or build tool: once one runs, this list constrains nothing.
-# `python3` is granted on that one script of the release only, never on a file of the
-# pull request.
+# `python3` is granted on those two scripts of the release only, each for its lane, never
+# on a file of the pull request.
 set -euo pipefail
 
 LANES=(backend frontend arch sql infra security e2e spec contract adr guides)
@@ -67,6 +70,9 @@ if [ "$lane" = infra ]; then
 fi
 if [ "$lane" = spec ]; then
     tools+=("Bash(python3 $relative/scripts/spec-check.py lint *)" "Bash(python3 $plugin/scripts/spec-check.py lint *)")
+fi
+if [ "$lane" = sql ]; then
+    tools+=("Bash(python3 $relative/scripts/sql-check.py *)" "Bash(python3 $plugin/scripts/sql-check.py *)")
 fi
 
 line=""
