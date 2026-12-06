@@ -68,10 +68,11 @@ before beside after; a new one has no before, a removed one no after.
 
 Mermaid draws in the browser. A page that shows a diagram holds Mermaid's bundle and each
 diagram's text, and the browser draws them (`securityLevel: "strict"`, the dark theme when
-the browser asks for dark). A `\n` in a label is drawn as a line break, as `<br/>` is: a
-state diagram draws `\n` as it is written. A label wraps at 440 pixels where Mermaid wraps
-at 200, and a sequence diagram's note wraps at its participants, so a note reads in two
-or three lines. A diagram the browser cannot draw keeps its text, under "Not drawn".
+the browser asks for dark). A `\n` in a label is drawn as a line break, as `<br/>` is;
+left to Mermaid, a state diagram shows the two characters. A label wraps at 440 pixels
+where Mermaid wraps at 200, and a sequence diagram's note wraps at its participants, so a
+note reads in two to four lines. A diagram the browser cannot draw keeps its text, under
+"Not drawn".
 Without `mermaid.min.js` beside the script, each diagram shows as its text and
 the page says so. A page with no diagram holds no script and stays small.
 
