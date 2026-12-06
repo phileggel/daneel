@@ -53,8 +53,8 @@ For every remaining item, before any starts (method § 2):
 `/app:design-proposal` for each that changes what the user sees and is not `validated`,
 none asking before one page shows every `{out}`
 (`python3 ${CLAUDE_PLUGIN_ROOT}/proposal-view/proposal-view.py mocks --out {page} {out}`);
-then `/app:spec-proposal` for each whose Spec is `needed`, none asking before one page shows every `{draft}` and `{added}`
-(`python3 ${CLAUDE_PLUGIN_ROOT}/proposal-view/proposal-view.py diff --first {examples} --added {added} --out {page} {draft}`);
+then `/app:spec-proposal` for each whose Spec is `needed`, none asking before one page shows every `{draft}`
+(`python3 ${CLAUDE_PLUGIN_ROOT}/proposal-view/proposal-view.py diff --first {examples} --out {page} {draft}`);
 then what the decision scan leaves open, one question at a time.
 Write each answer on its issue. An item whose mock or spec is not validated goes back to
 Ready and is skipped.

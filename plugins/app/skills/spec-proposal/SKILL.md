@@ -59,7 +59,7 @@ With the rules, their examples, which the owner reviews in their place: rows
   "when", "then". A case no screen reaches says so.
 - At least one example for each thing the task asks for, and for each added or changed
   rule holding a behaviour a user sees or a choice (a limit, an alternative left out,
-  a fallback). `{added}` lists the IDs the task does not ask for.
+  a fallback).
 - The examples lead: a rule contradicting one is fixed, never the example.
 
 A change with steps between several parts, with states, or touching several modules
@@ -70,7 +70,7 @@ shape, not each rule.
 ## Step 4 — Review
 
 `app:spec-reviewer` on each drafted file, given its path in `{draft}`, the task, the IDs
-the change adds or changes and `{added}`. Fix its 🔴 and run it again until none is left;
+the change adds or changes. Fix its 🔴 and run it again until none is left;
 what the draft leaves open is a question.
 
 ## Step 5 — Ask, then land
@@ -79,8 +79,8 @@ With `repo`, `git -C {draft} diff` goes on the ticket, one comment
 (`gh issue comment {id} --body-file <file>`).
 
 Open the examples:
-`python3 ${CLAUDE_PLUGIN_ROOT}/proposal-view/proposal-view.py diff --first {examples} --added {added} --out {page} {draft}`,
-`{added}` separated by commas, `{page}` a scratchpad file (exit 1: say why and stop),
+`python3 ${CLAUDE_PLUGIN_ROOT}/proposal-view/proposal-view.py diff --first {examples} --out {page} {draft}`,
+`{page}` a scratchpad file (exit 1: say why and stop),
 except in a batch, where `/app:run-batch` opens all before any ask.
 
 The owner names the examples that are wrong. For each, derive the rules again and run

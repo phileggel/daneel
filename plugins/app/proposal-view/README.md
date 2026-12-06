@@ -19,7 +19,7 @@ change, or another one can take its place, without a skill changing.
 ## The command
 
     python3 proposal-view.py mocks --out <page> <folder>...
-    python3 proposal-view.py diff --out <page> [--first <heading> [--added <ID>,...]] <folder>...
+    python3 proposal-view.py diff --out <page> [--first <heading>] <folder>...
 
 - **`mocks`**: each `<folder>` is what `/app:design-proposal` leaves: the images
   `<name>-<light|dark>-<state>.png`, a state's current image as `<state>-current`, and the
@@ -68,8 +68,12 @@ before beside after; a new one has no before, a removed one no after.
 
 Mermaid draws in the browser. A page that shows a diagram holds Mermaid's bundle and each
 diagram's text, and the browser draws them (`securityLevel: "strict"`, the dark theme when
-the browser asks for dark). A diagram the browser cannot draw keeps its text, under "Not
-drawn". Without `mermaid.min.js` beside the script, each diagram shows as its text and
+the browser asks for dark). A `\n` in a label is drawn as a line break, as `<br/>` is;
+left to Mermaid, a state diagram shows the two characters. A label wraps at 440 pixels
+where Mermaid wraps at 200, and a sequence diagram's note wraps at its participants, so a
+note reads in two to four lines. A diagram the browser cannot draw keeps its text, under
+"Not drawn".
+Without `mermaid.min.js` beside the script, each diagram shows as its text and
 the page says so. A page with no diagram holds no script and stays small.
 
 To take a new version of Mermaid: replace `mermaid.min.js` by `dist/mermaid.min.js` of
@@ -84,21 +88,25 @@ checks. `.gitattributes` keeps it out of `git diff`.
 
 At the spec gate the owner reviews a change's examples, not its rules: an example is a row
 of a table, a use case and its result, its ID its rule's, then `-E` and a number
-(`ORD-120-E1`; `ORD-120A-E1` for a rule whose ID ends in a letter). A `<br>` in a cell breaks the
-line, so a use case shows one step a line; a cell that holds an ID stays on one line. The
-rules derive from the examples; `app:spec-reviewer` answers for them.
+(`ORD-120-E1`; `ORD-120A-E1` for a rule whose ID ends in a letter). A `<br>` in a cell
+breaks the line, so a use case shows one step a line; a cell that holds an ID stays on
+one line. The rules derive from the examples; `app:spec-reviewer` answers for them.
 
-- **`--first <heading>`** names the section that holds a spec's examples, whatever its
-  case. In a file that has it, its changed rows come first under "To review", and every
-  other row of the file is folded (`<details>`, no script) under a line that says it is
-  not to review and counts its rules. A file without that section shows as with no
-  `--first`. One whose section did not change says so.
-- **`--added <ID>,...`** names the examples the agent added to what the task asks: a
-  limit, an error case, what the task left open. They come first and are marked, since
-  they are where the owner's judgement is needed; the others restate the task. An ID that
-  is no new or changed row of that section is refused (exit code 1), so a mark never
-  silently goes missing. With no ID before the next option (`--added --out <page>`), it
-  names none: a skill writes the same command whether the agent added an example or not.
+**`--first <heading>`** names the section that holds a spec's examples, whatever its
+case. In a file that has it, "To review" is one table for the file: every example of the
+section, changed or not, its columns the examples table's own after the ID and a status.
+
+| Status | What the row shows |
+|---|---|
+| `new` | The example, on green |
+| `changed` | In each cell that changed, what it held, struck, above what it holds, the changed words marked |
+| `unchanged` | The example, greyed |
+| `removed` | The example as it was, struck, on red |
+
+The status is the example's against `HEAD`. An example whose ID changed is a removed one
+and a new one. Every other row of the file is folded (`<details>`, no script) under a
+line that says it is not to review and counts its rules. A file without that section
+shows as with no `--first`.
 
 The script reads the folders and git itself: nothing the owner validates is retyped by
 the agent on the way.
@@ -136,15 +144,21 @@ each page through the document portal (`/run/user/<uid>/doc/<id>/<page>`), and t
 read the mocks page in it.
 
 The view by rule follows the page the owner read and chose on 2026-12-05, built then by
-a throwaway script on a real spec change of 7 files. The shipped script was run on
-2026-12-06 on an invented spec only (`tests/test_proposal_view.py`), and its page was not
-opened in a browser: the owner has not read a change in it yet. The same holds for
-`--first` and `--added`; no spec gate has been run with examples yet.
+a throwaway script on a real spec change of 7 files.
+
+The examples table follows what the owner asked on 2026-12-06 after a first spec gate,
+where each example showed as a table of its own and the columns did not line up. The
+same day the shipped script's page for an invented change (seven examples, one of each
+status at least, and a state diagram with two notes) was drawn by Firefox 161 without a
+window and read from its screenshot: one table, its columns aligned, the old text struck
+above the new. The owner has not read a change in the shipped page yet.
 
 Diagrams: on 2026-12-05 the owner read a page that held this bundle (`mermaid.min.js` of
 12.4.1, the same checksum) and three invented diagrams, a sequence, states and boxes, and
 chose its drawing. That page drew through `startOnLoad`; the shipped page calls
-`mermaid.run`, and no browser has drawn a shipped page yet. On 2026-12-06 the tests checked
-what the page holds, and `node --check` the syntax of the call.
+`mermaid.run`. On 2026-12-06 the same Firefox drew, with the shipped settings, a state
+diagram, a flowchart and a sequence diagram, invented, each with a `\n` in a label and a
+note of 15 to 21 words: every break drawn, each note in two to four lines. With Mermaid's
+own settings the state diagram showed `\n` as text and its notes in six and nine lines.
 
 Not measured: WSL2, macOS, Windows. There the command still prints the page's path.

@@ -68,7 +68,16 @@ table.cells { border-collapse: collapse; margin: 4px 0; font-size: 13px; }
 table.cells th, table.cells td { border: 1px solid var(--line); padding: 2px 7px; vertical-align: top; text-align: left; }
 table.cells th { color: var(--muted); font-weight: 600; }
 table.cells td.id { white-space: nowrap; overflow-wrap: normal; }
-table.rules tbody th .badge { color: var(--warn); text-transform: none; font-weight: 600; margin-top: 4px; }
+table.examples thead th:first-child { width: 150px; }
+table.examples thead th.status { width: 104px; }
+table.examples tbody tr > th { white-space: nowrap; overflow-wrap: normal; }
+table.examples td.status { font-size: 11px; text-transform: uppercase; color: var(--muted); }
+table.examples tr.new > td { background: var(--add-bg); }
+table.examples tr.new > td.status, table.examples tr.changed > td.status, table.examples tr.removed > td.status { color: var(--text); font-weight: 600; }
+table.examples tr.removed > td, table.examples tr.removed > th { background: var(--del-bg); }
+table.examples tr.removed > td:not(.status) { text-decoration: line-through; }
+table.examples tr.unchanged > td, table.examples tr.unchanged > th { color: var(--muted); }
+table.examples .was { text-decoration: line-through; color: var(--muted); margin-bottom: 6px; }
 td.diagram pre { margin: 0; white-space: pre-wrap; font: 13px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
 td.diagram pre.drawn { text-align: center; }
 td.diagram pre.failed::before { content: "Not drawn; its text:"; display: block; color: var(--warn); font: 600 13px system-ui, sans-serif; margin-bottom: 6px; }

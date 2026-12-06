@@ -4,6 +4,23 @@ What a project must act on when it takes a new version of this plugin.
 
 ## Unreleased
 
+- The spec gate's page shows a file's examples as one table (#210): every example of the
+  section `--first` names, changed or not, its columns aligned, with a status against
+  `HEAD` (new, changed, unchanged, removed). A changed cell shows what it held, struck,
+  above what it holds; a removed example is struck. Each changed example was a table of
+  its own, whose columns did not line up from one row to the next. The rules stay
+  folded under it.
+- `proposal-view.py diff` has no `--added` any more, and the mark "added by the agent"
+  is gone (#210): the owner found it brought nothing to the review, the status says what
+  is new. `/app:spec-proposal` and `/app:run-batch` no longer list `{added}`, and
+  `app:spec-reviewer` no longer reports an example the task does not ask for. To take
+  it: nothing, except a project's own script or note that calls `proposal-view.py diff
+  --added`, which is now a usage error (exit code 2).
+- A diagram on the page reads at a glance (#210): a `\n` in a label is drawn as a line
+  break, where a state diagram showed it as text; a label wraps at 440 pixels, not 200,
+  and a sequence diagram's note at its participants, so a note is two to four lines, not
+  six to nine. To take it: nothing.
+
 - `app:spec-reviewer` no longer reports a rule with no scope where the project's spec
   README allows it (#211): in a spec that describes one layer alone, a scope on every
   rule says nothing. Unsaid, a scope is still required. An inaccurate scope stays a
