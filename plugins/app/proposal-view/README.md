@@ -72,9 +72,8 @@ the browser asks for dark). A `\n` in a label is drawn as a line break, as `<br/
 left to Mermaid, a state diagram shows the two characters. A label wraps at 440 pixels
 where Mermaid wraps at 200, and a sequence diagram's note wraps at its participants, so a
 note reads in two to four lines. A diagram the browser cannot draw keeps its text, under
-"Not drawn".
-Without `mermaid.min.js` beside the script, each diagram shows as its text and
-the page says so. A page with no diagram holds no script and stays small.
+"Not drawn". Without `mermaid.min.js` beside the script, each diagram shows as its text
+and the page says so. A page with no diagram holds no script and stays small.
 
 To take a new version of Mermaid: replace `mermaid.min.js` by `dist/mermaid.min.js` of
 the npm package `mermaid`, and `mermaid.LICENSE` by its `LICENSE` then its
