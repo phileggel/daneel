@@ -37,9 +37,9 @@ finding, reported as it is.
 **B — Rule quality**
 
 - 🔴 A rule holding several behaviours, or not testable ("the UI should be nice").
-- 🔴 A scope missing unless the README allows none, not one it allows (unsaid:
-  `frontend`, `backend`, `frontend + backend`), or inaccurate — `(backend)` on UI or
-  navigation behaviour, `(frontend)` on server-side validation, persistence or
+- 🔴 A scope the README does not allow (unsaid: `frontend`, `backend`,
+  `frontend + backend`), missing unless it allows none, or inaccurate — `(backend)` on UI
+  or navigation behaviour, `(frontend)` on server-side validation, persistence or
   authorisation; a screen clause in a rule with no frontend scope.
 - 🟡 "should" or "may" for a rule.
 - 🟡 A frontend rule that reads or writes data with no backend rule.
