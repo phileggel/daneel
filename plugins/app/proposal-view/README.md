@@ -97,8 +97,8 @@ section, changed or not, its columns the examples table's own after the ID and a
 
 | Status | What the row shows |
 |---|---|
-| `new` | The example, on green |
-| `changed` | In each cell that changed, what it held, struck, above what it holds, the changed words marked |
+| `new` | The example, a green bar at the left of its ID |
+| `changed` | A green bar at the left of its ID; in each cell that changed, what it held, struck, above what it holds, the changed words underlined |
 | `unchanged` | The example, greyed |
 | `removed` | The example as it was, struck, on red |
 
