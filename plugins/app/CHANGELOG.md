@@ -2,7 +2,7 @@
 
 What a project must act on when it takes a new version of this plugin.
 
-## Unreleased
+## app 0.22.0 — 2026-12-12
 
 - The spec gate shows scenarios in place of one-point examples (#222): 3 to 5 situations
   from start to end for a change, each with what the owner sees and, in a last column, the
@@ -11,13 +11,14 @@ What a project must act on when it takes a new version of this plugin.
   `spec-check.py lint` checks their form (a bold title, 20 words at most a line, rules
   that exist, 5 at most a change), and each scenario becomes a test named by its ID,
   which `spec-checker` looks for. The gate's page reads a scenario's ID (`ORD-S1`), shows
-  its Rules column narrow, and folds whole a spec with no scenarios section. At a spec gate of 2026-12-11, 58 one-point
-  examples read as the rules again; the same change as 12 scenarios was read by the
-  owner. To take it: in the spec README, replace the examples convention by the
+  its Rules column narrow, and folds whole a spec with no scenarios section. At a spec
+  gate of 2026-12-11, 58 one-point examples read as the rules again; the same change as
+  12 scenarios was read by the owner. To take it: in the spec README, replace the examples convention by the
   scenarios one (section `## Scenarios` by default; rows
   `| ID | Scenario | What the owner sees | Rules |`, the ID the spec's trigram, `-S` and a
-  number; the scenario's title in bold, a blank line, then its numbered steps). The tools
-  no longer read a row `ORD-010-E1`: remove those rows, or leave them as they are.
+  number; the scenario's title in bold, a blank line, then its numbered steps).
+  `spec-check.py` no longer reads a row `ORD-010-E1`: remove those rows, or leave them as
+  they are.
 - The spec gate's page marks a new or changed example by a green bar at the left of its ID
   (#221), in place of a green fill under its text, and a changed word by an underline: on a
   page where most examples are new, the owner read most of the text on green. To take it:
@@ -25,8 +26,8 @@ What a project must act on when it takes a new version of this plugin.
 - `/app:run-batch` names the command that sends an item back to Ready (#219),
   `project.py back 123`, and allows it: Step 2 said that an item whose mock or spec is
   not validated goes back to Ready and named no command, so the agent built
-  `gh project item-edit` by hand and was asked for permission. To take it: take the
-  version of `flow` released with this one, whose script has `back`; nothing else.
+  `gh project item-edit` by hand and was asked for permission. To take it: take `flow`
+  0.12.0, whose script has `back`; nothing else.
 
 ## app 0.21.0 — 2026-12-06
 
