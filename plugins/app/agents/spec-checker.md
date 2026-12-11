@@ -21,7 +21,7 @@ its ADRs (default `docs/adr/`) and the code rules `review.rules` lists.
 ## Step 2 — Check each rule
 
 Start from `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/spec-check.py tests {spec}`: the places
-that name each rule and example, or none.
+that name each rule and scenario, or none.
 
 - **Backend** (default `src-tauri/src/`): the logic matches the rule — status transitions, field
   values, constraints; factories used, the right service called, the right event
@@ -29,7 +29,9 @@ that name each rule and example, or none.
 - **Frontend** (default `src/features/`): the component, hook or gateway call — the right command
   and arguments, an error path, `t()` for text; the structure matches any UX Draft.
 - **Test**: a test that exercises this rule's behaviour — a test file existing is not
-  one — and, for each of its examples, one whose name carries the example's ID.
+  one.
+
+Then each scenario: a test whose name carries its ID and that plays it.
 
 A rule whose code allows what the rule forbids, or misses one of its constraints, is
 `⚠️ partial`. Code that violates an active ADR (`f64` for an amount) is 🔴
@@ -50,12 +52,12 @@ ORD-010 ✅ implemented + tested     — PlaceOrder::execute (use_case.rs:96)
 ORD-020 ✅ implemented, ⚠️ no test  — OrderStatus enum (domain.rs:12)
 ORD-030 ⚠️ partial                  — shown, but not read-only in EditModal
 ORD-040 ❌ not found                — no guard on immutable_field on update
-ORD-021-E2 ❌ example: no test names it
+ORD-S2  ❌ scenario: no test names it
 
 get_user    ✅ backend + ✅ frontend + ✅ tested
 delete_user ❌ no backend implementation
 
-Spec coverage: N/total rules fully implemented, N/total tested, N/total examples named by a test.
+Spec coverage: N/total rules fully implemented, N/total tested, N/total scenarios played by a test.
 Contract coverage: N/total commands implemented + tested. (or: no contract)
 Not audited: N other rules.
 Action required: the rules and commands needing attention.

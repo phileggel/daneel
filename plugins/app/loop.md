@@ -26,8 +26,8 @@ with every check green, merged by run-entry's `merge.py`.
 3. **Acceptance first.** Each Done-when clause becomes a failing test in the layers the
    project's test rules ask for (Rust for logic, E2E for what a user does); one no test
    can prove, as a guide's wording, is closed by its diff. Test names carry the issue number or
-   the spec rule. Each example the task's spec change adds or changes (§ 2) becomes one,
-   its name carrying the example's ID. A new or changed command updates its contract.
+   the spec rule. Each scenario the task's spec change adds or changes (§ 2) becomes one,
+   its name carrying the scenario's ID. A new or changed command updates its contract.
    Confirm red.
    A fault met in production: the input that shows it is asked for before any fix is
    designed — a log says what failed, not why — and a failing test that reproduces it is
@@ -61,9 +61,9 @@ a five-line note, posted on the issue; an issue whose design needs a mock carrie
 never reach `main`; the PR's visual proofs are the record.
 
 A new or changed spec rule has the same gate, `/app:spec-proposal`, before any branch
-exists. The owner accepts the change's examples: natural-language use cases with their precise
-result, from which the rules derive. `app:spec-reviewer` answers for the rules saying what
-the examples show. With `spec-proposal.repo`, the ticket's Spec then `validated`. Nothing else
+exists. The owner accepts the change's scenarios: whole situations and what the user sees,
+from which the rules derive. `app:spec-reviewer` answers for the rules saying what
+the scenarios show. With `spec-proposal.repo`, the ticket's Spec then `validated`. Nothing else
 changes a spec: a missing rule returns to the gate. Both gates run for the whole batch at
 its start (`/app:run-batch` Step 2), the mocks before the specs.
 

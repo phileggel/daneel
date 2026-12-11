@@ -1,6 +1,6 @@
 ---
 name: spec-proposal
-description: The spec gate, required before a task adds or changes a business rule — drafts the spec change with its examples, has `app:spec-reviewer` read it and shows the owner the examples; nothing is built before the owner's yes. Invoked as `/app:spec-proposal <id>` (an issue number, or a slug for a chat request).
+description: The spec gate, required before a task adds or changes a business rule — drafts the spec change with its scenarios, has `app:spec-reviewer` read it and shows the owner the scenarios; nothing is built before the owner's yes. Invoked as `/app:spec-proposal <id>` (an issue number, or a slug for a chat request).
 argument-hint: "[123 | slug]"
 allowed-tools:
   - Bash(gh issue view *)
@@ -21,11 +21,11 @@ The loop's spec gate (`${CLAUDE_SKILL_DIR}/../../loop.md` § 2).
 
 `{folder}` is the spec folder: that of the first path of `review.rules.spec` in
 `.claude/daneel.json` (default `docs/spec`). Its README holds the conventions.
-`{examples}` is the heading it gives the section of a spec's examples (default `Examples`).
+`{scenarios}` is the heading it gives the section of a spec's scenarios (default `Scenarios`).
 
 Setting, optional: `spec-proposal.repo`, a repository (`owner/name`) holding only the
 spec. With it, `{folder}` is a clone of it, which git ignores and the
-agent never edits; without it, `{folder}` is the project's.
+agent never edits; without, `{folder}` is the project's.
 
 ## Step 1 — With `repo`: the spec at hand, and protected
 
@@ -48,24 +48,23 @@ In `{draft}`, as the README says: with `repo`, a clone in the scratchpad
 (`gh repo clone {repo} {draft}`, or `git -C {draft} pull --ff-only` on an existing one);
 without, `{folder}`, on `main`, before any branch.
 
-With the rules, their examples, which the owner reviews in their place: rows
-`| ID | Use case | Result |` under `## {examples}`, as
-`| ORD-021-E2 | The user imports 51 lines. | Refused: "50 at most"; nothing imported. |`.
+With the rules, 3 to 5 scenarios, which the owner reviews in their place: rows
+`| ID | Scenario | What the owner sees | Rules |` under `## {scenarios}` of the spec where
+the owner sees them (a view's, else the core's), as
+`| ORD-S1 | **A late cancel**<br><br>1. The customer orders a book.<br>2. It ships; the customer cancels. | "Too late to cancel." | ORD-010, ORD-020 |`.
 
-- The ID is the rule's, `-E`, a number. An example is a use case proving one point:
-  what the user does, in natural sentences with the screen's words and invented data,
-  then the precise result (the message, what is not written).
-- One sentence a step; several steps are numbered, one a line (`<br>`). No "given",
-  "when", "then". A case no screen reaches says so.
-- At least one example for each thing the task asks for, and for each added or changed
-  rule holding a behaviour a user sees or a choice (a limit, an alternative left out,
-  a fallback).
-- The examples lead: a rule contradicting one is fixed, never the example.
+- The ID is the spec's trigram, `-S`, a number. A scenario is a situation from start to
+  end, drawn from the change's specs read together, with invented data and the screen's
+  words; what the owner sees, a thing a line.
+- An action a step, 20 words at most a line.
+- One for each behaviour the owner judges (the usual case, an ambiguity, a failure, a
+  limit, a fallback). Each request of the task, and each added or changed rule a user
+  sees, is in one.
+- The scenarios lead: a rule contradicting one is fixed, never the scenario.
 
-A change with steps between several parts, with states, or touching several modules
-gets a diagram too, no other: a Mermaid text file (`.mmd`) where the README says
-(default `diagrams/`, beside the specs), linked from the spec. It shows the change's
-shape, not each rule.
+A change with steps between parts, states, or several modules gets a diagram too, no
+other: a Mermaid file (`.mmd`) where the README says (default `diagrams/`), linked from
+the spec, showing the change's shape, not each rule.
 
 ## Step 4 — Review
 
@@ -78,13 +77,13 @@ what the draft leaves open is a question.
 With `repo`, `git -C {draft} diff` goes on the ticket, one comment
 (`gh issue comment {id} --body-file <file>`).
 
-Open the examples:
-`python3 ${CLAUDE_PLUGIN_ROOT}/proposal-view/proposal-view.py diff --first {examples} --out {page} {draft}`,
+Open the scenarios:
+`python3 ${CLAUDE_PLUGIN_ROOT}/proposal-view/proposal-view.py diff --first {scenarios} --out {page} {draft}`,
 `{page}` a scratchpad file (exit 1: say why and stop),
 except in a batch, where `/app:run-batch` opens all before any ask.
 
-The owner names the examples that are wrong. For each, derive the rules again and run
-Step 4 again; ask again only when another example changes. Then each question alone, then
+The owner names the scenarios that are wrong. For each, derive the rules again and run
+Step 4 again; ask again only when another scenario changes. Then each question alone, then
 the yes. On a no, write what the owner wants on the issue and stop. On a yes:
 
 - with `repo`: `bash ${CLAUDE_SKILL_DIR}/scripts/publish.sh {repo} {draft} {id}` commits
@@ -92,11 +91,11 @@ the yes. On a no, write what the owner wants on the issue and stop. On a yes:
   the reason printed; say it and stop). Then `git -C {folder} pull --ff-only`, and in the
   ticket's body, otherwise kept, Spec becomes `validated`, the rule IDs and the sha
   (`gh issue edit {id} --body-file <file>`).
-- without: the change stays uncommitted, and goes as it is into the task's commit.
+- without: the change goes uncommitted into the task's commit.
 
 ## Rules
 
-1. No spec changes without the owner's yes to the examples of its change;
+1. No spec changes without the owner's yes to the scenarios of its change;
    `app:spec-reviewer` answers for the rules saying what they show. A rule found missing
    later comes back here.
 2. With `repo`, the agent edits `{draft}` only: no spec file reaches the project's

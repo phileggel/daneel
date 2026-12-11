@@ -7,37 +7,39 @@
         A  a required section missing; no rule; a rule's ID not in the pattern; the
            trigram not in the spec README; the trigram missing from the title
         D  the trigram used by another spec of the folder
-        H  an example whose ID names no rule; a line of a cell holding more than one
-           sentence; more than 12 examples added or changed
-      then, for the reviewer to judge, the added or changed rules that have no example.
+        H  a scenario with no title, or naming no rule or a rule of no spec of the
+           folder; a line holding more than one sentence, or more than 20 words; more
+           than 5 scenarios added or changed
+      then, for the reviewer to judge, the added or changed rules no scenario names.
       Of a spec that changed, only the findings the change brings: one the spec had
       before is not the change's. `--all` prints those too. A spec that is new, or the
       same as before, has every finding printed.
   spec-check.py tests <spec> [<ID>...]
-      for each rule and example of the spec (or the IDs given), the places of the project
+      for each rule and scenario of the spec (or the IDs given), the places of the project
       in the working directory that name its ID outside the spec's folder, or that none
       does. The spec may sit in a repository of its own, cloned in the project. A place is no proof of a test: the
       agent reads it. No place is proof that no test names the ID.
 
 A rule is a paragraph that begins with a bold title holding its ID (`**ORD-010 — Title**`),
-up to the next rule or heading, or a table row whose first cell is its ID. An example is
-a table row whose first cell is a rule's ID, then `-E` and a number (`ORD-010-E1`),
-whatever its section; a rule's ID may end in a letter (`ORD-010A`, its example
-`ORD-010A-E1`). The trigram is what precedes the hyphen in the rules' IDs. A cell's lines
-are what `<br>` parts: a use case's steps, one a line, each after its number (`1. `).
-A line's sentences are counted outside what it quotes (`code`, "a message", « un
-message »), which may hold several.
+up to the next rule or heading, or a table row whose first cell is its ID; a rule's ID
+may end in a letter (`ORD-010A`). A scenario is a table row whose first cell is a
+trigram, `-S` and a number (`ORD-S1`), whatever its section: its title in bold, a blank
+line and its steps, then what the owner sees, then, in its last cell, the IDs of the
+rules it shows, of any spec of the folder. The trigram is what precedes the hyphen in the
+rules' IDs. A cell's lines are what `<br>` parts: a step a line, after its number
+(`1. `). A line's sentences and words are counted outside what it quotes (`code`, "a
+message", « un message »), which may hold several.
 
 What a project's spec README defines is given by the agent, which reads it; the defaults:
-  --readme    `README.md` beside the spec
+  --readme    `README.md` beside the spec; its folder holds the specs a scenario names
   --sections  `Context,Business Rules`, the sections every spec has
   --id        `[A-Z]{3}-\\d{3}`, the pattern of a rule's ID
   --base      what the change is measured against: `HEAD` when the spec differs from it
               (a draft not committed yet), else where the branch left `main`
 
 `tests` matches an ID whatever its case, with `-`, `_` or nothing at each hyphen
-(`ORD-010-E1`, `ord_010_e1`), in every file git tracks or would track, but Markdown and
-the spec's folder. A place that names an example does not name its rule.
+(`ORD-S1`, `ord_s1`), in every file git tracks or would track, but Markdown and the
+spec's folder. A place that names a former example (`ORD-010-E1`) does not name its rule.
 
 It reads files and git, and writes nothing. Exit codes: 0 it ran, the findings or "No
 finding." printed; 2 usage error, or a spec or a commit that cannot be read.
@@ -52,16 +54,19 @@ from pathlib import Path
 
 HEADING = re.compile(r"(#{1,6})\s+(.*)")
 SHAPE = r"[A-Z][A-Z0-9]*-\d+[A-Za-z]?"  # what a rule's ID looks like, whatever the project's pattern
-EXAMPLE = r"-E\d+"  # what an example's ID adds to its rule's
 RULE = re.compile(rf"\*\*({SHAPE})(?![A-Za-z0-9])")
-ROW = re.compile(rf"\|\s*\**({SHAPE})({EXAMPLE})?\**\s*\|")  # a rule's row, or an example's
+ROW = re.compile(rf"\|\s*\**({SHAPE})\**\s*\|")  # a rule's row
+SCENARIO = re.compile(r"\|\s*\**([A-Z][A-Z0-9]*-S\d+)\**\s*\|")  # a scenario's row
+NAMED = re.compile(rf"(?<![A-Za-z0-9-]){SHAPE}(?![A-Za-z0-9])")  # a rule's ID, in a scenario's last cell
+TITLE = re.compile(r"\*\*[^*]+\*\*\s*<br\s*/?>", re.IGNORECASE)  # a scenario's bold title, then its break
 FENCES = ("```", "~~~")
 QUOTED = re.compile(r"`[^`]*`|\"[^\"]*\"|“[^”]*”|«[^»]*»")
 SHORTENED = re.compile(r"\b(e\.g|i\.e|etc|vs|cf)\.", re.IGNORECASE)
 SENTENCE_END = re.compile(r"[.!?…][)\]]*\s+(?=\S)")
 BREAK = re.compile(r"<br\s*/?>", re.IGNORECASE)
 NUMBER = re.compile(r"\s*\d+[.)]\s+")
-EXAMPLES_AT_MOST = 12
+SCENARIOS_AT_MOST = 5
+WORDS_AT_MOST = 20
 PLACES_SHOWN = 5
 
 
@@ -70,8 +75,9 @@ class Unreadable(Exception):
 
 
 def parse(text: str) -> dict:
-    """The spec's title, its headings, its rules (ID → text) and its examples (ID → cells)."""
-    spec = {"title": "", "headings": [], "rules": {}, "examples": {}}
+    """The spec's title, its headings, its rules (ID → text) and its scenarios (ID → cells
+    after the ID)."""
+    spec = {"title": "", "headings": [], "rules": {}, "scenarios": {}}
     fenced, rule = False, None
     for line in text.splitlines():
         fence = line.lstrip().startswith(FENCES)
@@ -89,10 +95,11 @@ def parse(text: str) -> dict:
             if rule:
                 spec["rules"][rule] += line + "\n"
             continue
-        row = ROW.match(line.strip())
-        if row and row[2]:
-            spec["examples"][row[1] + row[2]] = [cell.strip() for cell in re.split(r"(?<!\\)\|", line.strip().strip("|"))]
+        scenario = SCENARIO.match(line.strip())
+        if scenario:
+            spec["scenarios"][scenario[1]] = [cell.strip() for cell in re.split(r"(?<!\\)\|", line.strip().strip("|"))][1:]
             continue
+        row = ROW.match(line.strip())
         if row:
             spec["rules"][row[1]] = line.strip() + "\n"
             continue
@@ -136,26 +143,43 @@ def before(spec: Path, base: str | None) -> str:
     return (at(fork.stdout.decode().strip()) or "") if fork.returncode == 0 else (head or "")
 
 
-def rule_of(example: str) -> str:
-    """The ID of the rule an example is of."""
-    return example.rsplit("-E", 1)[0]
+def named(cells: list[str]) -> list[str]:
+    """The rules a scenario names: the IDs of its last cell."""
+    return NAMED.findall(cells[-1]) if len(cells) > 1 else []
+
+
+def folder_specs(readme: Path, spec_file: Path) -> list[dict]:
+    """Every spec of the folder that holds the README (else the spec's own), the spec too."""
+    top = readme.parent if readme.is_file() else spec_file.parent
+    return [parse(other.read_text(encoding="utf-8", errors="replace")) for other in sorted(top.rglob("*.md"))
+            if other.resolve() != readme.resolve()]
 
 
 def flat(text: str) -> str:
     return " ".join(text.split())
 
 
-GROUPS = ("A — Structure", "D — DDD and architecture", "H — Examples")
+GROUPS = ("A — Structure", "D — DDD and architecture", "H — Scenarios")
+
+
+def lines_of(cell: str) -> list[str]:
+    """A cell's lines, what they quote left out, a step's number and a title aside."""
+    plain = SHORTENED.sub(lambda short: short.group(1), QUOTED.sub("Q", TITLE.sub("", cell, count=1)))
+    return [NUMBER.sub("", line, count=1).strip() for line in BREAK.split(plain)]
 
 
 def sentences(cell: str) -> int:
-    """How many sentences the fullest line of a cell holds, what it quotes left out and a
-    step's number aside."""
-    plain = SHORTENED.sub(lambda short: short.group(1), QUOTED.sub("Q", cell))
-    return max(len(SENTENCE_END.findall(NUMBER.sub("", line, count=1).strip())) + 1 for line in BREAK.split(plain))
+    """How many sentences the fullest line of a cell holds."""
+    return max(len(SENTENCE_END.findall(line)) + 1 if line else 0 for line in lines_of(cell))
 
 
-def findings(spec: dict, spec_file: Path, readme: Path, sections: list[str], pattern: re.Pattern) -> dict[str, list[str]]:
+def words(cell: str) -> int:
+    """How many words the longest line of a cell holds."""
+    return max(len(line.split()) for line in lines_of(cell))
+
+
+def findings(spec: dict, spec_file: Path, readme: Path, sections: list[str], pattern: re.Pattern,
+             known: set[str]) -> dict[str, list[str]]:
     """What one version of the spec holds, by group."""
     a, d, h = [], [], []
     headings = {heading.casefold() for heading in spec["headings"]}
@@ -166,9 +190,7 @@ def findings(spec: dict, spec_file: Path, readme: Path, sections: list[str], pat
         a.append("🔴 no rule: no ID in a bold title that begins a paragraph (`**ORD-010 — Title**`) nor in a table row's first cell")
     for rule in spec["rules"]:
         if not pattern.fullmatch(rule):
-            lettered = rule[-1].islower() and rule[:-1] in spec["rules"]  # an example as it was written before
-            a.append(f"🔴 {rule} — its ID is not in the pattern `{pattern.pattern}`"
-                     + (f"; an example of {rule[:-1]} is `{rule[:-1]}-E` and a number" if lettered else ""))
+            a.append(f"🔴 {rule} — its ID is not in the pattern `{pattern.pattern}`")
     trigrams = Counter(rule.split("-")[0] for rule in spec["rules"])
     trigram = trigrams.most_common(1)[0][0] if trigrams else None
     if trigram:
@@ -185,13 +207,22 @@ def findings(spec: dict, spec_file: Path, readme: Path, sections: list[str], pat
             theirs = parse(other.read_text(encoding="utf-8", errors="replace"))["rules"]
             if any(rule.split("-")[0] == trigram for rule in theirs):
                 d.append(f"🟡 {trigram} — the trigram of {other.name} too")
-    for example, cells in spec["examples"].items():
-        rule = rule_of(example)
-        if rule not in spec["rules"]:
-            h.append(f"🔴 {example} — no rule {rule} in this spec")
-        longest = max((sentences(cell) for cell in cells), default=0)
-        if longest > 1:
-            h.append(f"🟡 {example} — a line of {longest} sentences: one sentence a line, a step each (`<br>` between two)")
+    for scenario, cells in spec["scenarios"].items():
+        if not cells or not TITLE.match(cells[0]):
+            h.append(f"🟡 {scenario} — no title: its first cell starts with it in bold, then a blank line (`**A title**<br><br>`)")
+        rules = named(cells)
+        if not rules:
+            h.append(f"🔴 {scenario} — names no rule: its last cell holds the IDs of the rules it shows")
+        for rule in rules:
+            if rule not in known:
+                h.append(f"🔴 {scenario} — names {rule}, a rule of no spec of the folder")
+        text = cells[:-1] if len(cells) > 1 else cells
+        most = max((sentences(cell) for cell in text), default=0)
+        if most > 1:
+            h.append(f"🟡 {scenario} — a line of {most} sentences: one sentence a line, a step each (`<br>` between two)")
+        longest = max((words(cell) for cell in text), default=0)
+        if longest > WORDS_AT_MOST:
+            h.append(f"🟡 {scenario} — a line of {longest} words: {WORDS_AT_MOST} at most, short sentences")
     return dict(zip(GROUPS, (a, d, h)))
 
 
@@ -207,23 +238,25 @@ def lint(args: argparse.Namespace) -> list[str]:
     readme = Path(args.readme) if args.readme else spec_file.with_name("README.md")
     now_text, was_text = spec_file.read_text(encoding="utf-8", errors="replace"), before(spec_file, args.base)
     spec, was = parse(now_text), parse(was_text)
-    found = findings(spec, spec_file, readme, sections, pattern)
+    others = folder_specs(readme, spec_file)
+    known = {rule for other in [spec, *others] for rule in other["rules"]}
+    found = findings(spec, spec_file, readme, sections, pattern, known)
     if was_text.strip() and was_text != now_text and not args.all:
-        had = findings(was, spec_file, readme, sections, pattern)
+        had = findings(was, spec_file, readme, sections, pattern, known)
         found = {group: [finding for finding in lines if finding not in had[group]] for group, lines in found.items()}
-    changed = [example for example, cells in spec["examples"].items() if was["examples"].get(example) != cells]
-    if len(changed) > EXAMPLES_AT_MOST:
-        found[GROUPS[2]].append(f"🟡 {len(changed)} examples added or changed: {EXAMPLES_AT_MOST} at most in one change, the task splits")
+    changed = [scenario for scenario, cells in spec["scenarios"].items() if was["scenarios"].get(scenario) != cells]
+    if len(changed) > SCENARIOS_AT_MOST:
+        found[GROUPS[2]].append(f"🟡 {len(changed)} scenarios added or changed: {SCENARIOS_AT_MOST} at most in one change, the task splits")
 
     lines = []
     for title, group in found.items():
         if group:
             lines += [title, *(f"- {finding}" for finding in group)]
     lines = lines or ["No finding."]
-    proved = {rule_of(example) for example in spec["examples"]}
-    bare = [rule for rule, text in spec["rules"].items() if flat(text) != flat(was["rules"].get(rule, "")) and rule not in proved]
+    shown = {rule for other in [spec, *others] for cells in other["scenarios"].values() for rule in named(cells)}
+    bare = [rule for rule, text in spec["rules"].items() if flat(text) != flat(was["rules"].get(rule, "")) and rule not in shown]
     if bare:
-        lines += ["", "To judge: added or changed rules with no example: " + ", ".join(bare) + "."]
+        lines += ["", "To judge: added or changed rules no scenario names: " + ", ".join(bare) + "."]
     return lines
 
 
@@ -236,15 +269,15 @@ def tests(args: argparse.Namespace) -> list[str]:
         raise Unreadable("the working directory is not a git checkout")
     root = Path(top.stdout.decode().rstrip("\n")).resolve()
     spec = parse(spec_file.read_text(encoding="utf-8", errors="replace"))
-    idents = args.ids or [*spec["rules"], *spec["examples"]]
+    idents = args.ids or [*spec["rules"], *spec["scenarios"]]
     if not idents:
-        return ["No rule and no example in this spec."]
+        return ["No rule and no scenario in this spec."]
     listed = git(root, "ls-files", "-z", "--cached", "--others", "--exclude-standard")
     if listed.returncode != 0:
         raise Unreadable(f"git ls-files failed: {listed.stderr.decode().strip()}")
     folder = spec_file.parent.resolve()
     names = {ident: re.compile(r"(?<![A-Za-z0-9])" + r"[-_]?".join(map(re.escape, ident.split("-")))
-                               + r"(?![A-Za-z0-9])(?![-_]?E\d)", re.IGNORECASE)  # its example's ID is not the rule's
+                               + r"(?![A-Za-z0-9])(?![-_]?E\d)", re.IGNORECASE)  # a former example's ID is not the rule's
              for ident in idents}
     places: dict[str, list[str]] = {ident: [] for ident in idents}
     for path in sorted(set(filter(None, listed.stdout.decode("utf-8", errors="replace").split("\0")))):
@@ -280,7 +313,7 @@ def main(argv: list[str] | None = None) -> int:
     one.add_argument("--id", default=r"[A-Z]{3}-\d{3}", metavar="<regex>")
     one.add_argument("--base", metavar="<commit>")
     one.add_argument("--all", action="store_true", help="also the findings the spec had before the change")
-    two = kinds.add_parser("tests", help="the places that name each rule and example")
+    two = kinds.add_parser("tests", help="the places that name each rule and scenario")
     two.add_argument("spec")
     two.add_argument("ids", nargs="*", metavar="<ID>")
     args = parser.parse_args(argv)

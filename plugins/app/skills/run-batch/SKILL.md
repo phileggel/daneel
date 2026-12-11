@@ -55,7 +55,7 @@ For every remaining item, before any starts (method § 2):
 none asking before one page shows every `{out}`
 (`python3 ${CLAUDE_PLUGIN_ROOT}/proposal-view/proposal-view.py mocks --out {page} {out}`);
 then `/app:spec-proposal` for each whose Spec is `needed`, none asking before one page shows every `{draft}`
-(`python3 ${CLAUDE_PLUGIN_ROOT}/proposal-view/proposal-view.py diff --first {examples} --out {page} {draft}`);
+(`python3 ${CLAUDE_PLUGIN_ROOT}/proposal-view/proposal-view.py diff --first {scenarios} --out {page} {draft}`);
 then what the decision scan leaves open, one question at a time.
 Write each answer on its issue. An item not validated there goes back to Ready
 (`python3 ${CLAUDE_PLUGIN_ROOT}/scripts/project.py back 123`) and is skipped.

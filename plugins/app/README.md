@@ -5,10 +5,10 @@ would not. Used with `flow`.
 
 | Piece | What it does |
 | ----- | ------------ |
-| `app:spec-reviewer` | A spec, before its contract: complete, consistent, implementable, its examples agreeing with its rules and with the task |
+| `app:spec-reviewer` | A spec, before its contract: complete, consistent, implementable, its scenarios agreeing with its rules and with the task |
 | `app:contract-reviewer` | A contract against its spec: coverage, errors, types |
 | `app:adr-reviewer` | ADRs: structure, the gate, status and index |
-| `app:spec-checker` | Every rule of a spec implemented and tested, every example named by a test |
+| `app:spec-checker` | Every rule of a spec implemented and tested, every scenario played by a test named by its ID |
 | `app:reviewer-guides` | The guides lane: what an agent does after reading them |
 | `app:reviewer-arch` | Layering across `.rs`, `.ts`, `.tsx`: contexts, flow, gateways, factories, ADR reversals, dead code, English |
 | `app:reviewer-backend` | Rust: typed errors, no `unwrap()`, async, repositories, vocabulary, inline tests |
@@ -22,20 +22,20 @@ would not. Used with `flow`.
 | `/app:run-entry` | One task end to end, branch to merge on green; optional `run-entry.recipes`, `.record_paths` |
 | `/app:run-batch` | A whole batch: every Queued item through `run-entry`, its end (`release.py` to a draft, or `batch-end.sh`), the closing brief last; optional `run-batch.release_check`, `.version_files`, `.changelog`, `.release_workflow` |
 | `/app:design-proposal` | Mocks of the target state, light and dark, beside the current one for an existing screen, and a note, opened in the browser for the owner to validate; optional `design-proposal.repo`, `.views` |
-| `/app:spec-proposal` | The spec gate: the change to the rules drafted with its examples (a use case in a natural sentence and its precise result, one row each) and a diagram where it helps, read by `app:spec-reviewer`, and the examples opened in the browser for the owner to accept in the rules' place, before anything is built; optional `spec-proposal.repo`, a repository of its own for the spec |
+| `/app:spec-proposal` | The spec gate: the change to the rules drafted with its scenarios (3 to 5 situations from start to end, each with what the owner sees and the rules it shows) and a diagram where it helps, read by `app:spec-reviewer`, and the scenarios opened in the browser for the owner to accept in the rules' place, before anything is built; optional `spec-proposal.repo`, a repository of its own for the spec |
 | `/app:init` | After `/flow:init`: the checklist of what a project checks or decides to run `app` (§ Taking it), each line with its state; it asks once, adds only the roles' keys and `required-checks.json` where missing, and builds nothing else of the project; re-run, re-aligns the pins, keys and defaults with the project's docs and this changelog |
 
 `proposal-view/` is the page the two gates open in the browser: a batch's mocks, each
 current image beside the proposed one, or its spec changes, the diagrams drawn, then the
-examples, each before beside after, the rules folded, the key points first
+scenarios, each with its status, the rules folded, the key points first
 (`proposal-view/README.md`).
 
 `protocol.md` is what every reviewer shares: modes, steps, output, the CI report.
 `scripts/branch.sh` and `scripts/review-path.sh` are what the reviewers run, always on
 the project of the working directory; `scripts/spec-check.py` decides what needs no
 judgement about a spec (`lint`, for `app:spec-reviewer`: a section, the trigram, an ID's
-pattern, an example's size and count; `tests`, for `app:spec-checker`:
-the places that name each rule and example), `scripts/sql-check.py` about a migration
+pattern, a scenario's form, rules and count, the rules no scenario names; `tests`, for
+`app:spec-checker`: the places that name each rule and scenario), `scripts/sql-check.py` about a migration
 (for `app:reviewer-sql`: `IF NOT EXISTS`, a foreign key's index, type affinity, a missing
 key, a migration of `main` edited) and `scripts/adr-check.py` about the folder of ADRs
 (for `app:adr-reviewer`: supersedes links, dates, the index against the files);
@@ -45,8 +45,8 @@ review workflow. The reviewers read the project's own conventions from the docs
 `.claude/daneel.json` names: the first path of `review.rules.spec`, `.contract` and `.adr`
 is that kind's README (defaults `docs/spec/README.md`, `docs/contracts/README.md`,
 `docs/adr/README.md`), whose folder holds the documents and whose text defines their
-sections, ID pattern and scopes, and for a spec the heading of its examples section
-(default `Examples`) and the folder of its diagrams (default `diagrams/`, beside the
+sections, ID pattern and scopes, and for a spec the heading of its scenarios section
+(default `Scenarios`) and the folder of its diagrams (default `diagrams/`, beside the
 specs); the stack lanes read `review.rules.<lane>`;
 `reviewer-guides` and the protocol read `flow-audit.guides` and the optional
 `review.owners`, `review.setup` and `review.glossary`.
