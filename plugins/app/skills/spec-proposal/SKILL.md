@@ -55,8 +55,8 @@ the owner sees them (a view's, else the core's), as
 
 - The ID is the spec's trigram, `-S`, a number. A scenario is a situation from start to
   end, drawn from the change's specs read together, with invented data and the screen's
-  words; what the owner sees, a thing a line.
-- An action a step, 20 words at most a line.
+  words; then one thing the owner sees per line.
+- One action per step, 20 words at most per line.
 - One for each behaviour the owner judges (the usual case, an ambiguity, a failure, a
   limit, a fallback). Each request of the task, and each added or changed rule a user
   sees, is in one.

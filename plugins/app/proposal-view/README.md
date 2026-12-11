@@ -83,29 +83,31 @@ checks. `.gitattributes` keeps it out of `git diff`.
 
     sha256 9b5293fd4b93ee841010d1089147c585d2a29a7f9605070d2a0d8d3c32f90820  mermaid.min.js
 
-### The examples first, the rules folded
+### The scenarios first, the rules folded
 
-At the spec gate the owner reviews a change's examples, not its rules: an example is a row
-of a table, a use case and its result, its ID its rule's, then `-E` and a number
-(`ORD-120-E1`; `ORD-120A-E1` for a rule whose ID ends in a letter). A `<br>` in a cell
-breaks the line, so a use case shows one step a line; a cell that holds an ID stays on
-one line. The rules derive from the examples; `app:spec-reviewer` answers for them.
+At the spec gate the owner reviews a change's scenarios, not its rules: a scenario is a
+row of a table, a situation from start to end, what the owner sees and the rules it
+shows; its ID is a trigram, `-S` and a number (`ORD-S1`). A former example's row
+(`ORD-120-E1`) is read too. A `<br>` in a cell breaks the line, so a scenario shows its
+bold title, a blank line, then one step a line; a cell that holds an ID stays on one
+line. The rules derive from the scenarios; `app:spec-reviewer` answers for them.
 
-**`--first <heading>`** names the section that holds a spec's examples, whatever its
-case. In a file that has it, "To review" is one table for the file: every example of the
-section, changed or not, its columns the examples table's own after the ID and a status.
+**`--first <heading>`** names the section that holds a spec's scenarios, whatever its
+case. In a file that has it, "To review" is one table for the file: every scenario of the
+section, changed or not, its columns the scenarios table's own after the ID and a status.
+A column headed `Rules` is narrow and muted: it is for the reviewer.
 
 | Status | What the row shows |
 |---|---|
-| `new` | The example, a green bar at the left of its ID |
+| `new` | The scenario, a green bar at the left of its ID |
 | `changed` | A green bar at the left of its ID; in each cell that changed, what it held, struck, above what it holds, the changed words underlined |
-| `unchanged` | The example, greyed |
-| `removed` | The example as it was, struck, on red |
+| `unchanged` | The scenario, greyed |
+| `removed` | The scenario as it was, struck, on red |
 
-The status is the example's against `HEAD`. An example whose ID changed is a removed one
+The status is the scenario's against `HEAD`. A scenario whose ID changed is a removed one
 and a new one. Every other row of the file is folded (`<details>`, no script) under a
-line that says it is not to review and counts its rules. A file without that section
-shows as with no `--first`.
+line that says it is not to review and counts its rules. A file without that section (a
+core spec, whose rules a view's scenarios show) is folded whole.
 
 The script reads the folders and git itself: nothing the owner validates is retyped by
 the agent on the way.
@@ -151,6 +153,11 @@ same day the shipped script's page for an invented change (seven examples, one o
 status at least, and a state diagram with two notes) was drawn by Firefox 161 without a
 window and read from its screenshot: one table, its columns aligned, the old text struck
 above the new. The owner has not read a change in the shipped page yet.
+
+The scenarios table follows the owner's reading on 2026-12-11 of a page built by a copy
+of this script patched to read scenario IDs, fold a file with no scenarios and mark new
+rows with a bar, on a real change of four tasks written as 12 scenarios: "cela marche
+bcp mieux". The shipped script's page has not been read by the owner yet.
 
 Diagrams: on 2026-12-05 the owner read a page that held this bundle (`mermaid.min.js` of
 12.4.1, the same checksum) and three invented diagrams, a sequence, states and boxes, and

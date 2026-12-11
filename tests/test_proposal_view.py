@@ -643,6 +643,18 @@ class TheExamplesPage(View):
         """The rows of the examples table: each ID and its status."""
         return re.findall(r'<tr class="\w+"(?: id="s\d+")?><th>([^<]+)</th><td class="status">(\w+)</td>', part)
 
+    def test_a_scenario_is_a_row_to_review_and_its_rules_column_is_narrow(self):
+        text = RULES + ("\n## Scenarios\n\n| ID | Scenario | What the owner sees | Rules |\n| --- | --- | --- | --- |\n"
+                        "| ORD-S1 | **A late cancel**<br><br>1. The customer cancels. | \"Too late.\" | ORD-120 |\n")
+        draft = self.draft(("| ORD-S1 |", "| ORD-S2 | **A refund**<br><br>1. The customer pays by card. | Paid back. | ORD-121 |\n| ORD-S1 |"),
+                           text=text)
+        review, _ = self.parts(self.diff("--first", "Scenarios", draft))
+        self.assertEqual(self.examples(review), [("ORD-S2", "new"), ("ORD-S1", "unchanged")])
+        self.assertIn('<th>What the owner sees</th><th class="refs">Rules</th></tr>', review)
+        self.assertIn('<td>Paid back.</td><td class="refs">ORD-121</td></tr>', review)
+        self.assertIn("<strong>A refund</strong><br><br>1. The customer pays by card.", review)
+        self.assertIn("table.examples thead th.refs { width: 200px; }", self.page.read_text(encoding="utf-8"))
+
     def test_one_table_holds_every_example_with_its_status_and_the_rules_are_folded(self):
         review, folded = self.parts(self.diff("--first", "Examples", self.draft(*self.CHANGE)))
         self.assertIn('<h3>To review: Examples</h3>\n<table class="rules examples"><thead><tr><th>ID</th><th class="status">Status</th>'
@@ -683,7 +695,7 @@ class TheExamplesPage(View):
 
     def test_the_key_points_name_the_examples_that_are_not_as_they_were(self):
         keys = self.keys(self.diff("--first", "Examples", self.draft(*self.CHANGE)))
-        self.assertIn("To review: the section “Examples” of each file, every example with its status. The rules derive from it", keys)
+        self.assertIn("To review: the section “Examples” of each file, every scenario with its status. The rules derive from it", keys)
         self.assertIn("ORD-120-E2 new · ORD-120-E3 new · ORD-121-E1 changed · not to review: 1 rule changed", keys)
         self.assertNotIn("ORD-120-E1", keys)
 
@@ -732,25 +744,28 @@ class TheExamplesPage(View):
         self.assertIn('<td class="after"><table class="cells"><tr><th>ID</th><th>Situation</th><th>Result</th></tr>'
                       '<tr><td class="id">ORD-121-E1</td><td>A refund of 80 paid by card</td><td>Paid back on the card within <ins>10</ins> days</td></tr></table></td>', page)
 
-    def test_a_file_with_no_examples_section_is_shown_by_rule(self):
+    def test_a_file_with_no_scenarios_section_is_folded_whole(self):
+        """A core spec's rules show through a view's scenarios: nothing of it is to review."""
         page = self.diff("--first", "Examples", self.draft(("within 14 days", "within 10 days"), text=RULES))
-        self.assertNotIn("<details", page)
-        self.assertNotIn("To review", page)
-        self.assertEqual(self.labels(page), ["ORD-121"])
+        review, folded = self.parts(page)
+        self.assertNotIn("<h3>To review", review)
+        self.assertNotIn("No scenario in this section", page)
+        self.assertEqual(self.labels(folded), ["ORD-121"])
+        self.assertIn("orders.md, changed: not to review: 1 rule changed", self.keys(page))
 
     def test_a_file_whose_examples_did_not_change_shows_them_all_unchanged_and_folds_its_rules(self):
         page = self.diff("--first", "Examples", self.draft(("within 14 days.", "within 10 days."), ("ten years.", "nine years.")))
         review, folded = self.parts(page)
         self.assertEqual(self.examples(review), [("ORD-120-E1", "unchanged"), ("ORD-121-E1", "unchanged")])
         self.assertNotIn(' id="s', review)
-        self.assertIn("orders.md, changed: no example changed · not to review: 1 rule changed, 1 other change", self.keys(page))
+        self.assertIn("orders.md, changed: no scenario changed · not to review: 1 rule changed, 1 other change", self.keys(page))
         self.assertEqual(self.labels(folded), ["ORD-121", "text"])
         self.assertIn("Not to review: 1 rule changed, 1 other change.", folded)
 
     def test_a_section_that_holds_no_example_says_so(self):
         text = RULES + "\n## Examples\n\nNone yet.\n"
         review, _ = self.parts(self.diff("--first", "Examples", self.draft(("within 14 days", "within 10 days"), text=text)))
-        self.assertIn('<h3>To review: Examples</h3>\n<p class="none">No example in this section.</p>', review)
+        self.assertIn('<h3>To review: Examples</h3>\n<p class="none">No scenario in this section.</p>', review)
 
     def test_the_section_is_named_whatever_its_case_and_a_section_under_it_is_part_of_it(self):
         text = EXAMPLES.replace("## Examples\n", "## Cas d'usage\n\n### Refunds\n")

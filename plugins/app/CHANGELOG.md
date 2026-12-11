@@ -10,7 +10,8 @@ What a project must act on when it takes a new version of this plugin.
   them, `spec-reviewer` checks that each added or changed rule a user sees is in one,
   `spec-check.py lint` checks their form (a bold title, 20 words at most a line, rules
   that exist, 5 at most a change), and each scenario becomes a test named by its ID,
-  which `spec-checker` looks for. At a spec gate of 2026-12-11, 58 one-point
+  which `spec-checker` looks for. The gate's page reads a scenario's ID (`ORD-S1`), shows
+  its Rules column narrow, and folds whole a spec with no scenarios section. At a spec gate of 2026-12-11, 58 one-point
   examples read as the rules again; the same change as 12 scenarios was read by the
   owner. To take it: in the spec README, replace the examples convention by the
   scenarios one (section `## Scenarios` by default; rows
