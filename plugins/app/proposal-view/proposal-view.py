@@ -15,8 +15,8 @@
 
 A rule is known by its ID: capital letters, a hyphen, digits (`ORD-120`), in the bold
 title that begins a paragraph (`**ORD-120 — Title**`) or in the first cell of a table row.
-A rule's ID may end in a letter (`ORD-120A`). An example's ID is its rule's, then `-E`
-and a number (`ORD-120-E1`).
+A rule's ID may end in a letter (`ORD-120A`). A scenario's ID is a trigram, `-S` and a
+number (`ORD-S1`); a former example's, its rule's, `-E` and a number (`ORD-120-E1`).
 A rule runs to the next rule, table of rules or heading. What sits outside any rule (a
 paragraph, a heading, a table's header) is paired with its nearest like on the other side.
 A rule is shown for reading: hard-wrapped lines joined, its title on a line of its own,
@@ -29,12 +29,14 @@ beside this script) and the browser draws each diagram from its text. A `\n` in 
 is drawn as a line break, and a label wraps at 440 pixels, a sequence diagram's note at
 its participants. One the browser cannot draw shows its text.
 
-`--first <heading>` names the section that holds a spec's examples: the table rows under
+`--first <heading>` names the section that holds a spec's scenarios: the table rows under
 it whose first cell is an ID. In a file that has it, those are what the owner reviews:
-one table for the file, every example in it, each with its status against HEAD (new,
+one table for the file, every scenario in it, each with its status against HEAD (new,
 changed, unchanged, removed). A changed cell shows what it held, struck, above what it
-holds; a removed example is struck. Every other row of the file is folded under a line
-that says it is not to review. A file without that section shows as with no `--first`.
+holds; a removed scenario is struck. A column headed `Rules` is narrow and muted: it is
+the reviewer's. Every other row of the file is folded under a line that says it is not
+to review. A file without that section is folded whole: another file's scenarios show
+its rules.
 
 The page is one HTML file with everything in it (images as `data:` URIs, styles inline,
 Mermaid's bundle when it shows a diagram, its only script): it reads no file beside it and
@@ -91,7 +93,7 @@ LABEL = re.compile(r"(?:[-*] )?(?P<label>[^\s:][^:]{0,23}:)\s+(?P<text>\S.*)")  
 NO_HEADING = "(before the first heading)"
 CONTEXT = 3
 ALIKE = 0.5  # two lines sharing at least this part of their words have the changed ones marked
-RULE_ID = r"[A-Z][A-Z0-9]*-\d+[A-Za-z]?(?:-E\d+)?"  # a rule's (`ORD-120`, `ORD-120A`), or an example's: its rule's, `-E` and a number
+RULE_ID = r"[A-Z][A-Z0-9]*-(?:\d+[A-Za-z]?(?:-E\d+)?|S\d+)"  # a rule's (`ORD-120`, `ORD-120A`), a former example's (`ORD-120-E1`), a scenario's (`ORD-S1`)
 RULE = re.compile(rf"\*\*({RULE_ID})\b")  # a rule's bold title, at the start of a paragraph
 ROW = re.compile(rf"\|\s*\**({RULE_ID})\**\s*\|")  # a rule's row in a table: its first cell
 TITLE = re.compile(rf"(\*\*{RULE_ID}\b.*?\*\*)\s*[:.]?\s+(?=\S)")  # `**ORD-120 — Title**: text`
@@ -202,7 +204,7 @@ def gather_diff(folders: list[Path], first: str | None = None) -> list[dict]:
 
 def changed_file(path: str, old: bytes | None, new: bytes | None, first: str | None = None) -> dict:
     file = {"path": path, "status": "added" if old is None else "removed" if new is None else "changed",
-            "sections": [], "rules": [], "first": False, "examples": None, "binary": False, "diagram": None}
+            "sections": [], "rules": [], "first": False, "section": False, "examples": None, "binary": False, "diagram": None}
     if b"\0" in (old or b"") + (new or b""):
         return file | {"binary": True}
     if path.endswith(DIAGRAM):
@@ -214,8 +216,9 @@ def changed_file(path: str, old: bytes | None, new: bytes | None, first: str | N
     for row in rules:
         row["review"] = under(row["heading"], first)
     has = bool(rules) and any(under(heading, first) for heading in headings(before) + headings(after))
-    return file | {"sections": [] if rules else sections(before, after), "rules": rules, "first": has,
-                   "examples": examples(before, after, first) if has else None}
+    return file | {"sections": [] if rules else sections(before, after), "rules": rules,
+                   "first": bool(rules) and first is not None, "section": has,
+                   "examples": examples(before, after, first) if has else {"header": [], "rows": []}}
 
 
 def under(heading: str, first: str | None) -> bool:
@@ -715,12 +718,14 @@ def render_rules(rows: list[dict], anchor: int) -> tuple[list[str], list[str]]:
 
 
 def render_examples(found: dict, anchor: int) -> tuple[list[str], list[str]]:
-    """A file's examples as one table: a column for the ID, one for the status, then the
-    table's own. And the key points' link to each example that is not as it was."""
+    """A file's scenarios as one table: a column for the ID, one for the status, then the
+    table's own, a column headed `Rules` narrow. And the key points' link to each scenario
+    that is not as it was."""
     width = max([len(found["header"]) - 1] + [len(side) for row in found["rows"] for side in (row["before"], row["after"]) if side])
     names = [esc(name) for name in found["header"][1:]] + [""] * width
+    kinds = ['' if name.strip().casefold() != "rules" else ' class="refs"' for name in names]
     out = ['<table class="rules examples"><thead><tr>' + f'<th>{esc((found["header"] or ["ID"])[0])}</th><th class="status">Status</th>'
-           + "".join(f"<th>{name}</th>" for name in names[:width]) + "</tr></thead><tbody>"]
+           + "".join(f"<th{kind}>{name}</th>" for name, kind in zip(names[:width], kinds)) + "</tr></thead><tbody>"]
     links, place = [], None
     several = len({row["heading"] for row in found["rows"]}) > 1
     for row in found["rows"]:
@@ -740,7 +745,7 @@ def render_examples(found: dict, anchor: int) -> tuple[list[str], list[str]]:
             else:
                 shown.append(inline(*(now or was), "ins") if now or was else "")
         out.append(f'<tr class="{row["status"]}"{mark}><th>{esc(row["label"])}</th><td class="status">{row["status"]}</td>'
-                   + "".join(f"<td>{cell}</td>" for cell in shown) + "</tr>")
+                   + "".join(f"<td{kind}>{cell}</td>" for cell, kind in zip(shown, kinds)) + "</tr>")
     out.append("</tbody></table>")
     return out, links
 
@@ -748,7 +753,7 @@ def render_examples(found: dict, anchor: int) -> tuple[list[str], list[str]]:
 def render_diff(changes: list[dict], first: str | None = None) -> str:
     keys, detail, anchor = ['<section class="keys"><h2>Key points</h2>'], [], 0
     if any(file["first"] for change in changes for file in change["files"]):
-        keys.append(f'<p>To review: the section “{esc(first.strip())}” of each file, every example with its status. '
+        keys.append(f'<p>To review: the section “{esc(first.strip())}” of each file, every scenario with its status. '
                     'The rules derive from it and are not to review.</p>')
     for change in changes:
         keys.append(f'<h3>{esc(change["id"])} <span class="count">{count(len(change["files"]), "file")} changed</span></h3>')
@@ -770,14 +775,15 @@ def render_diff(changes: list[dict], first: str | None = None) -> str:
             if file["first"]:
                 loose = [row for row in file["rules"] if row["review"] and not row["table"]]  # what the section holds beside its tables
                 rest = [row for row in file["rules"] if not row["review"]]
-                detail.append(f'<h3>To review: {esc(first.strip())}</h3>')
-                if file["examples"]["rows"]:
-                    table, links = render_examples(file["examples"], anchor)
-                    links = links or ['<span class="count">no example changed</span>']
-                else:
-                    table, links = ['<p class="none">No example in this section.</p>'], []
-                detail += table
-                anchor += sum(row["status"] != "unchanged" for row in file["examples"]["rows"])
+                if file["section"]:
+                    detail.append(f'<h3>To review: {esc(first.strip())}</h3>')
+                    if file["examples"]["rows"]:
+                        table, links = render_examples(file["examples"], anchor)
+                        links = links or ['<span class="count">no scenario changed</span>']
+                    else:
+                        table, links = ['<p class="none">No scenario in this section.</p>'], []
+                    detail += table
+                    anchor += sum(row["status"] != "unchanged" for row in file["examples"]["rows"])
                 if loose:
                     table, more = render_rules(loose, anchor)
                     detail += table
@@ -856,7 +862,7 @@ def main(argv: list[str] | None = None) -> int:
     mocks.add_argument("folders", nargs="+", type=Path, metavar="<folder>")
     diff = kinds.add_parser("diff", help="the change each folder under git holds")
     diff.add_argument("--out", required=True, type=Path, metavar="<page>")
-    diff.add_argument("--first", metavar="<heading>", help="the section that holds the examples the owner reviews; the rest is folded")
+    diff.add_argument("--first", metavar="<heading>", help="the section that holds the scenarios the owner reviews; the rest is folded")
     diff.add_argument("folders", nargs="+", type=Path, metavar="<folder>")
     args = parser.parse_args(argv)
     page = args.out.resolve()

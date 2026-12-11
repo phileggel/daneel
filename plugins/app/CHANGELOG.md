@@ -4,6 +4,20 @@ What a project must act on when it takes a new version of this plugin.
 
 ## Unreleased
 
+- The spec gate shows scenarios in place of one-point examples (#222): 3 to 5 situations
+  from start to end for a change, each with what the owner sees and, in a last column, the
+  rules it shows, of any spec. `spec-proposal` drafts them in the spec where the owner sees
+  them, `spec-reviewer` checks that each added or changed rule a user sees is in one,
+  `spec-check.py lint` checks their form (a bold title, 20 words at most a line, rules
+  that exist, 5 at most a change), and each scenario becomes a test named by its ID,
+  which `spec-checker` looks for. The gate's page reads a scenario's ID (`ORD-S1`), shows
+  its Rules column narrow, and folds whole a spec with no scenarios section. At a spec gate of 2026-12-11, 58 one-point
+  examples read as the rules again; the same change as 12 scenarios was read by the
+  owner. To take it: in the spec README, replace the examples convention by the
+  scenarios one (section `## Scenarios` by default; rows
+  `| ID | Scenario | What the owner sees | Rules |`, the ID the spec's trigram, `-S` and a
+  number; the scenario's title in bold, a blank line, then its numbered steps). The tools
+  no longer read a row `ORD-010-E1`: remove those rows, or leave them as they are.
 - The spec gate's page marks a new or changed example by a green bar at the left of its ID
   (#221), in place of a green fill under its text, and a changed word by an underline: on a
   page where most examples are new, the owner read most of the text on green. To take it:

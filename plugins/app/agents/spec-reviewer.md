@@ -25,7 +25,8 @@ code rules `review.rules` lists, every ADR (default `docs/adr/`), and the other 
 First what a script decides:
 `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/spec-check.py lint {spec}`, with `--sections` or
 `--id` where the README requires other sections or another ID pattern than
-`Context,Business Rules` and `[A-Z]{3}-\d{3}`. Each line it prints under a group is a
+`Context,Business Rules` and `[A-Z]{3}-\d{3}`, and `--readme` where the README is not
+beside the spec. Each line it prints under a group is a
 finding, reported as it is.
 
 **A — Structure**
@@ -87,23 +88,23 @@ finding, reported as it is.
 - 🟡 A backend create, update or delete with no failure mode ("rejected if the {entity} is
   unknown"); a state transition implying an event with no event name.
 
-**H — Examples**
+**H — Scenarios**
 
-The owner reviews a change's examples in its rules' place: rows `ID | Use case | Result`
-of the README's examples section (default `## Examples`), each ID a rule's, `-E`, a number.
+The owner reviews a change's scenarios (the README's section, default `## Scenarios`) in
+its rules' place.
 
-- 🔴 An example the rules contradict, or do not determine.
-- 🔴 A result that is not concrete ("an error is shown").
-- 🟡 An example that proves more than one point.
-- 🔴 A linked diagram the examples or the rules contradict.
-- 🟡 A diagram too dense to read at a glance.
+- 🔴 A scenario the rules contradict or do not determine, or not showing a rule its Rules
+  cell names.
+- 🔴 What the owner sees, not concrete ("an error is shown").
+- 🟡 A scenario that reads as a rule (one point, not a situation from start to end), or
+  tells another's situation again.
+- 🔴 A linked diagram the scenarios or the rules contradict; 🟡 one too dense to read.
 
 Given the task and the change's IDs:
 
-- 🔴 A Done-when clause or a request of the task with no example.
-- 🔴 An added or changed rule holding a behaviour a user sees or a choice (a limit, an
-  alternative left out, a fallback), with no example: the owner would never see it. The
-  script's last line lists the rules to judge.
+- 🔴 A Done-when clause or a request of the task in no scenario.
+- 🔴 An added or changed rule a user sees, or holding a choice (a limit, a fallback), that
+  no scenario names: the script's last line lists those to judge.
 
 **Not a finding**: a missing command name, return type or error variant name — those are
 the contract's, and the spec states failures as behaviour. A missing "wire shape rule":
