@@ -664,6 +664,12 @@ class TheExamplesPage(View):
                       "<td>Cancelled; its lines go back to stock</td></tr>", page)
         self.assertIn("table.examples .was { text-decoration: line-through;", page)
 
+    def test_a_new_or_changed_example_is_marked_by_a_bar_not_a_fill(self):
+        page = self.diff("--first", "Examples", self.draft(*self.CHANGE))
+        self.assertIn("table.examples tr.new > th, table.examples tr.changed > th { box-shadow: inset 4px 0 0 var(--bar); }", page)
+        self.assertIn("table.examples ins { background: none; text-decoration: underline", page)
+        self.assertNotIn("table.examples tr.new > td { background", page)
+
     def test_a_cell_rewritten_wholly_shows_the_two_texts_with_no_word_marked(self):
         page = self.diff("--first", "Examples", self.draft(("| An order placed, not packed |", "| The customer opens a draft and confirms it |")))
         self.assertIn('<td><div class="was">An order placed, not packed</div><div>The customer opens a draft and confirms it</div></td>'
