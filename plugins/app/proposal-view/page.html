@@ -8,12 +8,12 @@
 :root {
   color-scheme: light dark;
   --bg: #f7f7f5; --panel: #ffffff; --text: #1c1c1a; --muted: #62625c; --line: #dcdcd6;
-  --add-bg: #e3f4e6; --add-mark: #a6e0b0; --del-bg: #fbe6e6; --del-mark: #f3b0b0; --link: #1f5fbf; --warn: #b3261e;
+  --add-bg: #e3f4e6; --add-mark: #a6e0b0; --del-bg: #fbe6e6; --del-mark: #f3b0b0; --link: #1f5fbf; --warn: #b3261e; --bar: #2e9e4f;
 }
 @media (prefers-color-scheme: dark) {
   :root {
     --bg: #17181a; --panel: #1f2124; --text: #e8e8e4; --muted: #a0a09a; --line: #34373c;
-    --add-bg: #173322; --add-mark: #2c6b41; --del-bg: #3a1c1e; --del-mark: #7a3238; --link: #8ab4ff; --warn: #ff8a80;
+    --add-bg: #173322; --add-mark: #2c6b41; --del-bg: #3a1c1e; --del-mark: #7a3238; --link: #8ab4ff; --warn: #ff8a80; --bar: #4cbb6c;
   }
 }
 * { box-sizing: border-box; }
@@ -72,7 +72,8 @@ table.examples thead th:first-child { width: 150px; }
 table.examples thead th.status { width: 104px; }
 table.examples tbody tr > th { white-space: nowrap; overflow-wrap: normal; }
 table.examples td.status { font-size: 11px; text-transform: uppercase; color: var(--muted); }
-table.examples tr.new > td { background: var(--add-bg); }
+table.examples tr.new > th, table.examples tr.changed > th { box-shadow: inset 4px 0 0 var(--bar); }
+table.examples ins { background: none; text-decoration: underline 2px var(--bar); text-underline-offset: 3px; }
 table.examples tr.new > td.status, table.examples tr.changed > td.status, table.examples tr.removed > td.status { color: var(--text); font-weight: 600; }
 table.examples tr.removed > td, table.examples tr.removed > th { background: var(--del-bg); }
 table.examples tr.removed > td:not(.status) { text-decoration: line-through; }

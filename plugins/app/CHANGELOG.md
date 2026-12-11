@@ -4,6 +4,10 @@ What a project must act on when it takes a new version of this plugin.
 
 ## Unreleased
 
+- The spec gate's page marks a new or changed example by a green bar at the left of its ID
+  (#221), in place of a green fill under its text, and a changed word by an underline: on a
+  page where most examples are new, the owner read most of the text on green. To take it:
+  nothing.
 - `/app:run-batch` names the command that sends an item back to Ready (#219),
   `project.py back 123`, and allows it: Step 2 said that an item whose mock or spec is
   not validated goes back to Ready and named no command, so the agent built
