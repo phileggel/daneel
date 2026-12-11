@@ -2,7 +2,7 @@
 
 What a project must act on when it takes a new version of this plugin.
 
-## Unreleased
+## flow 0.12.0 — 2026-12-12
 
 - `/flow:plan-batch` names the command that closes an obsolete issue (#219),
   `gh issue close 123 --reason "not planned" --comment "<why>"`, and allows it: the step
