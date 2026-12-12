@@ -252,7 +252,7 @@ def lint(args: argparse.Namespace) -> list[str]:
         found = {group: [finding for finding in lines if finding not in had[group]] for group, lines in found.items()}
     changed = [scenario for scenario, cells in spec["scenarios"].items() if was["scenarios"].get(scenario) != cells]
     if len(changed) > SCENARIOS_AT_MOST:
-        found[GROUPS[2]].append(f"🟡 {len(changed)} scenarios added or changed: {SCENARIOS_AT_MOST} at most in one change, the task splits")
+        found[GROUPS[2]].append(f"🟡 {len(changed)} scenarios added or changed: past {SCENARIOS_AT_MOST} the task splits by behaviour, and no scenario is dropped to fit")
 
     lines = []
     for title, group in found.items():
