@@ -2,7 +2,7 @@
 
 What a project must act on when it takes a new version of this plugin.
 
-## Unreleased
+## app 0.25.0 — 2026-12-13
 
 - A release has its own skill, `/app:release`, and a batch never cuts one (#250). Each
   batch with a `feat` or a `fix` ended with a release, 8 to 36 minutes of build, and

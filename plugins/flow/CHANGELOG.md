@@ -2,7 +2,7 @@
 
 What a project must act on when it takes a new version of this plugin.
 
-## Unreleased
+## flow 0.13.0 — 2026-12-13
 
 - A batch ends at its `batch/<date>` tag, and a release is its own step, on the owner's
   word (#250, `method.md` § 5): a batch with a `feat` or a `fix` no longer ends with a
