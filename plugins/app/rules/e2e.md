@@ -5,6 +5,10 @@ The rules of a Tauri app's E2E tests, which drive the window through WebDriver
 helpers and its journeys, and state each exception as `except`; where the two differ, the
 project's win. An ID never changes.
 
+Where these rules say nothing of a mechanism, read the project's docs (its ADRs, its
+error model, its architecture), then the code of the nearest tests; if neither answers,
+ask the owner rather than invent.
+
 A rule that ends with a name in parentheses is checked by that script: its failure says
 what to fix. Every other rule is judged by the reviewer.
 

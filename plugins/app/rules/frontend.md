@@ -4,6 +4,10 @@ The rules of a Tauri app's React frontend (`src/`). The project's frontend rules
 them and state each exception as `except`; where the two differ, the project's win. An ID
 never changes.
 
+Where these rules say nothing of a mechanism, read the project's docs (its ADRs, its
+error model, its architecture), then the code of the nearest feature; if neither answers,
+ask the owner rather than invent.
+
 A rule that ends with a name in parentheses is checked by that script or lint: its
 failure says what to fix. Every other rule is judged by the reviewer.
 
@@ -19,7 +23,7 @@ failure says what to fix. Every other rule is judged by the reviewer.
   │   ├── gateway.ts            its calls to the backend
   │   ├── store.ts              its own state (optional)
   │   └── index.ts              what router.tsx and shell/ import
-  ├── shell/                    the layout chrome, and the modals several features open
+  ├── shell/                    the layout chrome; mounts the modals several features open
   ├── ui/                       reusable primitives: components/, format/, hooks/
   ├── infra/                    platform adapters and app-wide state: logger, i18n, cache, settings
   ├── App.tsx  router.tsx  main.tsx
@@ -30,7 +34,8 @@ failure says what to fix. Every other rule is judged by the reviewer.
   formatter, no generic hook and no feature (arch-check, for the Tauri import).
 - **FE-3** A feature never imports from a sibling feature (arch-check). A generic piece
   moves to `ui/` or `infra/`. A type, a presenter or a component that speaks of the domain
-  and that two features need means they are one feature: merge or re-cut them.
+  and that two features need means they are one feature: merge or re-cut them. A modal
+  several features open stays in its feature, and `shell/` mounts it.
 - **FE-4** Navigation between features goes through the router, never by rendering another
   feature's page.
 - **FE-5** The frontend makes no business decision: it validates no business rule and
@@ -67,24 +72,25 @@ failure says what to fix. Every other rule is judged by the reviewer.
   arrives after it: a local `let active = true` per effect, never a shared `useRef`.
 - **FE-15** The frontend never emits a Tauri event; the backend does (arch-check).
 - **FE-16** A generic `ui/` component is never changed for one use: no prop, variant or
-  branch that one feature alone needs. A specific component is created.
+  branch that one feature alone needs. The feature wraps it in a component of its own.
 
 ## Texts
 
-- **FE-17** Every text the user sees goes through `t()`: labels, messages, `aria-label`,
-  `title`, `placeholder` (arch-check, for the attributes).
+- **FE-17** No text the user sees is a literal in the code: labels, messages and the
+  `aria-label`, `title` and `placeholder` attributes go through `t()` (arch-check, for the
+  attributes).
 - **FE-18** A key is `{domain}.{component}.{element}`, each segment in snake_case, the
   domain being the feature's or `common`. Every locale file has the same keys
   (arch-check).
 
 ## Elements and styles
 
-- **FE-19** A button, an input, a select, a textarea, a switch, a checkbox, a dialog and a
-  form each have a stable `id`: `{feature}-{component}-{role}` in kebab-case, with the
-  row's key at the end inside a list. Except a form, an element that is the only one of
-  its kind on its route needs none (arch-check).
-- **FE-20** A submit button has `type="submit"` and, outside its form, `form="<form id>"`
-  (arch-check). An error message has `role="alert"`.
+- **FE-19** Every button, input, select, textarea, switch, checkbox, dialog and form has
+  a stable `id`: `{feature}-{component}-{role}` in kebab-case, the role saying what the
+  element does (`order-list-delete`), with the row's key at the end inside a list
+  (arch-check).
+- **FE-20** A submit button has `type="submit"` and `form="<form id>"` (arch-check). An
+  error message has `role="alert"`.
 - **FE-21** A re-fetch after a change keeps the content mounted: the loading state shows
   for the first load and when the view shows another record, never for a refresh. Pending,
   empty and error states are elements with their own `id`.

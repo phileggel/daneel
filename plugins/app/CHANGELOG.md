@@ -12,6 +12,10 @@ What a project must act on when it takes a new version of this plugin.
   project needs Vite installed locally, and `vite_preview_port` free during a capture: a
   server already on it fails the capture instead of being captured. Allow entries for
   `npx vite`, `curl` and the preview files' `rm` are no longer needed by these skills.
+- `rules/` holds the draft of the common rules of a Tauri app (#228): `backend.md`,
+  `frontend.md`, `tests.md` and `e2e.md`, each rule with a stable ID. No reviewer reads
+  them yet, and the scripts and lints they name are not shipped yet: a project has nothing
+  to do.
 
 ## app 0.22.0 — 2026-12-12
 

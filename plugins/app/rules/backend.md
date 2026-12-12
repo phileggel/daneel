@@ -4,6 +4,10 @@ The rules of a Tauri app's Rust backend (`src-tauri/`). The project's backend ru
 to them and state each exception as `except`; where the two differ, the project's win. An
 ID never changes.
 
+Where these rules say nothing of a mechanism, read the project's docs (its ADRs, its
+error model, its architecture), then the code of the nearest context; if neither answers,
+ask the owner rather than invent.
+
 A rule that ends with a name in parentheses is checked by that script or lint: its
 failure says what to fix. Every other rule is judged by the reviewer.
 
@@ -20,6 +24,7 @@ failure says what to fix. Every other rule is judged by the reviewer.
   │   └── infrastructure/     database, event bus, logger, unit of work, command registry
   ├── context/<context>/      one bounded context
   │   ├── api.rs              its commands
+  │   ├── dto.rs              the types its commands take and return that are not domain types
   │   ├── error.rs            its error enum
   │   ├── mod.rs              its public surface
   │   ├── application/        service.rs, and queries.rs when it has reads to split off
@@ -33,14 +38,14 @@ failure says what to fix. Every other rule is judged by the reviewer.
       └── orchestrator.rs     its coordination
   ```
 
-  The three layer folders are kept even when empty.
+  Every context has the three layer folders, even when a layer's `mod.rs` is empty.
 - **BE-2** A context imports no other context and no use case. Outside a context, import
   `crate::context::<context>::<Item>`, never a path inside it (arch-check).
 - **BE-3** A use case imports contexts, never another use case. A use case that imports
   one context only is misplaced: its work is that context's service's (arch-check).
 - **BE-4** Tauri lives only in the crate's `app` feature: the `api.rs` adapters, `app.rs`
   and the command registry. The contexts, the use cases and persistence build without it
-  (the harness builds the crate without the feature).
+  (the project's checks build the crate without the feature).
 - **BE-5** An item is private or `pub(crate)` unless code outside the crate uses it, flow
   tests included (rustc `unreachable_pub`).
 
@@ -104,8 +109,8 @@ failure says what to fix. Every other rule is judged by the reviewer.
 
 ## Errors
 
-- **BE-21** Each context has one error enum, serialised with a `code`. A service and an
-  orchestrator return it typed, as a command does (BE-8).
+- **BE-21** Each context has one error enum, serialised with a `code`. A service returns
+  it typed; an orchestrator returns its use case's error (BE-8).
 - **BE-22** A repository may return `anyhow::Error`. The service turns it into its
   context's error at the call site and logs the cause with `tracing::error!`.
 - **BE-23** No `unwrap()`, `expect()` or `panic!` outside tests (Clippy `unwrap_used`,
@@ -115,14 +120,14 @@ failure says what to fix. Every other rule is judged by the reviewer.
 
 - **BE-24** A repository is a trait declared in `domain/`. Its implementation, in
   `infrastructure/`, holds queries and no business logic.
-- **BE-25** A query uses sqlx's compile-time checked macros and takes its values as
-  parameters, except what a macro cannot check (a PRAGMA, a read of SQLite's catalogue). No
-  query is built by joining strings.
+- **BE-25** A query uses sqlx's compile-time checked macros, except what a macro cannot
+  check: a PRAGMA, a read of SQLite's catalogue, a filter known only at run time. Its
+  values are always bound as parameters, never joined into its text.
 - **BE-26** The schema changes only by a new migration; a merged migration is never
   edited (sql-check).
 - **BE-27** A migration that adds a constraint existing rows may break comes with a step
   that repairs those rows before it runs.
-- **BE-28** A list is read by one query, never one query per row.
+- **BE-28** A list is never read by a query inside a loop over its rows.
 
 ## Logs and security
 
@@ -147,16 +152,17 @@ failure says what to fix. Every other rule is judged by the reviewer.
   no ceiling. A file already over it is frozen: a change leaves it no longer than it
   found it (size-check).
 - **BE-37** A change that would pass the ceiling splits the file first, in commits of
-  their own that only move code: no behaviour changes, and each item keeps its public path
-  through a re-export.
+  their own. A commit that moves code changes no behaviour and rewrites no test, and an
+  item that stays in its module keeps its public path through a re-export. Logic that
+  moves from a service to the domain is a commit apart, with its tests.
 - **BE-38** How to split, in this order:
-  1. the tests leave for their sibling file (TE-7);
+  1. tests still inline leave for their sibling file (TE-8);
   2. domain logic found in a service goes to `domain/` (BE-9), and pure functions of an
      aggregate become policies (BE-11);
   3. the file becomes a module folder, one file per subject, each with its own `impl`
      block and its own tests: `order.rs` becomes `order/mod.rs`, `order/pricing.rs`,
      `order/shipping.rs`;
-  4. a service's reads go to `queries.rs`.
+  4. a service's reads go to `queries.rs`, a second `impl` block of the same service.
 - **BE-39** An `api.rs` or an error enum over the ceiling means its context holds too
   much: say so in the pull request as a decision for the owner, and do not split it.
 - **BE-40** A function passes Clippy's `too_many_lines`. `#[allow(clippy::too_many_arguments)]`
