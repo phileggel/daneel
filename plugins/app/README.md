@@ -258,9 +258,9 @@ file's lines. `scripts/size-check.py` checks it, and its header says what is cou
 
 It fails on a file over its ceiling that the base branch does not have, or has under the
 ceiling, and on a file over its ceiling that is longer than on the base branch. The
-ratchet is the base branch: a project keeps no list of its files over the ceiling, a
-file over it may stay or shrink, and each merge makes its new count its limit. A file
-git reads as renamed is compared with its old path.
+base branch holds each file's limit, which only goes down: a project keeps no list of
+its files over the ceiling, a file over it may stay or shrink, and each merge makes its
+new count its limit. A file git reads as renamed is compared with its old path.
 
 A project sets, under `size-check` in `.claude/daneel.json`, only what differs: `rust`
 and `frontend` (the ceilings), `generated` (paths, `*` allowed). The script reads them
