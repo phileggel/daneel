@@ -60,10 +60,10 @@ that script or lint, the reviewer judges its rule too.
 - **FE-10** A presenter is pure functions that turn backend data into what is shown: a
   label, a formatted amount or date, an error code's translation key. It imports neither
   React nor the translation library (arch-check).
-- **FE-11** A typed error crosses four layers, each with one job: the gateway returns it
-  (FE-8); the hook branches on `result.status` and keeps the typed error as state, never
-  dropped, never turned into free text; the presenter maps its code to a translation key;
-  the component shows `t(key)`, under its field or in a snackbar. A component never reads
+- **FE-11** A typed error crosses four layers: the gateway returns it (FE-8); the hook
+  branches on `result.status` and never drops the typed error or turns it into free
+  text; the presenter maps its code to a translation key; the component shows `t(key)`
+  under its field, or the hook sends it to the snackbar. A component never reads
   `error.code`, and the user never sees a raw error.
 - **FE-12** What a view shows of the backend's data follows the backend's events, except
   a form being filled in. A list that many views read lives in one app-wide cache, and a
