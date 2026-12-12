@@ -56,7 +56,7 @@ with every check green, merged by run-entry's `merge.py`.
 Before any change to what the user sees — a new screen, a moved or added control, a
 changed layout or wording pattern — the agent renders mocks of the target state with the
 real components and tokens (`/app:design-proposal`): `{id}-{light|dark}-{state}.png` plus
-a five-line note, posted on the issue; an issue whose design needs a mock carries
+a note, posted on the issue; an issue whose design needs a mock carries
 `mock`. Nothing is built before the owner's yes. The mocks show invented data only and
 never reach `main`; the PR's visual proofs are the record.
 

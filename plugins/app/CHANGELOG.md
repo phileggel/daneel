@@ -41,6 +41,13 @@ What a project must act on when it takes a new version of this plugin.
   whole. The script's line past 4 says so, and that no scenario is dropped to fit. To
   take it: nothing.
 
+- `/app:design-proposal` no longer gives the note a number of lines (#257). It said
+  "five lines at most" beside five kinds of line, and the agent filled the five: counted
+  on 2026-12-12, 24 of 64 notes of three projects held a line that only said "none" or
+  "nothing". The note now has only the lines that apply (what moves, is added, is
+  removed, stays, an open point): a kind with nothing to say has no line. To take it:
+  nothing.
+
 ## app 0.24.0 — 2026-12-12
 
 - `arch-check.py` reads ids in `src/ui/` too, and a changed file is left with no missing
