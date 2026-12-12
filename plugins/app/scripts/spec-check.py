@@ -7,9 +7,9 @@
         A  a required section missing; no rule; a rule's ID not in the pattern; the
            trigram not in the spec README; the trigram missing from the title
         D  the trigram used by another spec of the folder
-        H  a scenario with no title, or naming no rule or a rule of no spec of the
-           folder; a line holding more than one sentence, or more than 20 words; more
-           than 5 scenarios added or changed
+        H  a scenario with no title, or whose last cell holds text and no rule, or a
+           rule of no spec of the folder; a line holding more than one sentence, or
+           more than 20 words; more than 4 scenarios added or changed
       then, for the reviewer to judge, the added or changed rules no scenario names.
       Of a spec that changed, only the findings the change brings: one the spec had
       before is not the change's. `--all` prints those too. A spec that is new, or the
@@ -25,7 +25,7 @@ up to the next rule or heading, or a table row whose first cell is its ID; a rul
 may end in a letter (`ORD-010A`). A scenario is a table row whose first cell is a
 trigram, `-S` and a number (`ORD-S1`), whatever its section: its title in bold, a blank
 line and its steps, then what the owner sees, then, in its last cell, the IDs of the
-rules it shows, of any spec of the folder. The trigram is what precedes the hyphen in the
+rules it shows, of any spec of the folder, or nothing when it says everything itself. The trigram is what precedes the hyphen in the
 rules' IDs. A cell's lines are what `<br>` parts: a step a line, after its number
 (`1. `). A line's sentences and words are counted outside what it quotes (`code`, "a
 message", « un message »), which may hold several.
@@ -65,7 +65,7 @@ SHORTENED = re.compile(r"\b(e\.g|i\.e|etc|vs|cf)\.", re.IGNORECASE)
 SENTENCE_END = re.compile(r"[.!?…][)\]]*\s+(?=\S)")
 BREAK = re.compile(r"<br\s*/?>", re.IGNORECASE)
 NUMBER = re.compile(r"\s*\d+[.)]\s+")
-SCENARIOS_AT_MOST = 5
+SCENARIOS_AT_MOST = 4
 WORDS_AT_MOST = 20
 PLACES_SHOWN = 5
 
@@ -97,7 +97,7 @@ def parse(text: str) -> dict:
             continue
         scenario = SCENARIO.match(line.strip())
         if scenario:
-            spec["scenarios"][scenario[1]] = [cell.strip() for cell in re.split(r"(?<!\\)\|", line.strip().strip("|"))][1:]
+            spec["scenarios"][scenario[1]] = [cell.strip() for cell in re.split(r"(?<!\\)\|", row_inside(line))][1:]
             continue
         row = ROW.match(line.strip())
         if row:
@@ -141,6 +141,12 @@ def before(spec: Path, base: str | None) -> str:
         return head
     fork = git(root, "merge-base", "HEAD", "main")
     return (at(fork.stdout.decode().strip()) or "") if fork.returncode == 0 else (head or "")
+
+
+def row_inside(line: str) -> str:
+    """A table row without its outer pipes, an empty last cell kept (`| a | b ||`)."""
+    line = line.strip()
+    return line[line.startswith("|"):len(line) - (line.endswith("|") and not line.endswith("\\|"))]
 
 
 def named(cells: list[str]) -> list[str]:
@@ -211,8 +217,8 @@ def findings(spec: dict, spec_file: Path, readme: Path, sections: list[str], pat
         if not cells or not TITLE.match(cells[0]):
             h.append(f"🟡 {scenario} — no title: its first cell starts with it in bold, then a blank line (`**A title**<br><br>`)")
         rules = named(cells)
-        if not rules:
-            h.append(f"🔴 {scenario} — names no rule: its last cell holds the IDs of the rules it shows")
+        if not rules and not (len(cells) == 3 and not cells[-1]):
+            h.append(f"🔴 {scenario} — its last cell holds no rule: the IDs of the rules it shows, or nothing when it says everything itself")
         for rule in rules:
             if rule not in known:
                 h.append(f"🔴 {scenario} — names {rule}, a rule of no spec of the folder")

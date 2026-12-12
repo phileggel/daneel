@@ -147,9 +147,21 @@ class Lint(Check):
         self.write("docs/spec/core/invoices.md", "# Invoices (INV)\n\n**INV-010 — Due date**\n\nAn invoice is due in 30 days.\n")
         self.assertEqual(self.lint(), "No finding.\n")
 
-    def test_a_scenario_naming_no_rule_is_critical(self):
+    def test_a_scenario_whose_last_cell_holds_text_and_no_rule_is_critical(self):
         self.add(self.scenario("ORD-S2", "none"))
-        self.assertIn("- 🔴 ORD-S2 — names no rule: its last cell holds the IDs of the rules it shows", self.lint())
+        refused = "- 🔴 ORD-S2 — its last cell holds no rule: the IDs of the rules it shows, or nothing when it says everything itself"
+        self.assertIn(refused, self.lint())
+        self.edit(self.scenario("ORD-S2", "none"), self.scenario("ORD-S2", "none").rsplit("|", 2)[0] + "|\n")  # the row without its Rules cell
+        self.assertIn(refused, self.lint())
+        self.edit(' | The order reads "Open". |\n| ORD-S1 |', " ||\n| ORD-S1 |")  # nor what the owner sees
+        self.assertIn(refused, self.lint())
+
+    def test_a_scenario_that_says_everything_has_an_empty_rules_cell(self):
+        self.add(self.scenario("ORD-S2", ""))
+        self.assertEqual(self.lint(), "No finding.\n")
+        self.edit(self.scenario("ORD-S2", ""), self.scenario("ORD-S2", "").rstrip().removesuffix("|").rstrip() + "|\n")  # written `||`
+        self.assertIn("The order reads \"Open\". ||\n", (self.repo / "docs/spec/orders.md").read_text(encoding="utf-8"))
+        self.assertEqual(self.lint(), "No finding.\n")
 
     def test_a_scenario_with_no_title_is_a_warning(self):
         self.add(self.scenario("ORD-S2", "ORD-010", title=""), self.scenario("ORD-S3", "ORD-010", title="**A title**<br/><br/>"))
@@ -193,16 +205,16 @@ class Lint(Check):
                   "| ORD-010-E1 | An order placed | Cancelled |\n\n## Scenarios")
         self.assertEqual(self.lint(), "No finding.\n")
 
-    def test_more_than_5_scenarios_in_one_change_is_a_warning_counted_against_the_commit(self):
-        self.add(*(self.scenario(f"ORD-S{number}", "ORD-010") for number in range(2, 6)))
-        self.assertNotIn("scenarios added or changed", self.lint())  # 4: under the limit
+    def test_more_than_4_scenarios_in_one_change_is_a_warning_counted_against_the_commit(self):
+        self.add(*(self.scenario(f"ORD-S{number}", "ORD-010") for number in range(2, 5)))
+        self.assertNotIn("scenarios added or changed", self.lint())  # 3: under the limit
         self.edit("1. The customer places an order.", "1. The customer places two orders.")
-        self.assertNotIn("scenarios added or changed", self.lint())  # 5: the limit
-        self.add(self.scenario("ORD-S6", "ORD-010"))
-        self.assertIn("- 🟡 6 scenarios added or changed: 5 at most in one change, the task splits", self.lint())
+        self.assertNotIn("scenarios added or changed", self.lint())  # 4: the limit
+        self.add(self.scenario("ORD-S5", "ORD-010"))
+        self.assertIn("- 🟡 5 scenarios added or changed: 4 at most in one change, the task splits", self.lint())
         self.commit("the scenarios")
         self.assertNotIn("scenarios added or changed", self.lint())  # nothing left uncommitted, and no branch
-        self.assertIn("- 🟡 6 scenarios added or changed", self.lint("--base", "HEAD~1"))
+        self.assertIn("- 🟡 5 scenarios added or changed", self.lint("--base", "HEAD~1"))
 
     def test_on_a_branch_the_change_is_measured_from_where_it_left_main(self):
         git(self.repo, "checkout", "-q", "-b", "feat/x")

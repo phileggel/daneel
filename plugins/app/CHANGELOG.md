@@ -50,6 +50,19 @@ What a project must act on when it takes a new version of this plugin.
   button and `required` left off a select that has a default. In the backend's and the
   E2E's documents: the `{UseCase}Task` sub-enum of an untagged error, the `BACKEND` log
   target, and the helpers' names (`setReactInputValue`, `isoToDisplayDate`, `DATES`).
+- A spec writes a rule only for what its scenarios and the mock leave open (#236). A rule
+  is kept when it gives a test its scenarios do not give: a complete list, a limit, a
+  computation, an order, a refusal no scenario plays; `app:spec-reviewer` warns of one
+  that gives none. A scenario that says everything has an empty Rules cell, which
+  `spec-check.py lint` accepts; a last cell that holds text and no rule is still refused.
+  A change has none to 4 scenarios added or changed, where it had 3 to 5: more and the
+  task splits by behaviour, each part with its refusals and losses of data; none and the
+  agent says why in a line. At the gate the agent asks which scenarios are wrong and
+  which real situation is missing. Where two disagree, the scenario and the mock win
+  over the rule, the rule over the code (`loop.md` § 2). Nothing is migrated: a spec
+  loses its redundant rules as changes touch them. To take it: in the project's spec
+  README, say that a rule is written only for what the scenarios and the mock leave
+  open, and that a scenario's Rules cell may be empty.
 
 ## app 0.22.0 — 2026-12-12
 

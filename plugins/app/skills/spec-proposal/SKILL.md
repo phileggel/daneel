@@ -39,7 +39,7 @@ agent never edits; without, `{folder}` is the project's.
 ## Step 2 — Read the task
 
 `gh issue view <id> --json title,body,comments`, or the chat request. List what it asks
-for (its Done-when clauses, its requests) and the rules it adds or changes; with `repo`,
+for (its Done-when clauses, its requests) and the rules and scenarios it adds or changes; with `repo`,
 not those its `validated` Spec names. None: say so; the task goes on.
 
 ## Step 3 — Draft
@@ -48,7 +48,7 @@ In `{draft}`, as the README says: with `repo`, a clone in the scratchpad
 (`gh repo clone {repo} {draft}`, or `git -C {draft} pull --ff-only` on an existing one);
 without, `{folder}`, on `main`, before any branch.
 
-With the rules, 3 to 5 scenarios, which the owner reviews in their place: rows
+With the rules, the scenarios, which the owner reviews in their place: rows
 `| ID | Scenario | What the owner sees | Rules |` under `## {scenarios}` of the spec where
 the owner sees them (a view's, else the core's), as
 `| ORD-S1 | **A late cancel**<br><br>1. The customer orders a book.<br>2. It ships; the customer cancels. | "Too late to cancel." | ORD-010, ORD-020 |`.
@@ -57,9 +57,14 @@ the owner sees them (a view's, else the core's), as
   end, drawn from the change's specs read together, with invented data and the screen's
   words; then one thing the owner sees per line.
 - One action per step, 20 words at most per line.
-- One for each behaviour the owner judges (the usual case, an ambiguity, a failure, a
-  limit, a fallback). Each request of the task, and each added or changed rule a user
-  sees, is in one.
+- One for each behaviour the owner judges (a loss of data first, the usual case, an
+  ambiguity, a failure, a limit, a fallback), 4 added or changed at most. More: the task
+  splits by behaviour, each part keeping its refusals and its losses of data. None: say
+  why in a line (nothing changes for a user, or `ORD-S2` already shows it). Each
+  request of the task, and each choice a user would see, is in one, never in a rule alone.
+- A rule is written only when it gives a test that its scenarios and the mock do not: a
+  complete list, a limit, a computation, an order, a refusal none plays. A scenario that
+  says everything has an empty Rules cell.
 - The scenarios lead: a rule contradicting one is fixed, never the scenario.
 
 A change with steps between parts, states, or several modules gets a diagram too, no
@@ -82,8 +87,9 @@ Open the scenarios:
 `{page}` a scratchpad file (exit 1: say why and stop),
 except in a batch, where `/app:run-batch` opens all before any ask.
 
-The owner names the scenarios that are wrong. For each, derive the rules again and run
-Step 4 again; ask again only when another scenario changes. Then each question alone, then
+Ask which scenarios are wrong and which real situation is missing; a missing one becomes
+a scenario. For each, derive the rules again and run Step 4 again; ask again only when
+another scenario changes. Then each question alone, then
 the yes. On a no, write what the owner wants on the issue and stop. On a yes:
 
 - with `repo`: `bash ${CLAUDE_SKILL_DIR}/scripts/publish.sh {repo} {draft} {id}` commits
@@ -96,7 +102,7 @@ the yes. On a no, write what the owner wants on the issue and stop. On a yes:
 ## Rules
 
 1. No spec changes without the owner's yes to the scenarios of its change;
-   `app:spec-reviewer` answers for the rules saying what they show. A rule found missing
-   later comes back here.
+   `app:spec-reviewer` answers for the rules. A rule or a scenario found missing later
+   comes back here.
 2. With `repo`, the agent edits `{draft}` only: no spec file reaches the project's
    repository.
