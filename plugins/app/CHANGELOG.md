@@ -16,6 +16,14 @@ What a project must act on when it takes a new version of this plugin.
   an `id`. To take it: exempt from FE-19 a page that is no part of the app, such as a
   gallery of its components (`arch-check.exempt`); expect a task to add the few ids of
   each file it changes.
+- `plugins/app/README.md` gives the settings of the lints the common rules name (#247):
+  three lines at the top of `src-tauri/src/lib.rs`, off under test, for `unwrap_used`,
+  `expect_used`, `panic`, `print_stdout`, `print_stderr`, `too_many_lines` and
+  `unreachable_pub`, and `noConsole` in `biome.json`. No script checks that a project has
+  them: once on, the lint fails the build; until then the reviewer judges the rule. To
+  take it: in a ticket of the project, add the lines of § The lints the common rules
+  name, then fix or mark what they report (the section says how, and what three projects
+  had on 2026-12-12).
 
 ## app 0.23.0 — 2026-12-12
 
