@@ -61,10 +61,10 @@ that script or lint, the reviewer judges its rule too.
   label, a formatted amount or date, an error code's translation key. It imports neither
   React nor the translation library (arch-check).
 - **FE-11** A typed error crosses four layers: the gateway returns it (FE-8); the hook
-  branches on `result.status` and never drops the typed error or turns it into free
-  text; the presenter maps its code to a translation key; the component shows `t(key)`
-  under its field, or the hook sends it to the snackbar. A component never reads
-  `error.code`, and the user never sees a raw error.
+  branches on `result.status`, never drops it or turns it into free text; the presenter
+  maps its code to a translation key; the hook keeps it as state for the component to
+  show `t(key)` under its field, or shows `t(key)` in a snackbar itself. A component
+  never reads `error.code`, and the user never sees a raw error.
 - **FE-12** What a view shows of the backend's data follows the backend's events, except
   a form being filled in. A list that many views read lives in one app-wide cache, and a
   view keeps no copy of it; any other read may be the view's own, limited to what it
