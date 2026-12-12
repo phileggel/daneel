@@ -333,6 +333,43 @@ elements in feature code; 135, 113 and 0 missing ids in feature code, 49 of each
 first two in a gallery page and 6 at most in any other file; 13, 10 and 0 missing ids in
 `src/ui/`.
 
+## The lints the common rules name
+
+Five rules of `rules/` name a lint. Once a project turns the lint on, it decides the
+rule, a `warn` only where the project runs Clippy with `-D warnings`; until then the
+reviewer judges it. Cargo, Clippy and Biome read no settings from a plugin's folder, so
+these are lines of the project's own files.
+
+The first lines of `src-tauri/src/lib.rs`:
+
+```rust
+#![cfg_attr(not(test), deny(clippy::unwrap_used, clippy::expect_used, clippy::panic))] // BE-23
+#![cfg_attr(not(test), deny(clippy::print_stdout, clippy::print_stderr))] // BE-29
+#![cfg_attr(not(test), warn(clippy::too_many_lines, unreachable_pub))] // BE-40, BE-5
+```
+
+They are off under test: a unit test and a flow test keep their `unwrap()`, their prints
+and their length. They cover the library; the binary's `main.rs` only starts it.
+
+In `biome.json`, under `linter.rules`: `"suspicious": { "noConsole": "error" }` (FE-24).
+The logger's own call carries `// biome-ignore lint/suspicious/noConsole: <the reason>`.
+
+To take them, a project fixes what the lints report, or marks it:
+
+- `unreachable_pub`: `cargo fix --lib` turns each `pub` it names into `pub(crate)`;
+- `too_many_lines`: cut the function, or give it
+  `#[expect(clippy::too_many_lines, reason = "<why it stays whole>")]`;
+- the others: an `expect()` becomes an error the caller handles, a print a `tracing`
+  call.
+
+Counted on 2026-12-12 on three projects' `main`, production code of the library, with
+Clippy 0.1.99 (two of them built without their Tauri feature): `unwrap_used` and `panic`
+none; `expect_used` 0, 7, 0; the two prints 0, 5, 2; `too_many_lines` 8, 22, 4;
+`unreachable_pub` 57, 200, 4; `noConsole` 2, 1, 0: the logger, and in the first its
+test. Tried on one of them: with the three lines above and every target built, Clippy
+reports the production places and none of the 131 `unwrap()`, 72 `expect()` and 1
+`panic!` of its tests, and `cargo fix --lib` applied its 4 `unreachable_pub`.
+
 ## A spec in its own repository
 
 By default a project's spec is a folder of the project (that of the first path of
