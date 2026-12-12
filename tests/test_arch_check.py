@@ -184,9 +184,12 @@ class ArchCheck(unittest.TestCase):
     def test_fe_6_commands_are_called_from_a_gateway_or_a_store_only(self):
         self.write("src/features/order/store.ts", "const load = () => commands.listOrders();\n")
         self.write("src/infra/cache/orderStore.ts", "const load = () => commands.listOrders();\n")
+        self.write("src/features/order/restore.ts", "const again = () => commands.restoreOrder();\n")   # no store
         self.write("src/bindings.ts", "export const commands = { listOrders: () => invoke() };\ncommands.listOrders();\n")
         self.write(HOOK, 'const label = "commands.listOrders";\n// commands.listOrders()\nconst subcommands = recommands.x;\nconst rows = commands.listOrders();\n')
-        self.assert_fails(f"{HOOK}:4: `commands.` outside a `gateway.ts` or a `store.ts`: call the feature's gateway (FE-6)")
+        self.assert_fails(
+            f"{HOOK}:4: `commands.` outside a `gateway.ts` or a `store.ts`: call the feature's gateway (FE-6)",
+            "src/features/order/restore.ts:1: `commands.` outside a `gateway.ts` or a `store.ts`: call the feature's gateway (FE-6)")
 
     def test_fe_17_feature_code_holds_no_literal_text_attribute(self):
         self.write(LIST, CLEAN_LIST.replace('<form id="order-list-form">',
@@ -298,6 +301,34 @@ class ArchCheck(unittest.TestCase):
         self.assertIn("size-check: no base to compare with", result.stderr)
         self.assertIn("arch-check: no base to compare with", result.stderr)
         self.assertEqual(self.run_script("--base", "trunk", script=CHECKS).returncode, 0)
+
+    def test_a_check_that_stops_on_its_own_error_exits_2_never_1(self):
+        """Exit 1 means a rule is broken: an error of the script's own must not read as one."""
+        sys.path.insert(0, str(APP / "scripts"))
+        self.addCleanup(sys.path.remove, str(APP / "scripts"))
+        import check_base
+
+        def broken():
+            raise KeyError("a bug")
+
+        def stopped():
+            raise check_base.Stop("no base")
+
+        with tempfile.TemporaryFile("w+") as errors:
+            stderr, sys.stderr = sys.stderr, errors
+            try:
+                codes = (check_base.guarded("arch-check", broken), check_base.guarded("arch-check", stopped),
+                         check_base.guarded("arch-check", lambda: 1))
+            finally:
+                sys.stderr = stderr
+            errors.seek(0)
+            said = errors.read()
+        self.assertEqual(codes, (2, 2, 1))
+        self.assertIn("KeyError: 'a bug'", said)
+        self.assertIn("arch-check: it stopped on the error above", said)
+        self.assertIn("arch-check: no base", said)
+        for script in (SCRIPT, APP / "scripts/size-check.py"):
+            self.assertIn('sys.exit(guarded("', script.read_text(encoding="utf-8"))
 
     def test_checks_runs_every_check_this_plugin_ships(self):
         named = sorted(path.name for path in (APP / "scripts").glob("*.py") if "from check_base import" in path.read_text(encoding="utf-8"))

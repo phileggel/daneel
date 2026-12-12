@@ -10,7 +10,7 @@ runs wherever this script already runs.
 
 It writes nothing. Python 3.10 or later. Exit codes, the highest of the checks': 0 no
 failure; 1 at least one failure, each printed; 2 a check did not run (usage error, a
-setting it does not know, or no base to compare with).
+setting it does not know, no base to compare with, or an error of the check's own).
 """
 
 import subprocess

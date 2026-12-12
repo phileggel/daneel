@@ -9,11 +9,26 @@ a branch cannot loosen its own gate: a change to them counts once merged.
 
 import json
 import subprocess
+import sys
+import traceback
 from pathlib import Path
 
 
 class Stop(Exception):
     """The check cannot run; the message says why and what to do."""
+
+
+def guarded(name: str, check) -> int:
+    """The check's exit code; 2 when it could not run, an error of its own included, so
+    that 1 always means a rule is broken."""
+    try:
+        return check()
+    except Stop as stop:
+        print(f"{name}: {stop}", file=sys.stderr)
+    except Exception:  # noqa: BLE001 - whatever it is, the check did not run
+        traceback.print_exc()
+        print(f"{name}: it stopped on the error above, which is this script's, not the project's", file=sys.stderr)
+    return 2
 
 
 def git(root: Path, *args: str) -> subprocess.CompletedProcess:

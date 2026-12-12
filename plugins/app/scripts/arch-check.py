@@ -10,15 +10,16 @@
   BE-2   a file of `src-tauri/src/context/<context>/` names another context or a use case
   BE-8   an `api.rs` returns `Result<_, String>`
   FE-3   a file of `src/features/<feature>/` imports from another feature
-  FE-6   `commands.` outside a `gateway.ts` or a `store.ts`
+  FE-6   `commands.` outside a `gateway.ts` or a `store.ts`, or a file named as one
+         (`orderGateway.ts`, `orderStore.ts`)
   FE-17  feature code holds a literal `aria-label`, `placeholder`, `title` or `label`
   FE-19  feature code renders a raw `<button>`, `<input>`, `<select>`, `<textarea>` or
          `<a>`; or a `<form>`, a `<dialog>` or a `ui/` component that takes an `id`
          has none
 
 Feature code is `src/features/` and `src/shell/`. A test file (`*_tests.rs`,
-`*.test.ts(x)`, `*.spec.ts(x)`), a Rust item under `#[cfg(test)]`, `src/bindings.ts` and
-a comment are not read.
+`*.test.ts(x)`, `*.spec.ts(x)`), a Rust item under `#[cfg(test)]`, `src/bindings.ts`, a
+`__preview__/` folder and a comment are not read.
 
 The ratchet is the base: no list of today's places is kept. A file may break a rule as
 often as on the base, never more; a new file, never. A file git reads as renamed is
@@ -51,7 +52,7 @@ import sys
 from collections import Counter
 from pathlib import Path
 
-from check_base import Base, Stop, base_commit, load_settings, project_root, tracked
+from check_base import Base, Stop, base_commit, guarded, load_settings, project_root, tracked
 
 # What a project may set in `.claude/daneel.json` under `arch-check`, with its default.
 SETTINGS = {
@@ -243,7 +244,7 @@ def fe_3(path: str, text: str, settings: dict) -> list[Place]:
 
 
 def fe_6(path: str, text: str, settings: dict) -> list[Place]:
-    if not is_frontend(path) or path.lower().endswith(("gateway.ts", "store.ts")):
+    if not is_frontend(path) or re.fullmatch(r"(gateway|store|\w*(Gateway|Store))\.ts", posixpath.basename(path)):
         return []
     return [(number, "`commands.` outside a `gateway.ts` or a `store.ts`: call the feature's gateway", line)
             for number, line in code_lines(text) if re.search(r"\bcommands\.", without_strings(line))]
@@ -326,13 +327,9 @@ def main() -> int:
     parser = argparse.ArgumentParser(prog="arch-check.py", description="The common rules a script can decide.")
     parser.add_argument("--base", metavar="<ref>", help="the base branch (default `origin/main`, else `main`)")
     args = parser.parse_args()
-    try:
-        root = project_root()
-        base = base_commit(root, args.base)
-        failures, files, kept, added = check(root, base, settings_of(root, base))
-    except Stop as stop:
-        print(f"arch-check: {stop}", file=sys.stderr)
-        return 2
+    root = project_root()
+    base = base_commit(root, args.base)
+    failures, files, kept, added = check(root, base, settings_of(root, base))
     for failure in failures:
         print(failure)
     if failures:
@@ -343,4 +340,4 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(guarded("arch-check", main))

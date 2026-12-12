@@ -33,7 +33,7 @@ import fnmatch
 import sys
 from pathlib import Path
 
-from check_base import Base, Stop, base_commit, load_settings, project_root, tracked
+from check_base import Base, Stop, base_commit, guarded, load_settings, project_root, tracked
 
 # What a project may set in `.claude/daneel.json` under `size-check`, with its default.
 SETTINGS = {
@@ -103,13 +103,9 @@ def main() -> int:
     parser = argparse.ArgumentParser(prog="size-check.py", description="The size ceiling of the common rules.")
     parser.add_argument("--base", metavar="<ref>", help="the base branch (default `origin/main`, else `main`)")
     args = parser.parse_args()
-    try:
-        root = project_root()
-        base = base_commit(root, args.base)
-        failures, files, over = check(root, base, settings_of(root, base))
-    except Stop as stop:
-        print(f"size-check: {stop}", file=sys.stderr)
-        return 2
+    root = project_root()
+    base = base_commit(root, args.base)
+    failures, files, over = check(root, base, settings_of(root, base))
     for failure in failures:
         print(failure)
     if failures:
@@ -120,4 +116,4 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(guarded("size-check", main))
