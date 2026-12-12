@@ -115,6 +115,18 @@ def registered_lists(rust: str) -> list[tuple[int, int]]:
     return found
 
 
+def entries(listed: str) -> list[tuple[int, str]]:
+    """The entries of a registered list, each with where it starts: cut at the commas
+    that are inside no bracket (`export::<A, B>` is one entry)."""
+    found, depth, start = [], 0, 0
+    for index, character in enumerate(listed + ","):
+        depth += {"<": 1, "(": 1, "[": 1, ">": -1, ")": -1, "]": -1}.get(character, 0)
+        if character == "," and depth == 0:
+            found.append((start, listed[start:index]))
+            start = index + 1
+    return found
+
+
 def entry_name(entry: str) -> str | None:
     """`context::order::api::place_order` → `place_order`; none for what is no path."""
     path = re.sub(r"::<.*", "", entry.strip(), flags=re.DOTALL)
@@ -128,13 +140,11 @@ def registered(root: Path, paths: list[str]) -> dict[str, tuple[str, int]]:
         rust = (root / path).read_text(encoding="utf-8", errors="replace")
         code = without_comments(rust)
         for start, end in registered_lists(rust):
-            offset = start
-            for entry in code[start:end].split(","):
+            for offset, entry in entries(code[start:end]):
                 name = entry_name(entry)
                 if name:
-                    place = offset + len(entry) - len(entry.lstrip())
+                    place = start + offset + len(entry) - len(entry.lstrip())
                     found.setdefault(name, (path, code.count("\n", 0, place) + 1))
-                offset += len(entry) + 1
     return found
 
 
@@ -216,28 +226,29 @@ def private_root(root_file: str, taken: set[str]) -> str:
     """`lib.rs` with its modules private and public only what the binaries take."""
     modules = set(re.findall(r"^\s*(?:pub(?:\([^)]*\))?\s+)?mod\s+(\w+)\s*;", root_file, flags=re.MULTILINE))
     top = {path for path in taken if "::" not in path}
+    def reexport(found: re.Match) -> str:  # over several lines too
+        named = any(re.search(rf"\b{re.escape(item)}\b", found[1]) for item in top)
+        return found[0] if named else f"pub(crate) use {found[1]};"
+
     lines = []
-    for line in root_file.splitlines():
+    for line in re.sub(r"^pub\s+use\s+([^;]+);", reexport, root_file, flags=re.MULTILINE).splitlines():
         module = re.match(r"^(\s*)pub\s+mod\s+(\w+)\s*;", line)
         if module and module[2] not in top:  # a module a binary takes whole stays public
             line = f"{module[1]}mod {module[2]};"
-        reexport = re.match(r"^pub\s+use\s+(.*);\s*$", line)
-        if reexport and not any(re.search(rf"\b{re.escape(item)}\b", reexport[1]) for item in top):
-            line = f"pub(crate) use {reexport[1]};"
         lines.append(line)
-    entries = sorted(path for path in taken if "::" in path and path.split("::", 1)[0] in modules)
+    taken_in = sorted(path for path in taken if "::" in path and path.split("::", 1)[0] in modules)
     # What the binaries take from this crate: the entries the compiler starts from, in a
     # module of their own so that no name is declared twice at the root.
     lines += ["", "/// The entries.", "#[allow(unused_imports, missing_docs)]", "pub mod dead_code_entries {"]
-    lines += [f"    pub use crate::{path};" for path in entries]
+    lines += [f"    pub use crate::{path};" for path in taken_in]
     return "\n".join([*lines, "}"]) + "\n"
 
 
 def without_commands(rust: str, names: set[str]) -> str:
     """The file with those commands out of its registered lists."""
     for start, end in reversed(registered_lists(rust)):
-        entries = [entry for entry in rust[start:end].split(",") if entry_name(without_comments(entry)) not in names]
-        rust = rust[:start] + ",".join(entries) + rust[end:]
+        left = [entry for _, entry in entries(rust[start:end]) if entry_name(without_comments(entry)) not in names]
+        rust = rust[:start] + ",".join(left) + rust[end:]
     return rust
 
 

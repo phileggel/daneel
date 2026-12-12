@@ -25,6 +25,10 @@ pub mod shared;
 mod app;
 pub use app::run;
 pub use context::order::OrderRepository;
+pub use context::{
+    order::Order,
+    customer::Customer,
+};
 pub(crate) use shared::logger::BACKEND;
 """
 BUILDER = """pub fn builder() -> Builder {
@@ -32,7 +36,7 @@ BUILDER = """pub fn builder() -> Builder {
         context::order::api::place_order,
         // context::order::api::old_order,
         context::order::api::cancel_order,
-        context::order::api::export_orders::<Csv>,
+        context::order::api::export_orders::<Csv, Vec<u8>>,
         app_version,
     ])
 }
@@ -146,6 +150,7 @@ class DeadCode(unittest.TestCase):
         self.assertIn("\nmod context;\nmod shared;\nmod app;\n", root)
         self.assertIn("\npub use app::run;\n", root)                               # a binary takes it
         self.assertIn("\npub(crate) use context::order::OrderRepository;\n", root)  # only a test did
+        self.assertIn("\npub(crate) use context::{\n    order::Order,\n    customer::Customer,\n};\n", root)   # over several lines
         self.assertIn("pub mod dead_code_entries {\n    pub use crate::shared::Clock;\n    pub use crate::shared::logger::BACKEND;\n}\n", root)
         self.assertNotIn("other::thing", root)                                     # no module of the root
         self.assertIn("\nmod context;\npub mod shared;\n", dead_code.private_root(LIB, {"run", "shared"}))   # taken whole
@@ -157,6 +162,7 @@ class DeadCode(unittest.TestCase):
         self.assertIn("app_version,", left)
         self.assertNotIn("api::cancel_order", left)
         self.assertNotIn("export_orders", left)
+        self.assertNotIn("Vec<u8>", left)                # the whole entry left, its second type too
         self.assertEqual(left.count("["), left.count("]"))
 
     def test_the_compiler_runs_on_a_copy_with_private_modules_and_its_dead_code_is_listed(self):
