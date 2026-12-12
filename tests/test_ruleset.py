@@ -10,7 +10,7 @@ RULESET = json.loads((ROOT / "plugins/app/ruleset.json").read_text(encoding="utf
 RULES = {rule["type"]: rule.get("parameters", {}) for rule in RULESET["rules"]}
 SCRIPTS = (
     ROOT / "plugins/app/skills/run-entry/scripts/merge.py",
-    ROOT / "plugins/app/skills/run-batch/scripts/release.py",
+    ROOT / "plugins/app/skills/release/scripts/release.py",
 )
 
 

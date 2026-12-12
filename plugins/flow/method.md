@@ -170,23 +170,22 @@ marks every issue it files (`agent-filed`, or `backlog.coder_mark`).
 ## 5. How a batch ends
 
 Every batch ends alike: the project's batch-end checks, what they find folded or filed
-(§ 2), then the release or the batch tag, its flow audit, and last the closing brief.
+(§ 2), then the batch tag, its flow audit, and last the closing brief.
 A security issue that puts users at
 risk is a `fix` instead: a `bug` issue put to the owner, worked before the batch ends,
-checked again on what it changed, released.
+checked again on what it changed.
 
-- **A batch with a `feat` or `fix` is released**, except a release the owner holds:
-  once every PR of the batch has merged and the workflow runs of `main`'s head are
-  green, the agent cuts it: the `v*` tag and its draft release, with its notes. Its closing brief says everything is
-  made except the publishing, naming the draft and the runs. The owner publishes it,
-  outside the run.
-- **Any other batch** the agent closes with a `batch/<date>` tag: it publishes nothing,
-  its chores ride in the next release, no fix is picked to fill a changelog.
-- **A release the owner holds** (a known vulnerability in what ships, not fixed in the
-  batch) ends the batch on a `batch/<date>` tag too: its `feat` and `fix` ride the next
-  release, and the vulnerability's issue is queued first in the next batch.
+- **The agent closes a batch with a `batch/<date>` tag.** It publishes nothing, and its
+  closing brief says what release is due.
+- **A release is its own step, on the owner's word**, whenever the owner chooses: a
+  batch never cuts one. Once the workflow runs of `main`'s head are green, the agent
+  cuts it from every `feat` and `fix` since the last release: the `v*` tag and its draft
+  release, with its notes. It says everything is made except the publishing, naming the
+  draft and the runs. The owner publishes it, outside the run.
+- **A release the owner holds** (a known vulnerability in what ships) is not cut: the
+  vulnerability's issue is queued first in the next batch.
 
-A batch is named by its dates, never by a version number, and ends at its tag, never at the release's publication.
+A batch is named by its dates, never by a version number, and ends at its tag.
 `/flow:flow-audit` audits the range it closes at once after that tag, before the closing
 brief.
 
@@ -242,7 +241,7 @@ The checklist `/flow:init` sets up.
 - **Issue forms** in `.github/ISSUE_TEMPLATE/`, each adding its kind's label and the
   Project, blank issues off, each with the fields of `/flow:init`'s template. A form may add the
   project's own field, such as a no-private-data checkbox.
-- **Tags** for batch ends: releases `v*` and `batch/<date>` annotated tags.
+- **Tags**, annotated: `batch/<date>` for a batch's end, `v*` for a release.
 - **A CI workflow** that runs on every push of a PR (`Quality` unless
   `flow-audit.round_workflow` names another): its runs count the CI rounds.
 - **Optionally `logs/usage.log`**, gitignored (§ 7).

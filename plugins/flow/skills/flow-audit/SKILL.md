@@ -1,6 +1,6 @@
 ---
 name: flow-audit
-description: After a batch ends (a release or a batch tag), judges it from its records alone — the figures of its `flow-audit.py`, the batch's PRs with their review comments, the issues filed and closed — in a forked context that never sees the session's account, posts the audit on the batch's `batch-audit` issue and files the flow issues it proposes. Use once per batch, right after it ends.
+description: After a batch ends, at its tag, judges it from its records alone — the figures of its `flow-audit.py`, the batch's PRs with their review comments, the issues filed and closed — in a forked context that never sees the session's account, posts the audit on the batch's `batch-audit` issue and files the flow issues it proposes. Use once per batch, right after it ends.
 context: fork
 allowed-tools: Read, Grep, Glob, Bash
 model: opus

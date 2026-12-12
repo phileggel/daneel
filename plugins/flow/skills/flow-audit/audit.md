@@ -1,6 +1,6 @@
 # The flow audit
 
-After a batch ends (a release or a `batch/<date>` tag), `/flow:flow-audit` audits it once,
+After a batch ends, at its `batch/<date>` tag, `/flow:flow-audit` audits it once,
 as a comment on that batch's `batch-audit` issue: quality first, weighed against speed
 and effort. Nothing of it runs during a batch.
 

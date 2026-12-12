@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# batch-end.sh — end a batch that publishes no release: tag the fresh `main` of the project in
+# batch-end.sh — end a batch: tag the fresh `main` of the project in
 # the working directory `batch/<UTC date>` (`batch/<UTC date>.2` for a second batch that
 # day) and push the tag. Nothing is published.
 #
@@ -23,6 +23,6 @@ while git rev-parse -q --verify "refs/tags/$tag" >/dev/null; do
     tag="$day.$n"
     n=$((n + 1))
 done
-git tag -a "$tag" -m "Batch ended without a release"
+git tag -a "$tag" -m "Batch ended"
 git push -q origin "refs/tags/$tag"
 echo "batch-end: $tag pushed"

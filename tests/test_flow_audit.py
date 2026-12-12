@@ -783,10 +783,35 @@ class BacklogBeforeTheFirstBatchEndTest(unittest.TestCase):
         self.assertIn("fits", out)
 
     def test_no_tag_means_no_batch_end_yet(self):
-        done = subprocess.CompletedProcess([], 0, stdout="\n", stderr="")
+        done = subprocess.CompletedProcess([], 0, stdout="", stderr="")
         with mock.patch.object(self.backlog.subprocess, "run", return_value=done) as run:
             self.assertIsNone(self.backlog.last_batch_end())
         self.assertIn("refs/tags/v*", run.call_args.args[0])
+
+    def test_a_release_cut_on_a_batch_end_is_not_the_last_batch_end(self):
+        """In a real repository: a batch's tag, then a release cut on it; later a hotfix and its release."""
+        env = {**os.environ, "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1", "GIT_AUTHOR_NAME": "t",
+               "GIT_AUTHOR_EMAIL": "t@t", "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@t"}
+        with tempfile.TemporaryDirectory() as folder:
+            def git(*args, day=None):
+                dated = {**env, "GIT_COMMITTER_DATE": f"2026-03-{day:02d}T12:00:00+00:00"} if day else env
+                subprocess.run(["git", *args], cwd=folder, check=True, capture_output=True, env=dated)
+            git("init", "-q", "-b", "main")
+            git("commit", "-q", "--allow-empty", "-m", "feat: a batch's work")
+            git("tag", "-a", "batch/2026-03-02", "-m", "batch", day=2)
+            git("commit", "-q", "--allow-empty", "-m", "chore: release v1.0.0")
+            git("tag", "-a", "v1.0.0", "-m", "release", day=3)
+            here = os.getcwd()
+            os.chdir(folder)
+            try:
+                with mock.patch.dict(os.environ, env):
+                    self.assertEqual(self.backlog.last_batch_end().day, 2)
+                    git("commit", "-q", "--allow-empty", "-m", "fix: a hotfix")
+                    git("commit", "-q", "--allow-empty", "-m", "chore: release v1.0.1")
+                    git("tag", "-a", "v1.0.1", "-m", "release", day=5)
+                    self.assertEqual(self.backlog.last_batch_end().day, 5)
+            finally:
+                os.chdir(here)
 
     def test_without_a_target_a_ticket_fits(self):
         code, out = self.run_check("L", None, [])

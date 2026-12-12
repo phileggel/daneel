@@ -33,7 +33,7 @@ harness proves it. `flow` carries the batch around the work, `app` the run of ea
 | Plugin | Holds |
 | ------ | ----- |
 | `flow` | Any project: the batch method (`method.md`), `init`, `plan-batch`, `backlog`, `flow-audit`, and the guard, a hook that refuses what the agent never does (`plugins/flow/README.md`) |
-| `app` | The addon for Tauri + React apps: the loop (`loop.md`), `run-entry`, `run-batch`, `design-proposal`, `spec-proposal` and the page they open for the owner (`proposal-view/`), the document reviewers, the seven stack lanes and `reviewer-guides` with their `protocol.md`, `visual-proof`, `dep-audit` (`plugins/app/README.md`) |
+| `app` | The addon for Tauri + React apps: the loop (`loop.md`), `run-entry`, `run-batch`, `release`, `design-proposal`, `spec-proposal` and the page they open for the owner (`proposal-view/`), the document reviewers, the seven stack lanes and `reviewer-guides` with their `protocol.md`, `visual-proof`, `dep-audit` (`plugins/app/README.md`) |
 
 `flow` holds what any project can use. What only the apps share is `app`, used
 beside `flow`; what one project alone runs stays in that project.
@@ -65,7 +65,7 @@ names each one. Never add a line of the shape `Bash(python3 *<script>*)` or
 `Bash(bash *<script>*)`: its leading wildcard also allows `python3 -c '<anything>' <script>`.
 
 What differs between projects is the project's own: `.claude/daneel.json` (one key per
-piece: `flow-audit`, `plan-batch`, `backlog`, `review`, `run-entry`, `run-batch`,
+piece: `flow-audit`, `plan-batch`, `backlog`, `review`, `run-entry`, `release`,
 `design-proposal`, `spec-proposal`, `visual-proof`, `dep-audit`, `size-check`, `arch-check`).
 Each skill's doc names its keys; the docs a project's reviewers read are `review.rules.<lane>`
 (`spec`, `contract` and `adr` naming that kind's README first), `review.glossary`,

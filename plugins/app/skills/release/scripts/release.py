@@ -22,8 +22,9 @@ what to do · 3 nothing to release: no `feat` or `fix` since the last release.
 
 It needs `gh` 2.50.0 or newer, the first with `gh pr checks --json`.
 
-What differs between projects is read from `.claude/daneel.json`, key `run-batch`:
+What differs between projects is read from `.claude/daneel.json`, key `release`:
 `version_files`, `changelog`, `release_workflow` (the skill's SKILL.md says what each holds).
+A `run-batch` key there is refused: it held these settings before a release had its own skill.
 """
 
 from __future__ import annotations
@@ -46,7 +47,7 @@ POLL = 30
 GH_MIN = "2.50.0"  # the first gh with `gh pr checks --json`
 sleep = time.sleep  # replaced in tests
 
-# What a project may set in `.claude/daneel.json` under `run-batch`, with its default.
+# What a project may set in `.claude/daneel.json` under `release`, with its default.
 SETTINGS = {
     # The files that carry the version, the first one read for the current version:
     # `package.json`, `package-lock.json`, any other `*.json` with a top-level "version"
@@ -92,14 +93,17 @@ def project_root() -> Path:
 def load_settings(root: Path) -> dict:
     """The defaults, overridden key by key by the project's `.claude/daneel.json`."""
     path = root / ".claude" / "daneel.json"
-    own = json.loads(path.read_text(encoding="utf-8")).get("run-batch", {}) if path.exists() else {}
+    every = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+    if "run-batch" in every:
+        raise SystemExit(f"release: {path} holds a `run-batch` key, which no piece reads: name it `release`")
+    own = every.get("release", {})
     unknown = set(own) - set(SETTINGS)
     if unknown:
         raise SystemExit(f"release: unknown settings in {path}: {', '.join(sorted(unknown))}")
     settings = {**SETTINGS, **own}
     for name in settings["version_files"]:
         if version_kind(name) is None:
-            raise SystemExit(f"release: {name} in run-batch.version_files is no file this script can version")
+            raise SystemExit(f"release: {name} in release.version_files is no file this script can version")
     return settings
 
 
@@ -578,7 +582,7 @@ def main(argv: list[str]) -> int:
             return 0
         current, version, tag, commits = plan(root, settings)
         if version is None:
-            print(f"release: no feat or fix since {tag}: nothing to release; end the batch with batch-end.sh")
+            print(f"release: no feat or fix since {tag}: nothing to release")
             return 3
         day = datetime.now(timezone.utc).strftime("%Y-%m-%d")
         entry = changelog_entry(version, day, commits)

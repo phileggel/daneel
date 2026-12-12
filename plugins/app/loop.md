@@ -199,9 +199,9 @@ branch, so the rebase and push are the agent's and CI runs the reviewers for rea
 that review (a warning is not merged past); and runs `merge.py` again once every check
 is green.
 
-### Release sweep
+### Batch sweep
 
-Before a batch ends, run in `release-sweep` mode the lanes this prints:
+Before a batch ends, run in `batch-sweep` mode the lanes this prints:
 
     git diff --name-only <tag>...HEAD | bash ${CLAUDE_PLUGIN_ROOT}/scripts/review-lanes.sh
 

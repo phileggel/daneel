@@ -1,6 +1,6 @@
 ---
 name: reviewer-infra
-description: Infrastructure lane — GitHub workflows, Tauri and package config, capability file format, scripts, git hooks, the justfile, the harness records, `.claude/settings.json`, and what the project's infra rules add. Checks CI safety, CI/local parity, script quality and cross-file consistency. `release-sweep` adds CI improvement proposals.
+description: Infrastructure lane — GitHub workflows, Tauri and package config, capability file format, scripts, git hooks, the justfile, the harness records, `.claude/settings.json`, and what the project's infra rules add. Checks CI safety, CI/local parity, script quality and cross-file consistency. `batch-sweep` adds CI improvement proposals.
 tools: Read, Grep, Glob, Bash
 model: sonnet
 ---
@@ -59,7 +59,7 @@ You review the repository's tooling. Follow `${CLAUDE_PLUGIN_ROOT}/protocol.md`;
 - Capabilities: `"permissions": ["*"]` or `allow-*` 🔴; `"windows": ["*"]` with more than one window 🔴; a plugin permission wider than the paths or scopes the app needs 🟡; a capability without `description` 🔵.
 - A build-only package in `dependencies`, a runtime one in `devDependencies`, or a test-only crate in `[dependencies]` 🔴; two packages in one role 🟡; a wildcard `*` version 🟡; a `required-features` not declared in `[features]` 🟡.
 
-**Release sweep only** — end with `## CI improvement opportunities`: two to five proposals (build time, cost, observability, release, dependency hygiene, DX), each what, why and how.
+**Batch sweep only** — end with `## CI improvement opportunities`: two to five proposals (build time, cost, observability, release, dependency hygiene, DX), each what, why and how.
 
 ## Not a finding
 

@@ -1,6 +1,6 @@
 ---
 name: adr-reviewer
-description: Quality gate on ADRs — structure, the gate, status/supersedes integrity, index integrity, content quality, cross-spec consistency. Run after an ADR is written or superseded, against the project's ADR README, and before a release sweep. Read-only.
+description: Quality gate on ADRs — structure, the gate, status/supersedes integrity, index integrity, content quality, cross-spec consistency. Run after an ADR is written or superseded, against the project's ADR README, and before a batch sweep. Read-only.
 tools: Read, Grep, Glob, Bash
 model: sonnet
 ---
