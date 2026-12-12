@@ -79,14 +79,14 @@ each line's state: done, added, to do by the project, or the owner's to check or
 | 3 | The harness recipe | the project | `just harness`, or the recipe `run-entry.recipes.harness` names, runs the project's checks (`loop.md` § 3 lists what an app's harness holds) |
 | 4 | The visual proofs | the project | `visual-proof.vite_preview_port`, `.vite_preview_host`, `.global_css_import` and `.i18n_import` are set |
 | 5 | The review workflow | the project | its own workflow runs one job per lane a PR touches, each named `reviewer-<lane>` with `timeout-minutes: 15`, and calls the `lanes` and `review` actions at one pinned commit of a release (§ A reviewer's session in CI, § One review per PR), with the secret its sessions use |
-| 6 | The required checks | `/app:init` | `required-checks.json` at the root (`{"checks": [...]}`) holds the real job names, each already reporting on `main` |
-| 7 | The deny lines | the owner | `.claude/settings.json` denies publishing a release (below) |
-| 8 | The merge methods | the owner | the repository allows rebase and squash merges: `merge.py` and `release.py` use both |
-| 9 | The ruleset | the owner | a copy of this plugin's `ruleset.json` is applied (below) |
-| 10 | The size ceiling | the project | a job of its workflows calls the `size-check` action at the pinned commit of line 5, and its name is in `required-checks.json` (§ The size ceiling) |
-| 10 | The mocks | to decide | they live in the project (`screenshots/design/`), or `design-proposal.repo` names a repository that holds only mocks and notes; with it, `design-proposal.views` names the views doc, which lists the views, and the repository is laid out by view |
-| 11 | The spec | to decide | it lives in the project, or `spec-proposal.repo` names its own repository (§ A spec in its own repository gives the steps) |
-| 12 | The release | to decide | `run-batch.version_files`, `.changelog`, `.release_workflow` and `.release_check` are set where a default does not fit |
+| 6 | The size ceiling | the project | a job of its workflows calls the `size-check` action at the pinned commit of line 5, and its name is in `required-checks.json` (§ The size ceiling) |
+| 7 | The required checks | `/app:init` | `required-checks.json` at the root (`{"checks": [...]}`) holds the real job names, each already reporting on `main` |
+| 8 | The deny lines | the owner | `.claude/settings.json` denies publishing a release (below) |
+| 9 | The merge methods | the owner | the repository allows rebase and squash merges: `merge.py` and `release.py` use both |
+| 10 | The ruleset | the owner | a copy of this plugin's `ruleset.json` is applied (below) |
+| 11 | The mocks | to decide | they live in the project (`screenshots/design/`), or `design-proposal.repo` names a repository that holds only mocks and notes; with it, `design-proposal.views` names the views doc, which lists the views, and the repository is laid out by view |
+| 12 | The spec | to decide | it lives in the project, or `spec-proposal.repo` names its own repository (§ A spec in its own repository gives the steps) |
+| 13 | The release | to decide | `run-batch.version_files`, `.changelog`, `.release_workflow` and `.release_check` are set where a default does not fit |
 
 `gh` 2.50.0 is the first with `gh pr checks --json`, which `release.py` reads; no other
 command was checked against an older `gh`.
