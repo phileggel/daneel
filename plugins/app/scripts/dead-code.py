@@ -200,11 +200,11 @@ def taken_by_the_binaries(crate: Path, name: str) -> set[str]:
             continue
         code = without_comments(binary.read_text(encoding="utf-8", errors="replace"))
         for tree in re.findall(rf"\buse\s+{name}::([^;]+);", code):
-            taken.update(use_paths("".join(tree.split())))
+            taken.update(use_paths("".join(re.sub(r"\s+as\s+\w+", "", tree).split())))  # `x as y` is `x`
         taken.update(re.findall(rf"\b{name}::([A-Za-z_]\w*(?:::[A-Za-z_]\w*)*)(?!\w|::\{{)", re.sub(rf"\buse\s+{name}::[^;]+;", "", code)))
     cut = set()
     for path in taken:
-        parts = [part for part in re.sub(r"as\w+$", "", path).split("::") if part not in ("self", "*")]
+        parts = [part for part in path.split("::") if part not in ("self", "*")]
         if not parts:
             continue
         first_type = next((index for index, part in enumerate(parts) if part[:1].isupper()), len(parts) - 1)
@@ -308,6 +308,10 @@ def kept(message: str, keep: dict) -> bool:
     return bool(names) and all(name in keep for name in names)
 
 
+def counted(count: int, noun: str) -> str:
+    return f"{count} {noun}" if count == 1 else f"{count} {noun}s"
+
+
 def report(root: Path, settings: dict, commands_only: bool) -> tuple[list[str], int, int]:
     """The lines, then two counts: the commands and the Rust items."""
     if not (root / CRATE).is_dir():
@@ -335,8 +339,8 @@ def main() -> int:
         lines, commands, items = report(root, load_settings(root), args.commands_only)
         for line in lines:
             print(line)
-        rust = "the compiler was not run" if args.commands_only else f"{items} Rust items with no production caller"
-        print(f"dead-code: {commands} commands no frontend code calls, {rust}.", file=sys.stderr)
+        rust = "the compiler was not run" if args.commands_only else f"{counted(items, 'Rust item')} with no production caller"
+        print(f"dead-code: {counted(commands, 'command')} no frontend code calls, {rust}.", file=sys.stderr)
         return 1 if lines else 0
 
     try:

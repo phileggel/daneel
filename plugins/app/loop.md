@@ -216,7 +216,7 @@ Each lane's `## Files read` goes into the closing brief. Then the dead code:
 
     python3 ${CLAUDE_PLUGIN_ROOT}/scripts/dead-code.py
 
-Exit 1: each line is a finding, or is named in `dead-code.keep` with why it stays. Exit 2:
+Exit 1: each line is a finding; a kept item is named in `dead-code.keep`, with why. Exit 2:
 it could not run; say why.
 What they find is folded or filed, not fixed in the batch, except in the method's user-risk
 case; a finding not critical and older than the batch is filed and reported, not asked

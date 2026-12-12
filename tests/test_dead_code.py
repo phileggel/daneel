@@ -42,7 +42,9 @@ use acme_lib::{
     run,
     shared::{bindings_path, self},
 };
+use acme_lib::tasks::Queue as Q;
 fn main() {
+    acme_lib::shared::database::open();
     acme_lib::shared::Clock::now();
     // acme_lib::shared::never();
     run();
@@ -133,7 +135,8 @@ class DeadCode(unittest.TestCase):
 
     def test_the_binaries_entries_are_read_and_cut_after_a_type(self):
         taken = dead_code.taken_by_the_binaries(self.repo / "src-tauri", "acme_lib")
-        self.assertEqual(taken, {"run", "shared", "shared::logger::BACKEND", "shared::bindings_path", "shared::Clock"})
+        self.assertEqual(taken, {"run", "shared", "shared::logger::BACKEND", "shared::bindings_path", "shared::Clock",
+                                 "tasks::Queue", "shared::database::open"})   # `as` inside a name is no alias
         self.assertEqual(dead_code.crate_name(self.repo / "src-tauri"), "acme_lib")
         self.write("src-tauri/Cargo.toml", '[package]\nname = "acme-app"\n')
         self.assertEqual(dead_code.crate_name(self.repo / "src-tauri"), "acme_app")
@@ -183,7 +186,7 @@ class DeadCode(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertEqual(lines[2], "src-tauri/src/context/order/service.rs:40: method `find_by_customer` is never used")
         self.assertEqual(len(lines), 4)   # two commands, one Rust item, the count
-        self.assertIn("2 commands no frontend code calls, 1 Rust items with no production caller", lines[3])
+        self.assertIn("2 commands no frontend code calls, 1 Rust item with no production caller", lines[3])
         self.assertEqual(seen["command"], ["cargo", "check", "--lib", "--message-format=json", "--no-default-features"])
         self.assertEqual(seen["cwd"], self.repo / "src-tauri/target/dead-code/checkout/src-tauri")
         self.assertEqual(seen["target"], str(self.repo / "src-tauri/target/dead-code/target"))
