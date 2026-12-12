@@ -211,7 +211,7 @@ class Lint(Check):
         self.edit("1. The customer places an order.", "1. The customer places two orders.")
         self.assertNotIn("scenarios added or changed", self.lint())  # 4: the limit
         self.add(self.scenario("ORD-S5", "ORD-010"))
-        self.assertIn("- 🟡 5 scenarios added or changed: past 4 the task splits by behaviour, and no scenario is dropped to fit", self.lint())
+        self.assertIn("- 🟡 5 scenarios added or changed: past 4 the owner says whether the task splits by behaviour, and no scenario is dropped to fit", self.lint())
         self.commit("the scenarios")
         self.assertNotIn("scenarios added or changed", self.lint())  # nothing left uncommitted, and no branch
         self.assertIn("- 🟡 5 scenarios added or changed", self.lint("--base", "HEAD~1"))

@@ -57,10 +57,10 @@ the owner sees them (a view's, else the core's), as
   end, drawn from the change's specs read together, with invented data and the screen's
   words; then one thing the owner sees per line.
 - One action per step, 20 words at most per line.
-- One for each behaviour the owner judges (a loss of data first, the usual case, an
-  ambiguity, a failure, a limit, a fallback). None: say why in a line (nothing changes
-  for a user, or `ORD-S2` already shows it). Each request of the task, and each choice a
-  user would see, is in one, never in a rule alone.
+- One for each situation the owner judges (a loss of data first, the usual case, an
+  ambiguity, a failure, a limit, a fallback), never one per rule. None: say why in a
+  line (nothing changes for a user, or `ORD-S2` already shows it). Each request of the
+  task, and each choice a user would see, is in one, never in a rule alone.
 - A rule is written only when it gives a test that its scenarios and the mock do not: a
   complete list, a limit, a computation, an order, a refusal none plays. A scenario that
   says everything has an empty Rules cell.
@@ -73,10 +73,10 @@ the spec, showing the change's shape, not each rule.
 ## Step 4 — Review
 
 `app:spec-reviewer` on each drafted file, given its path in `{draft}`, the task, the IDs
-the change adds or changes. Fix its 🔴, drop each scenario it finds outside the task or
-told by another, and run it again until none is left. Only then, when its script still
-finds too many scenarios, the task splits by behaviour, each part keeping its refusals
-and its losses of data. What the draft leaves open is a question.
+the change adds or changes. Fix its 🔴, merge each scenario it finds reading as a rule
+or told by another, drop each outside the task, and run it again until none is left.
+Too many still, by its script: a split by behaviour, each part keeping its refusals
+and its losses of data, is a question, like what the draft leaves open.
 
 ## Step 5 — Ask, then land
 
