@@ -35,7 +35,8 @@
   TE-12  a Rust line holds an `assert!`, `assert_eq!` or `assert_ne!` with an
          `.unwrap()` or an `.expect(` inside
   TE-14  a frontend test mocks (`vi.mock`) a component of `src/ui/`: a module whose
-         name starts with a capital and does not end in `Store`
+         name starts with a capital and does not end in `Store`, or a folder that
+         holds one, its barrel included, which the mock replaces whole
   TE-16  a frontend test gives `beforeEach` an arrow function with no block body
 
 Feature code is `src/features/` and `src/shell/`. A test file (`*_tests.rs`, a file of
@@ -61,10 +62,10 @@ several lines (BE-8); a test gate other than a bare `#[cfg(test)]` line (BE-2); 
 whose path is built at run time (FE-3); a tag that takes its props by a spread, whose
 `id` may come through it (FE-19); an `id` a component does not pass on to its element
 (FE-19); a repository whose trait is named otherwise, or implemented outside
-`src-tauri/src/` (BE-19); a `ui/` component mocked through its folder or a barrel
-(TE-14); a submit button whose `type` is not a literal (FE-20); an assertion written
-over several lines (TE-12); a clock read through a name the file imports (`use
-chrono::Utc as Clock`) or another crate's call (BE-33).
+`src-tauri/src/` (BE-19); a `ui/` component mocked through a file of another folder
+that exports it again (TE-14); a submit button whose `type` is not a literal (FE-20); an
+assertion written over several lines (TE-12); a clock read through a name the file
+imports (`use chrono::Utc as Clock`) or another crate's call (BE-33).
 
 It reads the files and git, and writes nothing. Python 3.10 or later. Exit codes: 0 no
 failure; 1 at least one failure, each printed; 2 usage error, a setting it does not know,
@@ -208,6 +209,20 @@ def resolved(path: str, target: str) -> str | None:
     if target.startswith("."):
         return posixpath.normpath(posixpath.join(posixpath.dirname(path), target))
     return None
+
+
+def component_folders(paths: list[str]) -> set[str]:
+    """The folders of `src/ui/` that hold a component, at any depth: a mock of one, or of
+    its barrel, replaces every component it exports."""
+    found = set()
+    for path in paths:
+        name = posixpath.basename(path)
+        if path.startswith(UI) and is_frontend(path, tsx_only=True) and name[:1].isupper():
+            folder = posixpath.dirname(path)
+            while folder.startswith("src/ui"):
+                found.add(folder)
+                folder = posixpath.dirname(folder)
+    return found
 
 
 def repositories(root: Path, paths: list[str]) -> set[str]:
@@ -432,10 +447,13 @@ def te_14(path: str, text: str, settings: dict) -> list[Place]:
     places = []
     for number, line in code_lines(text):
         for target in re.findall(r"""\bvi\.mock\(\s*["']([^"']+)["']""", line):
-            source = resolved(path, target) or ""
+            source = re.sub(r"/index(\.tsx?)?$", "", resolved(path, target) or "")
             name = posixpath.basename(source)
             if source.startswith("src/ui/") and name[:1].isupper() and not name.endswith("Store"):
                 places.append((number, f"a test mocks the `ui/` component `{name}`: render the real one, mock the gateway", target))
+            elif source in settings.get("component_folders", ()):
+                places.append((number, f"a test mocks the `ui/` folder `{name}`, and with it the components it holds: "
+                                       "mock the one module the test replaces, render the real components", target))
     return places
 
 
@@ -463,7 +481,7 @@ def check(root: Path, base: str, settings: dict) -> tuple[list[str], int, int, i
     failures = []
     files = kept = added = 0
     paths = tracked(root, "src-tauri/src", "src-tauri/tests", "src")
-    settings = {**settings, "repositories": repositories(root, paths)}
+    settings = {**settings, "repositories": repositories(root, paths), "component_folders": component_folders(paths)}
     for path in paths:
         if not (is_rust(path) or is_rust_test(path) or is_frontend(path) or is_frontend_test(path)):
             continue

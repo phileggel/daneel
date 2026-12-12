@@ -417,6 +417,25 @@ class ArchCheck(unittest.TestCase):
             f"{test}:2: a test mocks the `ui/` component `ComboboxField`: render the real one, mock the gateway (TE-14)",
             f"{test}:3: a test mocks the `ui/` component `Dialog`: render the real one, mock the gateway (TE-14)")
 
+    def test_te_14_a_test_mocks_no_ui_folder_that_holds_a_component(self):
+        """Daneel ticket #251: a mock of a folder, or of its barrel, replaces every component it exports."""
+        self.write("src/ui/components/button/Button.tsx", "export const Button = () => null;\n")
+        self.write("src/ui/components/snackbar/Snackbar.tsx", "export const Snackbar = () => null;\n")
+        self.write("src/ui/components/snackbar/toastService.ts", "export const toastService = {};\n")
+        self.write("src/ui/hooks/useDebounce.ts", "export const useDebounce = () => 0;\n")
+        self.write("src/ui/components/button/Button.test.tsx", "test('a', () => {});\n")   # a test is no component
+        self.write("src/ui/format/Money.test.tsx", "test('a', () => {});\n")
+        test = "src/features/order/order_list/OrderList.test.tsx"
+        self.write(test, 'vi.mock("@/ui/components");\nvi.mock("@/ui/components/button", () => ({}));\n'
+                         'vi.mock("../../../ui/components/snackbar/index");\nvi.mock("@/ui/components/snackbar/toastService");\n'
+                         'vi.mock("@/ui/hooks");\nvi.mock("@/ui/format");\nvi.mock("@/ui");\nvi.mock("@/uix");\n')
+        message = "and with it the components it holds: mock the one module the test replaces, render the real components (TE-14)"
+        self.assert_fails(
+            f"{test}:1: a test mocks the `ui/` folder `components`, {message}",
+            f"{test}:2: a test mocks the `ui/` folder `button`, {message}",
+            f"{test}:3: a test mocks the `ui/` folder `snackbar`, {message}",
+            f"{test}:7: a test mocks the `ui/` folder `ui`, {message}")
+
     def test_the_rules_that_name_this_script_are_the_rules_it_checks(self):
         import re
         named = set()
