@@ -27,7 +27,7 @@ would not. Used with `flow`.
 | `/app:init` | After `/flow:init`: the checklist of what a project checks or decides to run `app` (§ Taking it), each line with its state; it asks once, adds only the roles' keys and `required-checks.json` where missing, and builds nothing else of the project; re-run, re-aligns the pins, keys and defaults with the project's docs and this changelog |
 
 `proposal-view/` is the page the two gates open in the browser: a batch's mocks, each
-current image beside the proposed one, or its spec changes, the diagrams drawn, then the
+current image with the proposed one, or its spec changes, the diagrams drawn, then the
 scenarios, each with its status, the rules folded, the key points first
 (`proposal-view/README.md`). `proposal-view.folder` is where its pages are written, for a
 machine whose browser cannot read the scratchpad.

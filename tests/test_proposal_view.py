@@ -128,10 +128,10 @@ class TheMocksPage(View):
         files = [f"orders-{theme}-rows{side}.png" for theme in ("light", "dark") for side in ("", "-current")]
         page = self.mocks(self.proposal("proposals/12", files, {"12": "Adds: a Due column.\nOpen point: a narrow window."}))
         self.assertIn("rows — changed", text_of(page))
-        rows = page.split('<table class="pair">')[1].split("</table>")[0].split("<tr>")[1:]
-        self.assertEqual([re.findall(r"<th[^>]*>([^<]*)</th>", row) for row in rows],
-                         [["", "Current", "Proposed"], ["light"], ["dark"]])
-        for row, theme in zip(rows[1:], ("light", "dark")):
+        rows = page.split('<section class="state">')[1].split("</section>")[0].split('<div class="sides">')[1:]
+        self.assertEqual([re.findall(r'<span class="theme">([^<]*)</span>', row) + re.findall(r"<figcaption>([^<]*)</figcaption>", row) for row in rows],
+                         [["light", "Current", "Proposed"], ["dark", "Current", "Proposed"]])
+        for row, theme in zip(rows, ("light", "dark")):
             self.assertEqual(re.findall(r'src="([^"]+)"', row),
                              [data(f"orders-{theme}-rows-current.png".encode()), data(f"orders-{theme}-rows.png".encode())])
 
@@ -143,7 +143,8 @@ class TheMocksPage(View):
         self.assertNotIn('class="keys"', page)
         self.assertNotIn("states:", text_of(page))
         self.assertLess(page.index('<h2 id="p1">12</h2>'), page.index("Open point"))
-        self.assertLess(page.index("Open point"), page.index("<table"))
+        self.assertLess(page.index("Open point"), page.index('<section class="state">'))
+        self.assertNotIn("<table", page)   # no column fixes two images side by side
         self.assertEqual(page.count("Open point"), 1)
 
     def test_a_note_s_labels_are_one_column_and_their_text_the_next(self):
@@ -163,7 +164,7 @@ class TheMocksPage(View):
 
     def state(self, page, name):
         """What the page holds from a state's heading to the end of its images."""
-        return page.split(f"<h4>{name} — ")[1].split("</table>")[0]
+        return page.split(f"<h4>{name} — ")[1].split("</section>")[0]
 
     def test_a_state_with_a_theme_missing_says_so_above_its_images_and_no_other_state_does(self):
         files = ["orders-light-rows.png", "orders-light-rows-current.png", "orders-dark-rows-current.png",
@@ -171,7 +172,7 @@ class TheMocksPage(View):
         page = self.mocks(self.proposal("proposals/12", files, {"12": "n"}))
         rows = self.state(page, "rows")
         self.assertIn('<ul class="warn"><li>no dark mock</li></ul>', rows)
-        self.assertLess(rows.index("no dark mock"), rows.index('<table class="pair">'))
+        self.assertLess(rows.index("no dark mock"), rows.index('<section class="state">'))
         self.assertIn('<span class="warn">missing</span>', rows)
         self.assertNotIn("warn", self.state(page, "empty"))
 
