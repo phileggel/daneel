@@ -16,7 +16,7 @@ allowed-tools:
   - Bash(git commit -m *)
   - Bash(git commit --fixup *)
   - Bash(git push -u origin HEAD)
-  - Bash(python3 ${CLAUDE_PLUGIN_ROOT}/scripts/size-check.py)
+  - Bash(python3 ${CLAUDE_PLUGIN_ROOT}/scripts/checks.py)
   - Bash(python3 ${CLAUDE_PLUGIN_ROOT}/scripts/project.py next)
   - Bash(python3 ${CLAUDE_PLUGIN_ROOT}/scripts/project.py start *)
   - Bash(python3 ${CLAUDE_PLUGIN_ROOT}/scripts/project.py slice *)
@@ -102,7 +102,7 @@ Smallest change to green, the right way (loop § 4).
 
 `just {harness}` until green, `just {push_harness}` (when set) before the first push (the project's allow list covers both); a gate file is never loosened.
 
-Then `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/size-check.py`. Exit 1: split each file it prints as its line says, never squeeze lines to pass. Exit 2: it did not run; fix what its message names.
+Then `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/checks.py`. Exit 1: fix each line it prints as the line says, never squeeze lines to pass. Exit 2: it did not run; fix what its message names.
 
 ## Step 6 — Reviewers
 

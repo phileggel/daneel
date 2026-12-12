@@ -16,15 +16,24 @@ What a project must act on when it takes a new version of this plugin.
   `frontend.md`, `tests.md` and `e2e.md`, each rule with a stable ID. No reviewer reads
   them yet, and the scripts and lints they name are not shipped yet: a project has nothing
   to do.
-- `scripts/size-check.py` checks the size ceiling of the common rules (#230): 600 lines
-  for a Rust production file, 300 for a frontend one. It fails on a new file over its
-  ceiling and on a file over it that is longer than on the base branch; a file already
-  over it may stay or shrink, and no list of those files is kept. `/app:run-entry` runs
-  it after the harness recipe. FE-24 names Biome's `noConsole`, not an ESLint lint. To
-  take it: add a job that calls `plugins/app/actions/size-check` at the pinned commit of
-  the review actions, after a checkout with `fetch-depth: 0`, and add the job's name to
-  `required-checks.json` and to the ruleset (`plugins/app/README.md` § The size ceiling).
-  Optional: `size-check.rust`, `.frontend` and `.generated` in `.claude/daneel.json`.
+- Two scripts check the rules of `rules/` that need no judgement (#230, #232), and
+  `scripts/checks.py` runs both. `size-check.py`: a Rust production file has 600 lines at
+  most, a frontend one 300. `arch-check.py`: no import between contexts or between
+  features, no `Result<_, String>` from a command, `commands.` in a gateway or a store
+  only, no literal text attribute, an `id` on every interactive element and no raw one in
+  feature code. Each compares with the base branch: what it has may stay or shrink, never
+  grow, and no list of today's places is kept. `/app:run-entry` runs `checks.py` after
+  the harness recipe. To take it: add a job that calls `plugins/app/actions/checks` at
+  the pinned commit of the review actions, after a checkout with `fetch-depth: 0`, and
+  add the job's name to `required-checks.json` and to the ruleset; set
+  `arch-check.components` to the project's `ui/` components that take an `id`; a project
+  with its own architecture script removes from it the rules `arch-check.py` checks
+  (`plugins/app/README.md` § The checks of the common rules).
+- In `rules/`: FE-24 names Biome's `noConsole`, not an ESLint lint; TE-11 asks a test's
+  name for a sentence of the behaviour it proves, the scenario's or the rule's ID first,
+  and no longer `test_<subject>_<condition>_<outcome>`; FE-19 says feature code takes
+  its interactive elements from `ui/`; FE-2, FE-15, EE-2, EE-3 and EE-5 name no script:
+  no project breaks them today, so the reviewer judges them. To take it: nothing.
 
 ## app 0.22.0 — 2026-12-12
 

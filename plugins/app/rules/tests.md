@@ -63,7 +63,8 @@ that script or lint, the reviewer judges its rule too.
 - **TE-10** A flow test calls the service or the orchestrator its command calls.
   Coordination between contexts is proved there: an orchestrator has no test that replaces
   a service.
-- **TE-11** A test is named `test_<subject>_<condition>_<outcome>` (arch-check).
+- **TE-11** A test's name says in a sentence the behaviour it proves, with the ID of the
+  scenario or the rule first when it plays one: `ord_s2_a_shipped_order_is_not_cancelled`.
 - **TE-12** An `unwrap()` or an `expect()` binds its value before the assertion that reads
   it, never inside an `assert!` (arch-check).
 

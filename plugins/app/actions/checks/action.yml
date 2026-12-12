@@ -1,0 +1,27 @@
+name: Checks of the common rules
+description: >-
+  Runs every check of daneel's common rules that a script decides: the size ceiling and
+  the architecture rules. It fails a pull request that breaks a rule more than its base
+  branch does. The settings are the base branch's.
+
+# Use, in a job of the project's workflow, after a checkout of the pull request with its
+# whole history (`fetch-depth: 0`):
+#   - uses: phileggel/daneel/plugins/app/actions/checks@<sha> # app--vX.Y.Z
+# It runs this release's `checks.py`, whose header names the checks; each check's header
+# says what it reads and what fails. It needs no token and no secret, so it runs on a
+# Dependabot pull request too. A check added to a later release runs with the pin: the
+# project's workflow does not change.
+
+inputs:
+  base:
+    description: The base branch's name. Default, the pull request's, or `main`.
+    default: ""
+
+runs:
+  using: composite
+  steps:
+    - name: Check the common rules
+      shell: bash
+      env:
+        BASE: ${{ inputs.base || github.base_ref || 'main' }}
+      run: python3 "$GITHUB_ACTION_PATH/../../scripts/checks.py" --base "origin/$BASE"

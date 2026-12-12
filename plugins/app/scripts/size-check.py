@@ -30,10 +30,10 @@ or no base to compare with.
 
 import argparse
 import fnmatch
-import json
-import subprocess
 import sys
 from pathlib import Path
+
+from check_base import Base, Stop, base_commit, load_settings, project_root, tracked
 
 # What a project may set in `.claude/daneel.json` under `size-check`, with its default.
 SETTINGS = {
@@ -45,50 +45,8 @@ SETTINGS = {
 RULES = {"rust": ("BE-36", "BE-37, BE-38"), "frontend": ("FE-27", "FE-28")}
 
 
-class Stop(Exception):
-    """The check cannot run; the message says why and what to do."""
-
-
-def git(root: Path, *args: str) -> subprocess.CompletedProcess:
-    return subprocess.run(["git", *args], cwd=root, capture_output=True, check=False)
-
-
-def project_root() -> Path:
-    top = git(Path.cwd(), "rev-parse", "--show-toplevel")
-    if top.returncode != 0:
-        raise Stop("not in a git checkout")
-    return Path(top.stdout.decode().strip())
-
-
-def base_commit(root: Path, ref: str | None) -> str:
-    """The commit the branch left the base at."""
-    for candidate in [ref] if ref else ["origin/main", "main"]:
-        if git(root, "rev-parse", "--verify", "--quiet", f"{candidate}^{{commit}}").returncode == 0:
-            base = git(root, "merge-base", "HEAD", candidate)
-            if base.returncode == 0:
-                return base.stdout.decode().strip()
-            raise Stop(f"{candidate} and this branch share no commit: fetch the whole history (`fetch-depth: 0`)")
-    raise Stop(f"no base to compare with: {ref or 'origin/main or main'} is no commit here; fetch it, or pass --base <ref>")
-
-
-def at_base(root: Path, base: str, path: str) -> bytes | None:
-    shown = git(root, "show", f"{base}:{path}")
-    return shown.stdout if shown.returncode == 0 else None
-
-
-def load_settings(root: Path, base: str) -> dict:
-    """The defaults, overridden key by key by the base's `.claude/daneel.json`."""
-    text = at_base(root, base, ".claude/daneel.json")
-    try:
-        own = json.loads(text).get("size-check", {}) if text else {}
-    except (json.JSONDecodeError, AttributeError) as error:
-        raise Stop(f".claude/daneel.json on the base is not a JSON object: {error}") from error
-    if not isinstance(own, dict):
-        raise Stop("size-check in .claude/daneel.json is not a JSON object")
-    unknown = set(own) - set(SETTINGS)
-    if unknown:
-        raise Stop(f"unknown settings under size-check in .claude/daneel.json: {', '.join(sorted(unknown))}")
-    settings = {**SETTINGS, **own}
+def settings_of(root: Path, base: str) -> dict:
+    settings = load_settings(root, base, "size-check", SETTINGS)
     for kind in RULES:
         if type(settings[kind]) is not int or settings[kind] < 1:
             raise Stop(f"size-check.{kind} in .claude/daneel.json is not a number of lines")
@@ -113,35 +71,24 @@ def lines(data: bytes) -> int:
     return data.count(b"\n") + (1 if data and not data.endswith(b"\n") else 0)
 
 
-def renamed(root: Path, base: str) -> dict[str, str]:
-    """New path → old path, for each file git reads as renamed since the base."""
-    listed = git(root, "diff", "-M", "--name-status", "-z", "--diff-filter=R", base, "--")
-    fields = listed.stdout.decode(errors="surrogateescape").split("\0")
-    return {fields[index + 2]: fields[index + 1] for index in range(0, len(fields) - 2, 3)}
-
-
 def check(root: Path, base: str, settings: dict) -> tuple[list[str], int, int]:
     """The failures, the number of production files, and how many are over their ceiling."""
-    listed = git(root, "ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", "src-tauri/src", "src")
     over = []
     files = 0
-    for path in sorted(set(filter(None, listed.stdout.decode(errors="surrogateescape").split("\0")))):
+    for path in tracked(root, "src-tauri/src", "src"):
         kind = kind_of(path, settings["generated"])
-        if kind is None or not (root / path).is_file():
+        if kind is None:
             continue
         files += 1
         count = lines((root / path).read_bytes())
         if count > settings[kind]:
             over.append((path, kind, count))
     failures = []
-    moves = None
+    before_of = Base(root, base)
     for path, kind, count in over:
         ceiling = settings[kind]
         rule, split = RULES[kind]
-        before = at_base(root, base, path)
-        if before is None:
-            moves = renamed(root, base) if moves is None else moves
-            before = at_base(root, base, moves[path]) if path in moves else None
+        before = before_of.read(path)
         if before is None or lines(before) <= ceiling:
             failures.append(f"{path}: {count} lines, ceiling {ceiling} ({rule}): split it before adding to it ({split})")
         elif count > lines(before):
@@ -159,7 +106,7 @@ def main() -> int:
     try:
         root = project_root()
         base = base_commit(root, args.base)
-        failures, files, over = check(root, base, load_settings(root, base))
+        failures, files, over = check(root, base, settings_of(root, base))
     except Stop as stop:
         print(f"size-check: {stop}", file=sys.stderr)
         return 2

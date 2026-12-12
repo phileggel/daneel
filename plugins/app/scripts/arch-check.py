@@ -1,0 +1,346 @@
+#!/usr/bin/env python3
+"""arch-check.py — the rules of the common rules (`rules/backend.md`, `rules/frontend.md`) that a script can decide, so no agent decides them by reading.
+
+  arch-check.py [--base <ref>]
+      reads the source files of the checkout, each rule on the files it speaks of, and
+      compares with the commit the branch left <ref> at (default `origin/main`, else
+      `main`). A file fails a rule when it breaks it more often than on the base: a
+      failure is one line per place the base does not have, the path and its line first.
+
+  BE-2   a file of `src-tauri/src/context/<context>/` names another context or a use case
+  BE-8   an `api.rs` returns `Result<_, String>`
+  FE-3   a file of `src/features/<feature>/` imports from another feature
+  FE-6   `commands.` outside a `gateway.ts` or a `store.ts`
+  FE-17  feature code holds a literal `aria-label`, `placeholder`, `title` or `label`
+  FE-19  feature code renders a raw `<button>`, `<input>`, `<select>`, `<textarea>` or
+         `<a>`; or a `<form>`, a `<dialog>` or a `ui/` component that takes an `id`
+         has none
+
+Feature code is `src/features/` and `src/shell/`. A test file (`*_tests.rs`,
+`*.test.ts(x)`, `*.spec.ts(x)`), a Rust item under `#[cfg(test)]`, `src/bindings.ts` and
+a comment are not read.
+
+The ratchet is the base: no list of today's places is kept. A file may break a rule as
+often as on the base, never more; a new file, never. A file git reads as renamed is
+compared with its old path.
+
+What differs between projects is read from `.claude/daneel.json` as the base has it, key
+`arch-check`:
+  `components`  the `ui/` components that take an `id`
+                (default `Button`, `IconButton`, `FAB`, `TextField`, `DateField`)
+  `exempt`      per rule, the paths it does not read, `*` allowed
+                (default `{"FE-3": ["src/features/shell/*"]}`: the feature that hosts
+                the others; a rule named here replaces its default)
+
+It reads lines, not syntax. What it does not see: a `Result<…, String>` written over
+several lines (BE-8); a test gate other than a bare `#[cfg(test)]` line (BE-2); an import
+whose path is built at run time (FE-3); a tag that takes its props by a spread, whose
+`id` may come through it (FE-19); an `id` a component does not pass on to its element
+(FE-19).
+
+It reads the files and git, and writes nothing. Python 3.10 or later. Exit codes: 0 no
+failure; 1 at least one failure, each printed; 2 usage error, a setting it does not know,
+or no base to compare with.
+"""
+
+import argparse
+import fnmatch
+import posixpath
+import re
+import sys
+from collections import Counter
+from pathlib import Path
+
+from check_base import Base, Stop, base_commit, load_settings, project_root, tracked
+
+# What a project may set in `.claude/daneel.json` under `arch-check`, with its default.
+SETTINGS = {
+    "components": ["Button", "IconButton", "FAB", "TextField", "DateField"],
+    "exempt": {"FE-3": ["src/features/shell/*"]},
+}
+CONTEXTS = "src-tauri/src/context/"
+FEATURES = "src/features/"
+FEATURE_CODE = (FEATURES, "src/shell/")
+RAW_INTERACTIVE = re.compile(r"<(button|input|select|textarea|a)[\s>/]")
+LITERAL_ATTRIBUTE = re.compile(r'(?<![\w-])(aria-label|placeholder|title|label)="[^"]*[A-Za-z]{3,}')
+IMPORT = re.compile(r"""(?:from\s+|import\(\s*)["']([^"']+)["']""")
+
+# A place a rule is broken: its line, what to do, and the text that tells it from another.
+Place = tuple[int, str, str]
+
+
+def settings_of(root: Path, base: str) -> dict:
+    settings = load_settings(root, base, "arch-check", SETTINGS)
+    components = settings["components"]
+    if not isinstance(components, list) or not all(isinstance(name, str) and re.fullmatch(r"[A-Z]\w*", name) for name in components):
+        raise Stop("arch-check.components in .claude/daneel.json is not a list of component names")
+    exempt = settings["exempt"]
+    if not isinstance(exempt, dict) or not all(
+        isinstance(paths, list) and all(isinstance(path, str) for path in paths) for paths in exempt.values()
+    ):
+        raise Stop("arch-check.exempt in .claude/daneel.json is not an object of rule to paths")
+    unknown = set(exempt) - set(RULES)
+    if unknown:
+        raise Stop(f"arch-check.exempt in .claude/daneel.json names a rule this script does not check: {', '.join(sorted(unknown))}")
+    settings["exempt"] = {**SETTINGS["exempt"], **exempt}
+    return settings
+
+
+# ------------------------------------------------------------------ reading
+
+def without_comments(line: str) -> str:
+    """The line up to its `//` comment, a `/* … */` of the line removed; nothing for a
+    comment line. A `//` inside a string literal (a URL) is no comment."""
+    line = re.sub(r"/\*.*?\*/", "", line)
+    if line.lstrip().startswith(("//", "/*", "*")):
+        return ""
+    quote = None
+    index = 0
+    while index < len(line):
+        char = line[index]
+        if quote:
+            if char == "\\":
+                index += 2
+                continue
+            if char == quote:
+                quote = None
+        elif char in "\"'`":
+            quote = char
+        elif line.startswith("//", index):
+            return line[:index]
+        index += 1
+    return line
+
+
+def without_strings(line: str) -> str:
+    """The line with the content of its string literals removed."""
+    return re.sub(r'"(?:[^"\\]|\\.)*"|\'(?:[^\'\\]|\\.)*\'|`(?:[^`\\]|\\.)*`', '""', line)
+
+
+def code_lines(text: str):
+    """(line number, line without its comment) for each line."""
+    for number, line in enumerate(text.splitlines(), 1):
+        yield number, without_comments(line)
+
+
+def production_lines(rust: str):
+    """(line number, line) for everything outside a `#[cfg(test)]` item: before `mod … {`
+    it hides the whole block, braces counted; before any other item, that item's first line."""
+    lines = rust.splitlines()
+    index = 0
+    while index < len(lines):
+        if lines[index].strip() == "#[cfg(test)]":
+            index += 1
+            if index < len(lines) and lines[index].lstrip().startswith("mod "):
+                depth = 0
+                while index < len(lines):
+                    code = without_strings(without_comments(lines[index]))
+                    depth += code.count("{") - code.count("}")
+                    index += 1
+                    if depth <= 0:
+                        break
+            else:
+                index += 1
+            continue
+        yield index + 1, without_comments(lines[index])
+        index += 1
+
+
+def is_rust(path: str) -> bool:
+    return path.startswith("src-tauri/src/") and path.endswith(".rs") and not path.endswith("_tests.rs")
+
+
+def is_frontend(path: str, tsx_only: bool = False) -> bool:
+    name = posixpath.basename(path)
+    if not path.startswith("src/") or path == "src/bindings.ts" or ".test." in name or ".spec." in name or "/__preview__/" in path:
+        return False
+    return path.endswith(".tsx") or (not tsx_only and path.endswith(".ts"))
+
+
+def opening_tags(text: str, names: list[str]):
+    """(line number, name, tag text) for each JSX opening tag of those names, its braces
+    followed to the `>` that closes it."""
+    code = "\n".join(without_comments(line) for line in text.splitlines())
+    for match in re.finditer(r"<(%s)(?![\w.-])" % "|".join(map(re.escape, names)), code):
+        index = match.end()
+        depth = 0
+        quote = None
+        while index < len(code):
+            char = code[index]
+            if quote:
+                quote = None if char == quote else quote
+            elif char in "\"'" and depth == 0:
+                quote = char
+            elif char == "{":
+                depth += 1
+            elif char == "}":
+                depth -= 1
+            elif char == ">" and depth == 0:
+                break
+            index += 1
+        yield code.count("\n", 0, match.start()) + 1, match.group(1), code[match.start():index + 1]
+
+
+# -------------------------------------------------------------------- rules
+
+def be_2(path: str, text: str, settings: dict) -> list[Place]:
+    if not (is_rust(path) and path.startswith(CONTEXTS)):
+        return []
+    context = path[len(CONTEXTS):].split("/")[0]
+    places = []
+    for number, line in production_lines(text):
+        for other in re.findall(r"crate::context::(\w+)", line):
+            if other != context:
+                places.append((number, f"the context `{context}` names the context `{other}`: a use case coordinates them", line))
+        if re.search(r"crate::use_cases::\w+", line):
+            places.append((number, f"the context `{context}` names a use case: a use case imports contexts, never the reverse", line))
+    return places
+
+
+def returns_string_error(line: str) -> bool:
+    """A `Result<…>` of the line has `String` as its outermost error type."""
+    for match in re.finditer(r"\bResult<", line):
+        depth = 1
+        index = match.end()
+        last_comma = None
+        while index < len(line) and depth > 0:
+            char = line[index]
+            if char == "<":
+                depth += 1
+            elif char == ">":
+                depth -= 1
+            elif char == "," and depth == 1:
+                last_comma = index
+            index += 1
+        if depth == 0 and last_comma is not None and line[last_comma + 1:index - 1].strip() == "String":
+            return True
+    return False
+
+
+def be_8(path: str, text: str, settings: dict) -> list[Place]:
+    if not (is_rust(path) and posixpath.basename(path) == "api.rs"):
+        return []
+    return [(number, "a command returns `Result<_, String>`: return its context's typed error", line)
+            for number, line in code_lines(text) if returns_string_error(line)]
+
+
+def fe_3(path: str, text: str, settings: dict) -> list[Place]:
+    if not (is_frontend(path) and path.startswith(FEATURES)):
+        return []
+    feature = path[len(FEATURES):].split("/")[0]
+    places = []
+    for number, line in code_lines(text):
+        for target in IMPORT.findall(line):
+            if target.startswith("@/"):
+                resolved = "src/" + target[2:]
+            elif target.startswith("."):
+                resolved = posixpath.normpath(posixpath.join(posixpath.dirname(path), target))
+            else:
+                continue
+            if resolved.startswith(FEATURES) and resolved[len(FEATURES):].split("/")[0] != feature:
+                places.append((number, f"the feature `{feature}` imports `{target}`: move the piece to `ui/` or `infra/`, or re-cut the features", target))
+    return places
+
+
+def fe_6(path: str, text: str, settings: dict) -> list[Place]:
+    if not is_frontend(path) or path.lower().endswith(("gateway.ts", "store.ts")):
+        return []
+    return [(number, "`commands.` outside a `gateway.ts` or a `store.ts`: call the feature's gateway", line)
+            for number, line in code_lines(text) if re.search(r"\bcommands\.", without_strings(line))]
+
+
+def fe_17(path: str, text: str, settings: dict) -> list[Place]:
+    if not (is_frontend(path, tsx_only=True) and path.startswith(FEATURE_CODE)):
+        return []
+    places = []
+    for number, line in code_lines(text):
+        match = LITERAL_ATTRIBUTE.search(line)
+        if match:
+            places.append((number, f"a literal `{match.group(1)}`: pass it through `t()`", line))
+    return places
+
+
+def fe_19(path: str, text: str, settings: dict) -> list[Place]:
+    if not (is_frontend(path, tsx_only=True) and path.startswith(FEATURE_CODE)):
+        return []
+    places = []
+    for number, line in code_lines(text):
+        match = RAW_INTERACTIVE.search(line)
+        if match:
+            places.append((number, f"a raw `<{match.group(1)}>`: take the element from `ui/`", line))
+    for number, name, tag in opening_tags(text, ["form", "dialog", *settings["components"]]):
+        if not re.search(r"\bid=", tag) and "{..." not in tag:
+            places.append((number, f"`<{name}>` has no `id`", tag))
+    return sorted(places)
+
+
+RULES = {"BE-2": be_2, "BE-8": be_8, "FE-3": fe_3, "FE-6": fe_6, "FE-17": fe_17, "FE-19": fe_19}
+
+
+# ------------------------------------------------------------------ the check
+
+def key(place: Place) -> tuple[str, str]:
+    """What tells a place from another when its line number moved."""
+    return place[1], " ".join(place[2].split())
+
+
+def check(root: Path, base: str, settings: dict) -> tuple[list[str], int, int, int]:
+    """The failures, then three counts: the files read, the places the base has too, and
+    the places it does not have."""
+    before_of = Base(root, base)
+    failures = []
+    files = kept = added = 0
+    for path in tracked(root, "src-tauri/src", "src"):
+        if not (is_rust(path) or is_frontend(path)):
+            continue
+        files += 1
+        text = (root / path).read_text(encoding="utf-8", errors="replace")
+        for rule, places_of in RULES.items():
+            if any(fnmatch.fnmatchcase(path, name) for name in settings["exempt"].get(rule, [])):
+                continue
+            places = places_of(path, text, settings)
+            if not places:
+                continue
+            before = before_of.read(path)
+            old = places_of(path, before.decode(errors="replace"), settings) if before is not None else []
+            if len(places) <= len(old):
+                kept += len(places)
+                continue
+            kept += len(old)
+            left = Counter(key(place) for place in old)
+            new = []
+            for place in places:
+                if left[key(place)]:
+                    left[key(place)] -= 1
+                else:
+                    new.append(place)
+            added += len(new)
+            for number, message, _ in new:
+                failures.append(f"{path}:{number}: {message} ({rule})")
+            if old:
+                failures.append(f"{path}: {rule} is broken {len(places)} times here, {len(old)} on the base: never more than on the base")
+    return failures, files, kept, added
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(prog="arch-check.py", description="The common rules a script can decide.")
+    parser.add_argument("--base", metavar="<ref>", help="the base branch (default `origin/main`, else `main`)")
+    args = parser.parse_args()
+    try:
+        root = project_root()
+        base = base_commit(root, args.base)
+        failures, files, kept, added = check(root, base, settings_of(root, base))
+    except Stop as stop:
+        print(f"arch-check: {stop}", file=sys.stderr)
+        return 2
+    for failure in failures:
+        print(failure)
+    if failures:
+        print(f"arch-check: {added} places the base does not have, in {files} files read.")
+        return 1
+    print(f"arch-check: no failure. {files} files read, {kept} places kept from the base and none added.")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

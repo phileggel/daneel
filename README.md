@@ -66,7 +66,7 @@ names each one. Never add a line of the shape `Bash(python3 *<script>*)` or
 
 What differs between projects is the project's own: `.claude/daneel.json` (one key per
 piece: `flow-audit`, `plan-batch`, `backlog`, `review`, `run-entry`, `run-batch`,
-`design-proposal`, `spec-proposal`, `visual-proof`, `dep-audit`, `size-check`).
+`design-proposal`, `spec-proposal`, `visual-proof`, `dep-audit`, `size-check`, `arch-check`).
 Each skill's doc names its keys; the docs a project's reviewers read are `review.rules.<lane>`
 (`spec`, `contract` and `adr` naming that kind's README first), `review.glossary`,
 `flow-audit.guides` and `visual-proof.rules`; the views doc, which lists a project's
