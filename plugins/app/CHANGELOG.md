@@ -13,9 +13,9 @@ What a project must act on when it takes a new version of this plugin.
   server already on it fails the capture instead of being captured. Allow entries for
   `npx vite`, `curl` and the preview files' `rm` are no longer needed by these skills.
 - `rules/` holds the draft of the common rules of a Tauri app (#228): `backend.md`,
-  `frontend.md`, `tests.md` and `e2e.md`, each rule with a stable ID. No reviewer reads
-  them yet, and the scripts and lints they name are not shipped yet: a project has nothing
-  to do.
+  `frontend.md`, `tests.md` and `e2e.md`, each rule with a stable ID. The lines
+  below say who reads them and which scripts check them; for the rules themselves a
+  project has nothing to do.
 - Two scripts check the rules of `rules/` that need no judgement (#230, #232), and
   `scripts/checks.py` runs both. `size-check.py`: a Rust production file has 600 lines at
   most, a frontend one 300. `arch-check.py`: no import between contexts or between
