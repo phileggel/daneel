@@ -32,7 +32,7 @@ that script or lint, the reviewer judges its rule too.
   ```
 
 - **FE-2** `ui/` names no domain term and imports nothing from Tauri. `infra/` holds no
-  formatter, no generic hook and no feature (arch-check, for the Tauri import).
+  formatter, no generic hook and no feature.
 - **FE-3** A feature never imports from a sibling feature (arch-check). A generic piece
   moves to `ui/` or `infra/`. A type, a presenter or a component that speaks of the domain
   and that two features need means they are one feature: merge or re-cut them. A modal
@@ -71,7 +71,7 @@ that script or lint, the reviewer judges its rule too.
   cache is computed while rendering, never kept in `useState` and synced by an effect.
 - **FE-14** An effect removes its listeners in its cleanup and ignores a result that
   arrives after it: a local `let active = true` per effect, never a shared `useRef`.
-- **FE-15** The frontend never emits a Tauri event; the backend does (arch-check).
+- **FE-15** The frontend never emits a Tauri event; the backend does.
 - **FE-16** A generic `ui/` component is never changed for one use: no prop, variant or
   branch that one feature alone needs. The feature wraps it in a component of its own.
 
@@ -89,8 +89,9 @@ that script or lint, the reviewer judges its rule too.
 - **FE-19** Every button, input, select, textarea, switch, checkbox, dialog and form has
   a stable `id`: `{feature}-{component}-{role}` in kebab-case, the role saying what the
   element does (`order-list-delete`), with the row's key at the end inside a list. Two
-  elements never share an `id`. The source is checked, and so is what each frontend test
-  renders (arch-check, id-check).
+  elements never share an `id`. Feature code takes them from `ui/`, never a raw
+  `<button>`, `<input>`, `<select>`, `<textarea>` or `<a>`. The source is checked, and so
+  is what each frontend test renders (arch-check, id-check).
 - **FE-20** An error message has `role="alert"`. A submit button has `type="submit"` and
   `form="<form id>"` (arch-check, for the button).
 - **FE-21** A re-fetch after a change keeps the content mounted: the loading state shows

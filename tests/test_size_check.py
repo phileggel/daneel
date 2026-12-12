@@ -1,7 +1,6 @@
-"""Tests for app's size-check.py — the size ceiling of the common rules — and for the action
-that runs it, run with `python3 -m unittest discover -s tests`. Each test works in a
-temporary git checkout of an invented project; the action's step is read as text and run
-with bash, and no test runs a workflow."""
+"""Tests for app's size-check.py — the size ceiling of the common rules — run with `python3
+-m unittest discover -s tests`. Each test works in a temporary git checkout of an invented
+project. The action that runs it is tested with `checks.py`, in `test_arch_check.py`."""
 
 import json
 import os
@@ -13,7 +12,6 @@ from pathlib import Path
 
 APP = Path(__file__).resolve().parents[1] / "plugins/app"
 SCRIPT = APP / "scripts/size-check.py"
-ACTION = APP / "actions/size-check/action.yml"
 SERVICE = "src-tauri/src/context/order/application/service.rs"
 LIST = "src/features/order/order_list/OrderList.tsx"
 
@@ -281,33 +279,6 @@ class SizeCheck(unittest.TestCase):
         git(self.repo, "rm", "-rq", "src", "src-tauri")
         self.commit("no app")
         self.assertIn("0 production files, 0 over", self.assert_passes())
-
-    # ------------------------------------------------------------- the action
-
-    def step(self, **env):
-        shell = ACTION.read_text(encoding="utf-8").split("\n      run: ", 1)[1].strip()
-        env = dict(os.environ, GITHUB_ACTION_PATH=str(ACTION.parent), **env)
-        return subprocess.run(["bash", "-e", "-c", shell], cwd=self.repo, env=env, capture_output=True, text=True)
-
-    def test_the_action_runs_this_release_s_script_against_the_remote_s_base(self):
-        text = ACTION.read_text(encoding="utf-8")
-        self.assertIn('run: python3 "$GITHUB_ACTION_PATH/../../scripts/size-check.py" --base "origin/$BASE"\n', text)
-        self.assertEqual((ACTION.parent / "../../scripts/size-check.py").resolve(), SCRIPT)
-        self.assertIn("BASE: ${{ inputs.base || github.base_ref || 'main' }}", text)
-        git(self.repo, "branch", "-m", "main", "trunk")
-        git(self.repo, "update-ref", "refs/remotes/origin/trunk", "trunk")
-        self.assertEqual(self.step(BASE="trunk").returncode, 0)
-        self.write(SERVICE, of(901))
-        self.commit("grow")
-        failed = self.step(BASE="trunk")
-        self.assertEqual(failed.returncode, 1)
-        self.assertIn("901 lines, 900 on the base", failed.stdout)
-
-    def test_the_action_s_step_holds_no_expression_no_secret_and_calls_no_other_action(self):
-        runs = ACTION.read_text(encoding="utf-8").split("\nruns:\n", 1)[1]
-        self.assertNotIn("${{", runs.split("\n      run: ", 1)[1])
-        self.assertNotIn("secrets.", runs)
-        self.assertNotIn("uses:", runs)
 
 
 if __name__ == "__main__":

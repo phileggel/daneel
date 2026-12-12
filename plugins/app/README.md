@@ -39,7 +39,8 @@ pattern, a scenario's form, rules and count, the rules no scenario names; `tests
 (for `app:reviewer-sql`: `IF NOT EXISTS`, a foreign key's index, type affinity, a missing
 key, a migration of `main` edited) and `scripts/adr-check.py` about the folder of ADRs
 (for `app:adr-reviewer`: supersedes links, dates, the index against the files);
-`scripts/size-check.py` checks the size ceiling of the common rules (§ The size ceiling);
+`scripts/checks.py` runs the checks of the common rules, `size-check.py` and `arch-check.py`
+(§ The checks of the common rules);
 `scripts/review-lanes.sh` reads changed paths on
 stdin and prints the lanes they need (`--json` for CI), for `run-entry` and the project's
 review workflow. The reviewers read the project's own conventions from the docs
@@ -79,7 +80,7 @@ each line's state: done, added, to do by the project, or the owner's to check or
 | 3 | The harness recipe | the project | `just harness`, or the recipe `run-entry.recipes.harness` names, runs the project's checks (`loop.md` § 3 lists what an app's harness holds) |
 | 4 | The visual proofs | the project | `visual-proof.vite_preview_port`, `.vite_preview_host`, `.global_css_import` and `.i18n_import` are set |
 | 5 | The review workflow | the project | its own workflow runs one job per lane a PR touches, each named `reviewer-<lane>` with `timeout-minutes: 15`, and calls the `lanes` and `review` actions at one pinned commit of a release (§ A reviewer's session in CI, § One review per PR), with the secret its sessions use |
-| 6 | The size ceiling | the project | a job of its workflows calls the `size-check` action at the pinned commit of line 5, and its name is in `required-checks.json` (§ The size ceiling) |
+| 6 | The rules' checks | the project | a job of its workflows calls the `checks` action at the pinned commit of line 5, and its name is in `required-checks.json` (§ The checks of the common rules) |
 | 7 | The required checks | `/app:init` | `required-checks.json` at the root (`{"checks": [...]}`) holds the real job names, each already reporting on `main` |
 | 8 | The deny lines | the owner | `.claude/settings.json` denies publishing a release (below) |
 | 9 | The merge methods | the owner | the repository allows rebase and squash merges: `merge.py` and `release.py` use both |
@@ -246,44 +247,62 @@ lane's first run still fails its check on a 🔴; the agent grades every finding
 then pushes its fix, and the next run passes on exit 0. A lane that first touches the PR
 on a later push has no report, so it runs then, once.
 
-## The size ceiling
+## The checks of the common rules
 
-`rules/backend.md` (BE-36) and `rules/frontend.md` (FE-27) set a ceiling on a production
-file's lines. `scripts/size-check.py` checks it, and its header says what is counted:
+Some rules of `rules/` end with the name of a script: that script decides them, and no
+reviewer has to. `scripts/checks.py` runs them all, in one command:
 
-| What | Ceiling | Not counted |
+| Script | Rules | Fails on |
 | --- | --- | --- |
-| `src-tauri/src/**/*.rs` | 600 lines | `*_tests.rs` |
-| `src/**/*.ts`, `*.tsx` | 300 lines | `*.test.ts(x)`, generated files (`src/bindings.ts`) |
+| `size-check.py` | BE-36, FE-27 | a production file over its ceiling (600 lines in Rust, 300 in the frontend) that is new, or longer than on the base branch |
+| `arch-check.py` | BE-2, BE-8, FE-3, FE-6, FE-17, FE-19 | a file that breaks a rule more often than on the base branch |
 
-It fails on a file over its ceiling that the base branch does not have, or has under the
-ceiling, and on a file over its ceiling that is longer than on the base branch. The
-base branch holds each file's limit, which only goes down: a project keeps no list of
-its files over the ceiling, a file over it may stay or shrink, and each merge makes its
-new count its limit. A file git reads as renamed is compared with its old path.
+Each script's header says what it reads, what it leaves out and what it cannot see.
 
-A project sets, under `size-check` in `.claude/daneel.json`, only what differs: `rust`
-and `frontend` (the ceilings), `generated` (paths, `*` allowed). The script reads them
-from the base branch, so a PR cannot loosen its own gate; a change counts once merged.
+Each check compares with the base branch: what the base branch has may stay or shrink,
+never grow. A project keeps no list of its files over the ceiling and none of the places
+that break a rule today, and each merge makes the new count the most the next branch may
+have. A new file has no allowance. A file git reads as renamed is compared with its old
+path.
 
-It runs in two places, and a project keeps no copy of it: `/app:run-entry` runs it after
-the harness recipe, and a job of the project's workflows calls the `size-check` action,
-at the same pinned commit as the review actions:
+A project sets in `.claude/daneel.json` only what differs:
+
+| Key | What it is | Default |
+| --- | --- | --- |
+| `size-check.rust`, `.frontend` | the ceilings, in lines | 600, 300 |
+| `size-check.generated` | generated files, which have no ceiling; `*` allowed | `["src/bindings.ts"]` |
+| `arch-check.components` | the `ui/` components that take an `id` (FE-19) | `Button`, `IconButton`, `FAB`, `TextField`, `DateField` |
+| `arch-check.exempt` | per rule, the paths it does not read; `*` allowed; a rule named here replaces its default | `{"FE-3": ["src/features/shell/*"]}` |
+
+The scripts read these from the base branch, so a PR cannot loosen its own gate; a
+change counts once merged.
+
+They run in two places, and a project keeps no copy of them: `/app:run-entry` runs
+`checks.py` after the harness recipe, and a job of the project's workflows calls the
+`checks` action, at the same pinned commit as the review actions:
 
 ```yaml
-  size-check:
+  checks:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@<sha> # vX.Y.Z
         with: { fetch-depth: 0, persist-credentials: false }
-      - uses: phileggel/daneel/plugins/app/actions/size-check@<sha> # app--vX.Y.Z
+      - uses: phileggel/daneel/plugins/app/actions/checks@<sha> # app--vX.Y.Z
 ```
 
 The action takes one input, `base`, the base branch's name (default, the PR's, or
-`main`). It needs no token and no secret, so it runs on a Dependabot PR too.
+`main`). It needs no token and no secret, so it runs on a Dependabot PR too. A check a
+later release adds runs with the pin: the workflow does not change.
 
-Measured on 2026-12-12 on three projects' checkouts (140, 449 and 637 production files):
-a run takes 0.13 to 0.25 seconds.
+A project that has its own architecture script removes from it the rules `arch-check.py`
+checks, and from the list that script keeps their sections; the rules that are its own
+stay there.
+
+Measured on 2026-12-12 on three projects' checkouts (140, 449 and 637 source files): a
+run of `size-check.py` takes 0.13 to 0.25 seconds, a run of `arch-check.py` 0.27 to 0.96.
+On the two projects that have their own architecture script, `arch-check.py` counts the
+places those scripts' lists hold for the same rules: 11 and 16 imports between features,
+115 and 107 missing ids.
 
 ## A spec in its own repository
 
