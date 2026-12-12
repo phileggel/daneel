@@ -65,8 +65,10 @@ that script or lint, the reviewer judges its rule too.
   dropped, never turned into free text; the presenter maps its code to a translation key;
   the component shows `t(key)`, under its field or in a snackbar. A component never reads
   `error.code`, and the user never sees a raw error.
-- **FE-12** Backend data lives in one app-wide cache that the backend's events refresh; a
-  view reads it and keeps no copy of its own. The mechanism is the project's.
+- **FE-12** What a view shows of the backend's data follows the backend's events, except
+  a form being filled in. A list that many views read lives in one app-wide cache, and a
+  view keeps no copy of it; any other read may be the view's own, limited to what it
+  shows. The mechanism is the project's.
 - **FE-13** No derived state is stored: what can be computed from props, state or the
   cache is computed while rendering, never kept in `useState` and synced by an effect.
 - **FE-14** An effect removes its listeners in its cleanup and ignores a result that

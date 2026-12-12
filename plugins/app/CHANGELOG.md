@@ -18,6 +18,17 @@ What a project must act on when it takes a new version of this plugin.
   a hotfix, and say "batch sweep" there; take with it the `flow` version released the
   same day.
 
+- FE-12 states what a view guarantees and leaves the cache where it gains (#246). It
+  said that all backend data lives in one app-wide cache; read to the letter, every read
+  went through it. Now: what a view shows of the backend's data follows the backend's
+  events, except a form being filled in; a list that many views read lives in the
+  app-wide cache, and a view keeps no copy of it; any other read may be the view's own,
+  limited to what it shows. A project that caches every read still complies. No script
+  reads this rule: `app:reviewer-frontend` does. To take it: nothing to move into or out
+  of the cache; a view that reads the backend directly complies when it listens to the
+  events of what it shows, and one that does not listen is fixed when a task changes it
+  or by a ticket of the project.
+
 ## app 0.24.0 — 2026-12-12
 
 - `arch-check.py` reads ids in `src/ui/` too, and a changed file is left with no missing
