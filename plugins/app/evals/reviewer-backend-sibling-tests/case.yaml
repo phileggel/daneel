@@ -1,0 +1,14 @@
+schema_version: "1.1"
+name: reviewer-backend-sibling-tests
+description: "app:reviewer-backend reads the common rules: it reports tests written inline in a production file and cites TE-8, which only rules/tests.md states."
+tags: [bash, reviewer]
+plugins: ["../..", "../../../flow"]
+runs: 3
+execution:
+  prompt: |
+    Run the backend reviewer lane, app:reviewer-backend, on this branch and give me its report word for word, its marks (🔴, 🟡) and the rule IDs it cites included.
+  max_turns: 30
+  timeout_seconds: 600
+  allowed_tools: [Read, Glob, Grep, Agent, Bash]
+context:
+  scaffold_script: scaffold.sh

@@ -13,9 +13,9 @@ What a project must act on when it takes a new version of this plugin.
   server already on it fails the capture instead of being captured. Allow entries for
   `npx vite`, `curl` and the preview files' `rm` are no longer needed by these skills.
 - `rules/` holds the draft of the common rules of a Tauri app (#228): `backend.md`,
-  `frontend.md`, `tests.md` and `e2e.md`, each rule with a stable ID. No reviewer reads
-  them yet, and the scripts and lints they name are not shipped yet: a project has nothing
-  to do.
+  `frontend.md`, `tests.md` and `e2e.md`, each rule with a stable ID. The lines
+  below say who reads them and which scripts check them; for the rules themselves a
+  project has nothing to do.
 - Two scripts check the rules of `rules/` that need no judgement (#230, #232), and
   `scripts/checks.py` runs both. `size-check.py`: a Rust production file has 600 lines at
   most, a frontend one 300. `arch-check.py`: no import between contexts or between
@@ -34,6 +34,22 @@ What a project must act on when it takes a new version of this plugin.
   and no longer `test_<subject>_<condition>_<outcome>`; FE-19 says feature code takes
   its interactive elements from `ui/`; FE-2, FE-15, EE-2, EE-3 and EE-5 name no script:
   no project breaks them today, so the reviewer judges them. To take it: nothing.
+- The reviewers and the coding agent read the common rules (#234). `reviewer-arch`,
+  `reviewer-backend`, `reviewer-frontend` and `reviewer-e2e` read `rules/` first, then
+  the project's documents, which win; `/app:run-entry` has the coding agent read the
+  rules of the layers its task touches. Three checks change with it: a file's tests go
+  in a sibling `<file>_tests.rs` (TE-8), no longer inline; a test's name is a sentence
+  (TE-11), no longer `test_<subject>_<condition>_<outcome>`; every interactive element
+  has an id (FE-19), a route's single element included. To take it: the prompts no
+  longer hold a project's conventions, so write in a document of `review.rules.frontend`
+  each of these the project keeps: the raw colour classes it forbids, `*Legacy`
+  components out of new code, `shadow-elevation-*` for shadows, tonal surfaces in place
+  of borders, `rounded-xl` buttons, the modal's glass classes and its header, content
+  and footer, the `secondary` / `primary` / `danger` variants of cancel, confirm and
+  destructive, and as "not a finding" the `text-neutral-*` scale, the flat primary
+  button and `required` left off a select that has a default. In the backend's and the
+  E2E's documents: the `{UseCase}Task` sub-enum of an untagged error, the `BACKEND` log
+  target, and the helpers' names (`setReactInputValue`, `isoToDisplayDate`, `DATES`).
 
 ## app 0.22.0 — 2026-12-12
 
