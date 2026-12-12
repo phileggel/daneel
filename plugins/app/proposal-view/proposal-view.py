@@ -42,8 +42,9 @@ The page is one HTML file with everything in it (images as `data:` URIs, styles 
 Mermaid's bundle when it shows a diagram, its only script): it reads no file beside it and
 fetches nothing. A spec change's key points come first: what changed and where. The
 mocks page opens on the first proposal: its note, then its states, a missing image named
-beside its state. The script reads the folders and git itself, so nothing the owner
-validates is retyped on the way.
+beside its state; a state's current image stands beside the proposed one where both fit
+at their own width, above it where they do not. The script reads the folders and git
+itself, so nothing the owner validates is retyped on the way.
 
 It prints the page's path, then whether the default browser was asked to open it: asked
 is all it knows, so the line says to open the path by hand when no page shows. It asks no
@@ -581,12 +582,14 @@ def render_mocks(proposals: list[dict]) -> str:
                 detail.append(f'<h4>{esc(state["state"])} — {state["kind"]}</h4>')
                 if state["warnings"]:
                     detail.append('<ul class="warn">' + "".join(f"<li>{esc(warning)}</li>" for warning in state["warnings"]) + "</ul>")
-                detail.append('<table class="pair"><tr><th class="theme"></th>'
-                              + "".join(f"<th>{side.capitalize()}</th>" for side in sides) + "</tr>")
+                # A theme's images stand side by side where both fit at their own width, and
+                # one under the other where they do not (`.sides`, page.html).
+                detail.append('<section class="state">')
                 for theme in state["themes"]:
-                    detail.append(f'<tr><th class="theme">{theme["theme"]}</th>'
-                                  + "".join(f"<td>{image(theme[side])}</td>" for side in sides) + "</tr>")
-                detail.append("</table>")
+                    detail.append(f'<div class="sides"><span class="theme">{theme["theme"]}</span>'
+                                  + "".join(f"<figure><figcaption>{side.capitalize()}</figcaption>{image(theme[side])}</figure>"
+                                            for side in sides) + "</div>")
+                detail.append("</section>")
     return "\n".join(detail)
 
 

@@ -121,6 +121,11 @@ What a project must act on when it takes a new version of this plugin.
   To take it: nothing; such a pull request costs one more round of CI and review, and
   `merge.py` is run again once it is green.
 
+- The mocks page sets a wide screen's current and proposed images one under the other
+  (#264). Side by side, each image had half the page, and a screen 1600 pixels wide was
+  too small to read. Two images that both fit at their own width still stand side by
+  side; each image now carries its own label, Current or Proposed. To take it: nothing.
+
 ## app 0.24.0 — 2026-12-12
 
 - `arch-check.py` reads ids in `src/ui/` too, and a changed file is left with no missing
