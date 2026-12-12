@@ -52,7 +52,8 @@ finding, reported as it is.
 
 - 🟡 A create with no validation rule, a delete with no guard or cascade, an update with
   no rule on which fields may change.
-- 🟡 Frontend rules with no empty / loading / error / success coverage.
+- 🟡 An empty, loading, error or success state that no frontend rule, scenario or mock of
+  the task covers.
 - 🟡 A prerequisite ("requires a customer to exist") not captured as a rule.
 - 🔵 No workflow diagram for a multi-step user action.
 
@@ -77,8 +78,8 @@ finding, reported as it is.
 - 🟡 Ambiguous wording with no open question.
 - 🟡 Coverage gap — ask of each dimension the spec touches (fields, transitions,
   thresholds, deletion, dependencies, permissions): "could two competent developers build
-  two different things from this?" One left two ways, with neither a rule nor an open
-  question, is named.
+  two different things from this?" One left two ways, with neither a rule, a scenario nor
+  an open question, is named.
 - 🔵 No `## Open Questions` section while anything is ambiguous.
 
 **G — Contractability**
@@ -93,11 +94,10 @@ finding, reported as it is.
 The owner reviews a change's scenarios (the README's section, default `## Scenarios`) in
 its rules' place.
 
-- 🔴 A scenario the rules contradict or do not determine, or not showing a rule its Rules
-  cell names.
+- 🔴 A scenario a rule contradicts, or not showing a rule its Rules cell names.
 - 🔴 What the owner sees, not concrete ("an error is shown").
-- 🟡 A scenario that reads as a rule (one point, not a situation from start to end), or
-  tells another's situation again.
+- 🟡 A scenario that reads as a rule (one point, not a situation from start to end),
+  holds two situations, or tells another's again.
 - 🔴 A linked diagram the scenarios or the rules contradict; 🟡 one too dense to read.
 
 Given the task and the change's IDs:
@@ -105,6 +105,8 @@ Given the task and the change's IDs:
 - 🔴 A Done-when clause or a request of the task in no scenario.
 - 🔴 An added or changed rule a user sees, or holding a choice (a limit, a fallback), that
   no scenario names: the script's last line lists those to judge.
+- 🟡 An added or changed rule that gives no test its scenarios and the mock do not give:
+  it is not written.
 
 **Not a finding**: a missing command name, return type or error variant name — those are
 the contract's, and the spec states failures as behaviour. A missing "wire shape rule":

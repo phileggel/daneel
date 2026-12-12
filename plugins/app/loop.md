@@ -60,11 +60,13 @@ a five-line note, posted on the issue; an issue whose design needs a mock carrie
 `mock`. Nothing is built before the owner's yes. The mocks show invented data only and
 never reach `main`; the PR's visual proofs are the record.
 
-A new or changed spec rule has the same gate, `/app:spec-proposal`, before any branch
-exists. The owner accepts the change's scenarios: whole situations and what the user sees,
-from which the rules derive. `app:spec-reviewer` answers for the rules saying what
-the scenarios show. With `spec-proposal.repo`, the ticket's Spec then `validated`. Nothing else
-changes a spec: a missing rule returns to the gate. Both gates run for the whole batch at
+A change to a spec has the same gate, `/app:spec-proposal`, before any branch exists. The
+owner accepts the change's scenarios: whole situations and what the user sees. A rule is
+written only for what the scenarios and the mock leave open, and `app:spec-reviewer`
+answers for the rules. Where two disagree, the scenario and the mock win over the rule,
+the rule over the code: what is wrong is changed at the gate first, never aligned on the
+code. With `spec-proposal.repo`, the ticket's Spec then `validated`. Nothing else changes
+a spec: a missing rule or scenario returns to the gate. Both gates run for the whole batch at
 its start (`/app:run-batch` Step 2), the mocks before the specs.
 
 ## 3. The harness
