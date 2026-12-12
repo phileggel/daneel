@@ -1,0 +1,113 @@
+# Frontend rules
+
+The rules of a Tauri app's React frontend (`src/`). The project's frontend rules add to
+them and state each exception as `except`; where the two differ, the project's win. An ID
+never changes.
+
+A rule that ends with a name in parentheses is checked by that script or lint: its
+failure says what to fix. Every other rule is judged by the reviewer.
+
+## Structure
+
+- **FE-1** The layout:
+
+  ```
+  src/
+  ├── features/<feature>/       one surface the user sees
+  │   ├── <sub_feature>/        snake_case: a component, its hook, their tests
+  │   ├── shared/               presenter.ts, types.ts: what its sub-features share
+  │   ├── gateway.ts            its calls to the backend
+  │   ├── store.ts              its own state (optional)
+  │   └── index.ts              what router.tsx and shell/ import
+  ├── shell/                    the layout chrome, and the modals several features open
+  ├── ui/                       reusable primitives: components/, format/, hooks/
+  ├── infra/                    platform adapters and app-wide state: logger, i18n, cache, settings
+  ├── App.tsx  router.tsx  main.tsx
+  └── bindings.ts               generated from the backend; never edited
+  ```
+
+- **FE-2** `ui/` names no domain term and imports nothing from Tauri. `infra/` holds no
+  formatter, no generic hook and no feature (arch-check, for the Tauri import).
+- **FE-3** A feature never imports from a sibling feature (arch-check). A generic piece
+  moves to `ui/` or `infra/`. A type, a presenter or a component that speaks of the domain
+  and that two features need means they are one feature: merge or re-cut them.
+- **FE-4** Navigation between features goes through the router, never by rendering another
+  feature's page.
+- **FE-5** The frontend makes no business decision: it validates no business rule and
+  computes no figure the spec defines, such as a total or a balance. The backend does,
+  through a command or a query. Formatting, and a sort or a filter only the window needs,
+  are display: a hook's or a presenter's.
+
+## Gateway
+
+- **FE-6** Only a `gateway.ts` or a `store.ts` calls `commands.*`: a feature's, or the
+  cache's in `infra/` (arch-check).
+- **FE-7** A gateway calls a command as `bindings.ts` declares it: positional arguments,
+  same order. Nothing redeclares a generated enum's values.
+- **FE-8** A gateway returns the backend's `Result` unchanged: it translates nothing,
+  swallows nothing and never throws (arch-check, for the `throw`).
+
+## Components, hooks, presenters
+
+- **FE-9** A component that holds an effect, a gateway call or more than one piece of
+  state has that logic in a hook beside it. A `.tsx` file exports components only.
+- **FE-10** A presenter is pure functions that turn backend data into what is shown: a
+  label, a formatted amount or date, an error code's translation key. It imports neither
+  React nor the translation library (arch-check).
+- **FE-11** A typed error crosses four layers, each with one job: the gateway returns it
+  (FE-8); the hook branches on `result.status` and keeps the typed error as state, never
+  dropped, never turned into free text; the presenter maps its code to a translation key;
+  the component shows `t(key)`, under its field or in a snackbar. A component never reads
+  `error.code`, and the user never sees a raw error.
+- **FE-12** Backend data lives in one app-wide cache that the backend's events refresh; a
+  view reads it and keeps no copy of its own. The mechanism is the project's.
+- **FE-13** No derived state is stored: what can be computed from props, state or the
+  cache is computed while rendering, never kept in `useState` and synced by an effect.
+- **FE-14** An effect removes its listeners in its cleanup and ignores a result that
+  arrives after it: a local `let active = true` per effect, never a shared `useRef`.
+- **FE-15** The frontend never emits a Tauri event; the backend does (arch-check).
+- **FE-16** A generic `ui/` component is never changed for one use: no prop, variant or
+  branch that one feature alone needs. A specific component is created.
+
+## Texts
+
+- **FE-17** Every text the user sees goes through `t()`: labels, messages, `aria-label`,
+  `title`, `placeholder` (arch-check, for the attributes).
+- **FE-18** A key is `{domain}.{component}.{element}`, each segment in snake_case, the
+  domain being the feature's or `common`. Every locale file has the same keys
+  (arch-check).
+
+## Elements and styles
+
+- **FE-19** A button, an input, a select, a textarea, a switch, a checkbox, a dialog and a
+  form each have a stable `id`: `{feature}-{component}-{role}` in kebab-case, with the
+  row's key at the end inside a list. Except a form, an element that is the only one of
+  its kind on its route needs none (arch-check).
+- **FE-20** A submit button has `type="submit"` and, outside its form, `form="<form id>"`
+  (arch-check). An error message has `role="alert"`.
+- **FE-21** A re-fetch after a change keeps the content mounted: the loading state shows
+  for the first load and when the view shows another record, never for a refresh. Pending,
+  empty and error states are elements with their own `id`.
+- **FE-22** Colours, spacing and type come from the project's design system tokens; no raw
+  colour in a component.
+- **FE-23** An element that may truncate its text carries the full text in `title`.
+
+## Logs, dependencies, changes
+
+- **FE-24** No `console.*` (ESLint `no-console`): the project's logger, with an `error`
+  for a real failure, never for a validation.
+- **FE-25** A new dependency has its reason written in the pull request.
+- **FE-26** A change removes what it replaces: the old component, hook, key and test.
+
+## Size
+
+- **FE-27** A production file has 300 lines at most, every line counted; test files,
+  generated files and locale files have no ceiling. A file already over it is frozen: a
+  change leaves it no longer than it found it (size-check).
+- **FE-28** A change that would pass the ceiling splits the file first, in commits of
+  their own that only move code: a component extracts sub-components into its folder, a
+  hook extracts hooks, a presenter is split by subject.
+
+## Tests
+
+[`tests.md`](tests.md).
