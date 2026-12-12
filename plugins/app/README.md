@@ -39,6 +39,7 @@ pattern, a scenario's form, rules and count, the rules no scenario names; `tests
 (for `app:reviewer-sql`: `IF NOT EXISTS`, a foreign key's index, type affinity, a missing
 key, a migration of `main` edited) and `scripts/adr-check.py` about the folder of ADRs
 (for `app:adr-reviewer`: supersedes links, dates, the index against the files);
+`scripts/size-check.py` checks the size ceiling of the common rules (§ The size ceiling);
 `scripts/review-lanes.sh` reads changed paths on
 stdin and prints the lanes they need (`--json` for CI), for `run-entry` and the project's
 review workflow. The reviewers read the project's own conventions from the docs
@@ -78,13 +79,14 @@ each line's state: done, added, to do by the project, or the owner's to check or
 | 3 | The harness recipe | the project | `just harness`, or the recipe `run-entry.recipes.harness` names, runs the project's checks (`loop.md` § 3 lists what an app's harness holds) |
 | 4 | The visual proofs | the project | `visual-proof.vite_preview_port`, `.vite_preview_host`, `.global_css_import` and `.i18n_import` are set |
 | 5 | The review workflow | the project | its own workflow runs one job per lane a PR touches, each named `reviewer-<lane>` with `timeout-minutes: 15`, and calls the `lanes` and `review` actions at one pinned commit of a release (§ A reviewer's session in CI, § One review per PR), with the secret its sessions use |
-| 6 | The required checks | `/app:init` | `required-checks.json` at the root (`{"checks": [...]}`) holds the real job names, each already reporting on `main` |
-| 7 | The deny lines | the owner | `.claude/settings.json` denies publishing a release (below) |
-| 8 | The merge methods | the owner | the repository allows rebase and squash merges: `merge.py` and `release.py` use both |
-| 9 | The ruleset | the owner | a copy of this plugin's `ruleset.json` is applied (below) |
-| 10 | The mocks | to decide | they live in the project (`screenshots/design/`), or `design-proposal.repo` names a repository that holds only mocks and notes; with it, `design-proposal.views` names the views doc, which lists the views, and the repository is laid out by view |
-| 11 | The spec | to decide | it lives in the project, or `spec-proposal.repo` names its own repository (§ A spec in its own repository gives the steps) |
-| 12 | The release | to decide | `run-batch.version_files`, `.changelog`, `.release_workflow` and `.release_check` are set where a default does not fit |
+| 6 | The size ceiling | the project | a job of its workflows calls the `size-check` action at the pinned commit of line 5, and its name is in `required-checks.json` (§ The size ceiling) |
+| 7 | The required checks | `/app:init` | `required-checks.json` at the root (`{"checks": [...]}`) holds the real job names, each already reporting on `main` |
+| 8 | The deny lines | the owner | `.claude/settings.json` denies publishing a release (below) |
+| 9 | The merge methods | the owner | the repository allows rebase and squash merges: `merge.py` and `release.py` use both |
+| 10 | The ruleset | the owner | a copy of this plugin's `ruleset.json` is applied (below) |
+| 11 | The mocks | to decide | they live in the project (`screenshots/design/`), or `design-proposal.repo` names a repository that holds only mocks and notes; with it, `design-proposal.views` names the views doc, which lists the views, and the repository is laid out by view |
+| 12 | The spec | to decide | it lives in the project, or `spec-proposal.repo` names its own repository (§ A spec in its own repository gives the steps) |
+| 13 | The release | to decide | `run-batch.version_files`, `.changelog`, `.release_workflow` and `.release_check` are set where a default does not fit |
 
 `gh` 2.50.0 is the first with `gh pr checks --json`, which `release.py` reads; no other
 command was checked against an older `gh`.
@@ -243,6 +245,45 @@ repository, and no Claude token. The
 lane's first run still fails its check on a 🔴; the agent grades every finding in a comment,
 then pushes its fix, and the next run passes on exit 0. A lane that first touches the PR
 on a later push has no report, so it runs then, once.
+
+## The size ceiling
+
+`rules/backend.md` (BE-36) and `rules/frontend.md` (FE-27) set a ceiling on a production
+file's lines. `scripts/size-check.py` checks it, and its header says what is counted:
+
+| What | Ceiling | Not counted |
+| --- | --- | --- |
+| `src-tauri/src/**/*.rs` | 600 lines | `*_tests.rs` |
+| `src/**/*.ts`, `*.tsx` | 300 lines | `*.test.ts(x)`, generated files (`src/bindings.ts`) |
+
+It fails on a file over its ceiling that the base branch does not have, or has under the
+ceiling, and on a file over its ceiling that is longer than on the base branch. The
+base branch holds each file's limit, which only goes down: a project keeps no list of
+its files over the ceiling, a file over it may stay or shrink, and each merge makes its
+new count its limit. A file git reads as renamed is compared with its old path.
+
+A project sets, under `size-check` in `.claude/daneel.json`, only what differs: `rust`
+and `frontend` (the ceilings), `generated` (paths, `*` allowed). The script reads them
+from the base branch, so a PR cannot loosen its own gate; a change counts once merged.
+
+It runs in two places, and a project keeps no copy of it: `/app:run-entry` runs it after
+the harness recipe, and a job of the project's workflows calls the `size-check` action,
+at the same pinned commit as the review actions:
+
+```yaml
+  size-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@<sha> # vX.Y.Z
+        with: { fetch-depth: 0, persist-credentials: false }
+      - uses: phileggel/daneel/plugins/app/actions/size-check@<sha> # app--vX.Y.Z
+```
+
+The action takes one input, `base`, the base branch's name (default, the PR's, or
+`main`). It needs no token and no secret, so it runs on a Dependabot PR too.
+
+Measured on 2026-12-12 on three projects' checkouts (140, 449 and 637 production files):
+a run takes 0.13 to 0.25 seconds.
 
 ## A spec in its own repository
 

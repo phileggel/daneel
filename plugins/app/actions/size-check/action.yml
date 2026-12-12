@@ -1,0 +1,24 @@
+name: Size ceiling
+description: >-
+  Fails a pull request that adds a production file over the size ceiling of daneel's
+  common rules, or lets a file already over it grow. The ceilings are the base branch's.
+
+# Use, in a job of the project's workflow, after a checkout of the pull request with its
+# whole history (`fetch-depth: 0`):
+#   - uses: phileggel/daneel/plugins/app/actions/size-check@<sha> # app--vX.Y.Z
+# It runs this release's `size-check.py`, whose header says what is counted and what
+# fails. It needs no token and no secret, so it runs on a Dependabot pull request too.
+
+inputs:
+  base:
+    description: The base branch's name. Default, the pull request's, or `main`.
+    default: ""
+
+runs:
+  using: composite
+  steps:
+    - name: Check the size ceiling
+      shell: bash
+      env:
+        BASE: ${{ inputs.base || github.base_ref || 'main' }}
+      run: python3 "$GITHUB_ACTION_PATH/../../scripts/size-check.py" --base "origin/$BASE"

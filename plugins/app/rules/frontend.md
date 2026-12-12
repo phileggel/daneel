@@ -102,7 +102,7 @@ that script or lint, the reviewer judges its rule too.
 
 ## Logs, dependencies, changes
 
-- **FE-24** No `console.*` (ESLint `no-console`): the project's logger, with an `error`
+- **FE-24** No `console.*` (Biome `noConsole`): the project's logger, with an `error`
   for a real failure, never for a validation.
 - **FE-25** A new dependency has its reason written in the pull request.
 - **FE-26** A change removes what it replaces: the old component, hook, key and test.
