@@ -113,6 +113,14 @@ What a project must act on when it takes a new version of this plugin.
   word by the checkout of a `main` that still tracked the folder. To take it: nothing
   for a project whose spec has moved.
 
+- `merge.py` lands a pull request of several commits that got a `fixup!` (#268). BE-37
+  splits a file in a commit of its own, then the change; as soon as a fix was pushed,
+  the script folded it and refused the two commits left, since GitHub squashes into one.
+  It now pushes the folded branch, with lease, stops until CI has run on it, and at the
+  next run lands the commits as they are, as it already did for a branch with no fixup.
+  To take it: nothing; such a pull request costs one more round of CI and review, and
+  `merge.py` is run again once it is green.
+
 ## app 0.24.0 — 2026-12-12
 
 - `arch-check.py` reads ids in `src/ui/` too, and a changed file is left with no missing
