@@ -2,6 +2,17 @@
 
 What a project must act on when it takes a new version of this plugin.
 
+## Unreleased
+
+- `visual-proof-capture.mjs` runs the whole capture (#201): it writes `preview.html`,
+  starts the project's `node_modules/.bin/vite` with `--strictPort`, stops it, removes the
+  preview files whatever happened, and with `--stage` stages the screenshots it wrote.
+  `/app:visual-proof` and `/app:design-proposal` keep only the states and
+  `src/__preview__/main.tsx`; by view, `design-proposal` writes one preview per view. A
+  project needs Vite installed locally, and `vite_preview_port` free during a capture: a
+  server already on it fails the capture instead of being captured. Allow entries for
+  `npx vite`, `curl` and the preview files' `rm` are no longer needed by these skills.
+
 ## app 0.22.0 — 2026-12-12
 
 - The spec gate shows scenarios in place of one-point examples (#222): 3 to 5 situations

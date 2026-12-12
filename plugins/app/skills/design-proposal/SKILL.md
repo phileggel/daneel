@@ -11,10 +11,6 @@ allowed-tools:
   - Bash(bash ${CLAUDE_SKILL_DIR}/scripts/publish.sh *)
   - Bash(python3 ${CLAUDE_PLUGIN_ROOT}/proposal-view/proposal-view.py *)
   - Bash(node ${CLAUDE_SKILL_DIR}/../visual-proof/scripts/visual-proof-capture.mjs *)
-  - Bash(npx vite *)
-  - Bash(curl *)
-  - Bash(rm -f preview.html)
-  - Bash(rm -rf src/__preview__)
 ---
 
 # Skill — `design-proposal`
@@ -44,7 +40,7 @@ a new view's ID is named in the note and added to the doc by the PR that builds 
 ## Step 2 — Build the target state as a preview
 
 Follow `${CLAUDE_SKILL_DIR}/../visual-proof/SKILL.md` Steps 0 (config) and 3 (write
-`preview.html` and `src/__preview__/main.tsx`), with one difference: the preview renders
+`src/__preview__/main.tsx`), with one difference: the preview renders
 the **proposed** component tree: the current component copied where the change is
 layout-only, or existing `ui/` components for a new surface. For a state of an existing
 screen it also renders the **current** component, imported as it is, same sample data,
@@ -55,15 +51,14 @@ component; the preview is disposable.
 
 The output folder `{out}`: with `repo`, `{clone}/proposals/{id}` by view, else `{clone}/{id}`, in a clone in the scratchpad
 (`gh repo clone {repo} {clone}`, or `git -C {clone} pull --ff-only` on an existing one); without,
-`screenshots/design`. Then visual-proof Step 4 with that folder.
+`screenshots/design`. Then visual-proof Step 4 with that folder and no `--stage`.
 
 ```bash
 node ${CLAUDE_SKILL_DIR}/../visual-proof/scripts/visual-proof-capture.mjs --port {vite_preview_port} --host {vite_preview_host} --name {id} --states {state1,state1-current,state2} --out {out}
 ```
 
-Produces `{out}/{id}-{light|dark}-{state}.png`, `-current` included. By view, one capture
-per view, `--name {view-id}`. Then `rm -f preview.html` and
-`rm -rf src/__preview__`, each its own call, whatever the capture did.
+Produces `{out}/{id}-{light|dark}-{state}.png`, `-current` included. By view, one preview
+and one capture per view, `--name {view-id}`: each capture removes its preview.
 
 ## Step 4 — Write the note
 

@@ -1,37 +1,45 @@
 #!/usr/bin/env node
 
 /**
- * Playwright capture script for the /visual-proof skill.
+ * The visual proof's capture, for the /visual-proof and /design-proposal skills, run from
+ * the project's checkout once the agent has written `src/__preview__/main.tsx`.
  *
- * Reads environment variables, opens the project's Vite preview at light+dark,
- * screenshots one element per state, records any console errors. Invoked from
- * the visual-proof skill's Step 4, from the project's checkout; not intended for
- * direct CLI use.
+ * It writes `preview.html`, starts the project's Vite (`node_modules/.bin/vite
+ * --strictPort`) as its own child, waits until it answers, screenshots one element per
+ * state in light and dark with the project's Playwright, records the console errors,
+ * stops Vite, and removes `preview.html` and `src/__preview__/` whatever the capture did.
  *
  * Arguments (each also read from its environment variable, the argument first):
- *   --port / VP_PORT, --host / VP_HOST, --name / VP_NAME, --states / VP_STATES,
- *   --mask / VP_MASK, --out / VP_OUT_DIR.
+ *   --port / VP_PORT   Vite's port (required)
+ *   --host / VP_HOST   Vite's host (required)
+ *   --name / VP_NAME   the component's name, in the page title and the file names (required)
+ *   --states / VP_STATES  comma-separated states, each a `#state-{name}` id (default: idle)
+ *   --mask / VP_MASK   comma-separated CSS selectors masked in the screenshots
+ *   --out / VP_OUT_DIR the output folder (default `screenshots`, under the working directory)
+ *   --stage            `git add` the screenshots this run wrote, never `.console-errors.json`
  *
- * Env contract:
- *   VP_PORT   — Vite preview port (required)
- *   VP_HOST   — Vite preview host (required)
- *   VP_NAME   — component name for output filenames (required)
- *   VP_STATES — comma-separated state names matching `#state-{name}` ids (default: "idle")
- *   VP_MASK   — comma-separated CSS selectors to mask in screenshots (optional)
- *   VP_OUT_DIR — output directory (optional, default "screenshots", under the
- *               working directory)
+ * Writes {out}/{name}-{light|dark}-{state}.png, and {out}/.console-errors.json when the
+ * capture saw console errors. Prints the report on stdout; progress and errors go to stderr.
  *
- * Outputs (stdout reserved for future machine-readable output; progress and
- * warnings go to stderr):
- *   {VP_OUT_DIR}/{VP_NAME}-{scheme}-{state}.png per scheme×state combination.
- *   {VP_OUT_DIR}/.console-errors.json if any console errors were observed.
- *
- * Exit codes: 0 ok, 2 usage error (missing env), 1 runtime/Playwright error.
+ * Exit codes: 0 captured; 1 the capture failed (Vite never answered, a state with no
+ * element, Playwright or git failed), nothing staged; 2 usage error or dependencies
+ * missing, nothing written.
  */
 
-import { mkdir, rm, writeFile } from "node:fs/promises";
+import { spawn, execFileSync } from "node:child_process";
+import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join } from "node:path";
+
+const PREVIEW_DIR = "src/__preview__";
+const ENTRY = `${PREVIEW_DIR}/main.tsx`;
+const PAGE = "preview.html";
+const WAIT_MS = 30000;
+
+function usage(message) {
+  console.error(`error: ${message}`);
+  process.exit(2);
+}
 
 // `--port 1420` or `--port=1420`; a skill's allowed-tools can name the script with
 // its arguments, where an environment-variable prefix would not match.
@@ -39,16 +47,17 @@ import { join } from "node:path";
 // alone and pass.
 const FLAGS = new Set(["port", "host", "name", "states", "mask", "out"]);
 const ARGS = {};
+let STAGE = false;
 for (let i = 2; i < process.argv.length; i++) {
-  const match = /^--([a-z]+)(?:=(.*))?$/.exec(process.argv[i]);
-  if (!match || !FLAGS.has(match[1])) {
-    console.error(`error: unexpected argument ${process.argv[i]}`);
-    process.exit(2);
+  if (process.argv[i] === "--stage") {
+    STAGE = true;
+    continue;
   }
+  const match = /^--([a-z]+)(?:=(.*))?$/.exec(process.argv[i]);
+  if (!match || !FLAGS.has(match[1])) usage(`unexpected argument ${process.argv[i]}`);
   ARGS[match[1]] = match[2] ?? process.argv[++i];
   if (ARGS[match[1]] === undefined || ARGS[match[1]].startsWith("--")) {
-    console.error(`error: --${match[1]} takes a value`);
-    process.exit(2);
+    usage(`--${match[1]} takes a value`);
   }
 }
 const PORT = ARGS.port ?? process.env.VP_PORT;
@@ -58,71 +67,186 @@ const STATES = (ARGS.states ?? process.env.VP_STATES ?? "idle").split(",");
 const MASK_SELECTORS = (ARGS.mask ?? process.env.VP_MASK ?? "").split(",").filter(Boolean);
 const OUT_DIR = ARGS.out ?? process.env.VP_OUT_DIR ?? "screenshots";
 
-if (!PORT || !HOST || !NAME) {
-  console.error("error: --port, --host and --name (or VP_PORT, VP_HOST, VP_NAME) are required");
-  process.exit(2);
-}
+if (!PORT || !HOST || !NAME) usage("--port, --host and --name (or VP_PORT, VP_HOST, VP_NAME) are required");
 
-// Playwright is the project's dependency, not the plugin's: resolve it from the
-// project's checkout (the working directory), never from this script's folder.
-const { chromium } = createRequire(join(process.cwd(), "package.json"))("playwright");
-
-const consoleErrors = [];
-const missing = new Set();
-await mkdir(OUT_DIR, { recursive: true });
-// The file exists after a run only if that run saw console errors.
-await rm(`${OUT_DIR}/.console-errors.json`, { force: true });
-
-const browser = await chromium.launch({ args: ["--no-sandbox"] });
+// Playwright and Vite are the project's dependencies, not the plugin's: resolve them from
+// the project's checkout (the working directory), never from this script's folder.
+let chromium;
 try {
-  for (const scheme of ["light", "dark"]) {
-    const context = await browser.newContext({
-      colorScheme: scheme,
-      viewport: { width: 1600, height: 900 },
-    });
-    try {
-      const page = await context.newPage();
+  ({ chromium } = createRequire(join(process.cwd(), "package.json"))("playwright"));
+} catch {
+  usage("no node_modules/playwright: install the project's dependencies");
+}
+const VITE = join(process.cwd(), "node_modules", ".bin", "vite");
+if (!existsSync(VITE)) usage("no node_modules/.bin/vite: install the project's dependencies");
+if (!existsSync(ENTRY)) usage(`no ${ENTRY}: write the preview's states first`);
 
-      page.on("console", (msg) => {
-        if (msg.type() === "error") {
-          consoleErrors.push({ scheme, text: msg.text() });
-        }
-      });
+let vite = null;
 
-      const url = `http://${HOST}:${PORT}/preview.html${scheme === "dark" ? "?theme=dark" : ""}`;
-      await page.goto(url, { waitUntil: "domcontentloaded" });
-      await page.waitForSelector(`#state-${STATES[0]}`, { timeout: 10000 });
+const running = () => vite?.pid !== undefined && vite.exitCode === null && vite.signalCode === null;
 
-      const masks = MASK_SELECTORS.map((sel) => page.locator(sel));
-
-      for (const state of STATES) {
-        const el = page.locator(`#state-${state}`);
-        if ((await el.count()) === 0) {
-          missing.add(state);
-          continue;
-        }
-        const path = `${OUT_DIR}/${NAME}-${scheme}-${state}.png`;
-        await el.screenshot({ path, mask: masks });
-        console.error(`  → ${path}`);
-      }
-    } finally {
-      await context.close();
-    }
+function signalVite(signal) {
+  try {
+    process.kill(-vite.pid, signal); // Vite and what it started
+  } catch {
+    vite.kill(signal);
   }
-
-  if (consoleErrors.length > 0) {
-    console.error("\n⚠️  Console errors detected during capture:");
-    for (const err of consoleErrors) {
-      console.error(`  [${err.scheme}] ${err.text}`);
-    }
-    await writeFile(`${OUT_DIR}/.console-errors.json`, JSON.stringify(consoleErrors, null, 2));
-  }
-} finally {
-  await browser.close();
 }
 
-// A state asked for and not rendered is a capture that failed, never a silent gap.
-if (missing.size > 0) {
-  console.error(`error: no #state-{name} element for: ${[...missing].join(", ")}`);
-  process.exit(1);
+// Synchronous, so that a signal runs it whole: on a signal Vite gets SIGTERM only.
+function cleanUp() {
+  if (running()) signalVite("SIGTERM");
+  rmSync(PAGE, { force: true });
+  rmSync(PREVIEW_DIR, { recursive: true, force: true });
+}
+
+// Vite given 5s to stop, then killed.
+async function stopped() {
+  const deadline = Date.now() + 5000;
+  while (running() && Date.now() < deadline) {
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+  if (running()) signalVite("SIGKILL");
+}
+
+for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"]) {
+  process.on(signal, () => {
+    cleanUp();
+    process.exit(1);
+  });
+}
+
+writeFileSync(
+  PAGE,
+  `<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>${NAME} — Visual Preview</title>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/${ENTRY}"></script>
+  </body>
+</html>
+`,
+);
+
+async function startVite() {
+  let log = "";
+  vite = spawn(VITE, ["--port", PORT, "--host", HOST, "--strictPort"], {
+    detached: true,
+    stdio: ["ignore", "ignore", "pipe"],
+  });
+  let failed = false;
+  vite.on("error", (error) => {
+    failed = true;
+    log += error.message;
+  });
+  vite.stderr.on("data", (chunk) => (log += chunk));
+  const url = `http://${HOST}:${PORT}/${PAGE}`;
+  const deadline = Date.now() + WAIT_MS;
+  while (Date.now() < deadline) {
+    if (failed || vite.exitCode !== null || vite.signalCode !== null) {
+      throw new Error(`Vite stopped before answering:\n${log.trim()}`);
+    }
+    try {
+      if ((await fetch(url)).ok) return;
+    } catch {
+      // not listening yet
+    }
+    await new Promise((resolve) => setTimeout(resolve, 250));
+  }
+  throw new Error(`Vite did not answer at ${url} within ${WAIT_MS / 1000}s`);
+}
+
+async function capture() {
+  const written = [];
+  const consoleErrors = [];
+  const missing = new Set();
+  mkdirSync(OUT_DIR, { recursive: true });
+  // The file exists after a run only if that run saw console errors.
+  rmSync(`${OUT_DIR}/.console-errors.json`, { force: true });
+
+  const browser = await chromium.launch({ args: ["--no-sandbox"] });
+  try {
+    for (const scheme of ["light", "dark"]) {
+      const context = await browser.newContext({
+        colorScheme: scheme,
+        viewport: { width: 1600, height: 900 },
+      });
+      try {
+        const page = await context.newPage();
+        page.on("console", (msg) => {
+          if (msg.type() === "error") consoleErrors.push({ scheme, text: msg.text() });
+        });
+        const url = `http://${HOST}:${PORT}/${PAGE}${scheme === "dark" ? "?theme=dark" : ""}`;
+        await page.goto(url, { waitUntil: "domcontentloaded" });
+        await page.waitForSelector(`#state-${STATES[0]}`, { timeout: 10000 });
+        const masks = MASK_SELECTORS.map((sel) => page.locator(sel));
+        for (const state of STATES) {
+          const el = page.locator(`#state-${state}`);
+          if ((await el.count()) === 0) {
+            missing.add(state);
+            continue;
+          }
+          const path = `${OUT_DIR}/${NAME}-${scheme}-${state}.png`;
+          await el.screenshot({ path, mask: masks });
+          written.push(path);
+          console.error(`  → ${path}`);
+        }
+      } finally {
+        await context.close();
+      }
+    }
+  } finally {
+    await browser.close();
+  }
+  if (consoleErrors.length > 0) {
+    writeFileSync(`${OUT_DIR}/.console-errors.json`, JSON.stringify(consoleErrors, null, 2));
+  }
+  // A state asked for and not rendered is a capture that failed, never a silent gap.
+  if (missing.size > 0) {
+    throw new Error(`no #state-{name} element for: ${[...missing].join(", ")}`);
+  }
+  return { written, consoleErrors };
+}
+
+function report({ written, consoleErrors }) {
+  const lines = [`## visual-proof — ${NAME}`, ""];
+  lines.push(`Screenshots ${STAGE ? "staged" : "written"} (${written.length}):`);
+  for (const path of written) lines.push(`- ${path}`);
+  lines.push("");
+  if (consoleErrors.length === 0) {
+    lines.push("No console errors detected during capture.");
+  } else {
+    lines.push(`⚠️  Console errors detected (${consoleErrors.length}) — investigate before merging:`);
+    for (const err of consoleErrors) lines.push(`  [${err.scheme}] ${err.text}`);
+  }
+  console.log(lines.join("\n"));
+}
+
+let result;
+try {
+  await startVite();
+  result = await capture();
+} catch (error) {
+  console.error(`error: ${error.message}`);
+  process.exitCode = 1;
+} finally {
+  cleanUp();
+  await stopped();
+}
+
+if (result) {
+  try {
+    if (STAGE && result.written.length > 0) {
+      execFileSync("git", ["add", "--", ...result.written], { stdio: ["ignore", "ignore", "inherit"] });
+    }
+    report(result);
+  } catch (error) {
+    console.error(`error: git add failed: ${error.message}`);
+    process.exitCode = 1;
+  }
 }
