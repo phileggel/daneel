@@ -289,7 +289,7 @@ def compiler_items(crate: Path, copy: Path, target: Path, arguments: list[str]) 
             errors.append(message.get("rendered") or message["message"])  # a lint the crate denies is no error here
     if errors or (ran.returncode != 0 and not read):
         said = errors[0].strip() if errors else "\n".join(ran.stderr.strip().splitlines()[-12:]) or "no message"
-        raise Stop(f"`cargo check --lib` fails on the copy with private modules ({len(errors)} errors), the first:\n{said}")
+        raise Stop(f"`cargo check --lib` fails on the copy with private modules ({counted(len(errors), 'error')}), the first:\n{said}")
     return sorted(set(items))
 
 

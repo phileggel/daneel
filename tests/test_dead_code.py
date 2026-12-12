@@ -206,7 +206,7 @@ class DeadCode(unittest.TestCase):
     def test_a_build_that_fails_is_exit_2_with_the_compiler_s_words(self):
         code, out, err = self.run_script(compiler=[said("src/lib.rs", 4, "unresolved import `shared::gone`", code="E0432", level="error")])
         self.assertEqual((code, out), (2, []))
-        self.assertIn("`cargo check --lib` fails on the copy with private modules (1 errors)", err)
+        self.assertIn("`cargo check --lib` fails on the copy with private modules (1 error)", err)
         self.assertIn("unresolved import `shared::gone`", err)
 
     # ------------------------------------------------------------ what stops it
