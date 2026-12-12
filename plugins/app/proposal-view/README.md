@@ -112,9 +112,23 @@ core spec, whose rules a view's scenarios show) is folded whole.
 The script reads the folders and git itself: nothing the owner validates is retyped by
 the agent on the way.
 
-It prints the page's path, then whether the default browser was asked to open it. On
-Linux with no `DISPLAY`, `WAYLAND_DISPLAY` or `BROWSER`, it asks no browser and says so:
-the path is then given to the owner.
+It prints the page's path, then whether the default browser was asked to open it. Asked
+is all the script knows: the line says so, and the agent gives the owner the path, to
+open by hand when no page shows. On Linux with no `DISPLAY`, `WAYLAND_DISPLAY` or
+`BROWSER`, it asks no browser and says so. `BROWSER` names another browser than the
+default one.
+
+A browser may not read the scratchpad. Measured on 2026-12-12 on one Ubuntu machine,
+Firefox installed as a snap, run headless: a page under `/tmp` or under a hidden folder
+of the home is not read; one under `~/Downloads` or `~/snap/firefox/common/` is. No
+other machine was tried. So where the pages are written is the project's:
+
+| Key of `.claude/daneel.json` | Meaning | Default |
+| --- | --- | --- |
+| `proposal-view.folder` | the folder the page is written in, under the name `--out` gives: a folder from `~` or `/`, outside the checkout, that the machine's browser reads. The script deletes nothing there | the folder of `--out` |
+
+The script reads the file of the checkout it is run from, and refuses any other key of
+`proposal-view`.
 
 | Exit code | Meaning |
 | --------- | ------- |

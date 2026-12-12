@@ -83,6 +83,16 @@ What a project must act on when it takes a new version of this plugin.
   `cargo check --lib` needs arguments; the first run builds every dependency, about a
   minute.
 
+- `proposal-view.py` writes its pages where the project says, and no longer reads as if
+  a page had opened (#263). A browser installed as a snap reads neither `/tmp` nor a
+  hidden folder of the home: the page of a gate was written in the scratchpad, the
+  browser was asked, and nothing showed. The new setting `proposal-view.folder` of
+  `.claude/daneel.json` names the folder the pages are written in, and the script's line
+  now says that asked is all it knows and that the path is opened by hand when no page
+  shows. To take it: on a machine whose browser cannot read the scratchpad, set
+  `proposal-view.folder` to a folder it reads, outside the checkout
+  (`~/Downloads/proposals`); the script deletes nothing there.
+
 ## app 0.24.0 — 2026-12-12
 
 - `arch-check.py` reads ids in `src/ui/` too, and a changed file is left with no missing

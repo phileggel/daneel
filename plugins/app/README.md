@@ -29,7 +29,8 @@ would not. Used with `flow`.
 `proposal-view/` is the page the two gates open in the browser: a batch's mocks, each
 current image beside the proposed one, or its spec changes, the diagrams drawn, then the
 scenarios, each with its status, the rules folded, the key points first
-(`proposal-view/README.md`).
+(`proposal-view/README.md`). `proposal-view.folder` is where its pages are written, for a
+machine whose browser cannot read the scratchpad.
 
 `protocol.md` is what every reviewer shares: modes, steps, output, the CI report.
 `scripts/branch.sh` and `scripts/review-path.sh` are what the reviewers run, always on
