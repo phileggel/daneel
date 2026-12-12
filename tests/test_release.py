@@ -1,4 +1,4 @@
-"""Tests for run-batch's release.py and batch-end.sh — run with `python3 -m unittest discover -s tests`.
+"""Tests for the release skill's release.py and run-batch's batch-end.sh — run with `python3 -m unittest discover -s tests`.
 
 No network, no tag or push outside a throwaway repository: git and gh are answered by mocks,
 and batch-end.sh runs against a bare repository in a temporary folder.
@@ -15,8 +15,9 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-SCRIPTS = Path(__file__).resolve().parents[1] / "plugins/app/skills/run-batch/scripts"
-SPEC = importlib.util.spec_from_file_location("release", SCRIPTS / "release.py")
+SKILLS = Path(__file__).resolve().parents[1] / "plugins/app/skills"
+SCRIPTS = SKILLS / "run-batch/scripts"
+SPEC = importlib.util.spec_from_file_location("release", SKILLS / "release/scripts/release.py")
 release = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(release)
 
@@ -163,13 +164,17 @@ class VersionFiles(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             (Path(folder) / ".claude").mkdir()
             settings = Path(folder) / ".claude" / "daneel.json"
-            settings.write_text(json.dumps({"run-batch": {"version_files": ["VERSION"]}}))
+            settings.write_text(json.dumps({"release": {"version_files": ["VERSION"]}}))
             with self.assertRaises(SystemExit):
                 release.load_settings(Path(folder))
-            settings.write_text(json.dumps({"run-batch": {"changelog_path": "x"}}))
+            settings.write_text(json.dumps({"release": {"changelog_path": "x"}}))
             with self.assertRaises(SystemExit):
                 release.load_settings(Path(folder))
-            settings.write_text(json.dumps({"run-batch": {"changelog": "docs/CHANGES.md", "release_check": "release-check"}}))
+            settings.write_text(json.dumps({"run-batch": {"version_files": ["package.json", "src-tauri/Cargo.toml"]}}))
+            with self.assertRaises(SystemExit) as stopped:   # the key these settings had: never read as defaults
+                release.load_settings(Path(folder))
+            self.assertIn("name it `release`", str(stopped.exception))
+            settings.write_text(json.dumps({"release": {"changelog": "docs/CHANGES.md", "release_check": "release-check"}}))
             loaded = release.load_settings(Path(folder))
             self.assertEqual((loaded["changelog"], loaded["version_files"]), ("docs/CHANGES.md", ["package.json"]))
 
@@ -522,8 +527,8 @@ class UsageLogTemplate(unittest.TestCase):
             self.assertIn("tool.sh", log.read_text(encoding="utf-8"))
 
 
-class BatchEnd(unittest.TestCase):
-    """batch-end.sh against a bare repository in a temporary folder: nothing real is tagged."""
+class Bare(unittest.TestCase):
+    """A checkout and its bare origin in a temporary folder: nothing real is tagged."""
 
     def git(self, cwd, *args):
         return subprocess.run(["git", *args], cwd=cwd, check=True, capture_output=True, text=True, env=self.env)
@@ -543,6 +548,10 @@ class BatchEnd(unittest.TestCase):
 
     def tearDown(self):
         self.folder.cleanup()
+
+
+class BatchEnd(Bare):
+    """batch-end.sh against the bare repository."""
 
     def batch_end(self):
         return subprocess.run(["bash", str(SCRIPTS / "batch-end.sh")], cwd=self.work, capture_output=True, text=True, env=self.env)
@@ -573,3 +582,40 @@ class BatchEnd(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class BatchEnds(Bare):
+    """batch-ends.sh, which the flow audit reads its window from, against the bare repository."""
+
+    def end(self, tag, day, commit=True):
+        """A commit on `main`, then `tag` on it, dated `day` so that the order is the days'."""
+        if commit:
+            self.git(self.work, "commit", "-q", "--allow-empty", "-m", f"chore: before {tag}")
+        self.env["GIT_COMMITTER_DATE"] = f"2026-03-{day:02d}T12:00:00+00:00"
+        self.git(self.work, "tag", "-a", tag, "-m", tag)
+        self.git(self.work, "push", "-q", "origin", "main", f"refs/tags/{tag}")
+
+    def batch_ends(self, count):
+        script = SKILLS.parents[1] / "flow/skills/flow-audit/scripts/batch-ends.sh"
+        result = subprocess.run(["bash", str(script), str(count)], cwd=self.work, capture_output=True, text=True, env=self.env)
+        self.assertEqual((result.returncode, result.stderr), (0, ""))
+        return result.stdout.split()
+
+    def test_a_release_cut_on_a_batch_end_is_no_batch_end(self):
+        self.end("v1.0.0", 1)                 # a release that ended a batch, as they once did
+        self.end("batch/2026-03-02", 2)
+        self.end("v1.1.0", 3)                 # the release's commit alone since the batch's end
+        self.end("batch/2026-03-04", 4)
+        self.assertEqual(self.batch_ends(5), ["batch/2026-03-04", "batch/2026-03-02", "v1.0.0"])
+        self.assertEqual(self.batch_ends(1), ["batch/2026-03-04"])
+
+    def test_a_release_that_closes_work_no_batch_tag_closes_is_a_batch_end(self):
+        self.end("batch/2026-03-02", 2)
+        self.git(self.work, "commit", "-q", "--allow-empty", "-m", "fix: a hotfix")
+        self.end("v1.0.1", 3)                 # the hotfix, then the release's commit
+        self.assertEqual(self.batch_ends(3), ["v1.0.1", "batch/2026-03-02"])
+
+    def test_the_first_commit_tagged_as_a_release_is_listed(self):
+        self.end("v0.1.0", 1, commit=False)   # no commit before it
+        self.assertEqual(self.batch_ends(2), ["v0.1.0"])
+

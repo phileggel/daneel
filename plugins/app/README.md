@@ -20,7 +20,8 @@ would not. Used with `flow`.
 | `/app:visual-proof` | Screenshots of every state of a changed component, light and dark; `visual-proof.vite_preview_port`, `.vite_preview_host`, `.global_css_import`, `.i18n_import`, optional `.rules` (default `docs/visual-proof-rules.md`), `.frontend_match`, `.frontend_exclude` |
 | `/app:dep-audit` | npm, Cargo and the versions CI workflows pin: outdated versions and CVEs, verified on the web; optional `dep-audit.licence_check`, `.terms_doc` |
 | `/app:run-entry` | One task end to end, branch to merge on green; optional `run-entry.recipes`, `.record_paths` |
-| `/app:run-batch` | A whole batch: every Queued item through `run-entry`, its end (`release.py` to a draft, or `batch-end.sh`), the closing brief last; optional `run-batch.release_check`, `.version_files`, `.changelog`, `.release_workflow` |
+| `/app:run-batch` | A whole batch: every Queued item through `run-entry`, its end (the batch sweep, then `batch-end.sh` and its `batch/<date>` tag), the closing brief last, which says what release is due |
+| `/app:release` | A release, on the owner's word and never at a batch's end: the project's release check, `dep-audit`, then `release.py` to a draft the owner publishes; optional `release.release_check`, `.version_files`, `.changelog`, `.release_workflow` |
 | `/app:design-proposal` | Mocks of the target state, light and dark, beside the current one for an existing screen, and a note, opened in the browser for the owner to validate; optional `design-proposal.repo`, `.views` |
 | `/app:spec-proposal` | The spec gate: the change to a spec drafted as scenarios (none to 4 situations from start to end, each with what the owner sees and the rules it shows, if any) and the rules they leave open and a diagram where it helps, read by `app:spec-reviewer`, and the scenarios opened in the browser for the owner to accept in the rules' place, before anything is built; optional `spec-proposal.repo`, a repository of its own for the spec |
 | `/app:init` | After `/flow:init`: the checklist of what a project checks or decides to run `app` (§ Taking it), each line with its state; it asks once, adds only the roles' keys and `required-checks.json` where missing, and builds nothing else of the project; re-run, re-aligns the pins, keys and defaults with the project's docs and this changelog |
@@ -96,7 +97,7 @@ each line's state: done, added, to do by the project, or the owner's to check or
 | 10 | The ruleset | the owner | a copy of this plugin's `ruleset.json` is applied (below) |
 | 11 | The mocks | to decide | they live in the project (`screenshots/design/`), or `design-proposal.repo` names a repository that holds only mocks and notes; with it, `design-proposal.views` names the views doc, which lists the views, and the repository is laid out by view |
 | 12 | The spec | to decide | it lives in the project, or `spec-proposal.repo` names its own repository (§ A spec in its own repository gives the steps) |
-| 13 | The release | to decide | `run-batch.version_files`, `.changelog`, `.release_workflow` and `.release_check` are set where a default does not fit |
+| 13 | The release | to decide | `release.version_files`, `.changelog`, `.release_workflow` and `.release_check` are set where a default does not fit |
 
 `gh` 2.50.0 is the first with `gh pr checks --json`, which `release.py` reads; no other
 command was checked against an older `gh`.

@@ -35,7 +35,7 @@ leave it.
 One message to the owner, only about what is missing or needs the owner's choice:
 
 - **The Project**: an existing one (which), or new.
-- **Batch ends**: `v*` releases or `batch/<date>` tags; the workflow run on every push
+- **Batch ends**: `batch/<date>` tags; a release: `v*`; the workflow run on every push
   (`flow-audit.round_workflow`).
 - **Backlog**: its healthy size (`backlog.target`, a weight, method § 3), or none.
 - **Commit types**, where they differ from the default.

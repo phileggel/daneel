@@ -52,8 +52,7 @@ propose its first slice as a sub-issue.
 
 1. **Needs you** — the decisions and drafts of Steps 2 and 3, one line each.
 2. **In flight** — open PRs and their checks. The sum of the proposal's `size:`
-   labels beside the sums of the last batches, the proposal stopping at the latter; when the
-   method ends such a batch without a release, say so.
+   labels beside the sums of the last batches, the proposal stopping at the latter.
 3. **Proposed batch** — in the method's order: each line `#123`, a
    concise summary, at most a clause on why it sits there; where two ordering rules
    disagree, one line says so. Nothing waiting on the owner is in it.

@@ -1,6 +1,6 @@
 ---
 name: dep-audit
-description: Audits npm and Cargo dependencies and the versions the CI workflows pin, for outdated versions and CVEs, with web-verified version data. Run at the point of the batch end the project's workflow names, or periodically during development.
+description: Audits npm and Cargo dependencies and the versions the CI workflows pin, for outdated versions and CVEs, with web-verified version data. Run before a release, by `/app:release`, or periodically during development.
 allowed-tools:
   - Bash(rustc --version)
   - Bash(npm outdated)

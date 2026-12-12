@@ -1,6 +1,6 @@
 ---
 name: reviewer-security
-description: Application-security lane — the IPC command layer (input validation, path traversal, SQL injection, unsafe, test seams), frontend security (XSS, eval, storage), hardcoded secrets, the capability surface, and compound risks across layers. Runs when commands, capabilities, the command registry or path handling change. `release-sweep` also reads the whole command and capability surface for compound risks.
+description: Application-security lane — the IPC command layer (input validation, path traversal, SQL injection, unsafe, test seams), frontend security (XSS, eval, storage), hardcoded secrets, the capability surface, and compound risks across layers. Runs when commands, capabilities, the command registry or path handling change. `batch-sweep` also reads the whole command and capability surface for compound risks.
 tools: Read, Grep, Glob, Bash
 model: sonnet
 ---
@@ -38,7 +38,7 @@ You review the security surface across `.rs`, `.ts`, `.tsx` and `capabilities/*.
 
 **Capabilities** (`src-tauri/capabilities/*.json`) — an unscoped shell-execute permission 🔴; an `http` allow-list of `*` or `https://*` 🔴; a permission nothing in `src/` uses 🟡 (a plugin with no `src/` import is not unused when Rust calls it: grep `src-tauri/src` for `tauri_plugin_<name>::` before saying so); an `fs` scope wider than the app's reads and writes 🟡; a global clipboard write 🟡.
 
-**Cross-layer** — always a closing `## Cross-layer findings` section; in diff mode both layers must be in the diff, in a release sweep the whole command and capability surface. Look for: an unchecked path argument plus a broad `fs` scope; a token returned by a command and stored in `localStorage`; a gateway logging a result that holds credentials; a shell capability plus a command string built from input; a hardcoded secret that CI expects from a secret variable. Each with a fix spanning both layers.
+**Cross-layer** — always a closing `## Cross-layer findings` section; in diff mode both layers must be in the diff, in a batch sweep the whole command and capability surface. Look for: an unchecked path argument plus a broad `fs` scope; a token returned by a command and stored in `localStorage`; a gateway logging a result that holds credentials; a shell capability plus a command string built from input; a hardcoded secret that CI expects from a secret variable. Each with a fix spanning both layers.
 
 ## Not a finding
 

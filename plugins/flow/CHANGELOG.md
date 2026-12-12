@@ -2,6 +2,17 @@
 
 What a project must act on when it takes a new version of this plugin.
 
+## Unreleased
+
+- A batch ends at its `batch/<date>` tag, and a release is its own step, on the owner's
+  word (#250, `method.md` § 5): a batch with a `feat` or a `fix` no longer ends with a
+  release. `batch-ends.sh` leaves out a release cut on a batch's end, so
+  `/flow:flow-audit` sets a batch beside the batch before it, not beside the release's
+  own commit; a release that closes work no batch tag closes, a hotfix, still ends a
+  window. `/flow:plan-batch` no longer says that a batch will end without a release. To
+  take it: take with it the `app` version released the same day, whose `/app:release`
+  cuts the release; nothing else.
+
 ## flow 0.12.0 — 2026-12-12
 
 - `/flow:plan-batch` names the command that closes an obsolete issue (#219),

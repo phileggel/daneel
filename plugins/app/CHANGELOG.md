@@ -2,6 +2,22 @@
 
 What a project must act on when it takes a new version of this plugin.
 
+## Unreleased
+
+- A release has its own skill, `/app:release`, and a batch never cuts one (#250). Each
+  batch with a `feat` or a `fix` ended with a release, 8 to 36 minutes of build, and
+  reached the users. `/app:run-batch` now always ends with the batch sweep, the
+  `batch/<date>` tag and the flow audit, and its closing brief says what release is due.
+  `/app:release`, on the owner's word, runs the project's release check and
+  `/app:dep-audit`, then `release.py` up to the draft the owner publishes; a known
+  vulnerability in what ships stops it there. The dependency audit no longer runs at a
+  batch's end. The release sweep is the batch sweep (`batch-sweep` in a reviewer's
+  prompt, `loop.md` § Batch sweep). To take it: in `.claude/daneel.json`, name the key
+  `run-batch` `release`, its keys unchanged (`release.py` refuses the old name); write
+  in the project's workflow document when a release is cut, such as once a week and for
+  a hotfix, and say "batch sweep" there; take with it the `flow` version released the
+  same day.
+
 ## app 0.24.0 — 2026-12-12
 
 - `arch-check.py` reads ids in `src/ui/` too, and a changed file is left with no missing
