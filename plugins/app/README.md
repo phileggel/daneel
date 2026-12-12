@@ -259,10 +259,11 @@ reviewer has to. `scripts/checks.py` runs them all, in one command:
 
 Each script's header says what it reads, what it leaves out and what it cannot see.
 
-The base branch holds every limit, and a limit only goes down: a project keeps no list
-of its files over the ceiling and no list of the places that break a rule today. What
-the base branch has may stay or shrink, and each merge makes the new count the limit. A
-new file has no allowance. A file git reads as renamed is compared with its old path.
+Each check compares with the base branch: what the base branch has may stay or shrink,
+never grow. A project keeps no list of its files over the ceiling and none of the places
+that break a rule today, and each merge makes the new count the most the next branch may
+have. A new file has no allowance. A file git reads as renamed is compared with its old
+path.
 
 A project sets in `.claude/daneel.json` only what differs:
 
@@ -294,12 +295,13 @@ The action takes one input, `base`, the base branch's name (default, the PR's, o
 later release adds runs with the pin: the workflow does not change.
 
 A project that has its own architecture script removes from it the rules `arch-check.py`
-checks, and from its frozen list their sections; the rules that are its own stay there.
+checks, and from the list that script keeps their sections; the rules that are its own
+stay there.
 
 Measured on 2026-12-12 on three projects' checkouts (140, 449 and 637 source files): a
 run of `size-check.py` takes 0.13 to 0.25 seconds, a run of `arch-check.py` 0.27 to 0.96.
 On the two projects that have their own architecture script, `arch-check.py` counts the
-places their frozen lists hold for the same rules: 11 and 16 imports between features,
+places those scripts' lists hold for the same rules: 11 and 16 imports between features,
 115 and 107 missing ids.
 
 ## A spec in its own repository

@@ -150,12 +150,17 @@ class ArchCheck(unittest.TestCase):
                             "use crate::context::stock::StockService;\n"
                             "use crate::use_cases::ship_order::ShipOrder;\n"
                             "// use crate::context::billing::Invoice;\n"
-                            "#[cfg(test)]\nmod tests {\n    use crate::context::stock::fake;\n}\n")
+                            "#[cfg(test)]\nmod tests {\n    use crate::context::stock::fake;\n}\n"
+                            "#[cfg(test)]\nfn stock_for_tests() -> u32 {\n    crate::context::stock::fake::count()\n}\n"
+                            "#[cfg(test)]\nuse crate::context::stock::{\n    fake,\n};\n"
+                            "#[cfg(test)]\n#[path = \"service_tests.rs\"]\nmod more_tests;\n"
+                            "use crate::context::billing::Invoice;\n")
         self.write("src-tauri/src/context/order/application/service_tests.rs", "use crate::context::stock::fake;\n")
         self.write("src-tauri/src/use_cases/ship_order/orchestrator.rs", "use crate::context::order::OrderService;\nuse crate::context::stock::StockService;\n")
         self.assert_fails(
             f"{SERVICE}:2: the context `order` names the context `stock`: a use case coordinates them (BE-2)",
-            f"{SERVICE}:3: the context `order` names a use case: a use case imports contexts, never the reverse (BE-2)")
+            f"{SERVICE}:3: the context `order` names a use case: a use case imports contexts, never the reverse (BE-2)",
+            f"{SERVICE}:20: the context `order` names the context `billing`: a use case coordinates them (BE-2)")
 
     def test_be_8_a_command_returns_no_string_error(self):
         self.write(API, "pub async fn cancel_order(id: String) -> Result<Order, String> {\n"

@@ -125,23 +125,23 @@ def code_lines(text: str):
 
 
 def production_lines(rust: str):
-    """(line number, line) for everything outside a `#[cfg(test)]` item: before `mod … {`
-    it hides the whole block, braces counted; before any other item, that item's first line."""
+    """(line number, line) for everything outside a `#[cfg(test)]` item. The item is hidden
+    whole: to the brace that closes its block, braces counted, or to its `;` when it has
+    no block (`mod tests;`, a `use`)."""
     lines = rust.splitlines()
     index = 0
     while index < len(lines):
         if lines[index].strip() == "#[cfg(test)]":
             index += 1
-            if index < len(lines) and lines[index].lstrip().startswith("mod "):
-                depth = 0
-                while index < len(lines):
-                    code = without_strings(without_comments(lines[index]))
-                    depth += code.count("{") - code.count("}")
-                    index += 1
-                    if depth <= 0:
-                        break
-            else:
+            depth = 0
+            opened = False
+            while index < len(lines):
+                code = without_strings(without_comments(lines[index]))
+                depth += code.count("{") - code.count("}")
+                opened = opened or "{" in code
                 index += 1
+                if depth <= 0 and (opened or code.rstrip().endswith(";")):
+                    break
             continue
         yield index + 1, without_comments(lines[index])
         index += 1
