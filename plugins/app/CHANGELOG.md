@@ -54,6 +54,15 @@ What a project must act on when it takes a new version of this plugin.
   Unchanged: never dropped, never free text, never `error.code` in a component. To take
   it: a project that kept an exception to FE-11 for its snackbar removes it.
 
+- `arch-check.py` sees a `ui/` component mocked through its folder (#251, TE-14). It
+  read only a `vi.mock` of a module whose name starts with a capital; a mock of a folder
+  of `src/ui/` that holds a component, or of its barrel, replaces every component it
+  exports and passed. Such a mock is now a place; a mock of one file that is no
+  component (`snackbar/toastService`) stays free, and it replaces that module for the
+  code that imports the barrel too. The base branch keeps the mocks a project has. To
+  take it: nothing to clear; a new test mocks the file it replaces, not the folder. A
+  project's own check of the same rule can go.
+
 ## app 0.24.0 — 2026-12-12
 
 - `arch-check.py` reads ids in `src/ui/` too, and a changed file is left with no missing
