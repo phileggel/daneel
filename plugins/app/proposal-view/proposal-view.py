@@ -43,8 +43,8 @@ Mermaid's bundle when it shows a diagram, its only script): it reads no file bes
 fetches nothing. A spec change's key points come first: what changed and where. The
 mocks page opens on the first proposal: its note, then its states, a missing image named
 beside its state; a state's current image stands beside the proposed one where both fit
-at their own width, above it where they do not. The script reads the folders and git itself, so nothing the owner
-validates is retyped on the way.
+at their own width, above it where they do not. The script reads the folders and git
+itself, so nothing the owner validates is retyped on the way.
 
 It prints the page's path, then whether the default browser was asked to open it: asked
 is all it knows, so the line says to open the path by hand when no page shows. It asks no

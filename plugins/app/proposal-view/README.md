@@ -28,8 +28,9 @@ change, or another one can take its place, without a skill changing.
   summary above it: under each proposal's heading its note, its labels (`Adds:`,
   `Open point:`) in one column and their text in the next, then each state's current image
   with the proposed one, per theme: side by side where both fit at their own width, one
-  under the other where they do not, so a wide screen is read at its size. A state with a theme missing, or a changed state
-  with no current image in a theme, says so above its images.
+  under the other where they do not, so a wide screen is read at its size. A state with a
+  theme missing, or a changed state with no current image in a theme, says so above its
+  images.
 - **`diff`**: each `<folder>` is under git. The page shows the change it holds against
   its `HEAD`, new files included. A folder inside a checkout shows that folder's change
   only. A Markdown file that holds rules shows side by side, by rule (below); any other
