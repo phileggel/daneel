@@ -29,6 +29,18 @@ What a project must act on when it takes a new version of this plugin.
   events of what it shows, and one that does not listen is fixed when a task changes it
   or by a ticket of the project.
 
+- `/app:spec-proposal` no longer gives the number 4 to the agent that writes the
+  scenarios (#255): read as a limit after the six kinds of scenario, it worked as a
+  number to reach. A change has as many scenarios as it needs, and past 4 the owner says
+  whether the task splits. The gate now works in three steps: the skill writes one
+  scenario for each situation the owner judges, never one per rule, with no number;
+  `app:spec-reviewer` also marks an added scenario that shows nothing the task asks for
+  or changes, and the skill merges each scenario found reading as a rule or told by
+  another and drops each found outside the task; only then, when `spec-check.py` still
+  counts more than 4, the split is a question for the owner, who may keep the task
+  whole. The script's line past 4 says so, and that no scenario is dropped to fit. To
+  take it: nothing.
+
 ## app 0.24.0 — 2026-12-12
 
 - `arch-check.py` reads ids in `src/ui/` too, and a changed file is left with no missing

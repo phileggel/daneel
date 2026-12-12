@@ -103,6 +103,7 @@ its rules' place.
 Given the task and the change's IDs:
 
 - 🔴 A Done-when clause or a request of the task in no scenario.
+- 🟡 An added scenario that shows nothing the task asks for or changes.
 - 🔴 An added or changed rule a user sees, or holding a choice (a limit, a fallback), that
   no scenario names: the script's last line lists those to judge.
 - 🟡 An added or changed rule that gives no test its scenarios and the mock do not give:
