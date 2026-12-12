@@ -18,13 +18,15 @@ What a project must act on when it takes a new version of this plugin.
   project has nothing to do.
 - Two scripts check the rules of `rules/` that need no judgement (#230, #232), and
   `scripts/checks.py` runs both. `size-check.py`: a Rust production file has 600 lines at
-  most, a frontend one 300. `arch-check.py`, twelve rules: no import between contexts,
+  most, a frontend one 300. `arch-check.py`, sixteen rules: no import between contexts,
   between use cases or between features; no `Result<_, String>` from a command; no sqlx
   and no concrete repository in a use case or a service; `commands.` in a gateway or a
   store only; a gateway that never throws; a presenter that imports neither React nor
   i18next; no literal text attribute; an `id` on every interactive element and no raw
   one in feature code; a submit button that names its form; no `ui/` component mocked in
-  a test. Each compares with the base branch: what it has may stay or shrink, never
+  a test; no clock read in `domain/` or `application/`; a file's tests in its sibling
+  `<file>_tests.rs`; no `unwrap()` inside an assertion; a block body for `beforeEach`.
+  Each compares with the base branch: what it has may stay or shrink, never
   grow, and no list of today's places is kept. `/app:run-entry` runs `checks.py` after
   the harness recipe. To take it: add a job that calls `plugins/app/actions/checks` at
   the pinned commit of the review actions, after a checkout with `fetch-depth: 0`, and
@@ -38,7 +40,11 @@ What a project must act on when it takes a new version of this plugin.
   name for a sentence of the behaviour it proves, the scenario's or the rule's ID first,
   and no longer `test_<subject>_<condition>_<outcome>`; FE-19 says feature code takes
   its interactive elements from `ui/`; FE-2, FE-15, EE-2, EE-3 and EE-5 name no script:
-  no project breaks them today, so the reviewer judges them. To take it: nothing.
+  no project breaks them today, so the reviewer judges them. FE-18 no longer asks a key
+  for three segments, which no project wrote: a key says what its text is for, its first
+  segment is the domain, its segments are in snake_case except a backend value, and one
+  key has one meaning. To take it: a project whose i18n rules ask for
+  `{domain}.{component}.{element}` aligns them, or keeps its own form there.
 - The reviewers and the coding agent read the common rules (#234). `reviewer-arch`,
   `reviewer-backend`, `reviewer-frontend` and `reviewer-e2e` read `rules/` first, then
   the project's documents, which win; `/app:run-entry` has the coding agent read the

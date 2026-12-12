@@ -17,6 +17,7 @@ CHECKS = APP / "scripts/checks.py"
 ACTION = APP / "actions/checks/action.yml"
 
 SERVICE = "src-tauri/src/context/order/application/service.rs"
+INLINE = "a test module written in the file: move it to `{}_tests.rs` beside it, declared with `#[path]` (TE-8)"
 API = "src-tauri/src/context/order/api.rs"
 LIST = "src/features/order/order_list/OrderList.tsx"
 HOOK = "src/features/order/order_list/useOrderList.ts"
@@ -160,7 +161,8 @@ class ArchCheck(unittest.TestCase):
         self.assert_fails(
             f"{SERVICE}:2: the context `order` names the context `stock`: a use case coordinates them (BE-2)",
             f"{SERVICE}:3: the context `order` names a use case: a use case imports contexts, never the reverse (BE-2)",
-            f"{SERVICE}:20: the context `order` names the context `billing`: a use case coordinates them (BE-2)")
+            f"{SERVICE}:20: the context `order` names the context `billing`: a use case coordinates them (BE-2)",
+            f"{SERVICE}:6: " + INLINE.format("service"))
 
     def test_be_8_a_command_returns_no_string_error(self):
         self.write(API, "pub async fn cancel_order(id: String) -> Result<Order, String> {\n"
@@ -259,7 +261,8 @@ class ArchCheck(unittest.TestCase):
             f"{SERVICE}:4: an orchestrator or a service names the concrete repository `SqliteOrderRepository`: depend on its trait (BE-19)",
             f"{orchestrator}:2: an orchestrator or a service names sqlx: depend on a service, a repository trait or a unit of work trait (BE-19)",
             f"{orchestrator}:3: an orchestrator or a service names sqlx: depend on a service, a repository trait or a unit of work trait (BE-19)",
-            f"{orchestrator}:3: an orchestrator or a service names the concrete repository `SqliteOrderRepository`: depend on its trait (BE-19)")
+            f"{orchestrator}:3: an orchestrator or a service names the concrete repository `SqliteOrderRepository`: depend on its trait (BE-19)",
+            f"{orchestrator}:6: " + INLINE.format("orchestrator"))
 
     def test_be_19_leaves_out_a_unit_of_work_file_the_base_exempts(self):
         self.settings(exempt={"BE-19": ["src-tauri/src/use_cases/*/sqlx_uow.rs"]})
@@ -307,6 +310,49 @@ class ArchCheck(unittest.TestCase):
             f"{LIST}:5: the submit `<Button>` names no form: add `form=\"<the form's id>\"` (FE-20)",
             f"{LIST}:6: the submit `<Button>` names no form: add `form=\"<the form's id>\"` (FE-20)")
 
+    def test_be_33_the_domain_and_the_application_never_read_the_clock(self):
+        order = "src-tauri/src/context/order/domain/order.rs"
+        self.write(order, "pub fn is_late(due: DateTime<Utc>) -> bool {\n    due < Utc::now()\n}\n"
+                          "// Utc::now()\n"
+                          "#[cfg(test)]\nfn today() -> DateTime<Utc> {\n    Utc::now()\n}\n")
+        self.write(SERVICE, "pub fn stamp() -> SystemTime {\n    SystemTime::now()\n}\n")
+        self.write("src-tauri/src/context/order/infrastructure/clock.rs", "pub fn now() -> DateTime<Utc> {\n    Utc::now()\n}\n")   # where it belongs
+        self.write("src-tauri/src/context/order/domain/order_tests.rs", "fn today() -> DateTime<Utc> {\n    Utc::now()\n}\n")        # a test file
+        message = "`domain/` and `application/` never read the clock: take the time as a parameter or an injected clock (BE-33)"
+        self.assert_fails(f"{SERVICE}:2: {message}", f"{order}:2: {message}")
+
+    def test_te_8_a_file_s_tests_are_in_a_sibling_file(self):
+        order = "src-tauri/src/context/order/domain/order.rs"
+        self.write(order, "pub struct Order;\n\n#[cfg(test)]\n#[allow(clippy::unwrap_used)]\nmod tests {\n    use super::*;\n}\n")
+        self.write("src-tauri/src/context/order/domain/line.rs",
+                   'pub struct Line;\n\n#[cfg(test)]\n#[path = "line_tests.rs"]\nmod tests;\n\n#[cfg(test)]\nfn sample() -> Line {\n    Line\n}\n')
+        self.write("src-tauri/src/context/order/domain/line_tests.rs", "use super::*;\n\nmod grouped {\n}\n")
+        self.assert_fails(f"{order}:5: " + INLINE.format("order"))
+
+    def test_te_12_an_assertion_holds_no_unwrap(self):
+        tests = "src-tauri/src/context/order/domain/order_tests.rs"
+        flow = "src-tauri/tests/order_flow.rs"
+        self.write(tests, "#[test]\nfn ord_s1_an_order_is_cancelled() {\n    let order = load().unwrap();\n"
+                          "    assert_eq!(order.cancel().unwrap().status, Status::Cancelled);\n"
+                          "    assert!(order.ship().is_err());\n"
+                          '    assert_eq!(order.note, "never unwrap() here");\n'
+                          "    assert!(order.lines().unwrap_or_default().is_empty());\n}\n")
+        self.write(flow, '#[test]\nfn a_shipped_order_is_kept() {\n    assert!(find(1).expect("an order").shipped);\n}\n')
+        message = "an `unwrap()` or an `expect()` inside an assertion: bind the value on the line before (TE-12)"
+        self.assert_fails(f"{tests}:4: {message}", f"{flow}:3: {message}")
+
+    def test_te_16_a_before_each_takes_a_block_body(self):
+        test = "src/features/order/order_list/OrderList.test.tsx"
+        self.write(test, "beforeEach(() => vi.clearAllMocks());\n"
+                         "beforeEach(() => {\n  vi.clearAllMocks();\n});\n"
+                         "beforeEach(async () =>\n  reset());\n"
+                         "beforeEach(async () =>\n{\n  await reset();\n});\n"
+                         "// beforeEach(() => vi.clearAllMocks());\n"
+                         "afterEach(() => cleanup());\n")
+        self.write(HOOK, "beforeEach(() => vi.clearAllMocks());\n")   # no test file
+        message = "`beforeEach` returns its expression, which Vitest runs as a teardown: give it a block body (TE-16)"
+        self.assert_fails(f"{test}:1: {message}", f"{test}:5: {message}")
+
     def test_te_14_a_test_mocks_no_ui_component(self):
         test = "src/features/order/order_list/OrderList.test.tsx"
         self.write(test, 'vi.mock("../../gateway");\nvi.mock("@/ui/components/field/ComboboxField", () => ({}));\n'
@@ -317,6 +363,16 @@ class ArchCheck(unittest.TestCase):
         self.assert_fails(
             f"{test}:2: a test mocks the `ui/` component `ComboboxField`: render the real one, mock the gateway (TE-14)",
             f"{test}:3: a test mocks the `ui/` component `Dialog`: render the real one, mock the gateway (TE-14)")
+
+    def test_the_rules_that_name_this_script_are_the_rules_it_checks(self):
+        import re
+        named = set()
+        for doc in sorted((APP / "rules").glob("*.md")):
+            for rule, text in re.findall(r"^- \*\*([A-Z]{2}-\d+)\*\* (.*?)(?=^- \*\*|^## |\Z)", doc.read_text(encoding="utf-8"), re.M | re.S):
+                if re.search(r"\(arch-check\b", text):
+                    named.add(rule)
+        checked = set(re.findall(r'"([A-Z]{2}-\d+)": [a-z]{2}_\d+', SCRIPT.read_text(encoding="utf-8")))
+        self.assertEqual(sorted(named), sorted(checked))
 
     def test_the_components_that_take_an_id_are_the_base_s_setting(self):
         self.settings(components=["OrderField"])

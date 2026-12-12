@@ -14,6 +14,9 @@
   BE-19  a file of `use_cases/`, or of a context's `application/`, names `sqlx`,
          `SqlitePool` or a concrete repository: a type that implements a trait whose
          name holds `Repository`
+  BE-33  a file of a `domain/` or an `application/` folder reads the clock
+         (`Utc::now()`, `Local::now()`, `SystemTime::now()`, `Instant::now()`,
+         `OffsetDateTime::now_utc()`)
   FE-3   a file of `src/features/<feature>/` imports from another feature
   FE-6   `commands.` outside a `gateway.ts` or a `store.ts`, or a file named as one
          (`orderGateway.ts`, `orderStore.ts`)
@@ -25,12 +28,18 @@
          has none
   FE-20  in feature code, a `<button>` or a `ui/` component that takes an `id` has
          `type="submit"` and no `form=`
+  TE-8   a production Rust file holds a test module (`#[cfg(test)]`, then `mod … {`)
+         where a sibling `<file>_tests.rs` is asked
+  TE-12  a Rust line holds an `assert!`, `assert_eq!` or `assert_ne!` with an
+         `.unwrap()` or an `.expect(` inside
   TE-14  a frontend test mocks (`vi.mock`) a component of `src/ui/`: a module whose
          name starts with a capital and does not end in `Store`
+  TE-16  a frontend test gives `beforeEach` an arrow function with no block body
 
-Feature code is `src/features/` and `src/shell/`. A test file (`*_tests.rs`,
-`*.test.ts(x)`, `*.spec.ts(x)`) is read by TE-14 only. A Rust item under `#[cfg(test)]`,
-`src/bindings.ts`, a `__preview__/` folder and a comment are not read.
+Feature code is `src/features/` and `src/shell/`. A test file (`*_tests.rs`, a file of
+`src-tauri/tests/`, `*.test.ts(x)`, `*.spec.ts(x)`) is read by the TE rules only. A Rust
+item under `#[cfg(test)]` is read by TE-8 and TE-12 only. `src/bindings.ts`, a
+`__preview__/` folder and a comment are not read.
 
 The ratchet is the base: no list of today's places is kept. A file may break a rule as
 often as on the base, never more; a new file, never. A file git reads as renamed is
@@ -50,7 +59,9 @@ whose path is built at run time (FE-3); a tag that takes its props by a spread, 
 `id` may come through it (FE-19); an `id` a component does not pass on to its element
 (FE-19); a repository whose trait is named otherwise, or implemented outside
 `src-tauri/src/` (BE-19); a `ui/` component mocked through its folder or a barrel
-(TE-14); a submit button whose `type` is not a literal (FE-20).
+(TE-14); a submit button whose `type` is not a literal (FE-20); an assertion written
+over several lines (TE-12); a clock read through a name the file imports (`use
+chrono::Utc as Clock`) or another crate's call (BE-33).
 
 It reads the files and git, and writes nothing. Python 3.10 or later. Exit codes: 0 no
 failure; 1 at least one failure, each printed; 2 usage error, a setting it does not know,
@@ -173,7 +184,11 @@ def is_frontend(path: str, tsx_only: bool = False) -> bool:
 
 
 def is_frontend_test(path: str) -> bool:
-    return path.startswith("src/") and re.search(r"\.(test|spec)\.tsx?$", path) is not None
+    return path.startswith("src/") and "/__preview__/" not in path and re.search(r"\.(test|spec)\.tsx?$", path) is not None
+
+
+def is_rust_test(path: str) -> bool:
+    return path.endswith(".rs") and (path.startswith("src-tauri/tests/") or (path.startswith("src-tauri/src/") and path.endswith("_tests.rs")))
 
 
 def named_as(path: str, role: str) -> bool:
@@ -263,6 +278,14 @@ def be_19(path: str, text: str, settings: dict) -> list[Place]:
         for name in sorted(set(re.findall(r"\b[A-Z]\w*", code)) & settings["repositories"]):
             places.append((number, f"an orchestrator or a service names the concrete repository `{name}`: depend on its trait", line))
     return places
+
+
+def be_33(path: str, text: str, settings: dict) -> list[Place]:
+    if not (is_rust(path) and ("/domain/" in path or "/application/" in path)):
+        return []
+    clock = re.compile(r"\b(?:Utc|Local|SystemTime|Instant)::now\(\)|\bOffsetDateTime::now_(?:utc|local)\(\)")
+    return [(number, "`domain/` and `application/` never read the clock: take the time as a parameter or an injected clock", line)
+            for number, line in production_lines(text) if clock.search(without_strings(line))]
 
 
 def returns_string_error(line: str) -> bool:
@@ -363,6 +386,39 @@ def fe_20(path: str, text: str, settings: dict) -> list[Place]:
             if re.search(r"""\btype=(?:["']submit["']|\{\s*["']submit["']\s*\})""", tag) and not re.search(r"\bform=", tag) and "{..." not in tag]
 
 
+def te_8(path: str, text: str, settings: dict) -> list[Place]:
+    if not is_rust(path):
+        return []
+    lines = text.splitlines()
+    places = []
+    for index, line in enumerate(lines):
+        if line.strip() != "#[cfg(test)]":
+            continue
+        after = index + 1
+        while after < len(lines) and lines[after].lstrip().startswith("#["):
+            after += 1
+        if after < len(lines) and re.match(r"\s*(?:pub(?:\([\w:]+\))?\s+)?mod\s+\w+\s*\{", lines[after]):
+            name = posixpath.basename(path)[:-3]
+            places.append((after + 1, f"a test module written in the file: move it to `{name}_tests.rs` beside it, declared with `#[path]`", lines[after]))
+    return places
+
+
+def te_12(path: str, text: str, settings: dict) -> list[Place]:
+    if not (is_rust(path) or is_rust_test(path)):
+        return []
+    held = re.compile(r"\b(?:debug_)?assert(?:_eq|_ne)?!\s*\(.*\.(?:unwrap|expect)\(")
+    return [(number, "an `unwrap()` or an `expect()` inside an assertion: bind the value on the line before", line)
+            for number, line in code_lines(text) if "assert" in line and held.search(without_strings(line))]
+
+
+def te_16(path: str, text: str, settings: dict) -> list[Place]:
+    if not is_frontend_test(path):
+        return []
+    code = "\n".join(without_comments(line) for line in text.splitlines())
+    return [(code.count("\n", 0, match.start()) + 1, "`beforeEach` returns its expression, which Vitest runs as a teardown: give it a block body", match.group(0))
+            for match in re.finditer(r"\bbeforeEach\(\s*(?:async\s*)?\(\s*\)\s*=>(?!\s*\{)[^\n]*", code)]
+
+
 def te_14(path: str, text: str, settings: dict) -> list[Place]:
     if not is_frontend_test(path):
         return []
@@ -376,8 +432,8 @@ def te_14(path: str, text: str, settings: dict) -> list[Place]:
     return places
 
 
-RULES = {"BE-2": be_2, "BE-3": be_3, "BE-8": be_8, "BE-19": be_19, "FE-3": fe_3, "FE-6": fe_6, "FE-8": fe_8, "FE-10": fe_10,
-         "FE-17": fe_17, "FE-19": fe_19, "FE-20": fe_20, "TE-14": te_14}
+RULES = {"BE-2": be_2, "BE-3": be_3, "BE-8": be_8, "BE-19": be_19, "BE-33": be_33, "FE-3": fe_3, "FE-6": fe_6, "FE-8": fe_8,
+         "FE-10": fe_10, "FE-17": fe_17, "FE-19": fe_19, "FE-20": fe_20, "TE-8": te_8, "TE-12": te_12, "TE-14": te_14, "TE-16": te_16}
 
 
 # ------------------------------------------------------------------ the check
@@ -393,10 +449,10 @@ def check(root: Path, base: str, settings: dict) -> tuple[list[str], int, int, i
     before_of = Base(root, base)
     failures = []
     files = kept = added = 0
-    paths = tracked(root, "src-tauri/src", "src")
+    paths = tracked(root, "src-tauri/src", "src-tauri/tests", "src")
     settings = {**settings, "repositories": repositories(root, paths)}
     for path in paths:
-        if not (is_rust(path) or is_frontend(path) or is_frontend_test(path)):
+        if not (is_rust(path) or is_rust_test(path) or is_frontend(path) or is_frontend_test(path)):
             continue
         files += 1
         text = (root / path).read_text(encoding="utf-8", errors="replace")

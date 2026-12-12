@@ -80,9 +80,10 @@ that script or lint, the reviewer judges its rule too.
 - **FE-17** No text the user sees is a literal in the code: labels, messages and the
   `aria-label`, `title` and `placeholder` attributes go through `t()` (arch-check, for the
   attributes).
-- **FE-18** A key is `{domain}.{component}.{element}`, each segment in snake_case, the
-  domain being the feature's or `common`. Every locale file has the same keys
-  (arch-check).
+- **FE-18** A key says what its text is for, never the text. Its first segment is the
+  domain: the feature's, or `common` for what every feature shows. Its segments are in
+  snake_case, except one that holds a backend value (an enum variant, an error code),
+  spelled as the backend does. One key per meaning. Every locale file has the same keys.
 
 ## Elements and styles
 
