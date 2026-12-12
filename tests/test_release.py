@@ -580,9 +580,6 @@ class BatchEnd(Bare):
         self.assertEqual(self.git(self.origin, "tag").stdout, "")
 
 
-if __name__ == "__main__":
-    unittest.main()
-
 
 class BatchEnds(Bare):
     """batch-ends.sh, which the flow audit reads its window from, against the bare repository."""
@@ -619,3 +616,6 @@ class BatchEnds(Bare):
         self.end("v0.1.0", 1, commit=False)   # no commit before it
         self.assertEqual(self.batch_ends(2), ["v0.1.0"])
 
+
+if __name__ == "__main__":
+    unittest.main()
