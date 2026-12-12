@@ -8,18 +8,29 @@
       failure is one line per place the base does not have, the path and its line first.
 
   BE-2   a file of `src-tauri/src/context/<context>/` names another context or a use case
+  BE-3   a file of `src-tauri/src/use_cases/<use case>/` names another use case
+         (`use_cases/shared/` is none)
   BE-8   an `api.rs` returns `Result<_, String>`
+  BE-19  a file of `use_cases/`, or of a context's `application/`, names `sqlx`,
+         `SqlitePool` or a concrete repository: a type that implements a trait whose
+         name holds `Repository`
   FE-3   a file of `src/features/<feature>/` imports from another feature
   FE-6   `commands.` outside a `gateway.ts` or a `store.ts`, or a file named as one
          (`orderGateway.ts`, `orderStore.ts`)
+  FE-8   a `gateway.ts`, or a file named as one, holds a `throw`
+  FE-10  a `presenter.ts`, or a file named as one, imports React or i18next
   FE-17  feature code holds a literal `aria-label`, `placeholder`, `title` or `label`
   FE-19  feature code renders a raw `<button>`, `<input>`, `<select>`, `<textarea>` or
          `<a>`; or a `<form>`, a `<dialog>` or a `ui/` component that takes an `id`
          has none
+  FE-20  in feature code, a `<button>` or a `ui/` component that takes an `id` has
+         `type="submit"` and no `form=`
+  TE-14  a frontend test mocks (`vi.mock`) a component of `src/ui/`: a module whose
+         name starts with a capital and does not end in `Store`
 
 Feature code is `src/features/` and `src/shell/`. A test file (`*_tests.rs`,
-`*.test.ts(x)`, `*.spec.ts(x)`), a Rust item under `#[cfg(test)]`, `src/bindings.ts`, a
-`__preview__/` folder and a comment are not read.
+`*.test.ts(x)`, `*.spec.ts(x)`) is read by TE-14 only. A Rust item under `#[cfg(test)]`,
+`src/bindings.ts`, a `__preview__/` folder and a comment are not read.
 
 The ratchet is the base: no list of today's places is kept. A file may break a rule as
 often as on the base, never more; a new file, never. A file git reads as renamed is
@@ -37,7 +48,9 @@ It reads lines, not syntax. What it does not see: a `Result<…, String>` writte
 several lines (BE-8); a test gate other than a bare `#[cfg(test)]` line (BE-2); an import
 whose path is built at run time (FE-3); a tag that takes its props by a spread, whose
 `id` may come through it (FE-19); an `id` a component does not pass on to its element
-(FE-19).
+(FE-19); a repository whose trait is named otherwise, or implemented outside
+`src-tauri/src/` (BE-19); a `ui/` component mocked through its folder or a barrel
+(TE-14); a submit button whose `type` is not a literal (FE-20).
 
 It reads the files and git, and writes nothing. Python 3.10 or later. Exit codes: 0 no
 failure; 1 at least one failure, each printed; 2 usage error, a setting it does not know,
@@ -60,6 +73,7 @@ SETTINGS = {
     "exempt": {"FE-3": ["src/features/shell/*"]},
 }
 CONTEXTS = "src-tauri/src/context/"
+USE_CASES = "src-tauri/src/use_cases/"
 FEATURES = "src/features/"
 FEATURE_CODE = (FEATURES, "src/shell/")
 RAW_INTERACTIVE = re.compile(r"<(button|input|select|textarea|a)[\s>/]")
@@ -158,6 +172,34 @@ def is_frontend(path: str, tsx_only: bool = False) -> bool:
     return path.endswith(".tsx") or (not tsx_only and path.endswith(".ts"))
 
 
+def is_frontend_test(path: str) -> bool:
+    return path.startswith("src/") and re.search(r"\.(test|spec)\.tsx?$", path) is not None
+
+
+def named_as(path: str, role: str) -> bool:
+    """`gateway.ts`, or a file named as one (`orderGateway.ts`); `.tsx` too."""
+    return re.fullmatch(rf"({role}|\w*{role.capitalize()})\.tsx?", posixpath.basename(path)) is not None
+
+
+def resolved(path: str, target: str) -> str | None:
+    """The path an import of the file names, from the checkout's root; none for a package."""
+    if target.startswith("@/"):
+        return "src/" + target[2:]
+    if target.startswith("."):
+        return posixpath.normpath(posixpath.join(posixpath.dirname(path), target))
+    return None
+
+
+def repositories(root: Path, paths: list[str]) -> set[str]:
+    """The concrete repositories: the types that implement a trait whose name holds `Repository`."""
+    found = set()
+    for path in paths:
+        if is_rust(path):
+            text = (root / path).read_text(encoding="utf-8", errors="replace")
+            found.update(re.findall(r"\bimpl(?:<[^>]*>)?\s+\w*Repository\w*(?:<[^>]*>)?\s+for\s+(\w+)", text))
+    return found
+
+
 def opening_tags(text: str, names: list[str]):
     """(line number, name, tag text) for each JSX opening tag of those names, its braces
     followed to the `>` that closes it."""
@@ -198,6 +240,31 @@ def be_2(path: str, text: str, settings: dict) -> list[Place]:
     return places
 
 
+def be_3(path: str, text: str, settings: dict) -> list[Place]:
+    if not (is_rust(path) and path.startswith(USE_CASES)) or "/" not in path[len(USE_CASES):]:
+        return []
+    use_case = path[len(USE_CASES):].split("/")[0]
+    places = []
+    for number, line in production_lines(text):
+        for other in re.findall(r"crate::use_cases::(\w+)", without_strings(line)):
+            if other not in (use_case, "shared"):
+                places.append((number, f"the use case `{use_case}` names the use case `{other}`: a use case imports contexts, never another use case", line))
+    return places
+
+
+def be_19(path: str, text: str, settings: dict) -> list[Place]:
+    if not is_rust(path) or not (path.startswith(USE_CASES) or (path.startswith(CONTEXTS) and "/application/" in path)):
+        return []
+    places = []
+    for number, line in production_lines(text):
+        code = without_strings(line)
+        if re.search(r"\bsqlx\b|\bSqlitePool\b", code):
+            places.append((number, "an orchestrator or a service names sqlx: depend on a service, a repository trait or a unit of work trait", line))
+        for name in sorted(set(re.findall(r"\b[A-Z]\w*", code)) & settings["repositories"]):
+            places.append((number, f"an orchestrator or a service names the concrete repository `{name}`: depend on its trait", line))
+    return places
+
+
 def returns_string_error(line: str) -> bool:
     """A `Result<…>` of the line has `String` as its outermost error type."""
     for match in re.finditer(r"\bResult<", line):
@@ -232,13 +299,8 @@ def fe_3(path: str, text: str, settings: dict) -> list[Place]:
     places = []
     for number, line in code_lines(text):
         for target in IMPORT.findall(line):
-            if target.startswith("@/"):
-                resolved = "src/" + target[2:]
-            elif target.startswith("."):
-                resolved = posixpath.normpath(posixpath.join(posixpath.dirname(path), target))
-            else:
-                continue
-            if resolved.startswith(FEATURES) and resolved[len(FEATURES):].split("/")[0] != feature:
+            source = resolved(path, target)
+            if source and source.startswith(FEATURES) and source[len(FEATURES):].split("/")[0] != feature:
                 places.append((number, f"the feature `{feature}` imports `{target}`: move the piece to `ui/` or `infra/`, or re-cut the features", target))
     return places
 
@@ -248,6 +310,24 @@ def fe_6(path: str, text: str, settings: dict) -> list[Place]:
         return []
     return [(number, "`commands.` outside a `gateway.ts` or a `store.ts`: call the feature's gateway", line)
             for number, line in code_lines(text) if re.search(r"\bcommands\.", without_strings(line))]
+
+
+def fe_8(path: str, text: str, settings: dict) -> list[Place]:
+    if not (is_frontend(path) and named_as(path, "gateway")):
+        return []
+    return [(number, "a gateway throws: return the backend's `Result` unchanged", line)
+            for number, line in code_lines(text) if re.search(r"\bthrow\b", without_strings(line))]
+
+
+def fe_10(path: str, text: str, settings: dict) -> list[Place]:
+    if not (is_frontend(path) and named_as(path, "presenter")):
+        return []
+    places = []
+    for number, line in code_lines(text):
+        for target in IMPORT.findall(line):
+            if target.split("/")[0] in ("react", "react-dom", "react-i18next", "i18next"):
+                places.append((number, f"a presenter imports `{target}`: return a value or a translation key, the component renders and translates", target))
+    return places
 
 
 def fe_17(path: str, text: str, settings: dict) -> list[Place]:
@@ -275,7 +355,29 @@ def fe_19(path: str, text: str, settings: dict) -> list[Place]:
     return sorted(places)
 
 
-RULES = {"BE-2": be_2, "BE-8": be_8, "FE-3": fe_3, "FE-6": fe_6, "FE-17": fe_17, "FE-19": fe_19}
+def fe_20(path: str, text: str, settings: dict) -> list[Place]:
+    if not (is_frontend(path, tsx_only=True) and path.startswith(FEATURE_CODE)):
+        return []
+    return [(number, f"the submit `<{name}>` names no form: add `form=\"<the form's id>\"`", tag)
+            for number, name, tag in opening_tags(text, ["button", *settings["components"]])
+            if re.search(r"""\btype=(?:["']submit["']|\{\s*["']submit["']\s*\})""", tag) and not re.search(r"\bform=", tag) and "{..." not in tag]
+
+
+def te_14(path: str, text: str, settings: dict) -> list[Place]:
+    if not is_frontend_test(path):
+        return []
+    places = []
+    for number, line in code_lines(text):
+        for target in re.findall(r"""\bvi\.mock\(\s*["']([^"']+)["']""", line):
+            source = resolved(path, target) or ""
+            name = posixpath.basename(source)
+            if source.startswith("src/ui/") and name[:1].isupper() and not name.endswith("Store"):
+                places.append((number, f"a test mocks the `ui/` component `{name}`: render the real one, mock the gateway", target))
+    return places
+
+
+RULES = {"BE-2": be_2, "BE-3": be_3, "BE-8": be_8, "BE-19": be_19, "FE-3": fe_3, "FE-6": fe_6, "FE-8": fe_8, "FE-10": fe_10,
+         "FE-17": fe_17, "FE-19": fe_19, "FE-20": fe_20, "TE-14": te_14}
 
 
 # ------------------------------------------------------------------ the check
@@ -291,8 +393,10 @@ def check(root: Path, base: str, settings: dict) -> tuple[list[str], int, int, i
     before_of = Base(root, base)
     failures = []
     files = kept = added = 0
-    for path in tracked(root, "src-tauri/src", "src"):
-        if not (is_rust(path) or is_frontend(path)):
+    paths = tracked(root, "src-tauri/src", "src")
+    settings = {**settings, "repositories": repositories(root, paths)}
+    for path in paths:
+        if not (is_rust(path) or is_frontend(path) or is_frontend_test(path)):
             continue
         files += 1
         text = (root / path).read_text(encoding="utf-8", errors="replace")

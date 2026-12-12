@@ -233,6 +233,91 @@ class ArchCheck(unittest.TestCase):
 
     # ---------------------------------------------------------- the settings
 
+    def test_be_3_a_use_case_names_no_other_use_case(self):
+        orchestrator = "src-tauri/src/use_cases/checkout/orchestrator.rs"
+        self.write(orchestrator, "use crate::context::order::OrderService;\nuse crate::use_cases::checkout::Cart;\n"
+                                 "use crate::use_cases::shared::Clock;\nuse crate::use_cases::refund::RefundOrchestrator;\n"
+                                 "// use crate::use_cases::refund::Other;\n"
+                                 "#[cfg(test)]\nuse crate::use_cases::refund::fake;\n")
+        self.write("src-tauri/src/use_cases/mod.rs", "pub mod checkout;\npub use crate::use_cases::refund::RefundOrchestrator;\n")   # no use case
+        self.assert_fails(
+            f"{orchestrator}:4: the use case `checkout` names the use case `refund`: a use case imports contexts, never another use case (BE-3)")
+
+    def test_be_19_an_orchestrator_and_a_service_name_no_sqlx_and_no_concrete_repository(self):
+        orchestrator = "src-tauri/src/use_cases/checkout/orchestrator.rs"
+        self.write("src-tauri/src/context/order/infrastructure/sqlite_order_repository.rs",
+                   "use sqlx::SqlitePool;\n\npub struct SqliteOrderRepository(SqlitePool);\n\n"
+                   "impl OrderRepository for SqliteOrderRepository {}\n")                          # where sqlx belongs
+        self.write(orchestrator, "use crate::context::order::{OrderRepository, OrderService};\n"
+                                 "use sqlx::Transaction;\n"
+                                 "fn build(pool: &SqlitePool) -> SqliteOrderRepository { todo!() }\n"
+                                 'const NOTE: &str = "sqlx and SqliteOrderRepository";\n'
+                                 "#[cfg(test)]\nmod tests {\n    use sqlx::SqlitePool;\n}\n")
+        self.write(SERVICE, "use crate::context::order::domain::Order;\n\npub struct OrderService {\n    orders: SqliteOrderRepository,\n}\n")
+        self.write("src-tauri/src/context/order/application/service_tests.rs", "use sqlx::SqlitePool;\n")   # a test file
+        self.assert_fails(
+            f"{SERVICE}:4: an orchestrator or a service names the concrete repository `SqliteOrderRepository`: depend on its trait (BE-19)",
+            f"{orchestrator}:2: an orchestrator or a service names sqlx: depend on a service, a repository trait or a unit of work trait (BE-19)",
+            f"{orchestrator}:3: an orchestrator or a service names sqlx: depend on a service, a repository trait or a unit of work trait (BE-19)",
+            f"{orchestrator}:3: an orchestrator or a service names the concrete repository `SqliteOrderRepository`: depend on its trait (BE-19)")
+
+    def test_be_19_leaves_out_a_unit_of_work_file_the_base_exempts(self):
+        self.settings(exempt={"BE-19": ["src-tauri/src/use_cases/*/sqlx_uow.rs"]})
+        self.write("src-tauri/src/use_cases/checkout/sqlx_uow.rs", "use sqlx::SqlitePool;\n")
+        self.assert_passes()
+
+    def test_fe_8_a_gateway_never_throws(self):
+        self.write("src/features/order/gateway.ts", 'import { commands } from "@/bindings";\n\n'
+                   "export const listOrders = async () => {\n  const result = await commands.listOrders();\n"
+                   '  if (result.status === "error") throw new Error(result.error.code);\n  return result.data;\n};\n'
+                   'const label = "never throw here";\n')
+        self.write("src/features/order/orderGateway.ts", "export const one = () => {\n  throw new Error();\n};\n")
+        self.write(HOOK, "export function useOrderList() {\n  throw new Error();\n}\n")                 # no gateway
+        self.write("src/features/order/gateway.test.ts", "it('fails', () => {\n  throw new Error();\n});\n")   # a test
+        self.assert_fails(
+            "src/features/order/gateway.ts:5: a gateway throws: return the backend's `Result` unchanged (FE-8)",
+            "src/features/order/orderGateway.ts:2: a gateway throws: return the backend's `Result` unchanged (FE-8)")
+
+    def test_fe_10_a_presenter_imports_neither_react_nor_the_translation_library(self):
+        presenter = "src/features/order/shared/presenter.ts"
+        self.write(presenter, 'import { useMemo } from "react";\nimport { useTranslation } from "react-i18next";\n'
+                              'import type { Order } from "@/bindings";\nimport { reaction } from "./reactions";\n')
+        self.write(HOOK, 'import { useState } from "react";\n\nexport function useOrderList() {}\n')   # no presenter
+        self.assert_fails(
+            f"{presenter}:1: a presenter imports `react`: return a value or a translation key, the component renders and translates (FE-10)",
+            f"{presenter}:2: a presenter imports `react-i18next`: return a value or a translation key, the component renders and translates (FE-10)")
+
+    def test_fe_20_a_submit_button_names_its_form(self):
+        self.write(LIST, """export function OrderList(props) {
+  return (
+    <form id="order-list-form">
+      <Button id="order-list-save" type="submit" form="order-list-form" />
+      <Button id="order-list-apply" type="submit" />
+      <Button
+        id="order-list-send"
+        type={"submit"}
+      />
+      <Button id="order-list-pass" type="submit" {...props} />
+      <Button id="order-list-cancel" type="button" />
+    </form>
+  );
+}
+""")
+        self.assert_fails(
+            f"{LIST}:5: the submit `<Button>` names no form: add `form=\"<the form's id>\"` (FE-20)",
+            f"{LIST}:6: the submit `<Button>` names no form: add `form=\"<the form's id>\"` (FE-20)")
+
+    def test_te_14_a_test_mocks_no_ui_component(self):
+        test = "src/features/order/order_list/OrderList.test.tsx"
+        self.write(test, 'vi.mock("../../gateway");\nvi.mock("@/ui/components/field/ComboboxField", () => ({}));\n'
+                         'vi.mock("../../../ui/components/modal/Dialog");\nvi.mock("@/ui/components/snackbar/snackbarStore");\n'
+                         'vi.mock("@/ui/format/formatters");\nvi.mock("@/ui/components/snackbar/SnackbarStore");\n'
+                         '// vi.mock("@/ui/components/Button");\n')
+        self.write(HOOK, 'vi.mock("@/ui/components/Button");\n')                                          # no test file
+        self.assert_fails(
+            f"{test}:2: a test mocks the `ui/` component `ComboboxField`: render the real one, mock the gateway (TE-14)",
+            f"{test}:3: a test mocks the `ui/` component `Dialog`: render the real one, mock the gateway (TE-14)")
+
     def test_the_components_that_take_an_id_are_the_base_s_setting(self):
         self.settings(components=["OrderField"])
         self.write(LIST, "export const OrderList = () => (\n  <>\n    <OrderField />\n    <Button />\n  </>\n);\n")
