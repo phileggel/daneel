@@ -320,12 +320,13 @@ Measured on 2026-12-12 on three projects' `main` (173, 644 and 920 files read, t
 files included): a run of `size-check.py` takes 0.13 to 0.25 seconds, a run of
 `arch-check.py` with its sixteen rules 0.4 to 2.7. On the two projects that have their
 own architecture script, `arch-check.py` counts the places those scripts' lists hold for
-the same rules: 11 and 16 imports between features, 1 import between use cases. For the six rules only one of those scripts checked, on the three
-projects: BE-3 1, 0, 0; BE-19 105, 34, 0 places (73 of the first in unit of work files a
-setting exempts); FE-8 0, 0, 14; FE-10 none; FE-20 2, 0, 0; TE-14 0, 6, 0. For the four
-rules no script checked: BE-33 0, 12, 0; TE-8 91, 174, 23 test modules written in a
-production file; TE-12 68, 75, 3; TE-16 27, 45, 0. The base branch keeps them all: a
-project has nothing to clear before it takes the check.
+the same rules: 11 and 16 imports between features, 1 import between use cases. For the
+six rules only one of those scripts checked, on the three projects: BE-3 1, 0, 0; BE-19
+105, 34, 0 places (73 of the first in unit of work files a setting exempts); FE-8 0, 0,
+14; FE-10 none; FE-20 2, 0, 0; TE-14 0, 6, 0. For the four rules no script checked:
+BE-33 0, 12, 0; TE-8 91, 174, 23 test modules written in a production file; TE-12 68,
+75, 3; TE-16 27, 45, 0. The base branch keeps them all: a project has nothing to clear
+before it takes the check.
 
 For FE-19, counted the same day with each project's own `components`: 43, 41 and 23 raw
 elements in feature code; 135, 113 and 0 missing ids in feature code, 49 of each of the
