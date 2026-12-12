@@ -643,6 +643,40 @@ class CompareLengthsTest(unittest.TestCase):
         )
 
 
+class BoardItemsTest(unittest.TestCase):
+    """Daneel ticket #240: the audit reads the whole board, not its first 500 items."""
+
+    def page(self, first, count, more):
+        nodes = [{"id": f"I{n}", "status": {"name": "In progress" if n == 520 else "Done"}, "batch": None,
+                  "content": {"__typename": "Issue", "number": n, "title": f"t{n}", "labels": {"nodes": [{"name": "size:S"}]}}}
+                 for n in range(first, first + count)]
+        return {"data": {"repositoryOwner": {"projectV2": {
+            "id": "P", "status": {"id": "S", "options": []}, "batch": {"id": "B"},
+            "items": {"pageInfo": {"hasNextPage": more, "endCursor": f"c{first + count - 1}"}, "nodes": nodes}}}}}
+
+    def test_a_board_over_500_items_is_read_to_its_last_item(self):
+        pages = [self.page(1 + 100 * n, 100, True) for n in range(5)] + [self.page(501, 20, False)]
+        with mock.patch.object(flow_audit.project_py, "read", side_effect=pages) as read:
+            items = flow_audit.board_items("acme", 7)
+        self.assertEqual(len(items), 520)
+        self.assertEqual(read.call_count, 6)
+        self.assertIn("after=c500", read.call_args.args)
+        self.assertEqual(items[-1], {**items[-1], "status": "In progress", "labels": ["size:S"],
+                                     "content": {"type": "Issue", "number": 520, "title": "t520"}})
+        found = flow_audit.leftovers([], lambda: {520}, lambda: [], lambda: [], lambda: items, None, "coder")
+        self.assertEqual(found["project"]["in_flight"], [520])
+
+    def test_a_board_that_cannot_be_read_stops_this_check_alone(self):
+        refused = flow_audit.project_py.Refused("gh api graphql (the read of the Project) failed: HTTP 502")
+        with mock.patch.object(flow_audit.project_py, "read", side_effect=refused):
+            with self.assertRaises(SystemExit) as stopped:
+                flow_audit.board_items("acme", 7)
+        self.assertIn("the Project cannot be read", str(stopped.exception))
+        found = flow_audit.leftovers([], lambda: set(), lambda: [], lambda: [],
+                                     lambda: (_ for _ in ()).throw(stopped.exception), None, "coder")
+        self.assertIn("HTTP 502", found["project"]["unknown"])
+
+
 class TruncatedTest(unittest.TestCase):
     def test_a_full_list_that_starts_too_late_is_reported(self):
         late = [{"createdAt": "2026-10-04T00:00:00Z"}] * flow_audit.RUN_LIMIT
