@@ -367,7 +367,7 @@ rule, a `warn` only where the project runs Clippy with `-D warnings`; until then
 reviewer judges it. Cargo, Clippy and Biome read no settings from a plugin's folder, so
 these are lines of the project's own files.
 
-The first lines of `src-tauri/src/lib.rs`:
+At the top of `src-tauri/src/lib.rs`:
 
 ```rust
 #![cfg_attr(not(test), deny(clippy::unwrap_used, clippy::expect_used, clippy::panic))] // BE-23
