@@ -4,13 +4,6 @@ description: Captures and commits visual proof screenshots for any `.tsx` / `.cs
 allowed-tools:
   - Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/branch.sh *)
   - Bash(node ${CLAUDE_SKILL_DIR}/scripts/visual-proof-capture.mjs *)
-  - Bash(npx vite *)
-  - Bash(curl *)
-  - Bash(git add screenshots/)
-  - Bash(git restore --staged screenshots/.console-errors.json)
-  - Bash(git status *)
-  - Bash(rm -f preview.html)
-  - Bash(rm -rf src/__preview__)
 ---
 
 # Skill — `visual-proof`
@@ -48,23 +41,6 @@ domain, its contract (default folder `docs/contracts/`), for realistic data shap
 The config's paths are from the repository root; from `src/__preview__/main.tsx` strip
 the leading `src/` and prefix `../` (`src/lib/i18n.ts` → `../lib/i18n`).
 
-**`preview.html`** at the repository root:
-
-```html
-<!doctype html>
-<html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>{ComponentName} — Visual Preview</title>
-  </head>
-  <body>
-    <div id="root"></div>
-    <script type="module" src="/src/__preview__/main.tsx"></script>
-  </body>
-</html>
-```
-
 **`src/__preview__/main.tsx`**: the real component, the real `i18n_import` (imported for
 its side effect) and `global_css_import` — no stub. Each state is
 rendered with hard-coded realistic data shaped by the contract and the bindings (no
@@ -97,46 +73,15 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
 
 ## Step 4 — Capture
 
-`node_modules/playwright` missing means the dependencies are not installed: stop and say
-so. Each line its own call: Vite in the background (`run_in_background: true`), the wait
-until it answers, the capture (`--mask`, comma-separated, for the masks):
+One call, with `--mask` (comma-separated) for the masks:
 
 ```bash
-npx vite --port {vite_preview_port} --host {vite_preview_host}
-curl -sf --retry 30 --retry-connrefused --retry-delay 1 -o /dev/null http://{vite_preview_host}:{vite_preview_port}/preview.html
-node ${CLAUDE_SKILL_DIR}/scripts/visual-proof-capture.mjs --port {vite_preview_port} --host {vite_preview_host} --name {ComponentName} --states {state1,state2,...}
+node ${CLAUDE_SKILL_DIR}/scripts/visual-proof-capture.mjs --port {vite_preview_port} --host {vite_preview_host} --name {ComponentName} --states {state1,state2,...} --stage
 ```
 
-Then, whatever the capture did, `TaskStop` on Vite (no `kill` pipeline) and the preview
-files go, each its own call — they are never committed:
-
-```bash
-rm -f preview.html
-rm -rf src/__preview__
-```
-
-A capture that exited non-zero is reported (a state with no `#state-{name}` element is
-one), and nothing is staged.
-
-## Step 5 — Stage and report
-
-The screenshots are tracked in `screenshots/`; the console-errors file is not. Each line
-its own call, the second only if the capture printed `Console errors detected`:
-
-```bash
-git add screenshots/
-git restore --staged screenshots/.console-errors.json
-git status --short -- screenshots/
-```
-
-```
-## visual-proof — {ComponentName}
-
-Screenshots staged ({count}):
-- screenshots/{ComponentName}-{light|dark}-{state}.png
-
-No console errors detected during capture.
-  — or —
-⚠️  Console errors detected ({count}) — investigate before merging:
-  [light] {error text}
-```
+It writes `preview.html`, serves it with the project's Vite, captures each state in light
+and dark, stops Vite, removes `preview.html` and `src/__preview__/`, stages the screenshots
+(never `screenshots/.console-errors.json`) and prints the report, which is shown as it is.
+Exit 1: the capture failed (a state with no `#state-{name}` element, Vite never answered)
+and nothing is staged; exit 2: a usage error, or the dependencies are not installed. Either
+is reported with the script's error.
