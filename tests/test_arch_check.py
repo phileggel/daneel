@@ -136,6 +136,23 @@ class ArchCheck(unittest.TestCase):
         self.commit("rename")
         self.assert_passes()
 
+    def test_tests_that_move_to_their_sibling_file_keep_their_places(self):
+        file, tests = "src-tauri/src/context/order/service.rs", "src-tauri/src/context/order/service_tests.rs"
+        held = "assert_eq!(place(1).unwrap().status, Status::Placed);"
+        inline = f"pub fn place() {{}}\n\n#[cfg(test)]\nmod tests {{\n    #[test]\n    fn an_order_is_placed() {{\n        {held}\n        {held}\n    }}\n}}\n"
+        self.on_main(file, inline)
+        self.write(file, 'pub fn place() {}\n\n#[cfg(test)]\n#[path = "service_tests.rs"]\nmod tests;\n')
+        self.write(tests, f"#[test]\nfn an_order_is_placed() {{\n    {held}\n    {held}\n}}\n")
+        self.assertIn("2 places kept from the base and none added", self.assert_passes())
+        # One more than left the file is a new one.
+        self.write(tests, f"#[test]\nfn an_order_is_placed() {{\n    {held}\n    {held}\n    {held}\n}}\n")
+        message = "an `unwrap()` or an `expect()` inside an assertion: bind the value on the line before (TE-12)"
+        self.assert_fails(f"{tests}:5: {message}", f"{tests}: TE-12 is broken 3 times here, 2 on the base: never more than on the base")
+        # A place the file still has stays the file's: the sibling keeps none of it.
+        self.write(file, inline)
+        self.write(tests, f"#[test]\nfn another() {{\n    {held}\n}}\n")
+        self.assert_fails(f"{tests}:3: {message}")
+
     def test_work_not_committed_yet_counts(self):
         self.write(HOOK, 'import { format } from "@/features/invoice/shared/presenter";\n')
         self.assertEqual(self.run_script().returncode, 1)

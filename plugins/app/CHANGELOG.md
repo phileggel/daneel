@@ -93,6 +93,13 @@ What a project must act on when it takes a new version of this plugin.
   `proposal-view.folder` to a folder it reads, outside the checkout
   (`~/Downloads/proposals`); the script deletes nothing there.
 
+- `arch-check.py` no longer fails tests that only moved to their sibling file (#267). It
+  compared places by path: a test module moved from `<file>.rs` to `<file>_tests.rs`, as
+  TE-8 asks, showed each `unwrap()` inside an assertion as a new place (TE-12), and
+  BE-37 forbids rewriting a test in the commit that moves it. A `<file>_tests.rs` now
+  also keeps the places `<file>.rs` had on the base and no longer has. To take it:
+  nothing; a branch that rewrote its assertions to pass may keep them.
+
 ## app 0.24.0 — 2026-12-12
 
 - `arch-check.py` reads ids in `src/ui/` too, and a changed file is left with no missing
