@@ -582,7 +582,7 @@ def main(argv: list[str]) -> int:
             return 0
         current, version, tag, commits = plan(root, settings)
         if version is None:
-            print(f"release: no feat or fix since {tag}: nothing to release; end the batch with batch-end.sh")
+            print(f"release: no feat or fix since {tag}: nothing to release")
             return 3
         day = datetime.now(timezone.utc).strftime("%Y-%m-%d")
         entry = changelog_entry(version, day, commits)
