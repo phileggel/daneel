@@ -63,6 +63,15 @@ What a project must act on when it takes a new version of this plugin.
   take it: nothing to clear; a new test mocks the file it replaces, not the folder. A
   project's own check of the same rule can go.
 
+- The loop no longer raises a coverage floor (#243). Step 9 raised a floor to half a
+  point under what a run measured, which leads to tests written for the figure. A floor
+  is now the owner's number: the agent moves it neither up nor down,
+  `app:reviewer-infra` marks a floor a pull request moves, raised as well as lowered,
+  and the closing brief gives the coverage measured beside each floor, so that a slide
+  above the floor is seen. To take it: the owner sets each floor in
+  `coverage-gates.json` where it should stay; a project's document that calls the floors
+  a ratchet follows.
+
 ## app 0.24.0 — 2026-12-12
 
 - `arch-check.py` reads ids in `src/ui/` too, and a changed file is left with no missing

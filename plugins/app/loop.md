@@ -43,13 +43,13 @@ with every check green, merged by run-entry's `merge.py`.
    the task, each Done-when clause with the test that proves it and where it was seen red
    (or why it could not be), findings that changed something, issues filed, screenshots.
    The commit title is the changelog line.
-9. **Closure**, in the same PR before it merges: a coverage floor the run
-   measured more than a point above rises to half a point under that figure, never down;
-   what the task met and did not fix is folded or filed; the architecture document if a
-   module appeared.
+9. **Closure**, in the same PR before it merges: what the task met and did not fix is
+   folded or filed; the architecture document if a module appeared. A coverage floor is
+   the owner's: the agent never moves it.
 10. **Merge:** run-entry's `watch-pr.py` waits for the checks; each lane's newest comment,
     green or not, is read and its findings graded (§ 5); then `merge.py`, which folds
-    `fixup!` commits. The closing brief says what changed for the user and what the project gained.
+    `fixup!` commits. The closing brief says what changed for the user, what the project
+    gained, and the coverage measured beside each floor.
 
 ## 2. Design proposal
 
@@ -80,7 +80,7 @@ or a push. Every app's harness holds at least:
 - lint, format, types and build;
 - architecture rules, today's debt frozen in `arch-allowlist.json`, which only shrinks;
 - unit and integration tests, with coverage for the layers touched;
-- coverage floors (`coverage-gates.json`), logic code only, a ratchet never lowered; a
+- coverage floors (`coverage-gates.json`), logic code only, set by the owner alone; a
   file leaves the measure only when generated or holding no logic, never to reach a
   number;
 - E2E on the real app, every PR that touches code;

@@ -50,7 +50,7 @@ You review the repository's tooling. Follow `${CLAUDE_PLUGIN_ROOT}/protocol.md`;
 
 **justfile** — a multi-line recipe relying on `cd` carrying over 🔴; `generate-types` naming a feature `Cargo.toml` does not declare 🔴; a wrapper recipe not passing `*ARGS` through when its script takes flags 🟡; a destructive recipe without a warning 🟡; a public recipe without a doc comment 🔵.
 
-**Records** — an `arch-allowlist.json` entry appearing or growing 🔴; a floor in `coverage-gates.json` lowered 🔴; a name removed from `required-checks.json` 🔴; what the infra rules say of the records they add.
+**Records** — an `arch-allowlist.json` entry appearing or growing 🔴; a floor in `coverage-gates.json` moved 🔴; a name removed from `required-checks.json` 🔴; what the infra rules say of the records they add.
 
 **Config and cross-file** — read across the files this branch touched; list what they find in a `## Cross-file consistency` section.
 
