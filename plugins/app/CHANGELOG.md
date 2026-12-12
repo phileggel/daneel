@@ -2,7 +2,7 @@
 
 What a project must act on when it takes a new version of this plugin.
 
-## Unreleased
+## app 0.23.0 — 2026-12-12
 
 - `visual-proof-capture.mjs` runs the whole capture (#201): it writes `preview.html`,
   starts the project's `node_modules/.bin/vite` with `--strictPort`, stops it, removes the
@@ -12,7 +12,7 @@ What a project must act on when it takes a new version of this plugin.
   project needs Vite installed locally, and `vite_preview_port` free during a capture: a
   server already on it fails the capture instead of being captured. Allow entries for
   `npx vite`, `curl` and the preview files' `rm` are no longer needed by these skills.
-- `rules/` holds the draft of the common rules of a Tauri app (#228): `backend.md`,
+- `rules/` holds the common rules of a Tauri app (#228): `backend.md`,
   `frontend.md`, `tests.md` and `e2e.md`, each rule with a stable ID. The lines
   below say who reads them and which scripts check them; for the rules themselves a
   project has nothing to do.
@@ -33,9 +33,9 @@ What a project must act on when it takes a new version of this plugin.
   add the job's name to `required-checks.json` and to the ruleset; set
   `arch-check.components` to the project's `ui/` components that take an `id`; a project
   that keeps a unit of work's sqlx code in a file of its use cases exempts that file
-  from BE-19 (`arch-check.exempt`); a project
-  with its own architecture script removes from it the rules `arch-check.py` checks
-  (`plugins/app/README.md` § The checks of the common rules).
+  from BE-19 (`arch-check.exempt`); a project with its own architecture script removes
+  from it the rules `arch-check.py` checks (`plugins/app/README.md` § The checks of the
+  common rules).
 - In `rules/`: FE-24 names Biome's `noConsole`, not an ESLint lint; TE-11 asks a test's
   name for a sentence of the behaviour it proves, the scenario's or the rule's ID first,
   and no longer `test_<subject>_<condition>_<outcome>`; FE-19 says feature code takes
