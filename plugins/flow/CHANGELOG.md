@@ -6,10 +6,10 @@ What a project must act on when it takes a new version of this plugin.
 
 - A batch ends at its `batch/<date>` tag, and a release is its own step, on the owner's
   word (#250, `method.md` § 5): a batch with a `feat` or a `fix` no longer ends with a
-  release. `batch-ends.sh` leaves out a release cut on a batch's end, so
+  release. `batch-ends.sh` and `backlog.py` leave out a release cut on a batch's end, so
   `/flow:flow-audit` sets a batch beside the batch before it, not beside the release's
-  own commit; a release that closes work no batch tag closes, a hotfix, still ends a
-  window. `/flow:plan-batch` no longer says that a batch will end without a release. To
+  own commit, and the backlog's ceiling stays the one of the last batch's end; a release
+  that closes work no batch tag closes, a hotfix, still ends a batch. `/flow:plan-batch` no longer says that a batch will end without a release. To
   take it: take with it the `app` version released the same day, whose `/app:release`
   cuts the release; nothing else.
 

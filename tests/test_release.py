@@ -580,7 +580,6 @@ class BatchEnd(Bare):
         self.assertEqual(self.git(self.origin, "tag").stdout, "")
 
 
-
 class BatchEnds(Bare):
     """batch-ends.sh, which the flow audit reads its window from, against the bare repository."""
 

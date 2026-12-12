@@ -220,13 +220,34 @@ def collect_backlog() -> list[dict]:
 
 
 def last_batch_end() -> datetime | None:
-    """When the last batch ended: its `v*` or `batch/<date>` tag's date; None before the first."""
-    made = subprocess.run(
-        ["git", "for-each-ref", "--sort=-creatordate", "--count=1",
-         "--format=%(creatordate:iso-strict)", "refs/tags/v*", "refs/tags/batch/"],
+    """When the last batch ended: the date of its `batch/<date>` tag, or of a release
+    (`v*`) that closed work no batch tag closes; None before the first. A release cut on
+    a batch's end is none: the commit before it is an end already."""
+    listed = subprocess.run(
+        ["git", "for-each-ref", "--sort=-creatordate",
+         "--format=%(refname:short) %(creatordate:iso-strict)", "refs/tags/v*", "refs/tags/batch/"],
+        check=True, capture_output=True, text=True,
+    ).stdout.splitlines()
+    for line in listed:
+        tag, _, made = line.partition(" ")
+        if tag.startswith("v") and _cut_on_a_batch_end(tag):
+            continue
+        return parse_moment(made) if made else None
+    return None
+
+
+def _cut_on_a_batch_end(tag: str) -> bool:
+    """The commit before the release's own already carries a `v*` or a `batch/<date>` tag."""
+    before = subprocess.run(
+        ["git", "rev-parse", "-q", "--verify", f"{tag}^{{commit}}^"], check=False, capture_output=True, text=True,
+    )
+    if before.returncode != 0:
+        return False
+    ends = subprocess.run(
+        ["git", "tag", "--points-at", before.stdout.strip(), "--list", "v*", "batch/*"],
         check=True, capture_output=True, text=True,
     ).stdout.strip()
-    return parse_moment(made) if made else None
+    return bool(ends)
 
 
 def _names(text: str, key: str) -> bool:
