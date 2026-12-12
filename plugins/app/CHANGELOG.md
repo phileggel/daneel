@@ -48,6 +48,12 @@ What a project must act on when it takes a new version of this plugin.
   removed, stays, an open point): a kind with nothing to say has no line. To take it:
   nothing.
 
+- FE-11 lets a hook send a refusal to the snackbar itself (#252). The rule two projects
+  came from allowed it, FE-11 had left it out, and their hooks do it: the text is `t()`
+  of the presenter's key. A refusal shown under its field stays the hook's typed state.
+  Unchanged: never dropped, never free text, never `error.code` in a component. To take
+  it: a project that kept an exception to FE-11 for its snackbar removes it.
+
 ## app 0.24.0 — 2026-12-12
 
 - `arch-check.py` reads ids in `src/ui/` too, and a changed file is left with no missing
