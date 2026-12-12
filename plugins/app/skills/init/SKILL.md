@@ -48,6 +48,7 @@ Then, per role, the doc `CLAUDE.md` names, else the default:
 | spec repository | `spec-proposal.repo` | none |
 | mocks repository | `design-proposal.repo` | none |
 | views doc | `design-proposal.views` | none |
+| pages folder | `proposal-view.folder` | the scratchpad |
 | architecture document | none: the rules name it | `ARCHITECTURE.md` |
 
 ## Step 2 — Ask

@@ -3,6 +3,7 @@ to read before a gate asks for the yes. The script runs with a PATH that holds g
 stand-in browser only: no test opens a real browser."""
 
 import base64
+import json
 import os
 import re
 import shutil
@@ -13,7 +14,8 @@ import unittest
 from pathlib import Path
 
 SCRIPT = Path(__file__).resolve().parents[1] / "plugins/app/proposal-view/proposal-view.py"
-ASKED = "the default browser was asked to open it"
+ASKED = ("the default browser was asked to open it, which is all that is known: if no page shows, the owner opens "
+         "that path by hand; a browser that cannot read its folder needs `proposal-view.folder` in .claude/daneel.json")
 SPEC = """# Invoices
 
 An invoice is what a customer owes.
@@ -959,6 +961,41 @@ class ThePage(View):
         self.assertIn("inside the project's checkout", result.stderr)
         self.assertFalse((repo / "docs").exists())
         self.assertFalse(self.opened.exists())
+
+    def settings(self, repo, section):
+        (repo / ".claude").mkdir()
+        (repo / ".claude/daneel.json").write_text(json.dumps({"proposal-view": section, "review": {"owners": "x"}}), encoding="utf-8")
+
+    def test_the_project_s_folder_takes_the_page_under_the_name_given(self):
+        repo = self.changed()
+        self.settings(repo, {"folder": "~/Pages/proposals"})   # HOME is the test's folder
+        result = self.view("diff", "--out", str(self.page), ".", cwd=repo)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        page = self.top / "Pages/proposals/page.html"
+        self.assertEqual(result.stdout.splitlines(), [str(page), ASKED])
+        self.assertIn("<ins>45</ins> days", page.read_text(encoding="utf-8"))
+        self.assertFalse(self.page.exists())
+        self.assertEqual(self.opened.read_text().splitlines(), [page.as_uri()])
+
+    def test_a_folder_of_the_project_s_checkout_is_refused_as_a_page_there(self):
+        repo = self.changed()
+        self.settings(repo, {"folder": str(repo / "docs")})
+        result = self.view("diff", "--out", str(self.page), ".", cwd=repo)
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("inside the project's checkout", result.stderr)
+        self.assertFalse((repo / "docs").exists())
+
+    def test_a_folder_that_starts_nowhere_and_a_setting_no_piece_reads_are_refused(self):
+        repo = self.changed()
+        for section, said in (({"folder": "pages"}, "a folder from `~` or `/`"), ({"folder": 3}, "a folder from `~` or `/`"),
+                              ({"folder": "~/p", "open": "firefox"}, "unknown proposal-view settings in .claude/daneel.json: open")):
+            shutil.rmtree(repo / ".claude", ignore_errors=True)
+            self.settings(repo, section)
+            result = self.view("diff", "--out", str(self.page), ".", cwd=repo)
+            self.assertEqual(result.returncode, 1, section)
+            self.assertIn(said, result.stderr)
+            self.assertFalse(self.page.exists())
+            self.assertFalse(self.opened.exists())
 
     def test_a_page_is_written_into_a_folder_that_does_not_exist_yet(self):
         self.assertFalse(self.page.parent.exists())

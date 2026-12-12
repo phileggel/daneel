@@ -45,9 +45,16 @@ mocks page opens on the first proposal: its note, then its states, a missing ima
 beside its state. The script reads the folders and git itself, so nothing the owner
 validates is retyped on the way.
 
-It prints the page's path, then whether the default browser was asked to open it. It
-asks no browser when there is no display (Linux with no DISPLAY, WAYLAND_DISPLAY or
-BROWSER), and says so.
+It prints the page's path, then whether the default browser was asked to open it: asked
+is all it knows, so the line says to open the path by hand when no page shows. It asks no
+browser when there is no display (Linux with no DISPLAY, WAYLAND_DISPLAY or BROWSER), and
+says so.
+
+Setting, key `proposal-view` of the `.claude/daneel.json` of the checkout it is run from:
+`folder`, where the page is written under the name `--out` gives, for a machine whose
+browser cannot read the scratchpad (a browser installed as a snap reads neither `/tmp`
+nor a hidden folder of the home). A folder from `~` or `/`, outside the checkout; the
+script deletes nothing there. Any other key is refused.
 
 Exit codes: 0 the page is written; 1 refused or nothing to show, the reason printed;
 2 usage error.
@@ -57,6 +64,7 @@ import argparse
 import base64
 import difflib
 import html
+import json
 import os
 import re
 import subprocess
@@ -66,6 +74,9 @@ import webbrowser
 from pathlib import Path
 
 PAGE = Path(__file__).with_name("page.html")
+SETTINGS = {"folder"}
+ASKED = ("the default browser was asked to open it, which is all that is known: if no page shows, the owner opens "
+         "that path by hand; a browser that cannot read its folder needs `proposal-view.folder` in .claude/daneel.json")
 MERMAID = Path(__file__).with_name("mermaid.min.js")
 DIAGRAM = (".mmd", ".mermaid")  # files of Mermaid text
 # Draws each diagram in place of its text; one that fails keeps its text, and says so.
@@ -842,8 +853,32 @@ def open_page(page: Path) -> str:
     except webbrowser.Error:
         asked = False
     if asked:
-        return "the default browser was asked to open it"
+        return ASKED
     return "not opened: no browser was found; the page is to be opened by hand"
+
+
+def pages_folder() -> Path | None:
+    """`proposal-view.folder` of the project the script is run from, if it sets one."""
+    top = git(Path.cwd(), "rev-parse", "--show-toplevel")
+    file = Path(os.fsdecode(top.stdout).rstrip("\n")) / ".claude" / "daneel.json"
+    if top.returncode != 0 or not file.is_file():
+        return None
+    try:
+        settings = json.loads(file.read_text(encoding="utf-8"))
+    except ValueError as error:
+        raise Refused(f".claude/daneel.json is not JSON: {error}") from error
+    section = settings.get("proposal-view", {}) if isinstance(settings, dict) else {}
+    if not isinstance(section, dict):
+        raise Refused("`proposal-view` in .claude/daneel.json is not an object")
+    unknown = sorted(set(section) - SETTINGS)
+    if unknown:
+        raise Refused(f"unknown proposal-view settings in .claude/daneel.json: {', '.join(unknown)} (known: {', '.join(sorted(SETTINGS))})")
+    folder = section.get("folder")
+    if folder is None:
+        return None
+    if not isinstance(folder, str) or not Path(folder).expanduser().is_absolute():
+        raise Refused("`proposal-view.folder` in .claude/daneel.json is a folder from `~` or `/`")
+    return Path(folder).expanduser()
 
 
 def outside_the_project(page: Path) -> None:
@@ -851,7 +886,7 @@ def outside_the_project(page: Path) -> None:
     the script is run from."""
     top = git(Path.cwd(), "rev-parse", "--show-toplevel")
     if top.returncode == 0 and page.is_relative_to(Path(os.fsdecode(top.stdout).rstrip("\n")).resolve()):
-        raise Refused(f"{page} is inside the project's checkout: give a file of the scratchpad")
+        raise Refused(f"{page} is inside the project's checkout: give a file of the scratchpad, or a `proposal-view.folder` outside it")
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -867,6 +902,9 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     page = args.out.resolve()
     try:
+        folder = pages_folder()
+        if folder:
+            page = (folder / page.name).resolve()
         outside_the_project(page)
         if args.kind == "mocks":
             proposals = gather_mocks(args.folders)
