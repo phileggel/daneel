@@ -330,6 +330,16 @@ class ArchCheck(unittest.TestCase):
         for script in (SCRIPT, APP / "scripts/size-check.py"):
             self.assertIn('sys.exit(guarded("', script.read_text(encoding="utf-8"))
 
+    def test_a_check_killed_by_a_signal_did_not_run(self):
+        spec = __import__("importlib.util").util.spec_from_file_location("checks", CHECKS)
+        checks = __import__("importlib.util").util.module_from_spec(spec)
+        spec.loader.exec_module(checks)
+        killed = self.repo / "killed.py"
+        killed.write_text("import os, signal\nos.kill(os.getpid(), signal.SIGKILL)\n")
+        odd = self.repo / "odd.py"
+        odd.write_text("import sys\nsys.exit(7)\n")
+        self.assertEqual((checks.run(killed, []), checks.run(odd, [])), (2, 2))
+
     def test_checks_runs_every_check_this_plugin_ships(self):
         named = sorted(path.name for path in (APP / "scripts").glob("*.py") if "from check_base import" in path.read_text(encoding="utf-8"))
         self.assertEqual(named, ["arch-check.py", "size-check.py"])

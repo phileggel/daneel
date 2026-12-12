@@ -20,13 +20,16 @@ from pathlib import Path
 CHECKS = ("size-check.py", "arch-check.py")
 
 
+def run(check: Path, arguments: list[str]) -> int:
+    """The check's exit code; 2 for any code that is neither 0 nor 1, a signal included."""
+    sys.stdout.flush()
+    code = subprocess.run([sys.executable, str(check), *arguments], check=False).returncode
+    return code if code in (0, 1) else 2
+
+
 def main() -> int:
     here = Path(__file__).resolve().parent
-    worst = 0
-    for check in CHECKS:
-        sys.stdout.flush()
-        worst = max(worst, subprocess.run([sys.executable, str(here / check), *sys.argv[1:]], check=False).returncode)
-    return min(worst, 2)
+    return max(run(here / check, sys.argv[1:]) for check in CHECKS)
 
 
 if __name__ == "__main__":
