@@ -164,8 +164,9 @@ that script or lint, the reviewer judges its rule too.
      block and its own tests: `order.rs` becomes `order/mod.rs`, `order/pricing.rs`,
      `order/shipping.rs`;
   4. a service's reads go to `queries.rs`, a second `impl` block of the same service.
-- **BE-39** An `api.rs` or an error enum over the ceiling means its context holds too
-  much: say so in the pull request as a decision for the owner, and do not split it.
+- **BE-39** BE-37 splits every production file except an `api.rs` and an error enum: one
+  that would pass the ceiling means its context holds too much. Do not split it: stop, and
+  ask the owner how to cut the context.
 - **BE-40** A function passes Clippy's `too_many_lines`. `#[allow(clippy::too_many_arguments)]`
   is for a factory or a constructor only; a test helper with many arguments is a builder.
 

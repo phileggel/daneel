@@ -91,8 +91,8 @@ that script or lint, the reviewer judges its rule too.
   element does (`order-list-delete`), with the row's key at the end inside a list. Two
   elements never share an `id`. The source is checked, and so is what each frontend test
   renders (arch-check, id-check).
-- **FE-20** A submit button has `type="submit"` and `form="<form id>"` (arch-check). An
-  error message has `role="alert"`.
+- **FE-20** An error message has `role="alert"`. A submit button has `type="submit"` and
+  `form="<form id>"` (arch-check, for the button).
 - **FE-21** A re-fetch after a change keeps the content mounted: the loading state shows
   for the first load and when the view shows another record, never for a refresh. Pending,
   empty and error states are elements with their own `id`.
