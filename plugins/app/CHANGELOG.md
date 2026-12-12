@@ -100,6 +100,13 @@ What a project must act on when it takes a new version of this plugin.
   also keeps the places `<file>.rs` had on the base and no longer has. To take it:
   nothing; a branch that rewrote its assertions to pass may keep them.
 
+- The README's lint lines say where they go and what Biome also reads (#269, § The lints
+  the common rules name). The three lines of `lib.rs` compile above or under a `//!`
+  comment and not under a `///` comment or an item; `noConsole` also reads the
+  configuration files at the root. To take it: nothing for a project whose lints are on;
+  one taking them gives a root configuration file that logs on purpose an entry of
+  `overrides` in `biome.json`.
+
 ## app 0.24.0 — 2026-12-12
 
 - `arch-check.py` reads ids in `src/ui/` too, and a changed file is left with no missing
