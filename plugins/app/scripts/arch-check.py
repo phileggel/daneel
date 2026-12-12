@@ -46,7 +46,9 @@ item under `#[cfg(test)]` is read by TE-8 and TE-12 only. `src/bindings.ts`, a
 
 The ratchet is the base: no list of today's places is kept. A file may break a rule as
 often as on the base, never more; a new file, never. A file git reads as renamed is
-compared with its old path. Except a missing `id`: a file that differs from the base is
+compared with its old path, and a `<file>_tests.rs` also keeps the places `<file>.rs`
+had on the base and no longer has: tests that move there (TE-8) are not rewritten
+(BE-37). Except a missing `id`: a file that differs from the base is
 left with none, and a file the branch does not change keeps those it has.
 
 What differs between projects is read from `.claude/daneel.json` as the base has it, key
@@ -474,6 +476,26 @@ def exempt(path: str, rule: str, settings: dict) -> bool:
     return any(fnmatch.fnmatchcase(path, name) for name in settings["exempt"].get(rule, []))
 
 
+def left_the_sibling(root: Path, path: str, places_of, before_of: "Base", settings: dict) -> list[Place]:
+    """For a `<file>_tests.rs`: the places `<file>.rs` had on the base and no longer has.
+    Tests that move to their sibling file keep them."""
+    if not (path.startswith("src-tauri/src/") and path.endswith("_tests.rs")):
+        return []
+    sibling = path[:-len("_tests.rs")] + ".rs"
+    before = before_of.read(sibling)
+    if before is None:
+        return []
+    now = (root / sibling).read_text(encoding="utf-8", errors="replace") if (root / sibling).is_file() else ""
+    still = Counter(key(place) for place in places_of(sibling, now, settings))
+    gone = []
+    for place in places_of(sibling, before.decode(errors="replace"), settings):
+        if still[key(place)]:
+            still[key(place)] -= 1
+        else:
+            gone.append(place)
+    return gone
+
+
 def check(root: Path, base: str, settings: dict) -> tuple[list[str], int, int, int]:
     """The failures, then three counts: the files read, the places kept from the base, and
     the places that fail."""
@@ -495,6 +517,7 @@ def check(root: Path, base: str, settings: dict) -> tuple[list[str], int, int, i
                 continue
             before = before_of.read(path)
             old = places_of(path, before.decode(errors="replace"), settings) if before is not None else []
+            old += left_the_sibling(root, path, places_of, before_of, settings)
             if len(places) <= len(old):
                 kept += len(places)
                 continue

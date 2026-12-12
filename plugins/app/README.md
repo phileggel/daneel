@@ -276,7 +276,8 @@ Each check compares with the base branch: what the base branch has may stay or s
 never grow. A project keeps no list of its files over the ceiling and none of the places
 that break a rule today, and each merge makes the new count the most the next branch may
 have. A new file has no allowance. A file git reads as renamed is compared with its old
-path.
+path, and a `<file>_tests.rs` keeps the places its `<file>.rs` had and no longer has:
+tests that move to their sibling file are not rewritten.
 
 One place is stricter, a missing `id` (FE-19): a file the branch changes is left with
 none, and a file it does not change keeps those it has. So the ids come as the work
