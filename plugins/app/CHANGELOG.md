@@ -18,15 +18,20 @@ What a project must act on when it takes a new version of this plugin.
   project has nothing to do.
 - Two scripts check the rules of `rules/` that need no judgement (#230, #232), and
   `scripts/checks.py` runs both. `size-check.py`: a Rust production file has 600 lines at
-  most, a frontend one 300. `arch-check.py`: no import between contexts or between
-  features, no `Result<_, String>` from a command, `commands.` in a gateway or a store
-  only, no literal text attribute, an `id` on every interactive element and no raw one in
-  feature code. Each compares with the base branch: what it has may stay or shrink, never
+  most, a frontend one 300. `arch-check.py`, twelve rules: no import between contexts,
+  between use cases or between features; no `Result<_, String>` from a command; no sqlx
+  and no concrete repository in a use case or a service; `commands.` in a gateway or a
+  store only; a gateway that never throws; a presenter that imports neither React nor
+  i18next; no literal text attribute; an `id` on every interactive element and no raw
+  one in feature code; a submit button that names its form; no `ui/` component mocked in
+  a test. Each compares with the base branch: what it has may stay or shrink, never
   grow, and no list of today's places is kept. `/app:run-entry` runs `checks.py` after
   the harness recipe. To take it: add a job that calls `plugins/app/actions/checks` at
   the pinned commit of the review actions, after a checkout with `fetch-depth: 0`, and
   add the job's name to `required-checks.json` and to the ruleset; set
   `arch-check.components` to the project's `ui/` components that take an `id`; a project
+  that keeps a unit of work's sqlx code in a file of its use cases exempts that file
+  from BE-19 (`arch-check.exempt`); a project
   with its own architecture script removes from it the rules `arch-check.py` checks
   (`plugins/app/README.md` § The checks of the common rules).
 - In `rules/`: FE-24 names Biome's `noConsole`, not an ESLint lint; TE-11 asks a test's
