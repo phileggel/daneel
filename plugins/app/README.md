@@ -42,6 +42,8 @@ key, a migration of `main` edited) and `scripts/adr-check.py` about the folder o
 (for `app:adr-reviewer`: supersedes links, dates, the index against the files);
 `scripts/checks.py` runs the checks of the common rules, `size-check.py` and `arch-check.py`
 (§ The checks of the common rules);
+`scripts/dead-code.py` lists, once a batch at the batch sweep, the commands no frontend
+code calls and the Rust items with no production caller (§ Dead code);
 `scripts/review-lanes.sh` reads changed paths on
 stdin and prints the lanes they need (`--json` for CI), for `run-entry` and the project's
 review workflow. The reviewers read the project's own conventions from the docs
@@ -288,6 +290,8 @@ A project sets in `.claude/daneel.json` only what differs:
 | `size-check.generated` | generated files, which have no ceiling; `*` allowed | `["src/bindings.ts"]` |
 | `arch-check.components` | the `ui/` components that take an `id` (FE-19, FE-20) | `Button`, `IconButton`, `FAB`, `TextField`, `DateField` |
 | `arch-check.exempt` | per rule, the paths it does not read; `*` allowed; a rule named here replaces its default | `{"FE-3": ["src/features/shell/*"]}` |
+| `dead-code.keep` | the items `dead-code.py` leaves out, each with the reason it stays: an item only an integration test uses, a command reached another way | none |
+| `dead-code.cargo` | the arguments it adds to `cargo check --lib` | none |
 
 A project that implements a unit of work with sqlx in a file of its use cases exempts
 that file from BE-19: `"exempt": {"BE-19": ["src-tauri/src/use_cases/*/sqlx_uow.rs"]}`,
@@ -333,6 +337,26 @@ For FE-19, counted the same day with each project's own `components`: 43, 41 and
 elements in feature code; 135, 113 and 0 missing ids in feature code, 49 of each of the
 first two in a gallery page and 6 at most in any other file; 13, 10 and 0 missing ids in
 `src/ui/`.
+
+## Dead code
+
+Nothing in a project's checks finds dead code: the compiler takes every public item of a
+library crate as used, and a registered command is used whatever the frontend calls.
+`scripts/dead-code.py` lists it once a batch, at the batch sweep (`loop.md` § Batch
+sweep); it is a report, not a gate, and CI does not run it.
+
+It lists the commands the backend registers and no production frontend code calls, then
+the Rust items the compiler finds with no production caller once the crate's modules are
+private and those commands are out of the registered list. It works on a copy of
+`src-tauri/` under `src-tauri/target/dead-code/` and leaves the checkout as it is; its
+header says what it cannot see.
+
+What it reports wrongly is an item only an integration test or another binary's feature
+uses: the project names it in `dead-code.keep`, with the reason it stays.
+
+Measured on 2026-12-12 on three projects' `main`, on one machine: 4, 3 and 0 commands;
+22, 30 and 2 Rust items, none of them checked one by one here; the first run, which
+builds every dependency, 76, 85 and 53 seconds, the next one 4, 7 and 1.
 
 ## The lints the common rules name
 

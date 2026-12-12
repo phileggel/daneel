@@ -72,6 +72,17 @@ What a project must act on when it takes a new version of this plugin.
   `coverage-gates.json` where it should stay; a project's document that calls the floors
   a ratchet follows.
 
+- `scripts/dead-code.py` lists a project's dead code once a batch, at the batch sweep
+  (#239): the commands the backend registers and no production frontend code calls, and
+  the Rust items the compiler finds with no production caller once the crate's modules
+  are private. It is a report: each line is a finding of the sweep, and CI does not run
+  it. Frontend exports and translation keys are not read. To take it: allow `python3
+  ${CLAUDE_PLUGIN_ROOT}/scripts/dead-code.py` as the project allows the plugin's other
+  scripts; after the first run, name in `dead-code.keep` of `.claude/daneel.json` each
+  item only an integration test uses, with its reason; set `dead-code.cargo` where
+  `cargo check --lib` needs arguments; the first run builds every dependency, about a
+  minute.
+
 ## app 0.24.0 — 2026-12-12
 
 - `arch-check.py` reads ids in `src/ui/` too, and a changed file is left with no missing
