@@ -367,7 +367,7 @@ rule, a `warn` only where the project runs Clippy with `-D warnings`; until then
 reviewer judges it. Cargo, Clippy and Biome read no settings from a plugin's folder, so
 these are lines of the project's own files.
 
-The first lines of `src-tauri/src/lib.rs`:
+At the top of `src-tauri/src/lib.rs`:
 
 ```rust
 #![cfg_attr(not(test), deny(clippy::unwrap_used, clippy::expect_used, clippy::panic))] // BE-23
@@ -376,10 +376,15 @@ The first lines of `src-tauri/src/lib.rs`:
 ```
 
 They are off under test: a unit test and a flow test keep their `unwrap()`, their prints
-and their length. They cover the library; the binary's `main.rs` only starts it.
+and their length. They cover the library; the binary's `main.rs` only starts it. Only a
+`//` or a `//!` comment may come before them: under a `///` comment or an item they do
+not compile.
 
 In `biome.json`, under `linter.rules`: `"suspicious": { "noConsole": "error" }` (FE-24).
 The logger's own call carries `// biome-ignore lint/suspicious/noConsole: <the reason>`.
+Biome also reads the configuration files at the root, which are no frontend code: one
+that logs on purpose (an end-to-end runner's `wdio.conf.ts`) gets an entry of
+`overrides` that names it and turns `noConsole` off.
 
 To take them, a project fixes what the lints report, or marks it:
 
