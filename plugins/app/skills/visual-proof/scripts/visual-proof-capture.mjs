@@ -93,7 +93,7 @@ function signalVite(signal) {
   }
 }
 
-// Synchronous, so that a signal runs it whole.
+// Synchronous, so that a signal runs it whole: on a signal Vite gets SIGTERM only.
 function cleanUp() {
   if (running()) signalVite("SIGTERM");
   rmSync(PAGE, { force: true });

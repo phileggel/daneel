@@ -185,6 +185,16 @@ class Capture(unittest.TestCase):
         self.assertIn("Port is already in use", done.stderr)
         self.assert_cleaned_up()
 
+    def test_a_capture_stopped_by_a_signal_stops_vite_and_cleans_up(self):
+        command = [NODE, str(SCRIPT), "--port", str(self.port), "--host", "127.0.0.1", "--name", "LoginForm"]
+        capture = subprocess.Popen(command, cwd=self.dir, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        deadline = time.time() + 10
+        while not (self.dir / "vite.json").exists() and time.time() < deadline:
+            time.sleep(0.05)
+        capture.terminate()
+        self.assertEqual(capture.wait(timeout=10), 1)
+        self.assert_cleaned_up()
+
     def test_no_preview_states_is_a_usage_error_that_writes_nothing(self):
         shutil.rmtree(self.dir / "src/__preview__")
         done = self.run_capture()
