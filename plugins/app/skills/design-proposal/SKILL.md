@@ -1,6 +1,6 @@
 ---
 name: design-proposal
-description: Produces the design proposal required before anything the user sees changes — rendered mocks of the target state in light and dark, plus a five-line note, posted on the issue. Invoked as `/app:design-proposal <id>` (an issue number, or a slug for a chat request). The owner validates; nothing visible is built before.
+description: Produces the design proposal required before anything the user sees changes — rendered mocks of the target state in light and dark, plus a note, posted on the issue. Invoked as `/app:design-proposal <id>` (an issue number, or a slug for a chat request). The owner validates; nothing visible is built before.
 argument-hint: "[123 | slug] [promote]"
 allowed-tools:
   - Bash(gh issue view *)
@@ -62,7 +62,7 @@ and one capture per view, `--name {view-id}`: each capture removes its preview.
 
 ## Step 4 — Write the note
 
-`{out}/{id}.md`, five lines at most: what moves, is added, is removed, stays; one open point.
+`{out}/{id}.md`, only the lines that apply: what moves, is added, is removed, stays, an open point.
 
 ## Step 5 — Publish, show, then ask
 
