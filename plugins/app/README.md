@@ -453,9 +453,13 @@ each computer; add the `Spec` field and the checkout step named below.
 
 To move a spec that is already in the project: create the repository and push the folder's files to its `main`;
 in the project, remove the folder from git, list it in `.gitignore`, add the key and the
-deny line; clone the repository at the folder's path on each computer; drop a required
+deny line; drop a required
 check of the `spec` lane; add the `Spec` field of `/flow:init`'s forms to the project's
 feature and bug forms; add the checkout step above, and its secret, to the review workflow.
+The clone comes last: once that pull request is merged, on an up-to-date `main`, clone
+the repository at the folder's path on each computer. A clone made before is overwritten
+without a word by the next checkout of a `main` that still tracks the folder, which git
+ignores by then; and the deny line refuses to remove it.
 
 Measured on 2026-11-22, on throwaway projects, with `claude -p --setting-sources project`:
 the deny line refused the Write tool in the folder and allowed it beside it; and a

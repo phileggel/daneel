@@ -107,6 +107,12 @@ What a project must act on when it takes a new version of this plugin.
   one taking them gives a root configuration file that logs on purpose an entry of
   `overrides` in `biome.json`.
 
+- The README gives the order to move a spec out of a project (#271, § A spec in its own
+  repository): the pull request that removes the folder merges first, and the clone
+  comes last, on an up-to-date `main`. A clone made before was overwritten without a
+  word by the checkout of a `main` that still tracked the folder. To take it: nothing
+  for a project whose spec has moved.
+
 ## app 0.24.0 — 2026-12-12
 
 - `arch-check.py` reads ids in `src/ui/` too, and a changed file is left with no missing
