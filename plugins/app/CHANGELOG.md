@@ -34,9 +34,6 @@ What a project must act on when it takes a new version of this plugin.
   and no longer `test_<subject>_<condition>_<outcome>`; FE-19 says feature code takes
   its interactive elements from `ui/`; FE-2, FE-15, EE-2, EE-3 and EE-5 name no script:
   no project breaks them today, so the reviewer judges them. To take it: nothing.
-
-## app 0.22.0 — 2026-12-12
-
 - The reviewers and the coding agent read the common rules (#234). `reviewer-arch`,
   `reviewer-backend`, `reviewer-frontend` and `reviewer-e2e` read `rules/` first, then
   the project's documents, which win; `/app:run-entry` has the coding agent read the
@@ -53,6 +50,9 @@ What a project must act on when it takes a new version of this plugin.
   button and `required` left off a select that has a default. In the backend's and the
   E2E's documents: the `{UseCase}Task` sub-enum of an untagged error, the `BACKEND` log
   target, and the helpers' names (`setReactInputValue`, `isoToDisplayDate`, `DATES`).
+
+## app 0.22.0 — 2026-12-12
+
 - The spec gate shows scenarios in place of one-point examples (#222): 3 to 5 situations
   from start to end for a change, each with what the owner sees and, in a last column, the
   rules it shows, of any spec. `spec-proposal` drafts them in the spec where the owner sees
