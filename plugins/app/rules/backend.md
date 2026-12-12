@@ -9,7 +9,8 @@ error model, its architecture), then the code of the nearest context; if neither
 ask the owner rather than invent.
 
 A rule that ends with a name in parentheses is checked by that script or lint: its
-failure says what to fix. Every other rule is judged by the reviewer.
+failure says what to fix. Every other rule is judged by the reviewer. Until a project runs
+that script or lint, the reviewer judges its rule too.
 
 ## Structure
 
@@ -44,8 +45,8 @@ failure says what to fix. Every other rule is judged by the reviewer.
 - **BE-3** A use case imports contexts, never another use case. A use case that imports
   one context only is misplaced: its work is that context's service's (arch-check).
 - **BE-4** Tauri lives only in the crate's `app` feature: the `api.rs` adapters, `app.rs`
-  and the command registry. The contexts, the use cases and persistence build without it
-  (the project's checks build the crate without the feature).
+  and the command registry. The contexts, the use cases and persistence build without it:
+  the project's checks build the crate with the feature off.
 - **BE-5** An item is private or `pub(crate)` unless code outside the crate uses it, flow
   tests included (rustc `unreachable_pub`).
 

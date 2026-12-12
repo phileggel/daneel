@@ -8,7 +8,8 @@ error model, its architecture), then the code of the nearest tests; if neither a
 ask the owner rather than invent.
 
 A rule that ends with a name in parentheses is checked by that script or lint: its
-failure says what to fix. Every other rule is judged by the reviewer.
+failure says what to fix. Every other rule is judged by the reviewer. Until a project runs
+that script or lint, the reviewer judges its rule too.
 
 ## Every test
 
