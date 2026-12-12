@@ -264,7 +264,7 @@ reviewer has to. `scripts/checks.py` runs them all, in one command:
 | Script | Rules | Fails on |
 | --- | --- | --- |
 | `size-check.py` | BE-36, FE-27 | a production file over its ceiling (600 lines in Rust, 300 in the frontend) that is new, or longer than on the base branch |
-| `arch-check.py` | BE-2, BE-3, BE-8, BE-19, FE-3, FE-6, FE-8, FE-10, FE-17, FE-19, FE-20, TE-14 | a file that breaks a rule more often than on the base branch |
+| `arch-check.py` | BE-2, BE-3, BE-8, BE-19, BE-33, FE-3, FE-6, FE-8, FE-10, FE-17, FE-19, FE-20, TE-8, TE-12, TE-14, TE-16 | a file that breaks a rule more often than on the base branch |
 
 Each script's header says what it reads, what it leaves out and what it cannot see.
 
@@ -311,14 +311,17 @@ A project that has its own architecture script removes from it the rules `arch-c
 checks, and from the list that script keeps their sections; the rules that are its own
 stay there.
 
-Measured on 2026-12-12 on three projects' `main` (163, 615 and 887 files read, tests of
-the frontend included): a run of `size-check.py` takes 0.13 to 0.25 seconds, a run of
-`arch-check.py` with its twelve rules 0.3 to 1.6. On the two projects that have their
+Measured on 2026-12-12 on three projects' `main` (173, 644 and 920 files read, test
+files included): a run of `size-check.py` takes 0.13 to 0.25 seconds, a run of
+`arch-check.py` with its sixteen rules 0.4 to 2.7. On the two projects that have their
 own architecture script, `arch-check.py` counts the places those scripts' lists hold for
 the same rules: 11 and 16 imports between features, 115 and 107 missing ids, 1 import
 between use cases. For the six rules only one of those scripts checked, on the three
 projects: BE-3 1, 0, 0; BE-19 105, 34, 0 places (73 of the first in unit of work files a
-setting exempts); FE-8 0, 0, 14; FE-10 none; FE-20 2, 0, 0; TE-14 0, 6, 0.
+setting exempts); FE-8 0, 0, 14; FE-10 none; FE-20 2, 0, 0; TE-14 0, 6, 0. For the four
+rules no script checked: BE-33 0, 12, 0; TE-8 91, 174, 23 test modules written in a
+production file; TE-12 68, 75, 3; TE-16 27, 45, 0. The base branch keeps them all: a
+project has nothing to clear before it takes the check.
 
 ## A spec in its own repository
 
