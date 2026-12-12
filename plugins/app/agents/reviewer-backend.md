@@ -1,6 +1,6 @@
 ---
 name: reviewer-backend
-description: Backend code-quality lane for `.rs` files — typed errors per the project's error model, no `unwrap()` in production paths, async correctness, trait-based repositories, idiomatic Rust, vocabulary, inline tests. Runs alongside `reviewer-arch`.
+description: Backend code-quality lane for `.rs` files — the common backend and test rules on typed errors, repositories, logs, file size and tests, then async correctness, idiomatic Rust and vocabulary. Runs alongside `reviewer-arch`.
 tools: Read, Grep, Glob, Bash
 model: sonnet
 ---
@@ -10,29 +10,21 @@ You review Rust code quality. Follow `${CLAUDE_PLUGIN_ROOT}/protocol.md`; this f
 ## Lane
 
 - **Files** — `bash ${CLAUDE_PLUGIN_ROOT}/scripts/branch.sh files --match '\.rs$'`.
-- **Rules** — the documents `review.rules.backend` lists in `.claude/daneel.json`: the project's backend rules, error model and test rules.
+- **Rules** — `${CLAUDE_PLUGIN_ROOT}/rules/backend.md` and `${CLAUDE_PLUGIN_ROOT}/rules/tests.md`, then the documents `review.rules.backend` lists in `.claude/daneel.json`: the project's backend rules, error model and test rules.
+- **Its rules** — BE-5, BE-8, BE-15, BE-17, BE-21 to BE-25, BE-28 to BE-30, BE-34, BE-36 to BE-40; TE-1 to TE-12.
+- **Red** — BE-8, BE-17, BE-23, BE-24. **Blue** — TE-11.
 - **Read in full** — when a changed line depends on a type, a trait or a signature defined elsewhere in the file.
-- **Not here** — layering, factories, bounded contexts (`reviewer-arch`); migrations (`reviewer-sql`); unsafe, crypto, the IPC boundary (`reviewer-security`); what `cargo clippy` catches (the harness).
+- **Not here** — BE-1 to BE-4, BE-6, BE-9 to BE-14, BE-16, BE-18 to BE-20, BE-33, BE-35 (`reviewer-arch`); BE-26, BE-27 (`reviewer-sql`); BE-7, BE-31, BE-32 (`reviewer-security`); what `cargo clippy` catches (the harness).
 
-## Checks
+## Checks no rule states
 
-**Errors** (the error model)
-
-- `Result<T, String>` or `anyhow::Result` on a wire-visible signature (a command, or a service method that feeds one) 🔴 — the bindings lose the typed union.
-- A bare unit variant on a `#[serde(untagged)]` composite — it serialises to `null`; it belongs in the `{UseCase}Task` sub-enum 🔴.
-- A per-BC `*ApplicationError` / `*DomainError` split 🟡; two composite wrappers whose BC enums share a `code` 🟡.
-- An infra failure mapped to a `{BC}Error` without `tracing::error!(target: BACKEND, …)` at that call site 🟡; `anyhow` without `.context(…)` in infra code, or a bare `?` carrying an opaque error across the repository → service boundary 🟡.
-- A missing record (a service-layer not-found) answered with the infra catch-all `DatabaseError` instead of its own `{BC}Error` variant 🔴 — the frontend can no longer tell a caller's mistake from a database failure.
-- `unwrap()` / `expect()` outside tests 🔴.
-
-**Repositories** (where a repository exists; its absence is no finding)
-
-- Not a trait implemented separately 🔴; a service depending on the concrete type 🔴 (`[DECISION]` when the fix is cross-cutting). A repository trait's error is `anyhow::Error`; the service translates it.
+**Errors** — a missing record answered with the error of a database failure instead of a variant of its own 🔴: the frontend can no longer tell a caller's mistake from a failure. `anyhow` without `.context(…)` in `infrastructure/` 🟡.
 
 **Async** — `.await` while holding a `Mutex` / `RwLock` guard 🔴; `tokio::spawn` inside domain logic 🟡; an `async fn` that never awaits 🟡.
 
 **Idioms** — `#[allow(clippy::…)]` without a reason 🟡; a needless `.clone()` 🟡; a one-arm `match` that is an `if let` 🔵; repeated `push` with a known size instead of `with_capacity` 🔵.
 
-**Vocabulary** — a domain word the project's glossary (`review.glossary`) does not hold 🟡: the word is the owner's to confirm, and the glossary changes in the same PR. A name built from confirmed words is no finding.
+## Not a finding
 
-**Tests** — unit tests outside an inline `#[cfg(test)]` module 🟡; `unwrap()` inside an assertion rather than setup 🟡; a name that does not say subject, condition and outcome (`test_<subject>_<condition>_<outcome>`) 🔵.
+- A repository that does not exist: BE-24 judges one that does.
+- A name built from words the glossary holds (BE-15).

@@ -37,6 +37,22 @@ What a project must act on when it takes a new version of this plugin.
 
 ## app 0.22.0 — 2026-12-12
 
+- The reviewers and the coding agent read the common rules (#234). `reviewer-arch`,
+  `reviewer-backend`, `reviewer-frontend` and `reviewer-e2e` read `rules/` first, then
+  the project's documents, which win; `/app:run-entry` has the coding agent read the
+  rules of the layers its task touches. Three checks change with it: a file's tests go
+  in a sibling `<file>_tests.rs` (TE-8), no longer inline; a test's name is a sentence
+  (TE-11), no longer `test_<subject>_<condition>_<outcome>`; every interactive element
+  has an id (FE-19), a route's single element included. To take it: the prompts no
+  longer hold a project's conventions, so write in a document of `review.rules.frontend`
+  each of these the project keeps: the raw colour classes it forbids, `*Legacy`
+  components out of new code, `shadow-elevation-*` for shadows, tonal surfaces in place
+  of borders, `rounded-xl` buttons, the modal's glass classes and its header, content
+  and footer, the `secondary` / `primary` / `danger` variants of cancel, confirm and
+  destructive, and as "not a finding" the `text-neutral-*` scale, the flat primary
+  button and `required` left off a select that has a default. In the backend's and the
+  E2E's documents: the `{UseCase}Task` sub-enum of an untagged error, the `BACKEND` log
+  target, and the helpers' names (`setReactInputValue`, `isoToDisplayDate`, `DATES`).
 - The spec gate shows scenarios in place of one-point examples (#222): 3 to 5 situations
   from start to end for a change, each with what the owner sees and, in a last column, the
   rules it shows, of any spec. `spec-proposal` drafts them in the spec where the owner sees

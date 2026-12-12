@@ -90,15 +90,14 @@ or a push. Every app's harness holds at least:
 
 ## 4. The right way to code
 
-The code rules (`review.rules`) win where they disagree.
+Before a test or a line of code, read together the common rules of each layer the task
+touches, in `${CLAUDE_PLUGIN_ROOT}/rules/`: `backend.md` and `tests.md` for Rust,
+`frontend.md` and `tests.md` for `src/`, `e2e.md` for an E2E test. Then the project's
+code rules (`review.rules`), which win where they differ.
 
-- **Logic in Rust, the frontend renders.** A business rule, a validation, an aggregation
-  or a derivation is a Rust command with its Rust tests, so every surface follows the
-  same rule. The frontend renders, holds ephemeral UI state and maps error codes to
-  translations. Logic that lands in the frontend is a harness failure, not a style remark.
+- **Logic in Rust, the frontend renders** (FE-5). Logic that lands in the frontend is a
+  harness failure, not a style remark.
 - **Gold layouts** for new code (the code rules' gold rules); bit by bit for existing code (§ 6).
-- **Typed errors** on the wire; factories and aggregate-root methods on domain objects.
-- **Stable ids** on every interactive element; text from i18n.
 - **Ubiquitous language** in every identifier (`review.glossary`).
 - **No private data** in logs, commits, fixtures or PR text.
 - **Surgical:** touch the file set the task needs; boyscout inside it, never beyond.

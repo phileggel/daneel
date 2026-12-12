@@ -10,11 +10,11 @@ would not. Used with `flow`.
 | `app:adr-reviewer` | ADRs: structure, the gate, status and index |
 | `app:spec-checker` | Every rule of a spec implemented and tested, every scenario played by a test named by its ID |
 | `app:reviewer-guides` | The guides lane: what an agent does after reading them |
-| `app:reviewer-arch` | Layering across `.rs`, `.ts`, `.tsx`: contexts, flow, gateways, factories, ADR reversals, dead code, English |
-| `app:reviewer-backend` | Rust: typed errors, no `unwrap()`, async, repositories, vocabulary, inline tests |
-| `app:reviewer-frontend` | React under `src/`: gateway, error pipeline, imports, buckets, ids, a11y, M3 tokens, UX, i18n |
+| `app:reviewer-arch` | Layering across `.rs`, `.ts`, `.tsx`: the common backend rules on contexts, use cases, the domain and its factories; ADR reversals, dead code, English |
+| `app:reviewer-backend` | Rust: the common backend and test rules on typed errors, repositories, logs, file size and tests; async, idioms |
+| `app:reviewer-frontend` | React under `src/`: the common frontend and test rules; accessibility, hooks, UX, i18n |
 | `app:reviewer-sql` | SQLite migrations: transactions, idempotency, destructive DDL, indexes, types, keys |
-| `app:reviewer-e2e` | WebdriverIO scenarios under `e2e/`: selectors, waits, inputs, independence, no mocks, helpers |
+| `app:reviewer-e2e` | WebdriverIO scenarios under `e2e/`: the common E2E rules; independence, helpers, scenario shape |
 | `app:reviewer-security` | Commands, test seams, XSS, storage, secrets, capabilities, cross-layer risks |
 | `app:reviewer-infra` | Workflows, Tauri and package config, scripts, hooks, justfile, records, settings |
 | `/app:visual-proof` | Screenshots of every state of a changed component, light and dark; `visual-proof.vite_preview_port`, `.vite_preview_host`, `.global_css_import`, `.i18n_import`, optional `.rules` (default `docs/visual-proof-rules.md`), `.frontend_match`, `.frontend_exclude` |
@@ -63,6 +63,15 @@ such a document states for the lane is one of the lane's; a lane the key does no
 runs on its own checks alone. The infra lane's documents also name the files and records the
 project adds to it, the actions it lets go unpinned and its deny list; the e2e lane's name
 the helpers folder; the security lane's say which data the project holds as personal.
+
+Four lanes (`arch`, `backend`, `frontend`, `e2e`) first read the common rules (`rules/`).
+Each prompt lists the IDs of the rules its lane judges and those that are red; any other
+broken rule is a warning. `tests/test_rule_lanes.py` fails when a rule of `rules/` has
+no lane, or two. The project's documents add to the common rules and win where they
+differ. A prompt holds no project's convention: a design system's classes, the names of
+its E2E helpers and the types of its error model are written in the project's documents.
+`/app:run-entry` has the coding agent read the same rules, for the layers its task
+touches, before it writes a test or a line of code (`loop.md` § 4).
 
 ## Taking it
 

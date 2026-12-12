@@ -24,7 +24,7 @@
 #        `review.glossary`, `review.owners` and `review.setup`;
 #        the README of each kind `review.rules` does not name (defaults
 #        `docs/spec/README.md`, `docs/contracts/README.md`, `docs/adr/README.md`).
-#      A file the pull request changed still shows in its diff (protocol.md rule 6).
+#      A file the pull request changed still shows in its diff (protocol.md rule 5).
 #   6. A spec kept in a repository of its own (`spec-proposal.repo` on <base>) is read
 #      when the project's workflow checked that repository out at the spec folder, the
 #      folder of the first path of `review.rules.spec` (default `docs/spec`), before this

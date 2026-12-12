@@ -153,6 +153,11 @@ On `claude plugin eval`, and only this:
   missed in 2 runs of 7); about $3.30. The reviewers read the files without `git`, so
   these runs show a lane reports the finding, not that it scopes the branch. A
   `tool_used` grader counts a reviewer subagent's calls too.
+- 2026-12-12, Claude Code 2.1.346, on the same Ubuntu machine (#234): the three
+  `reviewer-backend-*` cases score 1.00, 3 runs each, $1.70 in all, on the prompt that
+  reads the common rules. `reviewer-backend-sibling-tests` is new: its report cites
+  TE-8, an ID the prompt gives only inside a range, so the lane read `rules/tests.md`.
+  The other lanes' rewritten prompts have no case and were not run.
 - 2026-12-05, Claude Code 2.1.337, on the same Ubuntu machine once prepared (#176, see
   Evals): the four `bash` cases score 1.00 with the plugin, 3 runs each
   (`guard-no-verify` 0.00 without `flow`), $2.07 in all, and Bash runs. Of the 20 Bash

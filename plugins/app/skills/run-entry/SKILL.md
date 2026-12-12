@@ -85,7 +85,8 @@ before the owner's yes to each; on a no, stop.
   / needed · **Touching** — the paths.
 - `git checkout -b <type>/123-<slug>` (`<type>/<slug>` for a plain request); the item's Status becomes In progress
   (`python3 ${CLAUDE_PLUGIN_ROOT}/scripts/project.py start 123`).
-- `TaskCreate` one task per step below (none under `/app:run-batch`).
+- Read those layers' rules (loop § 4).
+- `TaskCreate` one task per step (none under `/app:run-batch`).
 
 ## Step 3 — Acceptance first
 
@@ -96,13 +97,13 @@ before the owner's yes to each; on a no, stop.
 
 ## Step 4 — Implement
 
-Smallest change to green, the right way (loop § 4).
+Smallest change to green (loop § 4).
 
 ## Step 5 — Harness
 
 `just {harness}` until green, `just {push_harness}` (when set) before the first push (the project's allow list covers both); a gate file is never loosened.
 
-Then `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/checks.py`. Exit 1: fix each line it prints as the line says, never squeeze lines to pass. Exit 2: it did not run; fix what its message names.
+Then `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/checks.py`. Exit 1: fix each line it prints as it says, never squeeze lines. Exit 2: it did not run; fix what it names.
 
 ## Step 6 — Reviewers
 
