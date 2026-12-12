@@ -13,6 +13,12 @@ What a project must act on when it takes a new version of this plugin.
   take it: take with it the `app` version released the same day, whose `/app:release`
   cuts the release; nothing else.
 
+- `flow-audit.py` reads the whole board (#240). It listed the Project with `gh project
+  item-list --limit 500`, which stops at 500 items and does not say so: on a board of
+  549 items the latest added, those of the recent batch, were left out of the audit's
+  leftovers. It now reads the board page after page with the plugin's `project.py`,
+  which also asks GitHub for less. To take it: nothing.
+
 ## flow 0.12.0 — 2026-12-12
 
 - `/flow:plan-batch` names the command that closes an obsolete issue (#219),

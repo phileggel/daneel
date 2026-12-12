@@ -120,6 +120,12 @@ _spec = importlib.util.spec_from_file_location("backlog", _BACKLOG_PATH)
 backlog = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(backlog)
 NOT_WORK = backlog.NOT_WORK
+# The Project is read by the plugin's own script, page after page: `gh project item-list`
+# stops at its `--limit` and does not say that it left items out.
+_PROJECT_PATH = Path(__file__).resolve().parents[3] / "scripts" / "project.py"
+_spec = importlib.util.spec_from_file_location("project", _PROJECT_PATH)
+project_py = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(project_py)
 PULL_REQUEST_LIMIT = 500
 ISSUE_LIMIT = 500
 RUN_LIMIT = 1000
@@ -827,12 +833,19 @@ def leftovers(
     }
 
 
+def board_items(owner: str, number: int) -> list[dict]:
+    """Every item of the Project, however many, each with its status, its labels and its
+    content's type and number. A Project that cannot be read stops this check alone."""
+    try:
+        return project_py.Project(owner, str(number)).items
+    except project_py.Refused as refused:
+        raise SystemExit(f"flow-audit: the Project cannot be read: {refused}") from refused
+
+
 def collect_leftovers(pull_requests: list[dict], batch_tag: str | None) -> dict:
     """`leftovers`, read from GitHub now: every open issue, apart from the window's list."""
     def project_items() -> list[dict]:
-        owner, number = project_settings(ROOT)
-        return (_gh_json("project", "item-list", str(number), "--owner", owner,
-                         "--format", "json", "--limit", "500") or {}).get("items", [])
+        return board_items(*project_settings(ROOT))
     try:
         items = project_items if project_settings(ROOT) else None
     except SystemExit:
