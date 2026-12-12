@@ -6,6 +6,7 @@
       compares with the commit the branch left <ref> at (default `origin/main`, else
       `main`). A file fails a rule when it breaks it more often than on the base: a
       failure is one line per place the base does not have, the path and its line first.
+      A missing `id` (FE-19) is stricter: a file the branch changes fails on each one.
 
   BE-2   a file of `src-tauri/src/context/<context>/` names another context or a use case
   BE-3   a file of `src-tauri/src/use_cases/<use case>/` names another use case
@@ -24,8 +25,9 @@
   FE-10  a `presenter.ts`, or a file named as one, imports React or i18next
   FE-17  feature code holds a literal `aria-label`, `placeholder`, `title` or `label`
   FE-19  feature code renders a raw `<button>`, `<input>`, `<select>`, `<textarea>` or
-         `<a>`; or a `<form>`, a `<dialog>` or a `ui/` component that takes an `id`
-         has none
+         `<a>`; or, in feature code and in `src/ui/`, a `<button>`, `<input>` (not a
+         hidden one), `<select>`, `<textarea>`, `<dialog>`, `<form>` or a `ui/`
+         component that takes an `id` has none
   FE-20  in feature code, a `<button>` or a `ui/` component that takes an `id` has
          `type="submit"` and no `form=`
   TE-8   a production Rust file holds a test module (`#[cfg(test)]`, then `mod … {`)
@@ -43,7 +45,8 @@ item under `#[cfg(test)]` is read by TE-8 and TE-12 only. `src/bindings.ts`, a
 
 The ratchet is the base: no list of today's places is kept. A file may break a rule as
 often as on the base, never more; a new file, never. A file git reads as renamed is
-compared with its old path.
+compared with its old path. Except a missing `id`: a file that differs from the base is
+left with none, and a file the branch does not change keeps those it has.
 
 What differs between projects is read from `.claude/daneel.json` as the base has it, key
 `arch-check`:
@@ -87,7 +90,9 @@ CONTEXTS = "src-tauri/src/context/"
 USE_CASES = "src-tauri/src/use_cases/"
 FEATURES = "src/features/"
 FEATURE_CODE = (FEATURES, "src/shell/")
-RAW_INTERACTIVE = re.compile(r"<(button|input|select|textarea|a)[\s>/]")
+RAW_INTERACTIVE = re.compile(r"<(button|input|select|textarea|a)(?=[\s>/]|$)")
+WITH_AN_ID = ["button", "input", "select", "textarea", "dialog", "form"]
+UI = "src/ui/"
 LITERAL_ATTRIBUTE = re.compile(r'(?<![\w-])(aria-label|placeholder|title|label)="[^"]*[A-Za-z]{3,}')
 IMPORT = re.compile(r"""(?:from\s+|import\(\s*)["']([^"']+)["']""")
 
@@ -367,15 +372,17 @@ def fe_17(path: str, text: str, settings: dict) -> list[Place]:
 def fe_19(path: str, text: str, settings: dict) -> list[Place]:
     if not (is_frontend(path, tsx_only=True) and path.startswith(FEATURE_CODE)):
         return []
-    places = []
-    for number, line in code_lines(text):
-        match = RAW_INTERACTIVE.search(line)
-        if match:
-            places.append((number, f"a raw `<{match.group(1)}>`: take the element from `ui/`", line))
-    for number, name, tag in opening_tags(text, ["form", "dialog", *settings["components"]]):
-        if not re.search(r"\bid=", tag) and "{..." not in tag:
-            places.append((number, f"`<{name}>` has no `id`", tag))
-    return sorted(places)
+    return [(number, f"a raw `<{match.group(1)}>`: take the element from `ui/`", line)
+            for number, line in code_lines(text) for match in [RAW_INTERACTIVE.search(line)] if match]
+
+
+def fe_19_ids(path: str, text: str, settings: dict) -> list[Place]:
+    if not (is_frontend(path, tsx_only=True) and path.startswith((*FEATURE_CODE, UI))):
+        return []
+    return [(number, f"`<{name}>` has no `id`", tag)
+            for number, name, tag in opening_tags(text, [*WITH_AN_ID, *settings["components"]])
+            if not re.search(r"\bid=", tag) and "{..." not in tag
+            and not (name == "input" and re.search(r"""\btype=["']hidden["']""", tag))]
 
 
 def fe_20(path: str, text: str, settings: dict) -> list[Place]:
@@ -434,6 +441,8 @@ def te_14(path: str, text: str, settings: dict) -> list[Place]:
 
 RULES = {"BE-2": be_2, "BE-3": be_3, "BE-8": be_8, "BE-19": be_19, "BE-33": be_33, "FE-3": fe_3, "FE-6": fe_6, "FE-8": fe_8,
          "FE-10": fe_10, "FE-17": fe_17, "FE-19": fe_19, "FE-20": fe_20, "TE-8": te_8, "TE-12": te_12, "TE-14": te_14, "TE-16": te_16}
+# What a file the branch changes may not keep, even where the base has it.
+CLEARED = {"FE-19": fe_19_ids}
 
 
 # ------------------------------------------------------------------ the check
@@ -443,9 +452,13 @@ def key(place: Place) -> tuple[str, str]:
     return place[1], " ".join(place[2].split())
 
 
+def exempt(path: str, rule: str, settings: dict) -> bool:
+    return any(fnmatch.fnmatchcase(path, name) for name in settings["exempt"].get(rule, []))
+
+
 def check(root: Path, base: str, settings: dict) -> tuple[list[str], int, int, int]:
-    """The failures, then three counts: the files read, the places the base has too, and
-    the places it does not have."""
+    """The failures, then three counts: the files read, the places kept from the base, and
+    the places that fail."""
     before_of = Base(root, base)
     failures = []
     files = kept = added = 0
@@ -457,7 +470,7 @@ def check(root: Path, base: str, settings: dict) -> tuple[list[str], int, int, i
         files += 1
         text = (root / path).read_text(encoding="utf-8", errors="replace")
         for rule, places_of in RULES.items():
-            if any(fnmatch.fnmatchcase(path, name) for name in settings["exempt"].get(rule, [])):
+            if exempt(path, rule, settings):
                 continue
             places = places_of(path, text, settings)
             if not places:
@@ -480,6 +493,19 @@ def check(root: Path, base: str, settings: dict) -> tuple[list[str], int, int, i
                 failures.append(f"{path}:{number}: {message} ({rule})")
             if old:
                 failures.append(f"{path}: {rule} is broken {len(places)} times here, {len(old)} on the base: never more than on the base")
+        for rule, places_of in CLEARED.items():
+            places = [] if exempt(path, rule, settings) else places_of(path, text, settings)
+            if not places:
+                continue
+            before = before_of.read(path)
+            if before is not None and before.decode(encoding="utf-8", errors="replace") == text:
+                kept += len(places)
+                continue
+            added += len(places)
+            for number, message, _ in places:
+                failures.append(f"{path}:{number}: {message} ({rule})")
+            if before is not None:
+                failures.append(f"{path}: the branch changes this file, so it leaves it with no missing `id` ({rule})")
     return failures, files, kept, added
 
 
@@ -493,7 +519,7 @@ def main() -> int:
     for failure in failures:
         print(failure)
     if failures:
-        print(f"arch-check: {added} places the base does not have, in {files} files read.")
+        print(f"arch-check: {added} places to fix, in {files} files read.")
         return 1
     print(f"arch-check: no failure. {files} files read, {kept} places kept from the base and none added.")
     return 0

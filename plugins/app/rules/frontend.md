@@ -91,8 +91,9 @@ that script or lint, the reviewer judges its rule too.
   a stable `id`: `{feature}-{component}-{role}` in kebab-case, the role saying what the
   element does (`order-list-delete`), with the row's key at the end inside a list. Two
   elements never share an `id`. Feature code takes them from `ui/`, never a raw
-  `<button>`, `<input>`, `<select>`, `<textarea>` or `<a>`. The source is checked, and so
-  is what each frontend test renders (arch-check, id-check).
+  `<button>`, `<input>`, `<select>`, `<textarea>` or `<a>`. A `ui/` component gives each
+  one it renders an `id` built from its own. A file the task changes is left with no
+  missing `id` (arch-check).
 - **FE-20** An error message has `role="alert"`. A submit button has `type="submit"` and
   `form="<form id>"` (arch-check, for the button).
 - **FE-21** A re-fetch after a change keeps the content mounted: the loading state shows

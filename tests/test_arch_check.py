@@ -43,6 +43,9 @@ def git(repo, *args):
     return subprocess.run(["git", *args], cwd=repo, check=True, capture_output=True, text=True).stdout
 
 
+CHANGED = "the branch changes this file, so it leaves it with no missing `id` (FE-19)"
+
+
 class ArchCheck(unittest.TestCase):
     def setUp(self):
         folder = tempfile.TemporaryDirectory()
@@ -107,7 +110,7 @@ class ArchCheck(unittest.TestCase):
             f"{HOOK}:2: the feature `order` imports `@/features/invoice/shared/types`: move the piece to `ui/` or `infra/`, "
             "or re-cut the features (FE-3)",
             f"{HOOK}: FE-3 is broken 2 times here, 1 on the base: never more than on the base")
-        self.assertTrue(out.endswith("arch-check: 1 places the base does not have, in 5 files read.\n"))
+        self.assertTrue(out.endswith("arch-check: 1 places to fix, in 5 files read.\n"))
 
     def test_a_place_that_only_moved_down_the_file_is_not_a_new_one(self):
         self.on_main(HOOK, 'import { format } from "@/features/invoice/shared/presenter";\n')
@@ -229,9 +232,59 @@ class ArchCheck(unittest.TestCase):
 """)
         self.write("src/ui/components/Button.tsx", "export const Button = (props) => <button {...props} />;\n")   # where raw elements live
         self.assert_fails(
+            f"{LIST}:13: a raw `<button>`: take the element from `ui/` (FE-19)",
             f"{LIST}:3: `<form>` has no `id` (FE-19)",
             f"{LIST}:6: `<Button>` has no `id` (FE-19)",
-            f"{LIST}:13: a raw `<button>`: take the element from `ui/` (FE-19)")
+            f"{LIST}: {CHANGED}")
+
+    def test_fe_19_a_raw_element_is_seen_when_its_tag_is_written_on_several_lines(self):
+        self.write("src/features/order/order_list/Row.tsx",
+                   'export const Row = () => (\n  <button\n    type="button"\n    id="order-list-row"\n  >\n    x\n  </button>\n);\n')
+        self.assert_fails("src/features/order/order_list/Row.tsx:2: a raw `<button>`: take the element from `ui/` (FE-19)")
+
+    def test_fe_19_ui_code_gives_an_id_to_each_element_it_renders(self):
+        modal = "src/ui/components/Modal.tsx"
+        self.write(modal, """export function Modal({ id, children, ...rest }) {
+  return (
+    <dialog id={id}>
+      <input type="hidden" name="token" />
+      <a href="#top">{children}</a>
+      <button {...rest} />
+      <IconButton
+        onClick={close}
+      />
+      <button
+        type="button"
+        onClick={close}
+      >
+        x
+      </button>
+      <select id={`${id}-size`} />
+    </dialog>
+  );
+}
+""")
+        self.write("src/ui/hooks/useModal.ts", "export const useModal = () => null;\n")
+        self.write("src/ui/components/Modal.test.tsx", "render(<button />);\n")
+        self.assert_fails(f"{modal}:7: `<IconButton>` has no `id` (FE-19)", f"{modal}:10: `<button>` has no `id` (FE-19)")
+
+    def test_a_file_the_branch_changes_is_left_with_no_missing_id(self):
+        """The base's missing ids stay while the file does; its raw element stays as any other place."""
+        old = 'export const OrderList = () => (\n  <>\n    <Button />\n    <button type="button" id="order-list-raw" />\n  </>\n);\n'
+        self.on_main(LIST, old)
+        self.assertIn("2 places kept from the base and none added", self.assert_passes())
+        self.write(LIST, "// sorted by date\n" + old)
+        out = self.assert_fails(f"{LIST}:4: `<Button>` has no `id` (FE-19)", f"{LIST}: {CHANGED}")
+        self.assertTrue(out.endswith("arch-check: 1 places to fix, in 5 files read.\n"))
+        self.write(LIST, "// sorted by date\n" + old.replace("<Button />", '<Button id="order-list-save" />'))
+        self.assertIn("1 places kept from the base and none added", self.assert_passes())
+
+    def test_a_changed_file_the_base_exempts_keeps_its_missing_ids(self):
+        gallery = "src/features/design_system/Page.tsx"
+        self.settings(exempt={"FE-19": ["src/features/design_system/*"]})
+        self.on_main(gallery, "export const Page = () => <Button />;\n")
+        self.write(gallery, "export const Page = () => (\n  <>\n    <Button />\n    <IconButton />\n  </>\n);\n")
+        self.assert_passes()
 
     # ---------------------------------------------------------- the settings
 
@@ -377,7 +430,7 @@ class ArchCheck(unittest.TestCase):
     def test_the_components_that_take_an_id_are_the_base_s_setting(self):
         self.settings(components=["OrderField"])
         self.write(LIST, "export const OrderList = () => (\n  <>\n    <OrderField />\n    <Button />\n  </>\n);\n")
-        self.assert_fails(f"{LIST}:3: `<OrderField>` has no `id` (FE-19)")
+        self.assert_fails(f"{LIST}:3: `<OrderField>` has no `id` (FE-19)", f"{LIST}: {CHANGED}")
 
     def test_a_rule_leaves_out_the_paths_the_base_exempts(self):
         self.settings(exempt={"FE-17": ["src/features/design_system/*"]})

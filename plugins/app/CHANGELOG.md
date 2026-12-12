@@ -2,6 +2,21 @@
 
 What a project must act on when it takes a new version of this plugin.
 
+## Unreleased
+
+- `arch-check.py` reads ids in `src/ui/` too, and a changed file is left with no missing
+  `id` (#244). FE-19 asked a second check, of what each frontend test renders: run on
+  three projects it failed 31 to 489 of their tests, and the base branch cannot keep such
+  a count. In its place: a raw button, input, select, textarea, dialog or form, and a
+  component that takes an `id`, has one in `ui/` as in feature code; and where the base
+  kept a file's missing ids, a file the branch changes now fails on each. A file the
+  branch does not change keeps those it has. `arch-check.py` also sees a raw element in
+  feature code whose tag is written on several lines, which it missed: the base keeps
+  those too. FE-19 names no `id-check`; the reviewer judges that two elements never share
+  an `id`. To take it: exempt from FE-19 a page that is no part of the app, such as a
+  gallery of its components (`arch-check.exempt`); expect a task to add the few ids of
+  each file it changes.
+
 ## app 0.23.0 — 2026-12-12
 
 - `visual-proof-capture.mjs` runs the whole capture (#201): it writes `preview.html`,

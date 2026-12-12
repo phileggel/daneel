@@ -274,6 +274,11 @@ that break a rule today, and each merge makes the new count the most the next br
 have. A new file has no allowance. A file git reads as renamed is compared with its old
 path.
 
+One place is stricter, a missing `id` (FE-19): a file the branch changes is left with
+none, and a file it does not change keeps those it has. So the ids come as the work
+goes, a few a file. A project exempts from FE-19 a page that is no part of the app, such
+as a gallery of its components.
+
 A project sets in `.claude/daneel.json` only what differs:
 
 | Key | What it is | Default |
@@ -315,13 +320,17 @@ Measured on 2026-12-12 on three projects' `main` (173, 644 and 920 files read, t
 files included): a run of `size-check.py` takes 0.13 to 0.25 seconds, a run of
 `arch-check.py` with its sixteen rules 0.4 to 2.7. On the two projects that have their
 own architecture script, `arch-check.py` counts the places those scripts' lists hold for
-the same rules: 11 and 16 imports between features, 115 and 107 missing ids, 1 import
-between use cases. For the six rules only one of those scripts checked, on the three
+the same rules: 11 and 16 imports between features, 1 import between use cases. For the six rules only one of those scripts checked, on the three
 projects: BE-3 1, 0, 0; BE-19 105, 34, 0 places (73 of the first in unit of work files a
 setting exempts); FE-8 0, 0, 14; FE-10 none; FE-20 2, 0, 0; TE-14 0, 6, 0. For the four
 rules no script checked: BE-33 0, 12, 0; TE-8 91, 174, 23 test modules written in a
 production file; TE-12 68, 75, 3; TE-16 27, 45, 0. The base branch keeps them all: a
 project has nothing to clear before it takes the check.
+
+For FE-19, counted the same day with each project's own `components`: 43, 41 and 23 raw
+elements in feature code; 135, 113 and 0 missing ids in feature code, 49 of each of the
+first two in a gallery page and 6 at most in any other file; 13, 10 and 0 missing ids in
+`src/ui/`.
 
 ## A spec in its own repository
 
