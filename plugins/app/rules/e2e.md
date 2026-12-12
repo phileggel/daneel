@@ -11,7 +11,7 @@ ask the owner rather than invent.
 
 A rule that ends with a name in parentheses is checked by that script: its failure says
 what to fix. Every other rule is judged by the reviewer. Until a project runs
-that script or lint, the reviewer judges its rule too.
+that script, the reviewer judges its rule too.
 
 - **EE-1** A test finds an element by its `id` (FE-19): `form#<id>`, `input#<id>`,
   `button[type="submit"][form="<id>"]`, and an error by `[role="alert"]` inside its form.
