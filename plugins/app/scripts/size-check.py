@@ -83,6 +83,8 @@ def load_settings(root: Path, base: str) -> dict:
         own = json.loads(text).get("size-check", {}) if text else {}
     except (json.JSONDecodeError, AttributeError) as error:
         raise Stop(f".claude/daneel.json on the base is not a JSON object: {error}") from error
+    if not isinstance(own, dict):
+        raise Stop("size-check in .claude/daneel.json is not a JSON object")
     unknown = set(own) - set(SETTINGS)
     if unknown:
         raise Stop(f"unknown settings under size-check in .claude/daneel.json: {', '.join(sorted(unknown))}")

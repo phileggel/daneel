@@ -241,6 +241,17 @@ class SizeCheck(unittest.TestCase):
                 self.assertEqual((result.returncode, result.stdout), (2, ""))
                 self.assertIn(message, result.stderr)
 
+    def test_a_size_check_key_that_is_no_object_stops_the_check(self):
+        for own in (None, 600, ["rust"]):
+            with self.subTest(own):
+                git(self.repo, "checkout", "-q", "main")
+                self.write(".claude/daneel.json", json.dumps({"size-check": own}))
+                self.commit("settings")
+                git(self.repo, "checkout", "-q", "-B", "feat/1-orders", "main")
+                result = self.run_script()
+                self.assertEqual((result.returncode, result.stdout), (2, ""))
+                self.assertIn("size-check in .claude/daneel.json is not a JSON object", result.stderr)
+
     def test_settings_that_are_no_json_stop_the_check(self):
         self.write(".claude/daneel.json", "{")
         self.commit("broken")
