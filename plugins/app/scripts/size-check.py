@@ -8,7 +8,8 @@
         a file over its ceiling that the base does not have, or has under the ceiling
         a file over its ceiling that is longer than on the base
       A file git reads as renamed is compared with its old path, so the rest of a file
-      being split passes as long as it shrinks.
+      being split passes as long as it shrinks. Git reads a rename once the new path is
+      staged or committed: before that, the moved file is a new one.
 
 Production files, every line counted, the working tree's:
   Rust       `src-tauri/src/**/*.rs`, except `*_tests.rs`; ceiling 600
