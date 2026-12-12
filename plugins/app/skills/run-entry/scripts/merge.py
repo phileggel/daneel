@@ -18,7 +18,10 @@ changed record files only (`record_paths`) or nothing at all.
 
 One entry lands as one commit: a fix pushed after the first push is a `fixup!` commit
 (`git commit --fixup <sha>`), and the rebase folds it into the commit it names. Folding
-rewrites commits and leaves the tree as CI tested it, so the checks stand.
+rewrites commits and leaves the tree as CI tested it, so the checks stand. A branch of
+several commits (a file split in a commit of its own, then the change) keeps them: once
+its fixups are folded, GitHub cannot squash it into one, so the folded branch is pushed,
+the merge stops until CI has run on it, and the next run lands its commits as they are.
 
 GitHub merges the pull request's tested head; nothing here pushes the target. Squashed
 under the folded commit's message when the branch carried `fixup!` commits, rebased
@@ -195,6 +198,17 @@ def _fold_commits(target: str, branch: str) -> list[str]:
     if log.returncode != 0:
         fail(f"Could not list the commits of {branch}.", (log.stderr or "").strip())
     return [title for title in log.stdout.splitlines() if title.startswith(FOLD_PREFIXES)]
+
+
+def commits_after_the_fold(target: str, before: str, branch: str) -> int:
+    """How many commits `branch` holds once the `fixup!` commits it carried (`before`, its
+    head before the rebase) are folded; 0 for a branch that carried none."""
+    if not _fold_commits(target, before):
+        return 0
+    count = git("rev-list", "--count", f"{target}..{branch}", check=False)
+    if count.returncode != 0:
+        fail(f"Could not count the commits of {branch}.", (count.stderr or "").strip())
+    return int(count.stdout.strip())
 
 
 def refuse_unreadable_folds(target: str, branch: str) -> None:
@@ -513,7 +527,10 @@ def ensure_checks_green(branch: str, target: str, before: str, after: str, confi
     """
     number, head = _open_pull_request(branch, target)
     if after != head:
-        standing = before == head and _rebase_left_the_checks_standing(before, after, config["record_paths"])
+        # GitHub squashes a tested head that carries fixups into one commit only: a branch
+        # that folds into several is pushed folded, and lands as it is once CI ran on it.
+        several = commits_after_the_fold(target, before, branch)
+        standing = before == head and several <= 1 and _rebase_left_the_checks_standing(before, after, config["record_paths"])
         # GitHub merges the tested head itself: a rebase that left the checks standing
         # needs no push.
         if not standing:
@@ -529,7 +546,11 @@ def ensure_checks_green(branch: str, target: str, before: str, after: str, confi
                 file=sys.stderr,
             )
         else:
-            why = "the rebase moved the commits" if before == head else "the local branch was ahead of the pull request"
+            why = (
+                f"its fixups are folded, and its {several} commits land as they are" if before == head and several > 1
+                else "the rebase moved the commits" if before == head
+                else "the local branch was ahead of the pull request"
+            )
             fail(
                 f"{branch} pushed as {after[:7]} — {why}.",
                 f"CI runs on it now: {WATCH} {number}",
@@ -575,7 +596,7 @@ def merge_method(target: str, before: str, branch: str) -> list[str]:
     if log.returncode != 0 or len(folded) != 1:
         fail(
             f"`{branch}` folds into {len(folded)} commits; GitHub squashes a pull request into one.",
-            "One entry lands as one commit: fold the others into it, push, let CI run, then re-run.",
+            f"Its commits land as they are once the folded branch is pushed and CI is green on it: re-run `{RERUN}`.",
         )
     subject, body, email = (
         git("log", "-1", f"--format={part}", folded[0]).stdout.strip() for part in ("%s", "%b", "%ae")

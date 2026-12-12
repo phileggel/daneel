@@ -177,6 +177,26 @@ class FoldingFixups(unittest.TestCase):
         with self.assertRaises(SystemExit):
             merge.merge_method("main", before, "work")
 
+    def test_the_commits_left_by_a_fold_are_counted_and_none_for_a_branch_without_fixups(self):
+        split = self.commit("refactor: split the totals", {"totals.txt": "moved\n"})
+        self.commit("feat: show the total", {"total.txt": "total\n"})
+        self.assertEqual(merge.commits_after_the_fold("main", self.run_git("rev-parse", "work"), "work"), 0)
+        before = self.commit("fixup! feat: show the total", {"total.txt": "fixed\n"})
+        merge.rebase_folding_fixups("main")
+
+        self.assertEqual(self.titles(), ["feat: show the total", "refactor: split the totals"])
+        self.assertEqual(merge.commits_after_the_fold("main", before, "work"), 2)
+        self.assertEqual(self.run_git("rev-parse", "work~1"), split)   # the split is the commit it was
+        # Once pushed and tested, the folded branch carries no fixup: its commits land as they are.
+        self.assertEqual(merge.merge_method("main", self.run_git("rev-parse", "work"), "work"), ["--rebase"])
+
+    def test_a_fold_into_one_commit_is_counted_as_one(self):
+        self.commit("feat: show the total", {"total.txt": "total\n"})
+        before = self.commit("fixup! feat: show the total", {"total.txt": "fixed\n"})
+        merge.rebase_folding_fixups("main")
+
+        self.assertEqual(merge.commits_after_the_fold("main", before, "work"), 1)
+
     # GitHub refused the squash, and the folded branch stayed, refused at the next run.
     def test_a_stop_that_pushed_nothing_puts_the_branch_back(self):
         self.commit("feat: show the total", {"total.txt": "total\n"})
@@ -242,12 +262,13 @@ class ChecksGreen(unittest.TestCase):
 class RebasedBranch(unittest.TestCase):
     """`ensure_checks_green` when the rebase moved the branch: the one force-push, with lease."""
 
-    def guard(self, standing, pushed=0):
+    def guard(self, standing, pushed=0, several=0):
         push = subprocess.CompletedProcess([], pushed, stdout="", stderr="")
         self.err = io.StringIO()
         with (
             unittest.mock.patch.object(merge, "_open_pull_request", return_value=(7, "abc1234")),
             unittest.mock.patch.object(merge, "_rebase_left_the_checks_standing", return_value=standing),
+            unittest.mock.patch.object(merge, "commits_after_the_fold", return_value=several),
             unittest.mock.patch.object(merge, "_required_checks", return_value=["PR checks"]),
             unittest.mock.patch.object(merge, "_check_runs", return_value={"PR checks": ("completed", "success")}),
             unittest.mock.patch.object(merge, "_reviewer_notes", return_value={}),
@@ -268,6 +289,17 @@ class RebasedBranch(unittest.TestCase):
 
     def test_a_tree_left_standing_is_not_pushed_and_lands_on_the_tested_head(self):
         git, stopped = self.guard(standing=True)
+        git.assert_not_called()
+        self.assertFalse(stopped)
+
+    def test_fixups_folded_into_several_commits_are_pushed_with_lease_and_the_merge_waits_for_ci(self):
+        git, stopped = self.guard(standing=True, several=2)   # the tree is as CI tested it
+        git.assert_called_once_with("push", "--force-with-lease", "origin", "work", check=False)
+        self.assertTrue(stopped)
+        self.assertIn("its fixups are folded, and its 2 commits land as they are", self.err.getvalue())
+
+    def test_fixups_folded_into_one_commit_leave_the_tested_head_to_be_squashed(self):
+        git, stopped = self.guard(standing=True, several=1)
         git.assert_not_called()
         self.assertFalse(stopped)
 
