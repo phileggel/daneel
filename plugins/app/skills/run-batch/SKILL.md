@@ -6,6 +6,7 @@ allowed-tools:
   - Bash(bash ${CLAUDE_SKILL_DIR}/scripts/batch-end.sh)
   - Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/review-lanes.sh)
   - Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/review-lanes.sh *)
+  - Bash(python3 ${CLAUDE_PLUGIN_ROOT}/scripts/dead-code.py)
   - Bash(python3 ${CLAUDE_PLUGIN_ROOT}/proposal-view/proposal-view.py *)
   - Bash(git fetch -q origin main)
   - Bash(git status --short --branch)
@@ -22,7 +23,8 @@ allowed-tools:
 
 A batch from its Queued items to its closing brief (`flow`'s method, `${CLAUDE_SKILL_DIR}/../../method.md`, § 5; the
 loop, `${CLAUDE_SKILL_DIR}/../../loop.md`, § 1 and § 8). Settings (`.claude/daneel.json`): the Project is `plan-batch.owner` and
-`.number`.
+`.number`; `dead-code.keep` (item name to the reason it stays) and `.cargo` (arguments for
+`cargo check`) are the sweep's `dead-code.py`'s.
 
 ## Step 0 — Preconditions
 

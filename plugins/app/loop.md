@@ -212,7 +212,12 @@ first batch's sweep reads the whole repository, each lane told `first batch`
 
     git ls-files | bash ${CLAUDE_PLUGIN_ROOT}/scripts/review-lanes.sh
 
-Each lane's `## Files read` goes into the closing brief.
+Each lane's `## Files read` goes into the closing brief. Then the dead code:
+
+    python3 ${CLAUDE_PLUGIN_ROOT}/scripts/dead-code.py
+
+Exit 1: each line is a finding, or is named in `dead-code.keep` with why it stays. Exit 2:
+it could not run; say why.
 What they find is folded or filed, not fixed in the batch, except in the method's user-risk
 case; a finding not critical and older than the batch is filed and reported, not asked
 (§ 5 keeps a 🔴 security finding for the owner). Items the owner adds after it get a
