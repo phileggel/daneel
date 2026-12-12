@@ -88,7 +88,8 @@ failure says what to fix. Every other rule is judged by the reviewer.
 - **FE-19** Every button, input, select, textarea, switch, checkbox, dialog and form has
   a stable `id`: `{feature}-{component}-{role}` in kebab-case, the role saying what the
   element does (`order-list-delete`), with the row's key at the end inside a list
-  (arch-check).
+  (arch-check in the source; the id check of the test setup in what each frontend test
+  renders, where two elements with one `id` fail too).
 - **FE-20** A submit button has `type="submit"` and `form="<form id>"` (arch-check). An
   error message has `role="alert"`.
 - **FE-21** A re-fetch after a change keeps the content mounted: the loading state shows
