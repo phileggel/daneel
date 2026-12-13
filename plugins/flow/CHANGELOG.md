@@ -2,7 +2,7 @@
 
 What a project must act on when it takes a new version of this plugin.
 
-## Unreleased
+## flow 0.14.0 — 2026-12-13
 
 - What enters a batch and its order are two rules (#283, `method.md` § 2). What enters:
   the Ready items by priority, highest first, where the project marks one, and an item
