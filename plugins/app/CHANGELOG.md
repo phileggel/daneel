@@ -2,7 +2,7 @@
 
 What a project must act on when it takes a new version of this plugin.
 
-## app 0.25.1 — 2026-12-13
+## app 0.26.0 — 2026-12-13
 
 - The spec page shows under "To review" only the scenarios added, changed or removed
   (#280). It listed every scenario of each file with its status, the unchanged ones
@@ -22,10 +22,10 @@ What a project must act on when it takes a new version of this plugin.
   step and has one object in bold a line, a line that is only a text of the screen
   aside. A scenario says what becomes of the data and leaves to the mock what the screen
   displays, in full sentences a person reads at once; `app:spec-reviewer` reports one
-  that replays the mock, and a line that is not read at once. To take it: nothing to
-  allow, the skill's own list covers the new command; a spec README that gives a number
-  of scenarios, or quotation marks for a text of the screen, is brought in line. A
-  scenario written before is reported only when a change touches it.
+  that replays the mock, and a line that is not read at once. To take it: bring in line
+  a spec README that gives a number of scenarios, or quotation marks for a text of the
+  screen; no command to allow, the skill's own list covers the new one. A scenario
+  written before is reported only when a change touches it.
 
 ## app 0.25.0 — 2026-12-13
 
