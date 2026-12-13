@@ -111,15 +111,16 @@ says `Closes #123`, so its merge closes the issue.
   and nothing else makes an item Queued, except a slice split off an item during its run
   (its own issue, Queued in the same Batch right after its parent; it is the item, not an
   addition) and a flow issue the owner adds in chat. A cut during a batch is the owner's.
+- **What enters**: the Ready items by priority, highest first, where the project marks
+  one; an item much alike one that enters (the same files, the same screen) comes with it.
 - **Sized by its work**, not its number of items: the sum of the proposal's sizes stops
   at what the last batches merged (their `batch-audit` issues), both figures said. About
   a third of it goes to tasks. A programme enters as its first slice.
-- **The order**: what the owner asked to have next first; an item with an open PR
-  next; what changes the tools next; a
+- **The order**: what the owner asked to have next first; then by kind: dependency
+  updates, tasks, bugs, features. Inside a kind: an item with an open PR first; a
   dependency before what depends on it; items that touch the same files next to each
-  other, so one can be prepared on the other; small fixes a user notices early; what
-  needs the owner flagged at the top. Where two disagree, the proposal says so in one
-  line.
+  other, so one can be prepared on the other; small fixes a user notices early. What needs
+  the owner is flagged at the top. Where two disagree, the proposal says so in one line.
 - **Nothing open is passed over**: every open issue and every open Dependabot PR
   is on the Project, queued or named as left out with its reason.
 - Each queued size is checked against the code before the branch (a feature's or a bug's
@@ -234,7 +235,8 @@ The checklist `/flow:init` sets up.
     replaces the list).
 
   Any other label (a roadmap stage, a priority, a design marker) is the project's own:
-  the flow pieces never require nor remove it; `/flow:plan-batch` may show it.
+  the flow pieces never require nor remove it; `/flow:plan-batch` shows it, and reads a
+  priority (§ 2).
 - **A GitHub Project** with the fields **Status** — single select `Inbox`, `Ready`,
   `Queued`, `In progress`, `In review`, `Done`, its workflows setting In review on a
   linked PR and Done on close — and **Batch**, holding the batch's date.
