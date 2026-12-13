@@ -334,6 +334,31 @@ class ArchCheck(unittest.TestCase):
             f"{orchestrator}:3: an orchestrator or a service names the concrete repository `SqliteOrderRepository`: depend on its trait (BE-19)",
             f"{orchestrator}:6: " + INLINE.format("orchestrator"))
 
+    def test_be_19_an_orchestrator_and_a_service_reach_no_context_s_infrastructure_by_its_path(self):
+        orchestrator = "src-tauri/src/use_cases/checkout/orchestrator.rs"
+        reached = ("an orchestrator or a service reaches the infrastructure of the context `{}` by its module path: "
+                   "depend on its service, a repository trait or a domain type (BE-19)")
+        self.write(orchestrator,
+                   "use crate::context::order::{OrderRepository, OrderService};\n"                      # 1: its surface
+                   "use crate::context::order::infrastructure::rows::OrderRow;\n"                       # 2: a row type
+                   "use crate::context::{\n    order::{infrastructure::FsTemplateStore, Order},\n"   # 3 to 6: a group over lines
+                   "    stock::infrastructure,\n};\n"
+                   "use crate::shared::infrastructure::UnitOfWork;\n"                                  # 7: not a context's
+                   "use crate::context::order::infrastructure_notes::Note;\n"                          # 8: a module whose name starts with the word
+                   "fn load() { crate::context::billing::infrastructure::client::fetch(); }\n"         # 9: in the code
+                   'const NOTE: &str = "crate::context::order::infrastructure";\n'                     # 10: a string
+                   "// use crate::context::order::infrastructure::Other;\n"                            # 11: a comment
+                   "#[cfg(test)]\nuse crate::context::order::infrastructure::fake;\n")                # a test's
+        self.write(SERVICE, "use crate::context::order::infrastructure::SqliteStore;\n")
+        self.write("src-tauri/src/app.rs", "use crate::context::order::infrastructure::SqliteStore;\n")   # the composition root may
+        self.write("src-tauri/src/context/order/application/service_tests.rs", "use crate::context::order::infrastructure::fake;\n")
+        self.assert_fails(
+            f"{SERVICE}:1: " + reached.format("order"),
+            f"{orchestrator}:2: " + reached.format("order"),
+            f"{orchestrator}:3: " + reached.format("order"),
+            f"{orchestrator}:3: " + reached.format("stock"),
+            f"{orchestrator}:9: " + reached.format("billing"))
+
     def test_be_19_leaves_out_a_unit_of_work_file_the_base_exempts(self):
         self.settings(exempt={"BE-19": ["src-tauri/src/use_cases/*/sqlx_uow.rs"]})
         self.write("src-tauri/src/use_cases/checkout/sqlx_uow.rs", "use sqlx::SqlitePool;\n")
