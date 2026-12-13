@@ -9,11 +9,16 @@
         D  the trigram used by another spec of the folder
         H  a scenario with no title, or whose last cell holds text and no rule, or a
            rule of no spec of the folder; a line holding more than one sentence, or
-           more than 20 words; more than 4 scenarios added or changed
+           more than 20 words; a text in quotation marks; what the owner sees naming
+           a step, or a line of it with no object in bold, or with several
       then, for the reviewer to judge, the added or changed rules no scenario names.
       Of a spec that changed, only the findings the change brings: one the spec had
       before is not the change's. `--all` prints those too. A spec that is new, or the
       same as before, has every finding printed.
+  spec-check.py scenarios <spec>... [--base <commit>]
+      how many scenarios the change adds or changes, over every spec given: a line of
+      information, no finding. Past what one task holds, a second line says to propose
+      a split to the owner, and that none is merged or dropped to fit.
   spec-check.py tests <spec> [<ID>...]
       for each rule and scenario of the spec (or the IDs given), the places of the project
       in the working directory that name its ID outside the spec's folder, or that none
@@ -28,7 +33,10 @@ line and its steps, then what the owner sees, then, in its last cell, the IDs of
 rules it shows, of any spec of the folder, or nothing when it says everything itself. The trigram is what precedes the hyphen in the
 rules' IDs. A cell's lines are what `<br>` parts: a step a line, after its number
 (`1. `). A line's sentences and words are counted outside what it quotes (`code`, "a
-message", « un message »), which may hold several.
+message", « un message »), which may hold several. A text of the screen is in code, not
+in quotation marks. What the owner sees is the scenario's cell before its rules, where
+the row has the four columns: each line holds one object in bold, except a line with no
+word outside its texts of the screen (`Too late to cancel.`, or `Months`: 0, `2 skipped`).
 
 What a project's spec README defines is given by the agent, which reads it; the defaults:
   --readme    `README.md` beside the spec; its folder holds the specs a scenario names
@@ -41,8 +49,8 @@ What a project's spec README defines is given by the agent, which reads it; the 
 (`ORD-S1`, `ord_s1`), in every file git tracks or would track, but Markdown and the
 spec's folder. A place that names a former example (`ORD-010-E1`) does not name its rule.
 
-It reads files and git, and writes nothing. Exit codes: 0 it ran, the findings or "No
-finding." printed; 2 usage error, or a spec or a commit that cannot be read.
+It reads files and git, and writes nothing. Exit codes: 0 it ran, the findings, "No
+finding." or the count printed; 2 usage error, or a spec or a commit that cannot be read.
 """
 
 import argparse
@@ -65,7 +73,11 @@ SHORTENED = re.compile(r"\b(e\.g|i\.e|etc|vs|cf)\.", re.IGNORECASE)
 SENTENCE_END = re.compile(r"[.!?…][)\]]*\s+(?=\S)")
 BREAK = re.compile(r"<br\s*/?>", re.IGNORECASE)
 NUMBER = re.compile(r"\s*\d+[.)]\s+")
-SCENARIOS_AT_MOST = 4
+QUOTES = re.compile(r"\"[^\"]+\"|“[^”]+”|«[^»]+»")  # a text in quotation marks, code left out before
+BOLD = re.compile(r"\*\*[^*]+\*\*")
+STEP_NAMED = re.compile(r"\b(?:steps?|étapes?)\s+\d", re.IGNORECASE)
+ONLY_CODE = re.compile(r"(?:`[^`]+`|[^\w`]|\d)+")  # a line of texts of the screen only: no word outside code
+SCENARIOS_AT_MOST = 4  # past it the owner is asked whether the task splits; no text an agent reads holds it
 WORDS_AT_MOST = 20
 PLACES_SHOWN = 5
 
@@ -229,6 +241,19 @@ def findings(spec: dict, spec_file: Path, readme: Path, sections: list[str], pat
         longest = max((words(cell) for cell in text), default=0)
         if longest > WORDS_AT_MOST:
             h.append(f"🟡 {scenario} — a line of {longest} words: {WORDS_AT_MOST} at most, short sentences")
+        if any(QUOTES.search(re.sub(r"`[^`]*`", "", cell)) for cell in text):
+            h.append(f"🟡 {scenario} — a text in quotation marks: a text of the screen is in code (`Too late to cancel.`), with no quotation marks")
+        if len(cells) == 3:  # ID, scenario, what the owner sees, rules
+            seen = [line.strip() for line in BREAK.split(cells[1]) if line.strip()]
+            if any(STEP_NAMED.search(re.sub(r"`[^`]*`", "", line)) for line in seen):
+                h.append(f"🟡 {scenario} — what the owner sees names a step: it holds what is seen once the last step is done; "
+                         "what is seen on the way is a line `Note: …` under its step, and two results to judge are two scenarios")
+            objects = [len(BOLD.findall(line)) for line in seen if not ONLY_CODE.fullmatch(line)]
+            if any(count == 0 for count in objects):
+                h.append(f"🟡 {scenario} — a line of what the owner sees with no object in bold: the object to look at, "
+                         "a glossary word (`The **payment** is still 412.30.`); a line that is only a text of the screen has none")
+            if any(count > 1 for count in objects):
+                h.append(f"🟡 {scenario} — a line of what the owner sees with several objects in bold: one object per line")
     return dict(zip(GROUPS, (a, d, h)))
 
 
@@ -250,9 +275,6 @@ def lint(args: argparse.Namespace) -> list[str]:
     if was_text.strip() and was_text != now_text and not args.all:
         had = findings(was, spec_file, readme, sections, pattern, known)
         found = {group: [finding for finding in lines if finding not in had[group]] for group, lines in found.items()}
-    changed = [scenario for scenario, cells in spec["scenarios"].items() if was["scenarios"].get(scenario) != cells]
-    if len(changed) > SCENARIOS_AT_MOST:
-        found[GROUPS[2]].append(f"🟡 {len(changed)} scenarios added or changed: past {SCENARIOS_AT_MOST} the owner says whether the task splits by behaviour, and no scenario is dropped to fit")
 
     lines = []
     for title, group in found.items():
@@ -263,6 +285,28 @@ def lint(args: argparse.Namespace) -> list[str]:
     bare = [rule for rule, text in spec["rules"].items() if flat(text) != flat(was["rules"].get(rule, "")) and rule not in shown]
     if bare:
         lines += ["", "To judge: added or changed rules no scenario names: " + ", ".join(bare) + "."]
+    return lines
+
+
+def scenarios(args: argparse.Namespace) -> list[str]:
+    """How many scenarios the change adds or changes, over every spec given."""
+    counts = {}
+    for name in args.specs:
+        spec_file = Path(name)
+        if not spec_file.is_file():
+            raise Unreadable(f"{name} is not a file")
+        spec = parse(spec_file.read_text(encoding="utf-8", errors="replace"))["scenarios"]
+        was = parse(before(spec_file, args.base))["scenarios"]
+        counts[spec_file.name] = sum(was.get(scenario) != cells for scenario, cells in spec.items())
+    total = sum(counts.values())
+    if not total:
+        return ["No scenario added or changed."]
+    held = {name: count for name, count in counts.items() if count}
+    lines = [f"{total} scenario{'' if total == 1 else 's'} added or changed, in {len(held)} spec{'' if len(held) == 1 else 's'}: "
+             + ", ".join(f"{name} {count}" for name, count in held.items()) + "."]
+    if total > SCENARIOS_AT_MOST:
+        lines.append("Propose to the owner a split of the task by behaviour, each part keeping its refusals and its losses of data. "
+                     "Not a finding: none is merged or dropped to fit.")
     return lines
 
 
@@ -319,12 +363,15 @@ def main(argv: list[str] | None = None) -> int:
     one.add_argument("--id", default=r"[A-Z]{3}-\d{3}", metavar="<regex>")
     one.add_argument("--base", metavar="<commit>")
     one.add_argument("--all", action="store_true", help="also the findings the spec had before the change")
+    count = kinds.add_parser("scenarios", help="how many scenarios the change adds or changes")
+    count.add_argument("specs", nargs="+", metavar="<spec>")
+    count.add_argument("--base", metavar="<commit>")
     two = kinds.add_parser("tests", help="the places that name each rule and scenario")
     two.add_argument("spec")
     two.add_argument("ids", nargs="*", metavar="<ID>")
     args = parser.parse_args(argv)
     try:
-        lines = lint(args) if args.kind == "lint" else tests(args)
+        lines = {"lint": lint, "scenarios": scenarios, "tests": tests}[args.kind](args)
     except Unreadable as unreadable:
         print(f"spec-check: {unreadable}", file=sys.stderr)
         return 2
