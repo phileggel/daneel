@@ -1,6 +1,7 @@
 """Tests for the reviewers' scripts — run with `python3 -m unittest discover -s tests`."""
 
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -310,17 +311,25 @@ class ReviewToolsTest(SessionPiece):
         self.assertIn(f"Edit(/{self.repo}/.review/**)", tools)
         self.assertNotIn("Write", " ".join(tools))
 
-    def test_the_helpers_are_granted_under_both_spellings(self):
+    def test_the_helpers_are_granted_under_both_spellings_as_programs_and_after_bash(self):
+        """On a pull request a bot opened, the Claude action denies a command that starts
+        with a shell: the session runs each helper as a program, which is granted too."""
         tools = self.tools("backend")
         for helper in ("branch.sh", "review-path.sh"):
+            self.assertIn(f"Bash(.plugin/plugins/app/scripts/{helper} *)", tools)
+            self.assertIn(f"Bash({self.repo}/.plugin/plugins/app/scripts/{helper} *)", tools)
             self.assertIn(f"Bash(bash .plugin/plugins/app/scripts/{helper} *)", tools)
             self.assertIn(f"Bash(bash {self.repo}/.plugin/plugins/app/scripts/{helper} *)", tools)
+            self.assertTrue(os.access(SCRIPTS / helper, os.X_OK), helper)
+            self.assertEqual((SCRIPTS / helper).read_text(encoding="utf-8").splitlines()[0], "#!/usr/bin/env bash")
 
     def test_it_reads_and_runs_no_interpreter(self):
         tools = self.tools("frontend")
         self.assertEqual(tools[:3], ["Read", "Grep", "Glob"])
         commands = [tool[5:-1].split()[0] for tool in tools if tool.startswith("Bash(")]
-        self.assertEqual(sorted(set(commands)), ["bash", "git", "grep", "head", "ls", "tail", "wc"])
+        helpers = {f"{folder}.plugin/plugins/app/scripts/{helper}" for folder in ("", f"{self.repo}/") for helper in ("branch.sh", "review-path.sh")}
+        self.assertEqual(sorted(set(commands) - helpers), ["bash", "git", "grep", "head", "ls", "tail", "wc"])
+        self.assertEqual(set(commands) & helpers, helpers)
         granted_bash = [tool for tool in tools if tool.startswith("Bash(bash ")]
         self.assertTrue(all("/scripts/branch.sh *" in tool or "/scripts/review-path.sh *" in tool for tool in granted_bash))
         writers = [tool for tool in tools if re.match(r"Bash\(git (push|commit|checkout|reset|add|rm|fetch|pull|config|clone)", tool)]
@@ -510,7 +519,9 @@ class ReviewPromptTest(SessionPiece):
         self.assertIn("Read `.plugin/plugins/app/agents/reviewer-backend.md` and follow it exactly, in its default changed-lines mode,", prompt)
         self.assertIn("`${CLAUDE_PLUGIN_ROOT}` in it is `.plugin/plugins/app`", prompt)
         self.assertIn("in `/tmp/acme-tree/`: the branch's tree as pushed", prompt)
-        self.assertIn("`bash .plugin/plugins/app/scripts/review-path.sh reviewer-backend` prints", prompt)
+        self.assertIn("at the path `.plugin/plugins/app/scripts/review-path.sh reviewer-backend` prints", prompt)
+        self.assertIn("run the helpers exactly as `.plugin/plugins/app/scripts/<helper> …`, as programs, with no `bash` before them", prompt)
+        self.assertNotIn("`bash .plugin", prompt)   # a command that starts with a shell is denied on a bot's pull request
         self.assertIn("Post nothing yourself", prompt)
 
     def test_every_lane_is_given_an_agent_file_that_exists(self):

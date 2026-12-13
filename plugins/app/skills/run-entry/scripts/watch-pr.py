@@ -21,7 +21,8 @@ Every line printed is something to act on (a failure when it lands, a stuck chec
 verdict), so the script can run under a monitor without noise. A reviewer lane that
 failed without a report is explained from its newest lane comment (`<!-- review:<lane> -->`,
 headed `## reviewer-<lane> — no report` or `— did not run …`): the stated reason, what
-the session said, and when that is the usage limit, the reset time.
+the session said, when that is the usage limit, the reset time, and when its commands
+were refused, that it is a fault of the setup and no lane to run again.
 """
 
 from __future__ import annotations
@@ -175,6 +176,8 @@ def explain(failed: list[Run], comment_of: Callable[[str], str | None], out: Cal
         elif LIMITED.search(note):
             out(f"USAGE LIMIT: {run.name} — re-run that job once the limit has reset, nothing to fix")
             limited += 1
+        elif "commands refused" in note:
+            out(f"SETUP FAULT: {run.name} — its commands were refused: not a finding, and running it again changes nothing; say so to the owner")
     return 6 if limited and limited == len(failed) else 1
 
 
