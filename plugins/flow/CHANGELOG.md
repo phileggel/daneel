@@ -2,6 +2,16 @@
 
 What a project must act on when it takes a new version of this plugin.
 
+## Unreleased
+
+- What enters a batch and its order are two rules (#283, `method.md` § 2). What enters:
+  the Ready items by priority, highest first, where the project marks one, and an item
+  much alike one that enters comes with it. The order, after what the owner asked to
+  have next: dependency updates, tasks, bugs, features, where it had "what changes the
+  tools" before the rest; the rules on an open PR, a dependency and the same files hold
+  inside a kind. To take it: nothing; a project that marks no priority keeps its batches
+  proposed as before.
+
 ## flow 0.13.0 — 2026-12-13
 
 - A batch ends at its `batch/<date>` tag, and a release is its own step, on the owner's
