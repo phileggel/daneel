@@ -13,6 +13,19 @@ What a project must act on when it takes a new version of this plugin.
   place of this script, one the base branch has may stay, and a project whose contexts
   still have a `repository` module keeps its own rule for it.
 
+- The review lanes run on a pull request a bot opened, such as Dependabot's (#289).
+  There the Claude action denies every command that starts with a shell or an
+  interpreter, so the session's two helpers, run after `bash`, were refused and the lane
+  ended with `no report`: the required check stayed red and `merge.py` could not land
+  the pull request. The session now runs `branch.sh` and `review-path.sh` as programs,
+  and `review-tools.sh` grants them so. A session whose commands were refused posts `did
+  not run (commands refused)`, and `watch-pr.py` says it is a fault of the setup, not a
+  lane to run again. To take it: pin the release in the workflow that calls the `review`
+  action; a line of the action's `prompt` input that tells the session to run a helper
+  after `bash` drops the `bash`. Still refused on such a pull request: a lane's
+  `python3` script, and a command of the action's `tools` input that starts with a shell
+  or an interpreter.
+
 ## app 0.26.0 — 2026-12-13
 
 - The spec page shows under "To review" only the scenarios added, changed or removed

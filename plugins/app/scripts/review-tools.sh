@@ -18,7 +18,12 @@
 #                          time from the filesystem root (`//` before an absolute path):
 #                          a session that changed folder still writes its report.
 #   the two helpers        `branch.sh` and `review-path.sh` of this plugin, spelled both
-#                          ways a session runs them: from the checkout, and absolute
+#                          ways a session runs them: from the checkout, and absolute;
+#                          each as a program and after `bash`. The session is told to
+#                          run them as programs: on a pull request a bot opened, the
+#                          Claude action denies a command that starts with a shell or
+#                          an interpreter, whatever this list grants. They are this
+#                          release's scripts, never a file of the pull request.
 #   git, read only         the subcommands the lanes and the protocol name. Not `git
 #                          diff`, `git log` or `git show`: each takes `--output=<file>`
 #                          and writes that file, anywhere. `branch.sh diff`, `log` and
@@ -62,6 +67,8 @@ relative=$(python3 -c 'import os, sys; print(os.path.relpath(sys.argv[1], sys.ar
 tools=(
     "Read" "Grep" "Glob"
     "Edit(.review/**)" "Edit(/$here/.review/**)"
+    "Bash($relative/scripts/branch.sh *)" "Bash($relative/scripts/review-path.sh *)"
+    "Bash($plugin/scripts/branch.sh *)" "Bash($plugin/scripts/review-path.sh *)"
     "Bash(bash $relative/scripts/branch.sh *)" "Bash(bash $relative/scripts/review-path.sh *)"
     "Bash(bash $plugin/scripts/branch.sh *)" "Bash(bash $plugin/scripts/review-path.sh *)"
     "Bash(git status)" "Bash(git status *)" "Bash(git rev-parse *)" "Bash(git merge-base *)"

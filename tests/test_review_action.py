@@ -178,6 +178,25 @@ class ThePostedReport(unittest.TestCase):
         self.assertEqual(self.run_script("12", "backend", URL, log).returncode, 1)
         self.assertEqual(merge.reviewer_heading([self.posted()], "reviewer-backend"), "did not run (usage limit)")
 
+    def test_a_session_whose_commands_were_refused_says_so_as_its_own_outcome(self):
+        """On a pull request a bot opened, the Claude action denies what the workflow
+        grants: a fault of the setup, told apart from a lane that wrote no report."""
+        for counted in ({"permission_denials_count": 3}, {"permission_denials": [{"tool_name": "Bash"}] * 3}):
+            log = self.log(subtype="success", num_turns=5, result="Both helpers were refused.", **counted)
+            self.assertEqual(self.run_script("12", "infra", URL, log).returncode, 1)
+            body = self.posted()
+            self.assertIn("## reviewer-infra — did not run (commands refused)", body)
+            self.assertIn("The session's commands were refused 3 time(s), so it wrote no report. This is a fault of the setup, "
+                          "not a finding: running the lane again changes nothing.", body)
+            self.assertIn("> Both helpers were refused.", body)
+            self.assertEqual(merge.reviewer_heading([body], "reviewer-infra"), "did not run (commands refused)")
+        for none in ({"permission_denials_count": 0}, {"permission_denials": []}, {}):
+            self.run_script("12", "infra", URL, self.log(subtype="success", num_turns=5, result="Nothing to say.", **none))
+            self.assertIn("## reviewer-infra — no report", self.posted())
+        limit = self.log(subtype="success", num_turns=1, result="You've hit your usage limit.", permission_denials_count=1)
+        self.run_script("12", "infra", URL, limit)
+        self.assertIn("did not run (usage limit)", self.posted())   # the limit is the first cause
+
     def test_no_report_and_no_log_still_says_so(self):
         self.assertEqual(self.run_script("12", "backend", URL, str(self.top / "missing.json")).returncode, 1)
         self.assertIn("the session's log could not be read", self.posted())
@@ -274,9 +293,20 @@ class TheStepsRun(unittest.TestCase):
         out = self.outputs()
         self.assertIn("Read `.daneel/plugins/app/agents/reviewer-backend.md` and follow it exactly", out)
         self.assertIn('"Bash(bash .daneel/plugins/app/scripts/branch.sh *)"', out)
+        self.assertIn('"Bash(.daneel/plugins/app/scripts/branch.sh *)"', out)
+        self.assertIn("run the helpers exactly as `.daneel/plugins/app/scripts/<helper> …`, as programs", out)
         # The plugin's folder is not the project's work: the lane's files are the branch's.
-        files = subprocess.run(["bash", ".daneel/plugins/app/scripts/branch.sh", "files"], cwd=self.repo, capture_output=True, text=True)
+        # Run as the session runs it: as a program, with no shell named before it.
+        files = subprocess.run([".daneel/plugins/app/scripts/branch.sh", "files"], cwd=self.repo, capture_output=True, text=True)
         self.assertEqual(files.stdout.split(), ["src/a.rs"])
+        path = subprocess.run([".daneel/plugins/app/scripts/review-path.sh", "reviewer-backend"], cwd=self.repo, capture_output=True, text=True)
+        self.assertRegex(path.stdout.strip(), r"\.review/reviewer-backend-.+\.md$")
+
+    def test_the_two_helpers_copied_into_the_checkout_are_programs_whatever_the_copy_kept(self):
+        self.assertIn("chmod +x .daneel/plugins/app/scripts/branch.sh .daneel/plugins/app/scripts/review-path.sh", REVIEW.read_text(encoding="utf-8"))
+        self.session(MORE_TOOLS="", MORE_PROMPT="")
+        for helper in ("branch.sh", "review-path.sh"):
+            self.assertTrue(os.access(self.repo / ".daneel/plugins/app/scripts" / helper, os.X_OK), helper)
 
     def test_the_project_s_lines_and_tools_come_after_the_release_s(self):
         self.session(MORE_TOOLS='"Bash(shellcheck *)"\n"Bash(sort *)"', MORE_PROMPT="Include `docs/glossary.md` in your term checks.")
@@ -360,7 +390,7 @@ class TheActions(unittest.TestCase):
         named = set(re.findall(r'(?:\$GITHUB_ACTION_PATH/\.\./\.\.|\.daneel/plugins/app)/scripts/([\w.-]+)', text.split("\nruns:\n", 1)[1]))
         named |= set(re.findall(r'(?:\$GITHUB_ACTION_PATH/\.\./\.\.|\.daneel/plugins/app)/scripts/([\w.-]+)', text.split("\nruns:\n", 2)[2]))
         self.assertEqual(named, {"lane-reviewed.py", "review-prepare.sh", "review-prompt.sh", "review-tools.sh",
-                                 "review-report.py", "review-lanes.sh"})
+                                 "review-report.py", "review-lanes.sh", "branch.sh", "review-path.sh"})
         for name in named:
             self.assertTrue((APP / "scripts" / name).is_file(), name)
 

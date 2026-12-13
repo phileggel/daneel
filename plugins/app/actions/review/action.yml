@@ -92,6 +92,8 @@ runs:
         rm -rf .daneel
         mkdir .daneel
         cp -R "$plugins" .daneel/plugins
+        # The session runs these two as programs (review-tools.sh says why).
+        chmod +x .daneel/plugins/app/scripts/branch.sh .daneel/plugins/app/scripts/review-path.sh
 
     - name: Prepare the checkout for the session
       if: steps.once.outputs.review == 'true'

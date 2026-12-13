@@ -11,7 +11,8 @@ Use:  python3 review-report.py <pull request number> <lane> <run url> [<session 
         <copy>         where a copy of that log is written, scrubbed, for the workflow to keep
 Exit: 0 the report is posted and holds no critical
       1 the report is posted and holds a critical; or the lane wrote no report, and a
-        comment says so (`no report`, or `did not run (usage limit)`)
+        comment says so (`no report`, `did not run (usage limit)`, or `did not run
+        (commands refused)` when the session's log counts permission denials)
       2 a usage error, or the comment could not be posted
 
 The comment begins with `<!-- review:<lane> -->`, as `lane-reviewed.py` and `merge.py` read
@@ -89,6 +90,13 @@ def result_of(log: str) -> dict:
     return results[-1] if results else {}
 
 
+def refused(result: dict) -> int:
+    """How many of the session's commands were refused, as its result event counts them."""
+    listed = result.get("permission_denials")
+    count = result.get("permission_denials_count")
+    return len(listed) if isinstance(listed, list) and listed else count if isinstance(count, int) else 0
+
+
 def no_report(lane: str, url: str, log: str) -> str:
     """The comment of a lane that wrote no report: why it stopped, and what it said last."""
     result = result_of(log)
@@ -101,6 +109,11 @@ def no_report(lane: str, url: str, log: str) -> str:
         heading = "did not run (usage limit)"
         advice = ("The reviewer's session was stopped by the usage limit before it read anything. "
                   "Run the failed jobs again once the limit has reset.")
+    elif refused(result):
+        heading = "did not run (commands refused)"
+        advice = (f"The session's commands were refused {refused(result)} time(s), so it wrote no report. This is a fault of the "
+                  "setup, not a finding: running the lane again changes nothing. On a pull request a bot opened, the Claude "
+                  "action denies every command that starts with a shell or an interpreter, whatever the workflow grants.")
     else:
         heading = "no report"
         advice = "The reviewer wrote no report; the check fails until it does."
@@ -138,7 +151,7 @@ def main(argv: list[str]) -> int:
     if report is None:
         found = 1
         body = scrubbed(no_report(lane, url, log))
-        print(f"reviewer-{lane}: no report")
+        print(f"reviewer-{lane}: " + ("commands refused, no report" if "(commands refused)" in body.splitlines()[1] else "no report"))
     else:
         text = scrubbed(report.read_text(encoding="utf-8", errors="replace"))
         found = criticals(text)

@@ -258,6 +258,15 @@ class StoppedLane(unittest.TestCase):
             ],
         )
 
+    def test_a_lane_whose_commands_were_refused_is_a_setup_fault_not_a_lane_to_run_again(self):
+        refused = ("<!-- review:infra -->\n## reviewer-infra — did not run (commands refused)\n\n"
+                   "The session's commands were refused 3 time(s), so it wrote no report. ([run](https://x/run))\n\n"
+                   "Why it stopped: the session ended as `success` after 5 turn(s).\n\nThe session said:\n\n> Both helpers were refused.\n")
+        self.assertEqual(self.explain({"infra": refused}, "reviewer-infra"), 1)
+        self.assertEqual(self.out[0].split(";")[0], "reviewer-infra: did not run (commands refused) — the session ended as `success` after 5 turn(s)")
+        self.assertEqual(self.out[1], "SETUP FAULT: reviewer-infra — its commands were refused: not a finding, and running it again "
+                                      "changes nothing; say so to the owner")
+
     def test_another_failure_beside_the_stopped_lane_keeps_one_so_it_is_read_first(self):
         self.assertEqual(self.explain({"arch": NO_REPORT}, "reviewer-arch", "Backend"), 1)
         self.assertEqual(len(self.out), 2)
