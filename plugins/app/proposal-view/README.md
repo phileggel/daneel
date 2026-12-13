@@ -95,21 +95,23 @@ bold title, a blank line, then one step a line; a cell that holds an ID stays on
 line. The rules derive from the scenarios; `app:spec-reviewer` answers for them.
 
 **`--first <heading>`** names the section that holds a spec's scenarios, whatever its
-case. In a file that has it, "To review" is one table for the file: every scenario of the
-section, changed or not, its columns the scenarios table's own after the ID and a status.
-A column headed `Rules` is narrow and muted: it is for the reviewer.
+case. In a file that has it, "To review" is one table for the file: the scenarios of the
+section that are not as `HEAD` has them, its columns the scenarios table's own after the
+ID and a status. A column headed `Rules` is narrow and muted: it is for the reviewer.
 
 | Status | What the row shows |
 |---|---|
 | `new` | The scenario, a green bar at the left of its ID |
 | `changed` | A green bar at the left of its ID; in each cell that changed, what it held, struck, above what it holds, the changed words underlined |
-| `unchanged` | The scenario, greyed |
 | `removed` | The scenario as it was, struck, on red |
 
 The status is the scenario's against `HEAD`. A scenario whose ID changed is a removed one
-and a new one. Every other row of the file is folded (`<details>`, no script) under a
-line that says it is not to review and counts its rules. A file without that section (a
-core spec, whose rules a view's scenarios show) is folded whole.
+and a new one. The key points name each scenario to review, by file. The file's unchanged
+scenarios are folded (`<details>`, no script) under a line that counts them: at hand,
+since a new scenario may cite one, and not to review. A file with no scenario added,
+changed or removed has no "To review" heading. Every other row of the file is folded
+under a line that says it is not to review and counts its rules. A file without that
+section (a core spec, whose rules a view's scenarios show) is folded whole.
 
 The script reads the folders and git itself: nothing the owner validates is retyped by
 the agent on the way.

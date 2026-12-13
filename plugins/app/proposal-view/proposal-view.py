@@ -30,13 +30,14 @@ is drawn as a line break, and a label wraps at 440 pixels, a sequence diagram's 
 its participants. One the browser cannot draw shows its text.
 
 `--first <heading>` names the section that holds a spec's scenarios: the table rows under
-it whose first cell is an ID. In a file that has it, those are what the owner reviews:
-one table for the file, every scenario in it, each with its status against HEAD (new,
-changed, unchanged, removed). A changed cell shows what it held, struck, above what it
-holds; a removed scenario is struck. A column headed `Rules` is narrow and muted: it is
-the reviewer's. Every other row of the file is folded under a line that says it is not
-to review. A file without that section is folded whole: another file's scenarios show
-its rules.
+it whose first cell is an ID. In a file that has it, the owner reviews the scenarios that
+are not as HEAD has them: one table for the file, each with its status (new, changed,
+removed). A changed cell shows what it held, struck, above what it holds; a removed
+scenario is struck. A column headed `Rules` is narrow and muted: it is the reviewer's.
+The file's unchanged scenarios are folded under a line that counts them, and every other
+row of the file under a line that says it is not to review. A file with no scenario to
+review has no "To review" heading; one without that section is folded whole: another
+file's scenarios show its rules.
 
 The page is one HTML file with everything in it (images as `data:` URIs, styles inline,
 Mermaid's bundle when it shows a diagram, its only script): it reads no file beside it and
@@ -731,10 +732,10 @@ def render_rules(rows: list[dict], anchor: int) -> tuple[list[str], list[str]]:
     return out, links
 
 
-def render_examples(found: dict, anchor: int) -> tuple[list[str], list[str]]:
-    """A file's scenarios as one table: a column for the ID, one for the status, then the
-    table's own, a column headed `Rules` narrow. And the key points' link to each scenario
-    that is not as it was."""
+def render_examples(found: dict, rows: list[dict], anchor: int) -> tuple[list[str], list[str]]:
+    """Those of a file's scenarios as one table: a column for the ID, one for the status,
+    then the table's own, a column headed `Rules` narrow. And the key points' link to each
+    scenario that is not as it was."""
     width = max([len(found["header"]) - 1] + [len(side) for row in found["rows"] for side in (row["before"], row["after"]) if side])
     names = [esc(name) for name in found["header"][1:]] + [""] * width
     kinds = ['' if name.strip().casefold() != "rules" else ' class="refs"' for name in names]
@@ -742,7 +743,7 @@ def render_examples(found: dict, anchor: int) -> tuple[list[str], list[str]]:
            + "".join(f"<th{kind}>{name}</th>" for name, kind in zip(names[:width], kinds)) + "</tr></thead><tbody>"]
     links, place = [], None
     several = len({row["heading"] for row in found["rows"]}) > 1
-    for row in found["rows"]:
+    for row in rows:
         if several and row["heading"] != place:
             place = row["heading"]
             out.append(f'<tr class="section"><th colspan="{width + 2}">{esc(place)}</th></tr>')
@@ -767,8 +768,8 @@ def render_examples(found: dict, anchor: int) -> tuple[list[str], list[str]]:
 def render_diff(changes: list[dict], first: str | None = None) -> str:
     keys, detail, anchor = ['<section class="keys"><h2>Key points</h2>'], [], 0
     if any(file["first"] for change in changes for file in change["files"]):
-        keys.append(f'<p>To review: the section “{esc(first.strip())}” of each file, every scenario with its status. '
-                    'The rules derive from it and are not to review.</p>')
+        keys.append(f'<p>To review: the scenarios added, changed or removed in the section “{esc(first.strip())}” of each file, '
+                    'named below. The unchanged ones are folded, and the rules, which derive from the scenarios, are not to review.</p>')
     for change in changes:
         keys.append(f'<h3>{esc(change["id"])} <span class="count">{count(len(change["files"]), "file")} changed</span></h3>')
         if not change["files"]:
@@ -790,19 +791,28 @@ def render_diff(changes: list[dict], first: str | None = None) -> str:
                 loose = [row for row in file["rules"] if row["review"] and not row["table"]]  # what the section holds beside its tables
                 rest = [row for row in file["rules"] if not row["review"]]
                 if file["section"]:
-                    detail.append(f'<h3>To review: {esc(first.strip())}</h3>')
-                    if file["examples"]["rows"]:
-                        table, links = render_examples(file["examples"], anchor)
-                        links = links or ['<span class="count">no scenario changed</span>']
+                    rows = file["examples"]["rows"]
+                    touched = [row for row in rows if row["status"] != "unchanged"]
+                    same = [row for row in rows if row["status"] == "unchanged"]
+                    if touched or loose:
+                        detail.append(f'<h3>To review: {esc(first.strip())}</h3>')
+                    if touched:
+                        table, links = render_examples(file["examples"], touched, anchor)
+                        detail += table
+                        anchor += len(touched)
+                    elif rows:
+                        links = ['<span class="count">no scenario changed</span>']
                     else:
-                        table, links = ['<p class="none">No scenario in this section.</p>'], []
-                    detail += table
-                    anchor += sum(row["status"] != "unchanged" for row in file["examples"]["rows"])
+                        detail.append(f'<p class="none">No scenario in “{esc(first.strip())}”.</p>')
                 if loose:
                     table, more = render_rules(loose, anchor)
                     detail += table
                     links += more
                     anchor += len(loose)
+                if file["section"] and same:
+                    table, _ = render_examples(file["examples"], same, anchor)
+                    detail += [f'<details class="fold same"><summary>Not to review: {count(len(same), "unchanged scenario")}.</summary>',
+                               *table, "</details>"]
                 if rest:
                     rules = sum(bool(re.fullmatch(RULE_ID, row["label"])) for row in rest)
                     line = f'{count(rules, "rule")} changed' + (f', {count(len(rest) - rules, "other change")}' if len(rest) > rules else "")
