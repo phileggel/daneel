@@ -2,6 +2,17 @@
 
 What a project must act on when it takes a new version of this plugin.
 
+## Unreleased
+
+- `arch-check.py` fails, for BE-19, on a use case or a context's service that reaches a
+  context's infrastructure by its module path (#287):
+  `crate::context::orders::infrastructure::…`, in a `use`, grouped or not, as in the
+  code. It saw only a type implementing a trait named `…Repository`, so a row type, a
+  free function or a store behind a trait named otherwise got through. A `repository`
+  module path is not read: the common layout has none. To take it: nothing; like every
+  place of this script, one the base branch has may stay, and a project whose contexts
+  still have a `repository` module keeps its own rule for it.
+
 ## app 0.26.0 — 2026-12-13
 
 - The spec page shows under "To review" only the scenarios added, changed or removed

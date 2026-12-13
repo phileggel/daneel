@@ -14,7 +14,9 @@
   BE-8   an `api.rs` returns `Result<_, String>`
   BE-19  a file of `use_cases/`, or of a context's `application/`, names `sqlx`,
          `SqlitePool` or a concrete repository: a type that implements a trait whose
-         name holds `Repository`
+         name holds `Repository`; or reaches a context's infrastructure by its module
+         path (`crate::context::orders::infrastructure::…`), in a `use`, grouped or
+         not, as in the code
   BE-33  a file of a `domain/` or an `application/` folder reads the clock
          (`Utc::now()`, `Local::now()`, `SystemTime::now()`, `Instant::now()`,
          `OffsetDateTime::now_utc()`)
@@ -64,7 +66,9 @@ several lines (BE-8); a test gate other than a bare `#[cfg(test)]` line (BE-2); 
 whose path is built at run time (FE-3); a tag that takes its props by a spread, whose
 `id` may come through it (FE-19); an `id` a component does not pass on to its element
 (FE-19); a repository whose trait is named otherwise, or implemented outside
-`src-tauri/src/` (BE-19); a `ui/` component mocked through a file of another folder
+`src-tauri/src/`, unless it is reached by its `infrastructure` path; an infrastructure
+item a context's `mod.rs` exports again, or reached by a relative path
+(`super::infrastructure`) (BE-19); a `ui/` component mocked through a file of another folder
 that exports it again (TE-14); a submit button whose `type` is not a literal (FE-20); an
 assertion written over several lines (TE-12); a clock read through a name the file
 imports (`use chrono::Utc as Clock`) or another crate's call (BE-33).
@@ -289,16 +293,48 @@ def be_3(path: str, text: str, settings: dict) -> list[Place]:
     return places
 
 
+def use_paths(tree: str) -> list[str]:
+    """The paths a `use` tree names: `a::{b, c::{d, e}}` → `a::b`, `a::c::d`, `a::c::e`."""
+    opened = tree.find("{")
+    if opened < 0:
+        return [tree] if tree else []
+    depth, parts, start = 0, [], opened + 1
+    for index in range(opened, len(tree)):
+        depth += {"{": 1, "}": -1}.get(tree[index], 0)
+        if (tree[index] == "," and depth == 1) or (tree[index] == "}" and depth == 0):
+            parts.append(tree[start:index])
+            start = index + 1
+            if depth == 0:
+                break
+    return [tree[:opened] + path for part in parts for path in use_paths(part)]
+
+
+USE = re.compile(r"\s*(?:pub(?:\([^)]*\))?\s+)?use\s")
+INFRASTRUCTURE = re.compile(r"\bcontext::(\w+)::infrastructure\b")
+
+
 def be_19(path: str, text: str, settings: dict) -> list[Place]:
     if not is_rust(path) or not (path.startswith(USE_CASES) or (path.startswith(CONTEXTS) and "/application/" in path)):
         return []
     places = []
+    statement, first = "", (0, "")
     for number, line in production_lines(text):
         code = without_strings(line)
         if re.search(r"\bsqlx\b|\bSqlitePool\b", code):
             places.append((number, "an orchestrator or a service names sqlx: depend on a service, a repository trait or a unit of work trait", line))
         for name in sorted(set(re.findall(r"\b[A-Z]\w*", code)) & settings["repositories"]):
             places.append((number, f"an orchestrator or a service names the concrete repository `{name}`: depend on its trait", line))
+        if statement or USE.match(code):     # a `use`, read whole: its group may span lines
+            first = first if statement else (number, line)
+            statement += code
+            if ";" not in code:
+                continue
+            paths, statement = use_paths("".join(USE.sub("", statement, count=1).split(";")[0].split())), ""
+        else:
+            paths, first = [code], (number, line)
+        for context in sorted({context for found in paths for context in INFRASTRUCTURE.findall(found)}):
+            places.append((first[0], f"an orchestrator or a service reaches the infrastructure of the context `{context}` by its "
+                                     "module path: depend on its service, a repository trait or a domain type", first[1]))
     return places
 
 
