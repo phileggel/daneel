@@ -2,7 +2,7 @@
 
 What a project must act on when it takes a new version of this plugin.
 
-## Unreleased
+## app 0.25.1 — 2026-12-13
 
 - The spec page shows under "To review" only the scenarios added, changed or removed
   (#280). It listed every scenario of each file with its status, the unchanged ones
