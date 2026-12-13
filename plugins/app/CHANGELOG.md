@@ -26,6 +26,16 @@ What a project must act on when it takes a new version of this plugin.
   `python3` script, and a command of the action's `tools` input that starts with a shell
   or an interpreter.
 
+- `/app:run-batch` and `/app:run-entry` stop when the plugins installed for the project
+  are not the version its settings pin (#290). A `ref` moved in `.claude/settings.json`
+  installs nothing, and the machine's entry of the marketplace is shared by every
+  project, so a session could run other rules than the ones CI checks, silently.
+  `pin-check.py` compares each installed version with the one the `ref` holds on GitHub,
+  and prints the commands to run. With no `ref`, nothing is checked. To take it: nothing
+  to allow; when it stops, run from the project `claude plugin marketplace add
+  <repo>#<ref> --scope project`, then `claude plugin update <plugin>@<marketplace>
+  --scope project` for each plugin it names, and restart the session.
+
 ## app 0.26.0 — 2026-12-13
 
 - The spec page shows under "To review" only the scenarios added, changed or removed

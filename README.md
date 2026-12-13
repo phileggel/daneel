@@ -122,12 +122,28 @@ names the section `## <plugin> <version> — <date>`; once it is merged, the tag
 - **CI** pins a release of `app` by its commit, the tag in a comment
   (`uses: phileggel/daneel/plugins/app/actions/review@<sha> # app--vX.Y.Z`), and moves it
   in a PR of the project, so a reviewer change is reviewed where it lands.
-- **To pin a machine**, register the marketplace at the ref, once per machine:
-  `claude plugin marketplace add phileggel/daneel#<ref>`; `update` keeps it. A `ref` in
-  `extraKnownMarketplaces` is ignored once the marketplace is registered: the clone stays on
-  `main`, silently (measured 2026-10-31). Moving a pin is the owner's step: `marketplace remove` first,
-  which empties `enabledPlugins` in the project's settings;
-  `claude plugin install <plugin>@daneel --scope project` restores it.
+- **A project pins its version** with a `ref` in `extraKnownMarketplaces` of its
+  `.claude/settings.json`. Changing the `ref` installs nothing: `claude plugin update` and
+  `claude plugin marketplace update` alone leave the old version (measured 2026-12-13,
+  Claude Code 2.1.346, as was all of this point and the next). From the project, in this
+  order, then restart the session:
+
+      claude plugin marketplace add phileggel/daneel#<ref> --scope project
+      claude plugin update flow@daneel --scope project
+      claude plugin update app@daneel --scope project
+
+  The first command points the machine's entry of the marketplace at the project's `ref`,
+  and leaves the settings file as it is. `/app:run-batch` and `/app:run-entry` stop while
+  an installed version is not the `ref`'s (`pin-check.py`), and print these commands.
+- **Several projects on one machine** each keep their version. The machine has one entry
+  for the marketplace: a project that takes a new version runs the first command before
+  its updates, whatever another project pinned last. No project declares the marketplace
+  in the user's settings: `marketplace add` without `--scope project` does, and a later
+  `add` at another `ref` is then refused. `claude plugin marketplace remove` is no way to
+  move a pin: it uninstalls the plugins and deletes the marketplace from the project's
+  settings file. Claude Code keeps a plugin's files once per version, for every project,
+  as the first install wrote them. By that, though not measured, a project with no `ref`,
+  which follows `main`, can fill a version's folder from a commit that is not released.
 
 ## Measurements
 

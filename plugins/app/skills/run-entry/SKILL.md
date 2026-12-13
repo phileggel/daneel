@@ -18,6 +18,7 @@ allowed-tools:
   - Bash(git push -u origin HEAD)
   - Bash(python3 ${CLAUDE_PLUGIN_ROOT}/scripts/checks.py)
   - Bash(python3 ${CLAUDE_PLUGIN_ROOT}/scripts/project.py next)
+  - Bash(python3 ${CLAUDE_PLUGIN_ROOT}/scripts/pin-check.py)
   - Bash(python3 ${CLAUDE_PLUGIN_ROOT}/scripts/project.py start *)
   - Bash(python3 ${CLAUDE_PLUGIN_ROOT}/scripts/project.py slice *)
   - Bash(gh issue view *)
@@ -54,6 +55,9 @@ Settings (`.claude/daneel.json`): the Project is `plan-batch.owner` and `.number
 
 - `git status --short` is empty, `git branch --show-current` is `main`, and `main` is
   fresh (`git pull --ff-only`). Otherwise stop and report.
+- Outside a batch, `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/pin-check.py`. Exit 1: the
+  installed plugins are not the version the project pins; stop and report its lines.
+  Exit 2: it could not check; say why and go on.
 - **No argument**: `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/project.py next` names the item
   that resumes (In progress or In review, without `needs-owner`, with an open PR); else
   it lists the Queued items in row order: take the first that is ready. Exit 1, here

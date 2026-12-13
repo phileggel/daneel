@@ -46,6 +46,11 @@ key, a migration of `main` edited) and `scripts/adr-check.py` about the folder o
 (§ The checks of the common rules);
 `scripts/dead-code.py` lists, once a batch at the batch sweep, the commands no frontend
 code calls and the Rust items with no production caller (§ Dead code);
+`scripts/pin-check.py` compares, at the start of `/app:run-batch` and of `/app:run-entry`
+outside a batch, the version of each plugin installed for the project with the one the
+`ref` of its `.claude/settings.json` holds, and prints the commands that install it: a
+`ref` that moved installs nothing by itself (exit 0 the same, or no `ref`; 1 a version
+differs; 2 it could not check, and the run goes on);
 `scripts/review-lanes.sh` reads changed paths on
 stdin and prints the lanes they need (`--json` for CI), for `run-entry` and the project's
 review workflow. The reviewers read the project's own conventions from the docs
