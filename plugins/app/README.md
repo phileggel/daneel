@@ -23,7 +23,7 @@ would not. Used with `flow`.
 | `/app:run-batch` | A whole batch: every Queued item through `run-entry`, its end (the batch sweep, then `batch-end.sh` and its `batch/<date>` tag), the closing brief last, which says what release is due |
 | `/app:release` | A release, on the owner's word and never at a batch's end: the project's release check, `dep-audit`, then `release.py` to a draft the owner publishes; optional `release.release_check`, `.version_files`, `.changelog`, `.release_workflow` |
 | `/app:design-proposal` | Mocks of the target state, light and dark, beside the current one for an existing screen, and a note, opened in the browser for the owner to validate; optional `design-proposal.repo`, `.views` |
-| `/app:spec-proposal` | The spec gate: the change to a spec drafted as scenarios (none to 4 situations from start to end, each with what the owner sees and the rules it shows, if any) and the rules they leave open and a diagram where it helps, read by `app:spec-reviewer`, and the scenarios opened in the browser for the owner to accept in the rules' place, before anything is built; optional `spec-proposal.repo`, a repository of its own for the spec |
+| `/app:spec-proposal` | The spec gate: the change to a spec drafted as scenarios (situations from start to end, written with no number in mind, each with what the owner sees and the rules it shows, if any) and the rules they leave open and a diagram where it helps, read by `app:spec-reviewer`, and the scenarios opened in the browser for the owner to accept in the rules' place, before anything is built; optional `spec-proposal.repo`, a repository of its own for the spec |
 | `/app:init` | After `/flow:init`: the checklist of what a project checks or decides to run `app` (§ Taking it), each line with its state; it asks once, adds only the roles' keys and `required-checks.json` where missing, and builds nothing else of the project; re-run, re-aligns the pins, keys and defaults with the project's docs and this changelog |
 
 `proposal-view/` is the page the two gates open in the browser: a batch's mocks, each
@@ -36,7 +36,8 @@ machine whose browser cannot read the scratchpad.
 `scripts/branch.sh` and `scripts/review-path.sh` are what the reviewers run, always on
 the project of the working directory; `scripts/spec-check.py` decides what needs no
 judgement about a spec (`lint`, for `app:spec-reviewer`: a section, the trigram, an ID's
-pattern, a scenario's form, rules and count, the rules no scenario names; `tests`, for
+pattern, a scenario's form and rules, the rules no scenario names; `scenarios`, for
+`/app:spec-proposal`: how many scenarios a change adds or changes, over all its specs; `tests`, for
 `app:spec-checker`: the places that name each rule and scenario), `scripts/sql-check.py` about a migration
 (for `app:reviewer-sql`: `IF NOT EXISTS`, a foreign key's index, type affinity, a missing
 key, a migration of `main` edited) and `scripts/adr-check.py` about the folder of ADRs

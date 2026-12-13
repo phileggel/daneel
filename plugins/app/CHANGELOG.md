@@ -10,6 +10,23 @@ What a project must act on when it takes a new version of this plugin.
   scenarios are now folded under a line that counts them, and a file with no scenario to
   review has no "To review" heading. To take it: nothing.
 
+- `/app:spec-proposal` no longer leaves the agent a number of scenarios to stay under,
+  and a scenario's form is the script's (#279). The agent still merged distinct
+  situations to stay at 4 a file, and did not say so: two of them were losses of data.
+  The skill now says to write with no number in mind and to merge two scenarios only
+  when they show the same thing; `spec-check.py scenarios` counts the scenarios of the
+  whole change, as information, and proposes the split with no number in its line; the
+  agent tells the owner how many scenarios it had first and which it merged or dropped.
+  The skill runs `spec-check.py lint` on its draft and fixes what it says of a scenario:
+  a text of the screen is in code, not in quotation marks; what the owner sees names no
+  step and has one object in bold a line, a line that is only a text of the screen
+  aside. A scenario says what becomes of the data and leaves to the mock what the screen
+  displays, in full sentences a person reads at once; `app:spec-reviewer` reports one
+  that replays the mock, and a line that is not read at once. To take it: nothing to
+  allow, the skill's own list covers the new command; a spec README that gives a number
+  of scenarios, or quotation marks for a text of the screen, is brought in line. A
+  scenario written before is reported only when a change touches it.
+
 ## app 0.25.0 — 2026-12-13
 
 - A release has its own skill, `/app:release`, and a batch never cuts one (#250). Each

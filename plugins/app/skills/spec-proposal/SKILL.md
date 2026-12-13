@@ -13,6 +13,7 @@ allowed-tools:
   - Bash(bash ${CLAUDE_SKILL_DIR}/scripts/publish.sh *)
   - Bash(python3 ${CLAUDE_PLUGIN_ROOT}/proposal-view/proposal-view.py *)
   - Bash(python3 ${CLAUDE_PLUGIN_ROOT}/scripts/spec-check.py lint *)
+  - Bash(python3 ${CLAUDE_PLUGIN_ROOT}/scripts/spec-check.py scenarios *)
 ---
 
 # Skill — `spec-proposal`
@@ -51,20 +52,29 @@ without, `{folder}`, on `main`, before any branch.
 With the rules, the scenarios, which the owner reviews in their place: rows
 `| ID | Scenario | What the owner sees | Rules |` under `## {scenarios}` of the spec where
 the owner sees them (a view's, else the core's), as
-`| ORD-S1 | **A late cancel**<br><br>1. The customer orders a book.<br>2. It ships; the customer cancels. | "Too late to cancel." | ORD-010, ORD-020 |`.
+
+    | ORD-S1 | **A late cancel**<br><br>1. Ana orders a book.<br>2. It ships.<br>Note: the order is `Shipped`.<br>3. Ana cancels. | `Too late to cancel.`<br>The **order** is still `Shipped`. | ORD-010, ORD-020 |
 
 - The ID is the spec's trigram, `-S`, a number. A scenario is a situation from start to
-  end, drawn from the change's specs read together, with invented data and the screen's
-  words; then one thing the owner sees per line.
-- One action per step, 20 words at most per line.
-- One for each situation the owner judges (a loss of data first, the usual case, an
-  ambiguity, a failure, a limit, a fallback), never one per rule. None: say why in a
-  line (nothing changes for a user, or `ORD-S2` already shows it). Each request of the
-  task, and each choice a user would see, is in one, never in a rule alone.
+  end, drawn from the change's specs read together, with invented data; a person is a
+  first name, no two alike.
+- It says what becomes of the data, and the mock what the screen displays: a case whose
+  result is a list of displayed elements goes to the mock or a test.
+- A person reads it at once: full sentences, one action per step, one idea per line, no
+  shorthand, no name from the code; a `Note: …` line only where what is seen on the way
+  helps. Two results to judge are two scenarios.
+- Write every situation the owner judges (a loss of data first, the usual case, an
+  ambiguity, a failure, a limit, a fallback), with no number in mind, never one per
+  rule; merge two only when they show the same thing, never to reduce the count. None:
+  say why in a line (nothing changes for a user, or `ORD-S2` already shows it). Each
+  request of the task, and each choice a user would see, is in one, never in a rule alone.
 - A rule is written only when it gives a test that its scenarios and the mock do not: a
   complete list, a limit, a computation, an order, a refusal none plays. A scenario that
   says everything has an empty Rules cell.
 - The scenarios lead: a rule contradicting one is fixed, never the scenario.
+
+Then `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/spec-check.py lint <file>` on each drafted
+file: fix each line it prints about a scenario.
 
 A change with steps between parts, states, or several modules gets a diagram too, no
 other: a Mermaid file (`.mmd`) where the README says (default `diagrams/`), linked from
@@ -74,9 +84,10 @@ the spec, showing the change's shape, not each rule.
 
 `app:spec-reviewer` on each drafted file, given its path in `{draft}`, the task, the IDs
 the change adds or changes. Fix its 🔴, merge each scenario it finds reading as a rule
-or told by another, drop each outside the task, and run it again until none is left.
-Too many still, by its script: a split by behaviour, each part keeping its refusals
-and its losses of data, is a question, like what the draft leaves open.
+or told by another, drop each outside the task or replaying the mock, and run it again
+until none is left; note each scenario merged or dropped, and why. Then
+`python3 ${CLAUDE_PLUGIN_ROOT}/scripts/spec-check.py scenarios <each drafted file>`: a
+split it proposes is a question, like what the draft leaves open.
 
 ## Step 5 — Ask, then land
 
@@ -88,8 +99,9 @@ Open the scenarios:
 `{page}` a scratchpad file (exit 1: say why and stop),
 except in a batch, where `/app:run-batch` opens all before any ask.
 
-Ask which scenarios are wrong and which real situation is missing; a missing one becomes
-a scenario. For each, derive the rules again and run Step 4 again; ask again only when
+Say how many scenarios the first draft held and, with its reason, each one merged or
+dropped since. Ask which scenarios are wrong and which real situation is missing; a
+missing one becomes a scenario. For each, derive the rules again and run Step 4 again; ask again only when
 another scenario changes. Then each question alone, then
 the yes. On a no, write what the owner wants on the issue and stop. On a yes:
 

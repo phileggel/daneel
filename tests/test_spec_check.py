@@ -32,7 +32,7 @@ A refund is paid within 14 days. The message reads "you may ask again".
 
 | ID | Scenario | What the owner sees | Rules |
 | --- | --- | --- | --- |
-| ORD-S1 | **A customer cancels in time**<br><br>1. The customer places an order.<br>2. The customer cancels it before it is packed. | The order reads "Cancelled".<br>The refund is paid within 14 days. | ORD-010, ORD-020 |
+| ORD-S1 | **A customer cancels in time**<br><br>1. The customer places an order.<br>2. The customer cancels it before it is packed. | The **order** reads `Cancelled`.<br>The **refund** is paid within 14 days. | ORD-010, ORD-020 |
 """
 
 
@@ -82,7 +82,7 @@ class Lint(Check):
         return self.out("lint", "docs/spec/orders.md", *args)
 
     def scenario(self, ident, rules, steps="1. The customer opens the order.", title="**An order**<br><br>"):
-        return f"| {ident} | {title}{steps} | The order reads \"Open\". | {rules} |\n"
+        return f"| {ident} | {title}{steps} | The **order** reads `Open`. | {rules} |\n"
 
     def add(self, *rows):
         self.edit("| ORD-S1 |", "".join(rows) + "| ORD-S1 |")
@@ -153,14 +153,14 @@ class Lint(Check):
         self.assertIn(refused, self.lint())
         self.edit(self.scenario("ORD-S2", "none"), self.scenario("ORD-S2", "none").rsplit("|", 2)[0] + "|\n")  # the row without its Rules cell
         self.assertIn(refused, self.lint())
-        self.edit(' | The order reads "Open". |\n| ORD-S1 |', " ||\n| ORD-S1 |")  # nor what the owner sees
+        self.edit(" | The **order** reads `Open`. |\n| ORD-S1 |", " ||\n| ORD-S1 |")  # nor what the owner sees
         self.assertIn(refused, self.lint())
 
     def test_a_scenario_that_says_everything_has_an_empty_rules_cell(self):
         self.add(self.scenario("ORD-S2", ""))
         self.assertEqual(self.lint(), "No finding.\n")
         self.edit(self.scenario("ORD-S2", ""), self.scenario("ORD-S2", "").rstrip().removesuffix("|").rstrip() + "|\n")  # written `||`
-        self.assertIn("The order reads \"Open\". ||\n", (self.repo / "docs/spec/orders.md").read_text(encoding="utf-8"))
+        self.assertIn("The **order** reads `Open`. ||\n", (self.repo / "docs/spec/orders.md").read_text(encoding="utf-8"))
         self.assertEqual(self.lint(), "No finding.\n")
 
     def test_a_scenario_with_no_title_is_a_warning(self):
@@ -175,8 +175,8 @@ class Lint(Check):
         self.assertIn("- 🟡 ORD-S1 — a line of 2 sentences: one sentence a line, a step each (`<br>` between two)", self.lint())
 
     def test_a_line_of_more_than_20_words_is_a_warning_what_it_quotes_aside(self):
-        self.edit('The order reads "Cancelled".', 'The order reads "Cancelled by the customer before it was packed, the lines '
-                  'going back to stock at once".')
+        self.edit("The **order** reads `Cancelled`.", "The **order** reads `Cancelled by the customer before it was packed, the lines "
+                  "going back to stock at once`.")
         self.assertEqual(self.lint(), "No finding.\n")
         self.edit("1. The customer places an order.", "1. The customer places an order of three books, two pens and a lamp, "
                   "paid by card on the morning of a Monday.")
@@ -189,9 +189,39 @@ class Lint(Check):
         self.assertIn("- 🟡 ORD-S1 — a line of 2 sentences", self.lint())
 
     def test_what_a_cell_quotes_may_hold_several_sentences(self):
-        self.edit('The order reads "Cancelled".', 'Refused: "Too late. Call us." under the button, '
-                  "« Trop tard. Appelez-nous. » in French; nothing is cancelled.")
+        self.edit("The **order** reads `Cancelled`.", "The **button** shows `Too late. Call us.` under it; nothing is cancelled.")
         self.assertEqual(self.lint(), "No finding.\n")
+
+    def test_a_text_of_the_screen_in_quotation_marks_is_a_warning_and_one_in_code_is_not(self):
+        quoted = "- 🟡 ORD-S1 — a text in quotation marks: a text of the screen is in code (`Too late to cancel.`), with no quotation marks"
+        for text in ('The **order** reads "Cancelled".', "The **order** reads « Annulée ».", "The **order** reads “Cancelled”."):
+            self.write("docs/spec/orders.md", SPEC.replace("The **order** reads `Cancelled`.", text))
+            self.assertIn(quoted, self.lint(), text)
+        self.write("docs/spec/orders.md", SPEC.replace("`Cancelled`", '`"Cancelled" by the customer`'))   # a mark inside code is the screen's
+        self.assertEqual(self.lint(), "No finding.\n")
+        self.write("docs/spec/orders.md", SPEC.replace("2. The customer cancels it before", '2. The customer clicks "Cancel" before'))   # a step too
+        self.assertIn(quoted, self.lint())
+
+    def test_what_the_owner_sees_names_no_step(self):
+        self.edit("The **order** reads `Cancelled`.", "After step 2 the **order** reads `Cancelled`.")
+        self.assertIn("- 🟡 ORD-S1 — what the owner sees names a step: it holds what is seen once the last step is done; "
+                      "what is seen on the way is a line `Note: …` under its step, and two results to judge are two scenarios", self.lint())
+        self.write("docs/spec/orders.md", SPEC.replace("2. The customer cancels it before it is packed.",
+                                                       "2. The customer cancels it.<br>Note: the order of step 1 reads `Cancelled`."))
+        self.assertEqual(self.lint(), "No finding.\n")   # a note under its step, in the scenario's cell
+
+    def test_each_line_of_what_the_owner_sees_has_one_object_in_bold_except_a_text_of_the_screen(self):
+        none = ("- 🟡 ORD-S1 — a line of what the owner sees with no object in bold: the object to look at, a glossary word "
+                "(`The **payment** is still 412.30.`); a line that is only a text of the screen has none")
+        self.edit("The **refund** is paid within 14 days.", "The refund is paid within 14 days.")
+        self.assertEqual(self.lint(), f"H — Scenarios\n{none}\n")
+        self.write("docs/spec/orders.md", SPEC.replace("The **refund** is paid within 14 days.", "The **refund** of the **order** is paid."))
+        self.assertEqual(self.lint(), "H — Scenarios\n- 🟡 ORD-S1 — a line of what the owner sees with several objects in bold: one object per line\n")
+        for only_texts in ("`Too late to cancel.`", "`Too late to cancel`.", "`Orders`: 0, `2 skipped`."):
+            self.write("docs/spec/orders.md", SPEC.replace("The **refund** is paid within 14 days.", only_texts))
+            self.assertEqual(self.lint(), "No finding.\n", only_texts)
+        self.write("docs/spec/orders.md", SPEC.replace("The **refund** is paid within 14 days.", "`Too late to cancel.` under the button."))
+        self.assertEqual(self.lint(), f"H — Scenarios\n{none}\n")
 
     def test_a_rule_s_id_may_end_in_a_letter(self):
         self.edit("**ORD-020 — Refund (backend)**", "**ORD-020A — Refund (backend)**")
@@ -205,22 +235,44 @@ class Lint(Check):
                   "| ORD-010-E1 | An order placed | Cancelled |\n\n## Scenarios")
         self.assertEqual(self.lint(), "No finding.\n")
 
-    def test_more_than_4_scenarios_in_one_change_is_a_warning_counted_against_the_commit(self):
+    SPLIT = ("Propose to the owner a split of the task by behaviour, each part keeping its refusals and its losses of data. "
+             "Not a finding: none is merged or dropped to fit.\n")
+
+    def count(self, *args):
+        return self.out("scenarios", "docs/spec/orders.md", *args)
+
+    def test_the_lint_counts_no_scenario(self):
+        self.add(*(self.scenario(f"ORD-S{number}", "ORD-010") for number in range(2, 12)))
+        self.assertEqual(self.lint(), "No finding.\n")
+
+    def test_the_scenarios_of_a_change_are_counted_and_a_split_proposed_with_no_number_to_reach(self):
+        self.assertEqual(self.count(), "No scenario added or changed.\n")
         self.add(*(self.scenario(f"ORD-S{number}", "ORD-010") for number in range(2, 5)))
-        self.assertNotIn("scenarios added or changed", self.lint())  # 3: under the limit
-        self.edit("1. The customer places an order.", "1. The customer places two orders.")
-        self.assertNotIn("scenarios added or changed", self.lint())  # 4: the limit
+        self.assertEqual(self.count(), "3 scenarios added or changed, in 1 spec: orders.md 3.\n")
+        self.edit("1. The customer places an order.", "1. The customer places two orders.")   # one changed
+        self.assertEqual(self.count(), "4 scenarios added or changed, in 1 spec: orders.md 4.\n")
         self.add(self.scenario("ORD-S5", "ORD-010"))
-        self.assertIn("- 🟡 5 scenarios added or changed: past 4 the owner says whether the task splits by behaviour, and no scenario is dropped to fit", self.lint())
+        self.assertEqual(self.count(), "5 scenarios added or changed, in 1 spec: orders.md 5.\n" + self.SPLIT)
+        self.assertNotRegex(self.SPLIT, r"\d")   # the line gives the agent no number to stay under
         self.commit("the scenarios")
-        self.assertNotIn("scenarios added or changed", self.lint())  # nothing left uncommitted, and no branch
-        self.assertIn("- 🟡 5 scenarios added or changed", self.lint("--base", "HEAD~1"))
+        self.assertEqual(self.count(), "No scenario added or changed.\n")   # nothing left uncommitted, and no branch
+        self.assertIn("5 scenarios added or changed", self.count("--base", "HEAD~1"))
+
+    def test_the_count_is_over_every_spec_of_the_change_not_each_file(self):
+        self.write("docs/spec/invoices.md", "# Invoices (INV)\n\n## Scenarios\n\n| ID | Scenario | What the owner sees | Rules |\n| --- | --- | --- | --- |\n"
+                   + "".join(f"| INV-S{number} | **An invoice**<br><br>1. Ana sends it. | The **invoice** reads `Sent`. | |\n" for number in range(1, 4)))
+        self.write("docs/spec/core.md", "# Core (COR)\n\nNo scenario here.\n")
+        self.add(self.scenario("ORD-S2", "ORD-010"), self.scenario("ORD-S3", "ORD-010"))
+        self.assertEqual(self.out("scenarios", "docs/spec/orders.md", "docs/spec/invoices.md", "docs/spec/core.md"),
+                         "5 scenarios added or changed, in 2 specs: orders.md 2, invoices.md 3.\n" + self.SPLIT)
+        self.assertEqual(self.out("scenarios", "docs/spec/orders.md"), "2 scenarios added or changed, in 1 spec: orders.md 2.\n")
+        self.assertEqual(self.run_script("scenarios", "docs/spec/gone.md").returncode, 2)
 
     def test_on_a_branch_the_change_is_measured_from_where_it_left_main(self):
         git(self.repo, "checkout", "-q", "-b", "feat/x")
         self.add(*(self.scenario(f"ORD-S{number}", "ORD-010") for number in range(2, 8)))
         self.commit("six scenarios")
-        self.assertIn("- 🟡 6 scenarios added or changed", self.lint())
+        self.assertIn("6 scenarios added or changed", self.count())
 
     def test_the_added_or_changed_rules_no_scenario_names_are_listed_to_judge(self):
         self.edit("## Scenarios", "**ORD-030 — Returns (backend)**\n\nA parcel comes back within 30 days.\n\n## Scenarios")
