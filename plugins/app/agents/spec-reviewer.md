@@ -97,7 +97,9 @@ its rules' place.
 - 🔴 A scenario a rule contradicts, or not showing a rule its Rules cell names.
 - 🔴 What the owner sees, not concrete ("an error is shown").
 - 🟡 A scenario that reads as a rule (one point, not a situation from start to end),
-  holds two situations, or tells another's again.
+  holds two situations, tells another's again, or replays the mock (what the owner sees
+  lists what the screen displays, not what becomes of the data).
+- 🟡 A line a person does not read at once: no full sentence, two ideas, shorthand.
 - 🔴 A linked diagram the scenarios or the rules contradict; 🟡 one too dense to read.
 
 Given the task and the change's IDs:

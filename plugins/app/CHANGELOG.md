@@ -20,10 +20,12 @@ What a project must act on when it takes a new version of this plugin.
   The skill runs `spec-check.py lint` on its draft and fixes what it says of a scenario:
   a text of the screen is in code, not in quotation marks; what the owner sees names no
   step and has one object in bold a line, a line that is only a text of the screen
-  aside. To take it: nothing to allow, the skill's own list covers the new command; a
-  spec README that gives a number of scenarios, or quotation marks for a text of the
-  screen, is brought in line. A scenario written before is reported only when a change
-  touches it.
+  aside. A scenario says what becomes of the data and leaves to the mock what the screen
+  displays, in full sentences a person reads at once; `app:spec-reviewer` reports one
+  that replays the mock, and a line that is not read at once. To take it: nothing to
+  allow, the skill's own list covers the new command; a spec README that gives a number
+  of scenarios, or quotation marks for a text of the screen, is brought in line. A
+  scenario written before is reported only when a change touches it.
 
 ## app 0.25.0 — 2026-12-13
 

@@ -58,8 +58,11 @@ the owner sees them (a view's, else the core's), as
 - The ID is the spec's trigram, `-S`, a number. A scenario is a situation from start to
   end, drawn from the change's specs read together, with invented data; a person is a
   first name, no two alike.
-- One action per step; a `Note: …` line only where what is seen on the way helps. Two
-  results to judge are two scenarios. No name from the code.
+- It says what becomes of the data, and the mock what the screen displays: a case whose
+  result is a list of displayed elements goes to the mock or a test.
+- A person reads it at once: full sentences, one action per step, one idea per line, no
+  shorthand, no name from the code; a `Note: …` line only where what is seen on the way
+  helps. Two results to judge are two scenarios.
 - Write every situation the owner judges (a loss of data first, the usual case, an
   ambiguity, a failure, a limit, a fallback), with no number in mind, never one per
   rule; merge two only when they show the same thing, never to reduce the count. None:
@@ -81,8 +84,8 @@ the spec, showing the change's shape, not each rule.
 
 `app:spec-reviewer` on each drafted file, given its path in `{draft}`, the task, the IDs
 the change adds or changes. Fix its 🔴, merge each scenario it finds reading as a rule
-or told by another, drop each outside the task, and run it again until none is left;
-note each scenario merged or dropped, and why. Then
+or told by another, drop each outside the task or replaying the mock, and run it again
+until none is left; note each scenario merged or dropped, and why. Then
 `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/spec-check.py scenarios <each drafted file>`: a
 split it proposes is a question, like what the draft leaves open.
 
