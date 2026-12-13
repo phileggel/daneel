@@ -2,6 +2,14 @@
 
 What a project must act on when it takes a new version of this plugin.
 
+## Unreleased
+
+- The spec page shows under "To review" only the scenarios added, changed or removed
+  (#280). It listed every scenario of each file with its status, the unchanged ones
+  among those to read, even for a file where none had changed. A file's unchanged
+  scenarios are now folded under a line that counts them, and a file with no scenario to
+  review has no "To review" heading. To take it: nothing.
+
 ## app 0.25.0 — 2026-12-13
 
 - A release has its own skill, `/app:release`, and a batch never cuts one (#250). Each
