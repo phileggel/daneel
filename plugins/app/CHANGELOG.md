@@ -2,7 +2,7 @@
 
 What a project must act on when it takes a new version of this plugin.
 
-## Unreleased
+## app 0.27.0 — 2026-12-13
 
 - `arch-check.py` fails, for BE-19, on a use case or a context's service that reaches a
   context's infrastructure by its module path (#287):
