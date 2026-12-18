@@ -72,8 +72,9 @@ How the software is cut has its gate too, `/app:software-design`: for a feature,
 refactor that splits a file, or a task that changes a file over its ceiling, the owner
 sees where the code goes (the paths that receive it, their sizes and themes, what is
 created) and reads no code. What is settled is a comment on the issue; the code is its
-only record. While coding, a file over its ceiling or a folder that comment does not
-name stops the task: the agent asks.
+only record. While coding, a folder that comment does not name is not created: the task
+stops and the agent asks. A file over its ceiling that it does not name, as in a task run
+outside a batch: `size-check.py`'s failure says how to go on.
 
 The gates run for the whole batch at its start (`/app:run-batch` Step 2): the mocks, the
 specs, then the software design.

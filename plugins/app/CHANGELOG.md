@@ -16,8 +16,9 @@ What a project must act on when it takes a new version of this plugin.
   batch's start, after the mocks and the specs, once for every item; `/app:run-entry` runs
   it for a feature or a refactor that splits a file whose issue has no `## Software design`
   comment. What the owner settles is that comment on the issue; nothing is written in the
-  repository. While coding, a file over its ceiling or a folder the comment does not name
-  stops the task. To take it: nothing; the owner gets one more message at a batch's start.
+  repository. While coding, a folder the comment does not name stops the task; for a file
+  over its ceiling it does not name, `size-check.py`'s failure still says how to go on. To
+  take it: nothing; the owner gets one more message at a batch's start.
 
 ## app 0.27.1 — 2026-12-18
 

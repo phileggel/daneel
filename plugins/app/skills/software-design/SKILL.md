@@ -63,7 +63,8 @@ the pull request can be checked against it:
     Split: <theme> → <path>
 
 Without an issue, the lines go in the pull request's body. A ticket the owner does not
-settle: write what the owner wants on its issue and stop; nothing of it is built.
+settle: write what the owner wants on its issue and stop. Nothing of it is built, and
+`/app:run-batch` sends it back to Ready.
 
 ## Rules
 
