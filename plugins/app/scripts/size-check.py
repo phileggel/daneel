@@ -6,7 +6,8 @@
       with the commit the branch left <ref> at (default `origin/main`, else `main`).
       A failure is one line, the path first:
         a file over its ceiling that the base does not have, or has under the ceiling
-        a file over its ceiling that is longer than on the base
+        a file over its ceiling that is longer than on the base: the line says how to
+        make room for the change without splitting the whole file
       A file git reads as renamed is compared with its old path, so the rest of a file
       being split passes as long as it shrinks. Git reads a rename once the new path is
       staged or committed: before that, the moved file is a new one.
@@ -43,6 +44,17 @@ SETTINGS = {
 }
 # Per kind: the rule that sets the ceiling, then the rules that say how to split.
 RULES = {"rust": ("BE-36", "BE-37, BE-38"), "frontend": ("FE-27", "FE-28")}
+# Per kind: how a change makes room in a file already over its ceiling. No rule holds it:
+# such files only get fewer, and this text goes with the last of them.
+ROOM = {
+    "rust": "(BE-37): first its inline tests, to their sibling file (TE-8); if that is not enough, one subject only",
+    "frontend": "(FE-28): one subject only",
+}
+ROOM_END = (
+    ", the one your lines go in, whole, to a file named after it. Gain no line by squeezing code or removing "
+    "comments. If no subject moves without changing a caller outside the file, stop and ask the owner. "
+    "The rest of the split is a refactor ticket's."
+)
 
 
 def settings_of(root: Path, base: str) -> dict:
@@ -94,7 +106,8 @@ def check(root: Path, base: str, settings: dict) -> tuple[list[str], int, int]:
         elif count > lines(before):
             failures.append(
                 f"{path}: {count} lines, {lines(before)} on the base, ceiling {ceiling} ({rule}): "
-                f"a file over its ceiling never grows; split it before adding to it ({split})"
+                f"a file over its ceiling never grows. Make room before the change, in commits that only move code "
+                f"{ROOM[kind]}{ROOM_END}"
             )
     return failures, files, len(over)
 

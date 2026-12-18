@@ -2,6 +2,17 @@
 
 What a project must act on when it takes a new version of this plugin.
 
+## Unreleased
+
+- `size-check.py` tells a change that made a file already over its ceiling longer how to
+  make room without splitting the whole file (#298): in commits that only move code, the
+  inline tests first (Rust), then one subject only, the one the new lines go in, whole,
+  to a file named after it; no line gained by squeezing code or removing comments; stop
+  and ask the owner when no subject moves without changing a caller outside the file. It
+  answered `split it before adding to it (BE-37, BE-38)`, which sent a small fix to the
+  whole split. No rule changes, and the failure for a file that passes its ceiling keeps
+  its text. To take it: nothing; a project's own note that says the same may go.
+
 ## app 0.27.0 — 2026-12-13
 
 - `arch-check.py` fails, for BE-19, on a use case or a context's service that reaches a

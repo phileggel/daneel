@@ -10,6 +10,16 @@ import tempfile
 import unittest
 from pathlib import Path
 
+ROOM_END = (
+    ", the one your lines go in, whole, to a file named after it. Gain no line by squeezing code or removing "
+    "comments. If no subject moves without changing a caller outside the file, stop and ask the owner. "
+    "The rest of the split is a refactor ticket's.")
+RUST_ROOM = (
+    "a file over its ceiling never grows. Make room before the change, in commits that only move code (BE-37): "
+    "first its inline tests, to their sibling file (TE-8); if that is not enough, one subject only" + ROOM_END)
+FRONTEND_ROOM = (
+    "a file over its ceiling never grows. Make room before the change, in commits that only move code (FE-28): "
+    "one subject only" + ROOM_END)
 APP = Path(__file__).resolve().parents[1] / "plugins/app"
 SCRIPT = APP / "scripts/size-check.py"
 SERVICE = "src-tauri/src/context/order/application/service.rs"
@@ -108,9 +118,16 @@ class SizeCheck(unittest.TestCase):
         self.write(SERVICE, of(901))
         self.commit("one more line")
         out = self.assert_fails(
-            f"{SERVICE}: 901 lines, 900 on the base, ceiling 600 (BE-36): a file over its ceiling never grows; "
-            "split it before adding to it (BE-37, BE-38)")
+            f"{SERVICE}: 901 lines, 900 on the base, ceiling 600 (BE-36): {RUST_ROOM}")
         self.assertTrue(out.endswith("size-check: 1 of 2 production files fail.\n"))
+
+    def test_a_frontend_file_over_its_ceiling_that_grows_is_not_sent_to_its_tests(self):
+        self.write(LIST, of(400))
+        self.commit("over its ceiling since before the rule")
+        git(self.repo, "branch", "-qf", "main")
+        self.write(LIST, of(401))
+        self.commit("one more line")
+        self.assert_fails(f"{LIST}: 401 lines, 400 on the base, ceiling 300 (FE-27): {FRONTEND_ROOM}")
 
     def test_a_new_file_over_its_ceiling_fails(self):
         self.write("src-tauri/src/context/order/domain/order.rs", of(601))
@@ -168,8 +185,7 @@ class SizeCheck(unittest.TestCase):
         self.write("src-tauri/src/context/order/application/orders.rs", of(905))
         self.commit("move and grow")
         self.assert_fails(
-            "src-tauri/src/context/order/application/orders.rs: 905 lines, 900 on the base, ceiling 600 (BE-36): "
-            "a file over its ceiling never grows; split it before adding to it (BE-37, BE-38)")
+            f"src-tauri/src/context/order/application/orders.rs: 905 lines, 900 on the base, ceiling 600 (BE-36): {RUST_ROOM}")
 
     def test_origin_main_is_the_base_before_a_local_main(self):
         git(self.repo, "update-ref", "refs/remotes/origin/main", "main")
