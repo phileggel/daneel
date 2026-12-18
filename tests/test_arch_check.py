@@ -602,10 +602,11 @@ class ArchCheck(unittest.TestCase):
 
     def test_checks_runs_every_check_this_plugin_ships(self):
         named = sorted(path.name for path in (APP / "scripts").glob("*.py") if "from check_base import" in path.read_text(encoding="utf-8"))
-        self.assertEqual(named, ["arch-check.py", "size-check.py"])
+        self.assertEqual(named, ["arch-check.py", "outline.py", "size-check.py"])
         text = CHECKS.read_text(encoding="utf-8")
         for name in named:
-            self.assertIn(f'"{name}"', text)
+            # `outline.py` shares their reading and is a report: it fails nothing, so it is no check.
+            (self.assertNotIn if name == "outline.py" else self.assertIn)(f'"{name}"', text)
 
     # ------------------------------------------------------------- the action
 

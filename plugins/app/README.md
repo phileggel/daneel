@@ -357,6 +357,19 @@ elements in feature code; 135, 113 and 0 missing ids in feature code, 49 of each
 first two in a gallery page and 6 at most in any other file; 13, 10 and 0 missing ids in
 `src/ui/`.
 
+## A unit's outline
+
+`scripts/outline.py <path>` prints what a folder or a file holds, so that no agent reads a
+large file whole to say it. For a folder: its Rust and TypeScript files, the longest
+first, each with its lines, its lines outside tests and its ceiling. For a file: its
+top-level items and the functions inside them, each with the line it starts at and its
+length. Lines and ceilings are `size-check.py`'s, read from the working tree's
+`size-check` settings: it is a report, no gate, and it names no theme. Its header says
+what it does not see.
+
+Measured on 2026-12-18 on one project's `main`: a folder of 41 files and 29,421 lines
+is listed in 0.16 seconds, and the outline of its file of 9,427 lines is 372 lines.
+
 ## Dead code
 
 Nothing in a project's checks finds dead code: the compiler takes every public item of a
