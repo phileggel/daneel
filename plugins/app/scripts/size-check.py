@@ -30,18 +30,12 @@ or no base to compare with.
 """
 
 import argparse
-import fnmatch
 import sys
 from pathlib import Path
 
-from check_base import Base, Stop, base_commit, guarded, load_settings, project_root, tracked
+from check_base import SIZE_SETTINGS as SETTINGS
+from check_base import Base, base_commit, guarded, kind_of, lines, load_settings, project_root, size_settings, tracked
 
-# What a project may set in `.claude/daneel.json` under `size-check`, with its default.
-SETTINGS = {
-    "rust": 600,
-    "frontend": 300,
-    "generated": ["src/bindings.ts"],
-}
 # Per kind: the rule that sets the ceiling, then the rules that say how to split.
 RULES = {"rust": ("BE-36", "BE-37, BE-38"), "frontend": ("FE-27", "FE-28")}
 # Per kind: how a change makes room in a file already over its ceiling. No rule holds it:
@@ -62,29 +56,7 @@ ROOM_END = (
 
 
 def settings_of(root: Path, base: str) -> dict:
-    settings = load_settings(root, base, "size-check", SETTINGS)
-    for kind in RULES:
-        if type(settings[kind]) is not int or settings[kind] < 1:
-            raise Stop(f"size-check.{kind} in .claude/daneel.json is not a number of lines")
-    generated = settings["generated"]
-    if not isinstance(generated, list) or not all(isinstance(path, str) for path in generated):
-        raise Stop("size-check.generated in .claude/daneel.json is not a list of paths")
-    return settings
-
-
-def kind_of(path: str, generated: list[str]) -> str | None:
-    """`rust`, `frontend`, or None for a file that has no ceiling."""
-    if path.startswith("src-tauri/src/") and path.endswith(".rs"):
-        return None if path.endswith("_tests.rs") else "rust"
-    if path.startswith("src/") and path.endswith((".ts", ".tsx")):
-        if path.endswith((".test.ts", ".test.tsx")) or any(fnmatch.fnmatchcase(path, name) for name in generated):
-            return None
-        return "frontend"
-    return None
-
-
-def lines(data: bytes) -> int:
-    return data.count(b"\n") + (1 if data and not data.endswith(b"\n") else 0)
+    return size_settings(load_settings(root, base, "size-check", SETTINGS))
 
 
 def check(root: Path, base: str, settings: dict) -> tuple[list[str], int, int]:

@@ -2,6 +2,14 @@
 
 What a project must act on when it takes a new version of this plugin.
 
+## Unreleased
+
+- `scripts/outline.py <path>` prints a folder's Rust and TypeScript files with their
+  sizes and ceilings, or a file's items and functions with their lengths (#302), so that
+  an agent says what a large file holds without reading it whole. It reads the
+  `size-check` settings from the working tree and writes nothing. To take it: nothing; no
+  skill calls it yet.
+
 ## app 0.27.1 — 2026-12-18
 
 - `size-check.py` tells a change that made a file already over its ceiling longer how to

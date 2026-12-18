@@ -1,13 +1,16 @@
-"""check_base.py — what `size-check.py` and `arch-check.py` share: the checkout, the base
-they compare with, and their settings. A module, not a command: both scripts import it
-from their own folder.
+"""check_base.py — what `size-check.py`, `arch-check.py` and `outline.py` share: the
+checkout, the base the checks compare with, their settings, how a line is read and how a
+file's size is counted. A module, not a command: the scripts import it from their own
+folder.
 
 The base is the commit the branch left the base branch at, so a file the branch did not
 touch is never a failure. Settings are read from that commit's `.claude/daneel.json`, so
 a branch cannot loosen its own gate: a change to them counts once merged.
 """
 
+import fnmatch
 import json
+import re
 import subprocess
 import sys
 import traceback
@@ -94,14 +97,119 @@ class Base:
 
 def load_settings(root: Path, base: str, section: str, defaults: dict) -> dict:
     """The defaults, overridden key by key by `section` of the base's `.claude/daneel.json`."""
-    text = at_base(root, base, ".claude/daneel.json")
+    return settings_from(at_base(root, base, ".claude/daneel.json"), " on the base", section, defaults)
+
+
+def local_settings(root: Path, section: str, defaults: dict) -> dict:
+    """The same, from the working tree's `.claude/daneel.json`: for a report, never a gate."""
+    path = root / ".claude" / "daneel.json"
+    return settings_from(path.read_bytes() if path.is_file() else None, "", section, defaults)
+
+
+def settings_from(text: bytes | None, where: str, section: str, defaults: dict) -> dict:
     try:
         own = json.loads(text).get(section, {}) if text else {}
-    except (json.JSONDecodeError, AttributeError) as error:
-        raise Stop(f".claude/daneel.json on the base is not a JSON object: {error}") from error
+    except (json.JSONDecodeError, AttributeError, UnicodeDecodeError) as error:
+        raise Stop(f".claude/daneel.json{where} is not a JSON object: {error}") from error
     if not isinstance(own, dict):
         raise Stop(f"{section} in .claude/daneel.json is not a JSON object")
     unknown = set(own) - set(defaults)
     if unknown:
         raise Stop(f"unknown settings under {section} in .claude/daneel.json: {', '.join(sorted(unknown))}")
     return {**defaults, **own}
+
+
+# ------------------------------------------------------------------ a file's size
+
+# What a project may set in `.claude/daneel.json` under `size-check`, with its default.
+SIZE_SETTINGS = {
+    "rust": 600,
+    "frontend": 300,
+    "generated": ["src/bindings.ts"],
+}
+
+
+def size_settings(settings: dict) -> dict:
+    """The `size-check` settings, once each has the shape its readers count on."""
+    for kind in ("rust", "frontend"):
+        if type(settings[kind]) is not int or settings[kind] < 1:
+            raise Stop(f"size-check.{kind} in .claude/daneel.json is not a number of lines")
+    generated = settings["generated"]
+    if not isinstance(generated, list) or not all(isinstance(path, str) for path in generated):
+        raise Stop("size-check.generated in .claude/daneel.json is not a list of paths")
+    return settings
+
+
+def kind_of(path: str, generated: list[str]) -> str | None:
+    """`rust`, `frontend`, or None for a file that has no ceiling."""
+    if path.startswith("src-tauri/src/") and path.endswith(".rs"):
+        return None if path.endswith("_tests.rs") else "rust"
+    if path.startswith("src/") and path.endswith((".ts", ".tsx")):
+        if path.endswith((".test.ts", ".test.tsx")) or any(fnmatch.fnmatchcase(path, name) for name in generated):
+            return None
+        return "frontend"
+    return None
+
+
+def lines(data: bytes) -> int:
+    return data.count(b"\n") + (1 if data and not data.endswith(b"\n") else 0)
+
+
+# ------------------------------------------------------------------ reading a line
+
+def without_comments(line: str) -> str:
+    """The line up to its `//` comment, a `/* … */` of the line removed; nothing for a
+    comment line. A `//` inside a string literal (a URL) is no comment."""
+    line = re.sub(r"/\*.*?\*/", "", line)
+    if line.lstrip().startswith(("//", "/*", "*")):
+        return ""
+    quote = None
+    index = 0
+    while index < len(line):
+        char = line[index]
+        if quote:
+            if char == "\\":
+                index += 2
+                continue
+            if char == quote:
+                quote = None
+        elif char in "\"'`":
+            quote = char
+        elif line.startswith("//", index):
+            return line[:index]
+        index += 1
+    return line
+
+
+def without_strings(line: str) -> str:
+    """The line with the content of its string literals removed."""
+    return re.sub(r'"(?:[^"\\]|\\.)*"|\'(?:[^\'\\]|\\.)*\'|`(?:[^`\\]|\\.)*`', '""', line)
+
+
+def code_lines(text: str):
+    """(line number, line without its comment) for each line."""
+    for number, line in enumerate(text.splitlines(), 1):
+        yield number, without_comments(line)
+
+
+def production_lines(rust: str):
+    """(line number, line) for everything outside a `#[cfg(test)]` item. The item is hidden
+    whole: to the brace that closes its block, braces counted, or to its `;` when it has
+    no block (`mod tests;`, a `use`)."""
+    lines = rust.splitlines()
+    index = 0
+    while index < len(lines):
+        if lines[index].strip() == "#[cfg(test)]":
+            index += 1
+            depth = 0
+            opened = False
+            while index < len(lines):
+                code = without_strings(without_comments(lines[index]))
+                depth += code.count("{") - code.count("}")
+                opened = opened or "{" in code
+                index += 1
+                if depth <= 0 and (opened or code.rstrip().endswith(";")):
+                    break
+            continue
+        yield index + 1, without_comments(lines[index])
+        index += 1

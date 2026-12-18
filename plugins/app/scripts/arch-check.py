@@ -86,7 +86,10 @@ import sys
 from collections import Counter
 from pathlib import Path
 
-from check_base import Base, Stop, base_commit, guarded, load_settings, project_root, tracked
+from check_base import (
+    Base, Stop, base_commit, code_lines, guarded, load_settings, production_lines, project_root, tracked, without_comments,
+    without_strings,
+)
 
 # What a project may set in `.claude/daneel.json` under `arch-check`, with its default.
 SETTINGS = {
@@ -125,64 +128,6 @@ def settings_of(root: Path, base: str) -> dict:
 
 
 # ------------------------------------------------------------------ reading
-
-def without_comments(line: str) -> str:
-    """The line up to its `//` comment, a `/* … */` of the line removed; nothing for a
-    comment line. A `//` inside a string literal (a URL) is no comment."""
-    line = re.sub(r"/\*.*?\*/", "", line)
-    if line.lstrip().startswith(("//", "/*", "*")):
-        return ""
-    quote = None
-    index = 0
-    while index < len(line):
-        char = line[index]
-        if quote:
-            if char == "\\":
-                index += 2
-                continue
-            if char == quote:
-                quote = None
-        elif char in "\"'`":
-            quote = char
-        elif line.startswith("//", index):
-            return line[:index]
-        index += 1
-    return line
-
-
-def without_strings(line: str) -> str:
-    """The line with the content of its string literals removed."""
-    return re.sub(r'"(?:[^"\\]|\\.)*"|\'(?:[^\'\\]|\\.)*\'|`(?:[^`\\]|\\.)*`', '""', line)
-
-
-def code_lines(text: str):
-    """(line number, line without its comment) for each line."""
-    for number, line in enumerate(text.splitlines(), 1):
-        yield number, without_comments(line)
-
-
-def production_lines(rust: str):
-    """(line number, line) for everything outside a `#[cfg(test)]` item. The item is hidden
-    whole: to the brace that closes its block, braces counted, or to its `;` when it has
-    no block (`mod tests;`, a `use`)."""
-    lines = rust.splitlines()
-    index = 0
-    while index < len(lines):
-        if lines[index].strip() == "#[cfg(test)]":
-            index += 1
-            depth = 0
-            opened = False
-            while index < len(lines):
-                code = without_strings(without_comments(lines[index]))
-                depth += code.count("{") - code.count("}")
-                opened = opened or "{" in code
-                index += 1
-                if depth <= 0 and (opened or code.rstrip().endswith(";")):
-                    break
-            continue
-        yield index + 1, without_comments(lines[index])
-        index += 1
-
 
 def is_rust(path: str) -> bool:
     return path.startswith("src-tauri/src/") and path.endswith(".rs") and not path.endswith("_tests.rs")
