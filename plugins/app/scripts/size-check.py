@@ -47,8 +47,12 @@ RULES = {"rust": ("BE-36", "BE-37, BE-38"), "frontend": ("FE-27", "FE-28")}
 # Per kind: how a change makes room in a file already over its ceiling. No rule holds it:
 # such files only get fewer, and this text goes with the last of them.
 ROOM = {
-    "rust": "(BE-37), except in an `api.rs` or an error enum, where you stop and ask the owner (BE-39): first its inline tests, to their sibling file (TE-8); if that is not enough, one subject only",
-    "frontend": "(FE-28): one subject only",
+    "rust": (
+        "In an `api.rs` or an error enum, stop and ask the owner (BE-39). In any other file, make room before the "
+        "change, in commits that only move code (BE-37): first the file's inline tests, to their sibling file "
+        "(TE-8); if that is not enough, one subject only"
+    ),
+    "frontend": "Make room before the change, in commits that only move code (FE-28): one subject only",
 }
 ROOM_END = (
     ", the one your lines go in, whole, to a file named after it. Gain no line by squeezing code or removing "
@@ -106,8 +110,7 @@ def check(root: Path, base: str, settings: dict) -> tuple[list[str], int, int]:
         elif count > lines(before):
             failures.append(
                 f"{path}: {count} lines, {lines(before)} on the base, ceiling {ceiling} ({rule}): "
-                f"a file over its ceiling never grows. Make room before the change, in commits that only move code "
-                f"{ROOM[kind]}{ROOM_END}"
+                f"a file over its ceiling never grows. {ROOM[kind]}{ROOM_END}"
             )
     return failures, files, len(over)
 

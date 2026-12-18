@@ -15,8 +15,9 @@ ROOM_END = (
     "comments. If no subject moves without changing a caller outside the file, stop and ask the owner. "
     "The rest of the split is a refactor ticket's.")
 RUST_ROOM = (
-    "a file over its ceiling never grows. Make room before the change, in commits that only move code (BE-37), "
-    "except in an `api.rs` or an error enum, where you stop and ask the owner (BE-39): first its inline tests, to their sibling file (TE-8); if that is not enough, one subject only" + ROOM_END)
+    "a file over its ceiling never grows. In an `api.rs` or an error enum, stop and ask the owner (BE-39). "
+    "In any other file, make room before the change, in commits that only move code (BE-37): first the file's "
+    "inline tests, to their sibling file (TE-8); if that is not enough, one subject only" + ROOM_END)
 FRONTEND_ROOM = (
     "a file over its ceiling never grows. Make room before the change, in commits that only move code (FE-28): "
     "one subject only" + ROOM_END)
