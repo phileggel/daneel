@@ -2,7 +2,7 @@
 
 What a project must act on when it takes a new version of this plugin.
 
-## Unreleased
+## app 0.27.1 — 2026-12-18
 
 - `size-check.py` tells a change that made a file already over its ceiling longer how to
   make room without splitting the whole file (#298): in commits that only move code, the
