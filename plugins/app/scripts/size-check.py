@@ -47,7 +47,7 @@ RULES = {"rust": ("BE-36", "BE-37, BE-38"), "frontend": ("FE-27", "FE-28")}
 # Per kind: how a change makes room in a file already over its ceiling. No rule holds it:
 # such files only get fewer, and this text goes with the last of them.
 ROOM = {
-    "rust": "(BE-37): first its inline tests, to their sibling file (TE-8); if that is not enough, one subject only",
+    "rust": "(BE-37), except in an `api.rs` or an error enum, where you stop and ask the owner (BE-39): first its inline tests, to their sibling file (TE-8); if that is not enough, one subject only",
     "frontend": "(FE-28): one subject only",
 }
 ROOM_END = (

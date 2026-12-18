@@ -11,7 +11,9 @@ What a project must act on when it takes a new version of this plugin.
   and ask the owner when no subject moves without changing a caller outside the file. It
   answered `split it before adding to it (BE-37, BE-38)`, which sent a small fix to the
   whole split. No rule changes, and the failure for a file that passes its ceiling keeps
-  its text. To take it: nothing; a project's own note that says the same may go.
+  its text. An `api.rs` or an error enum is still not split (BE-39): for a Rust file the
+  failure says to stop there and ask the owner. To take it: nothing; a project's own note
+  that says the same may go.
 
 ## app 0.27.0 — 2026-12-13
 
