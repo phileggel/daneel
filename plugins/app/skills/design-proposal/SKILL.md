@@ -78,7 +78,7 @@ screen's state is a table row per theme, Current left, Proposed right), posted w
 
 Open the mocks:
 `python3 ${CLAUDE_PLUGIN_ROOT}/proposal-view/proposal-view.py mocks --out {page} {out}`,
-`{page}` a scratchpad file (exit 1: say why and stop), except in a batch:
+`{page}` a scratchpad file (exit 1: say why and stop), except in a batch, where
 `/app:run-batch` opens all before any ask.
 
 Then ask. On a yes, by view:
