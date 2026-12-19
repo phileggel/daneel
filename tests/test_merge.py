@@ -168,6 +168,23 @@ class FoldingFixups(unittest.TestCase):
             ],
         )
 
+    def test_a_bot_s_commit_is_squashed_without_its_address(self):
+        """GitHub refuses `--author-email` for an address that is not the merging account's
+        ("Invalid email address"); with none, it gives the squash the pull request's author."""
+        bot = "49699333+dependabot[bot]@users.noreply.github.com"
+        self.run_git(
+            "-c", "user.name=dependabot[bot]", "-c", f"user.email={bot}",
+            "commit", "--quiet", "--allow-empty", "-m", "chore(deps): bump acme from 1.0 to 1.1", "-m", "Release notes.",
+        )
+        before = self.commit("fixup! chore(deps): bump acme from 1.0 to 1.1", {"lock.txt": "regenerated\n"})
+        merge.rebase_folding_fixups("main")
+
+        self.assertEqual(self.run_git("log", "-1", "--format=%ae"), bot)
+        self.assertEqual(
+            merge.merge_method("main", before, "work"),
+            ["--squash", "--subject", "chore(deps): bump acme from 1.0 to 1.1", "--body", "Release notes."],
+        )
+
     def test_fixups_folded_into_two_commits_are_refused(self):
         self.commit("feat: show the total", {"total.txt": "total\n"})
         self.commit("docs: say so", {"docs.md": "docs\n"})
@@ -317,6 +334,45 @@ class RebasedBranch(unittest.TestCase):
                 self.assertRaises(SystemExit),
             ):
                 merge._required_checks()
+
+
+class LandedByGitHub(unittest.TestCase):
+    """The one command that merges: `gh pr merge`, on the head CI tested."""
+
+    def landed(self, method: list[str], returncode: int = 0) -> list[tuple]:
+        answer = subprocess.CompletedProcess([], returncode, "", "GraphQL: Invalid email address (mergePullRequest)")
+        with (
+            unittest.mock.patch.object(merge, "merge_method", return_value=method),
+            unittest.mock.patch.object(merge, "gh", return_value=answer) as gh,
+        ):
+            merge.land_by_github(7, "abc1234", "main", "def5678", "work")
+        return [call.args for call in gh.call_args_list]
+
+    def test_a_branch_without_fixups_is_rebased_on_its_tested_head(self):
+        self.assertEqual(
+            self.landed(["--rebase"]),
+            [("pr", "merge", "7", "--rebase", "--match-head-commit", "abc1234")],
+        )
+
+    def test_a_folded_branch_is_squashed_under_its_commit_and_its_author(self):
+        method = ["--squash", "--subject", "feat: show the total", "--body", "Closes #401.", "--author-email", "test@example.invalid"]
+        self.assertEqual(
+            self.landed(method),
+            [("pr", "merge", "7", "--squash", "--subject", "feat: show the total", "--body", "Closes #401.",
+              "--author-email", "test@example.invalid", "--match-head-commit", "abc1234")],
+        )
+
+    def test_a_bot_s_folded_commit_is_squashed_with_no_address(self):
+        method = ["--squash", "--subject", "chore(deps): bump acme from 1.0 to 1.1", "--body", "Release notes."]
+        self.assertEqual(
+            self.landed(method),
+            [("pr", "merge", "7", "--squash", "--subject", "chore(deps): bump acme from 1.0 to 1.1", "--body", "Release notes.",
+              "--match-head-commit", "abc1234")],
+        )
+
+    def test_a_refusal_by_github_stops_with_its_message(self):
+        with self.assertRaises(SystemExit):
+            self.landed(["--rebase"], returncode=1)
 
 
 class DeletingTheRemoteBranch(unittest.TestCase):
