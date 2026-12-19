@@ -31,8 +31,8 @@ would not. Used with `flow`.
 current image with the proposed one, or its spec changes, the diagrams drawn, then the
 scenarios, each with its status, the rules folded, the key points first. At a batch's
 end it shows the report: the figures of the audit's measure, then the audit's open
-questions and its tickets (`proposal-view/README.md`). `proposal-view.folder` is where its pages are written, for a
-machine whose browser cannot read the scratchpad.
+questions and its tickets (`proposal-view/README.md`). `proposal-view.folder` is where
+its pages are written, for a machine whose browser cannot read the scratchpad.
 
 `protocol.md` is what every reviewer shares: modes, steps, output, the CI report.
 `scripts/branch.sh` and `scripts/review-path.sh` are what the reviewers run, always on
