@@ -99,6 +99,17 @@ class AdrCheck(unittest.TestCase):
         self.write("README.md", README + "| ADR-003 | Old | Retired — the rules |\n")
         self.assertEqual(self.check(), "No finding.\n")
 
+    def test_a_note_in_parentheses_after_a_row_s_status_is_no_difference(self):
+        """Daneel ticket #326: a project's README may ask for a note after the status, as `Accepted (owner-asked)`."""
+        self.write("003-no-queue.md", adr(3, "No queue", "2026-03-10", "Accepted") + "**Origin**: owner-asked\n")
+        self.write("README.md", README + "| ADR-003 | No queue | Accepted (owner-asked) |\n")
+        self.assertEqual(self.check(), "No finding.\n")
+
+    def test_another_status_before_the_parenthesis_is_still_a_difference(self):
+        self.write("003-no-queue.md", adr(3, "No queue", "2026-03-10", "Superseded by ADR-002"))
+        self.write("README.md", README + "| ADR-003 | No queue | Accepted (owner-asked) |\n")
+        self.assertIn("- 🟡 ADR-003 — the index says `Accepted (owner-asked)`, the file `Superseded by ADR-002`\n", self.check())
+
     def test_no_index_is_critical_and_another_table_a_suggestion(self):
         self.write("README.md", "# ADRs\n\nNone listed.\n")
         self.assertEqual(self.check(), "D — Index\n- 🔴 no index: the README holds no table whose rows name `ADR-{NNN}`\n")

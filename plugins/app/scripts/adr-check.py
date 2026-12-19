@@ -21,7 +21,8 @@ bold or not, in a list or not, or the first line of a section `## Status` or `##
 A status points at another ADR by `supersedes ADR-{NNN}` (several allowed) or `Superseded
 by ADR-{NNN}`; what else it says is the README's and the reviewer's. An ADR that is itself
 superseded no longer says what it superseded: no link back is asked of it. A row's status
-is the file's when both begin with the same words, up to a dash, and name the same ADRs.
+is the file's when both begin with the same words, up to a dash or a parenthesis, and
+name the same ADRs: a note after the status (`Accepted (owner-asked)`) is the README's.
 A row's title is the reviewer's to compare: an index may shorten it.
 
 Only the findings the change brings are printed: one the folder had where the branch left
@@ -59,8 +60,8 @@ def refs(text: str) -> list[int]:
 
 
 def state(status: str) -> tuple[str, frozenset[int]]:
-    """What a status says before its dash, and the ADRs it names."""
-    return " ".join(re.split(r"\s[—–-]\s", status)[0].lower().split()), frozenset(refs(status))
+    """What a status says before its dash or its parenthesis, and the ADRs it names."""
+    return " ".join(re.split(r"\s[—–-]\s|\s\(", status)[0].lower().split()), frozenset(refs(status))
 
 
 def cells(row: str) -> list[str]:
