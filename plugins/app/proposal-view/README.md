@@ -38,8 +38,11 @@ change, or another one can take its place, without a skill changing.
   on the current one, and each caption says so. The page draws them over the images,
   which stay as captured: those on the issue, and those promoted as a view's current
   mock, carry none. A mark is where the agent's selector found an element: it is the
-  agent's claim, and the two images stay the proof. A change no selector names has no
-  mark. Marks that are not the capture's are refused.
+  agent's claim, and the two images stay the proof. An element that another one covers at
+  its centre, as a list's row under a dialog, has no mark; a covered element that takes
+  no pointer events (a disabled button) and one scrolled out of its container keep
+  theirs. A change no selector names has no mark. Marks that are not the capture's are
+  refused.
 - **`diff`**: each `<folder>` is under git. The page shows the change it holds against
   its `HEAD`, new files included. A folder inside a checkout shows that folder's change
   only. A Markdown file that holds rules shows side by side, by rule (below); any other
