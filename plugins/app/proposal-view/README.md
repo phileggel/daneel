@@ -2,8 +2,8 @@
 
 One page the owner reads before a gate asks for the yes: the mocks of design proposals,
 or a spec change. It exists so that a validation is a reading, not an "LGTM": a spec
-change's key points come first, then the detail; a proposal's note heads its mocks; all
-in the browser instead of links in chat.
+change's key points come first, then the detail; a proposal's mocks show what it adds
+and removes, outlined in red; all in the browser instead of links in chat.
 
 It is a piece of its own. The skills know one command and nothing of how the page is
 made; the script gathers what is shown apart from how it is displayed, so the display can
@@ -22,15 +22,22 @@ change, or another one can take its place, without a skill changing.
     python3 proposal-view.py diff --out <page> [--first <heading>] [--for <tickets>] <folder>...
 
 - **`mocks`**: each `<folder>` is what `/app:design-proposal` leaves: the images
-  `<name>-<light|dark>-<state>.png`, a state's current image as `<state>-current`, and the
-  note `<id>.md`. A folder is one proposal; a folder holding several notes, none named as
-  the folder, is one proposal per name. The page opens on the first proposal, with no
-  summary above it: under each proposal's heading its note, its labels (`Adds:`,
-  `Open point:`) in one column and their text in the next, then each state's current image
-  with the proposed one, per theme: side by side where both fit at their own width, one
-  under the other where they do not, so a wide screen is read at its size. A state with a
-  theme missing, or a changed state with no current image in a theme, says so above its
-  images.
+  `<name>-<light|dark>-<state>.png`, a state's current image as `<state>-current`, the
+  note `<id>.md`, and the capture's `<name>.marks.json` if it marked anything. A folder is
+  one proposal; a folder holding several notes, none named as the folder, is one proposal
+  per name. A note names its proposal and is not shown: it is on the issue. The page opens
+  on the first proposal, with no summary above it: under each proposal's heading, each
+  state's current image with the proposed one, per theme: side by side where both fit at
+  their own width, one under the other where they do not, so a wide screen is read at its
+  size. A state with a theme missing, or a changed state with no current image in a theme,
+  says so above its images.
+- **The marks**: what the capture was told the proposal adds (`--added`) is outlined in
+  red on the proposed image; what it removes (`--removed`) is outlined in red and crossed
+  on the current one, and each caption says so. The page draws them over the images,
+  which stay as captured: those on the issue, and those promoted as a view's current
+  mock, carry none. A mark is where the agent's selector found an element: it is the
+  agent's claim, and the two images stay the proof. A change no selector names has no
+  mark. Marks that are not the capture's are refused.
 - **`diff`**: each `<folder>` is under git. The page shows the change it holds against
   its `HEAD`, new files included. A folder inside a checkout shows that folder's change
   only. A Markdown file that holds rules shows side by side, by rule (below); any other

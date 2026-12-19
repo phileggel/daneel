@@ -54,11 +54,13 @@ The output folder `{out}`: with `repo`, `{clone}/proposals/{id}` by view, else `
 `screenshots/design`. Then visual-proof Step 4 with that folder and no `--stage`.
 
 ```bash
-node ${CLAUDE_SKILL_DIR}/../visual-proof/scripts/visual-proof-capture.mjs --port {vite_preview_port} --host {vite_preview_host} --name {id} --states {state1,state1-current,state2} --out {out}
+node ${CLAUDE_SKILL_DIR}/../visual-proof/scripts/visual-proof-capture.mjs --port {vite_preview_port} --host {vite_preview_host} --name {id} --states {state1,state1-current,state2} --out {out} --added {selectors} --removed {selectors}
 ```
 
 Produces `{out}/{id}-{light|dark}-{state}.png`, `-current` included. By view, one preview
 and one capture per view, `--name {view-id}`: each capture removes its preview.
+`--added`, `--removed`: comma-separated selectors of what the proposal adds, in its tree,
+and removes, in the current one; the page outlines them. Leave out one no selector serves.
 
 ## Step 4 — Write the note
 
@@ -75,8 +77,8 @@ screen's state is a table row per theme, Current left, Proposed right), posted w
 
 Open the mocks:
 `python3 ${CLAUDE_PLUGIN_ROOT}/proposal-view/proposal-view.py mocks --out {page} {out}`,
-`{page}` a scratchpad file (exit 1: say why and stop), except in a batch, where
-`/app:run-batch` opens all before any ask.
+`{page}` a scratchpad file (exit 1: say why and stop), except in a batch:
+`/app:run-batch` opens all first.
 
 Then ask. On a yes, by view:
 `bash ${CLAUDE_SKILL_DIR}/scripts/publish.sh promote {repo} {clone} {id} {views}`. Then set

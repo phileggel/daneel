@@ -41,9 +41,18 @@ exports.chromium = {
               async waitForSelector() {},
               locator(selector) {
                 const state = selector.replace(/^#state-/, "");
+                const frame = (stub.frames ?? {})[state] ?? { x: 100, y: 50, width: 400, height: 200 };
                 return {
                   async count() { return stub.states.includes(state) ? 1 : 0; },
                   async screenshot({ path }) { fs.writeFileSync(path, "png"); },
+                  async boundingBox() { return frame; },
+                  locator(inner) {
+                    const boxes = ((stub.boxes ?? {})[state] ?? {})[inner] ?? [];
+                    return {
+                      async count() { return boxes.length; },
+                      nth(i) { return { async boundingBox() { return boxes[i]; } }; },
+                    };
+                  },
                 };
               },
             };
@@ -118,8 +127,11 @@ class Capture(unittest.TestCase):
             if alive(pid):
                 os.kill(pid, 9)
 
-    def stub(self, states, console=()):
-        (self.dir / "stub.json").write_text(json.dumps({"states": states, "console": list(console)}))
+    def stub(self, states, console=(), boxes=None, frames=None):
+        """What the stand-in Playwright finds: the states, and in each the boxes a selector
+        matches; a state's own box is 400 by 200 at (100, 50) unless `frames` says so."""
+        (self.dir / "stub.json").write_text(json.dumps(
+            {"states": states, "console": list(console), "boxes": boxes or {}, "frames": frames or {}}))
 
     def run_capture(self, *args, env=None):
         command = [NODE, str(SCRIPT), "--port", str(self.port), "--host", "127.0.0.1", "--name", "LoginForm", *args]
@@ -194,6 +206,55 @@ class Capture(unittest.TestCase):
         capture.terminate()
         self.assertEqual(capture.wait(timeout=10), 1)
         self.assert_cleaned_up()
+
+    def test_what_a_proposal_adds_and_removes_is_placed_in_each_screenshot_and_no_image_is_changed(self):
+        self.stub(states=["row", "row-current"], boxes={
+            "row": {".total": [{"x": 200, "y": 100, "width": 100, "height": 50}], ".gone": [{"x": 0, "y": 0, "width": 9, "height": 9}]},
+            "row-current": {".gone": [{"x": 100, "y": 50, "width": 400, "height": 20}, {"x": 300, "y": 150, "width": 40, "height": 10}],
+                            ".total": [{"x": 0, "y": 0, "width": 9, "height": 9}]}})
+        done = self.run_capture("--states", "row,row-current", "--added", ".total", "--removed", ".gone", "--out", "mocks")
+        self.assertEqual(done.returncode, 0, done.stderr)
+        marks = json.loads((self.dir / "mocks/LoginForm.marks.json").read_text())
+        self.assertEqual(marks, {
+            "LoginForm-light-row.png": [[0.25, 0.25, 0.25, 0.25]],
+            "LoginForm-light-row-current.png": [[0, 0, 1, 0.1], [0.5, 0.5, 0.1, 0.05]],
+            "LoginForm-dark-row.png": [[0.25, 0.25, 0.25, 0.25]],
+            "LoginForm-dark-row-current.png": [[0, 0, 1, 0.1], [0.5, 0.5, 0.1, 0.05]],
+        })
+        self.assertEqual((self.dir / "mocks/LoginForm-light-row.png").read_text(), "png")
+        self.assertIn("Marks written for 4 of them: mocks/LoginForm.marks.json", done.stdout)
+        self.assert_cleaned_up()
+
+    def test_a_selector_that_finds_nothing_in_any_state_fails_and_writes_no_marks(self):
+        self.stub(states=["row", "row-current"], boxes={"row": {".total": [{"x": 200, "y": 100, "width": 100, "height": 50}]}})
+        done = self.run_capture("--states", "row,row-current", "--added", ".total,.typo", "--removed", ".gone", "--stage")
+        self.assertEqual(done.returncode, 1)
+        self.assertIn("no element in any state for: .typo, .gone", done.stderr)
+        self.assertFalse((self.dir / "screenshots/LoginForm.marks.json").exists())
+        self.assertEqual(self.staged(), [])
+        self.assert_cleaned_up()
+
+    def test_an_element_that_is_not_drawn_has_no_place(self):
+        self.stub(states=["row"], boxes={"row": {".total": [None]}})
+        done = self.run_capture("--states", "row", "--added", ".total")
+        self.assertEqual(done.returncode, 1)
+        self.assertIn("no element in any state for: .total", done.stderr)
+
+    def test_a_capture_given_nothing_to_mark_writes_no_marks_and_removes_an_earlier_run_s(self):
+        (self.dir / "screenshots").mkdir()
+        (self.dir / "screenshots/LoginForm.marks.json").write_text("{}")
+        done = self.run_capture("--stage")
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertFalse((self.dir / "screenshots/LoginForm.marks.json").exists())
+        self.assertNotIn("Marks written", done.stdout)
+        self.assertEqual(self.staged(), ["screenshots/LoginForm-dark-idle.png", "screenshots/LoginForm-light-idle.png"])
+
+    def test_the_marks_are_never_staged(self):
+        self.stub(states=["idle"], boxes={"idle": {".total": [{"x": 200, "y": 100, "width": 100, "height": 50}]}})
+        done = self.run_capture("--added", ".total", "--stage")
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertTrue((self.dir / "screenshots/LoginForm.marks.json").exists())
+        self.assertEqual(self.staged(), ["screenshots/LoginForm-dark-idle.png", "screenshots/LoginForm-light-idle.png"])
 
     def test_no_preview_states_is_a_usage_error_that_writes_nothing(self):
         shutil.rmtree(self.dir / "src/__preview__")
