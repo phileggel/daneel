@@ -23,12 +23,12 @@
  *   --stage            `git add` the screenshots this run wrote, never `.console-errors.json`
  *
  * Writes {out}/{name}-{light|dark}-{state}.png, and {out}/.console-errors.json when the
- * capture saw console errors. With `--added` or `--removed` it writes {out}/{name}.marks.json:
- * per screenshot, where each element found sits in it, as `[left, top, width, height]` in
- * parts of the screenshot's width and height. An element that another one covers at its
- * centre (a list's row under a dialog) is not found: it has no mark. The screenshots carry
- * no mark: the page that shows them draws the marks (`proposal-view.py`). Prints the report on stdout; progress
- * and errors go to stderr.
+ * capture saw console errors. With `--added` or `--removed` it writes
+ * {out}/{name}.marks.json: per screenshot, where each element found sits in it, as `[left,
+ * top, width, height]` in parts of the screenshot's width and height. An element that
+ * another one covers at its centre (a list's row under a dialog) is not found: it has no
+ * mark. The screenshots carry no mark: the page that shows them draws the marks
+ * (`proposal-view.py`). Prints the report on stdout; progress and errors go to stderr.
  *
  * Exit codes: 0 captured; 1 the capture failed (Vite never answered, a state with no
  * element, a selector of `--added` or `--removed` that found nothing, or covered elements
