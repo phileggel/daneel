@@ -42,6 +42,16 @@ What a project must act on when it takes a new version of this plugin.
   repository, where "Nothing is fixed" read two ways. `/app:visual-proof` tells the agent
   what to do where it said "it asks". To take it: nothing.
 
+- Each rule of a task's run has one home (#311). `/app:run-entry` holds the steps, in
+  order, with their commands; `loop.md` § 1 keeps only the rules the skill does not state
+  (the two readings before the work, acceptance, a fault met in production, the
+  self-check, the PR's body, the closing brief) and no longer lists the ten steps. The
+  reviewers' command and the list of document reviewers are in `/app:run-entry` Step 6
+  alone, which now names `app:adr-reviewer`. The gates of `/app:run-entry` Step 1 and of
+  `/app:run-batch` Step 2 are numbered lists, in their order. `loop.md` is 192 words
+  shorter. To take it: nothing; a project's doc that cites "loop § 1, step N" names the
+  rule instead ("loop § 1, Acceptance").
+
 ## app 0.27.1 — 2026-12-18
 
 - `size-check.py` tells a change that made a file already over its ceiling longer how to
