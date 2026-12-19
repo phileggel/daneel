@@ -40,7 +40,6 @@ UNSIZED_WEIGHT = 2
 OWNER_ASKED = "owner-asked"
 # The batch's audit issue is no work.
 NOT_WORK = "batch-audit"
-# The kind of an issue about how the work moves (method § 2).
 
 SETTINGS = {
     # The label the coding agent puts on every ticket it files.
