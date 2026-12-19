@@ -36,6 +36,12 @@ What a project must act on when it takes a new version of this plugin.
   on the issue. To take it: nothing; a mocks repository gets one small `.marks.json` per
   capture that marked something.
 
+- Wording, in four docs (#312). `loop.md` § 2 is named "The gates", which it holds; its
+  § 7 says the branch is what is rebased; its `[DECISION]` line says whose the choice is.
+  `/app:run-batch` and `/app:release` say "Repair nothing" after their check of the
+  repository, where "Nothing is fixed" read two ways. `/app:visual-proof` tells the agent
+  what to do where it said "it asks". To take it: nothing.
+
 ## app 0.27.1 — 2026-12-18
 
 - `size-check.py` tells a change that made a file already over its ceiling longer how to

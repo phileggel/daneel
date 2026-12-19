@@ -2,6 +2,13 @@
 
 What a project must act on when it takes a new version of this plugin.
 
+## Unreleased
+
+- Wording, in two docs (#312). `method.md` § 5 states the security issue that puts users
+  at risk as an exception to "folded or filed", where it said "a `fix` instead" of
+  nothing named. `/flow:plan-batch`'s rule 2 says it queues and runs nothing; it named a
+  `/run-batch` skill that `flow` does not ship. To take it: nothing.
+
 ## flow 0.14.0 — 2026-12-13
 
 - What enters a batch and its order are two rules (#283, `method.md` § 2). What enters:

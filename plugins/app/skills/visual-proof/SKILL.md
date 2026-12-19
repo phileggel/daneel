@@ -21,14 +21,14 @@ in light and dark; the console errors seen during the capture are reported.
 ## Step 1 — The component
 
 `bash ${CLAUDE_PLUGIN_ROOT}/scripts/branch.sh files --match {frontend_match}` (with
-`--exclude {frontend_exclude}` when set): one is taken; for
-several, it asks which with `AskUserQuestion`; for none, it asks for a component path
+`--exclude {frontend_exclude}` when set): take the one it prints; for
+several, ask which with `AskUserQuestion`; for none, ask for a component path
 (bug hunting on an unchanged component). Its name is the file's (`LoginForm.tsx` → `LoginForm`).
 
 ## Step 2 — The states
 
 Read the component; infer the states it exposes from its props and logic (loading flags,
-error props, empty data, conditional renders). Idle is always one. It asks with
+error props, empty data, conditional renders). Idle is always one. Ask with
 `AskUserQuestion`: which states (the inferred ones proposed) and any selector to mask
 (timestamps, avatars, random ids). A hover or an animation is
 captured as its own state, rendered in it; the script takes stills only.

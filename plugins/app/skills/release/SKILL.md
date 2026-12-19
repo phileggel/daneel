@@ -61,7 +61,7 @@ Check the repository is clean, each command its own call:
     git branch --list
 
 Clean is: nothing uncommitted or untracked, `main` checked out and even with
-`origin/main`, no branch but `main`. Nothing is fixed.
+`origin/main`, no branch but `main`. Repair nothing.
 
 Then say: the version, what a user notices (the `feat` and `fix` titles), the release
 check's and the dependency audit's verdicts, and "everything is made except the
