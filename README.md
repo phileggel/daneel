@@ -61,8 +61,9 @@ In a project's `.claude/settings.json`, so teammates get it too:
 
 A skill or an agent is then named by its plugin, `/flow:flow-audit`, `app:spec-reviewer`.
 A project adds no allow-list line for a plugin's scripts: a skill's `allowed-tools`
-names each one, except the one line `app` needs where the agent runs in auto mode
-(`plugins/app/README.md` § The allow line of auto mode). Never add a line of the shape `Bash(python3 *<script>*)` or
+names each one. Except one line, which `app` needs where the agent runs in auto mode:
+`plugins/app/README.md` § The allow line of auto mode.
+Never add a line of the shape `Bash(python3 *<script>*)` or
 `Bash(bash *<script>*)`: its leading wildcard also allows `python3 -c '<anything>' <script>`.
 
 What differs between projects is the project's own: `.claude/daneel.json` (one key per

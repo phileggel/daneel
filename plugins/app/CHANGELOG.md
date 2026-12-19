@@ -10,8 +10,8 @@ What a project must act on when it takes a new version of this plugin.
   refuse a script that pushes a tag. The line names the script for every version of the
   plugin, with the home folder written in full (`README.md` § The allow line of auto
   mode). To take it: where the agent runs in auto mode, the owner adds the line to the
-  machine's settings (`~/.claude/settings.json`) and removes a saved line that names one
-  version; nothing else.
+  machine's settings (`~/.claude/settings.json`). A saved line that names one version
+  can be removed.
 - A finding that is true and gets no issue has its grade, and the batch sweep files
   nothing without the owner's yes (#335, with `flow`'s change of the same number).
   - `(b) <the finding> — dropped — <why>` is a grade `grades.py` accepts, beside the

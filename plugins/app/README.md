@@ -156,14 +156,16 @@ for every version of the plugin:
   (`~/.claude/settings.json`), where the line serves every project; or the project's
   `.claude/settings.local.json`. Never the project's `.claude/settings.json`: the line
   holds one user's home folder.
-- **The home folder is written in full**, never as `~`. A rule is compared with the
+- **The home folder is written in full**, never as `~`: what `echo $HOME` prints,
+  `/home/<user>` on Linux, `/Users/<user>` on macOS. A rule is compared with the
   command as the agent types it, and the skill gives the full path. Measured on
   2026-12-19 with Claude Code 2.1.353, outside auto mode: a rule written with `~` let
   the command typed with `~` run, and refused the same command typed with the full path.
 - **The version is `*`**. A line saved by answering "always allow" names one version's
   folder, and no longer matches after the plugin's next update. In the project above, on
   2026-12-14, the saved line with its version replaced by `*` let the script run at
-  once in auto mode.
+  once in auto mode. Whether that line held `~` or the full path was not recorded, and
+  the line above was not run in auto mode since.
 - **The folder** is `~/.claude/plugins/cache` unless `CLAUDE_CODE_PLUGIN_CACHE_DIR` names
   another one.
 
