@@ -72,11 +72,11 @@ Stop, and say where, when `/app:run-entry` stops by its own rules (method § 4).
 
 When every item has been run, skipped or stopped on (method § 5):
 the batch sweep (loop § Batch sweep) and the project's batch-end checks, their
-findings folded or filed. Then, on the final `main`:
+findings listed. Then, on the final `main`:
 
     bash ${CLAUDE_SKILL_DIR}/scripts/batch-end.sh
 
-It tags the fresh `main` `batch/<UTC date>`. Then `/flow:flow-audit` and its page,
+Then `/flow:flow-audit` and its page,
 `{page}` a file of the scratchpad (exit 1: say why; Step 5 unchanged):
 
     python3 ${CLAUDE_PLUGIN_ROOT}/proposal-view/proposal-view.py report --out {page} --audit logs/flow-audit.md logs/flow-audit.json
@@ -98,10 +98,11 @@ Then check the repository is clean, each command its own call:
 Clean is: nothing uncommitted or untracked, `main` checked out and even with
 `origin/main`, no branch but `main`, no stash, no worktree but the main one. Repair nothing.
 
-## Step 5 — The audit's questions, then the closing brief, last
+## Step 5 — The owner's answers, then the closing brief, last
 
-Ask the audit's open questions, then the yes for its proposed task, one at a time; the
-yes creates it, labelled `flow` and `owner-asked` (method § 2).
+Show the checks' list and ask once which lines to file (method § 5). Then the audit's
+open questions and the yes for its proposed task, one at a time; that yes creates it,
+labelled `flow` and `owner-asked` (method § 2).
 
 The run says last: what shipped (each issue with
 its PR), what a user notices (the `feat` and `fix` titles, or "nothing"), what
@@ -114,4 +115,4 @@ that is due (its version, its `feat` and `fix` titles) or "none".
 1. It chains; it decides nothing. A choice a step does not settle goes to the owner.
 2. Never add to or reorder the batch, never cut or publish a release, never skip an item
    silently.
-3. One batch per invocation: it ends with the closing brief.
+3. One batch per invocation.

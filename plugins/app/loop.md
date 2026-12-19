@@ -118,7 +118,8 @@ A CI 🔴 or 🟡's line quotes its opening words; `merge.py` refuses without it
 `grades.py` refuses a PR body whose (b) or (c) line lacks its source:
 
 - **(a)** in scope → fix in the PR.
-- **(b)** bigger, or outside the file set → folded or filed; the line carries its `#NNN`.
+- **(b)** bigger, or outside the file set → folded or filed (its `#NNN`), or
+  `dropped — <why>`.
 - **(c)** is never "pre-existing" alone: after a dash, the line cites what overrides the
   finding — a rule, a file, an ADR, a measurement, the owner's decision. On what the branch adds, the
   override stands on the default branch, in a file the branch leaves alone, or is the
@@ -203,9 +204,9 @@ Each lane's `## Files read` goes into the closing brief. Then the dead code:
 
 Exit 1: each line is a finding; a kept item is named in `dead-code.keep`, with why. Exit 2:
 it could not run; say why.
-What they find is folded or filed, not fixed in the batch, except in the method's user-risk
-case; a finding not critical and older than the batch is filed and reported, not asked
-(§ 5 keeps a 🔴 security finding for the owner). Items the owner adds after it get a
+What they find is listed for the owner, not fixed: each with evidence and a verdict
+(file, or drop and why), bugs first; no missing test or spec's wording. Except (method
+§ 5): users at risk; a waived finding, filed at once. Items the owner adds after it get a
 second sweep before the batch ends, on what merged since (`<tag>` the commit the first
 read up to).
 

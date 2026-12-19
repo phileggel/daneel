@@ -4,6 +4,18 @@ What a project must act on when it takes a new version of this plugin.
 
 ## Unreleased
 
+- A finding that is true and gets no issue has its grade, and the batch sweep files
+  nothing without the owner's yes (#335, with `flow`'s change of the same number).
+  - `(b) <the finding> — dropped — <why>` is a grade `grades.py` accepts, beside the
+    `#NNN` of an issue. Before, a (b) line needed a number, and the cheapest one was any
+    open issue.
+  - The batch sweep's findings are listed for the owner, bugs first, each with its
+    evidence and the agent's verdict: file, or drop and why. A missing test or a spec's
+    wording is not listed. `/app:run-batch` shows the list at its Step 5 and asks once
+    which lines to file, before the audit's questions.
+  - The report page's reviewers table names the (b) column "Folded, filed or dropped".
+
+  To take it: nothing.
 - The landing script no longer asks a grade for a 🔵 or ℹ️ line that names 🔴 or 🟡 in
   its sentence (#336). A reviewer that says why it lowered a rule's level writes both
   signs ("🔵 rather than 🟡 because …"); `merge.py` read that line as a 🟡 finding and
