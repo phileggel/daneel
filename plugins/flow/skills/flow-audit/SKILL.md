@@ -79,7 +79,8 @@ cost — and never softened because the same agent family did the work.
 
 ## Step 5 — Post
 
-- The audit, as a comment on the batch's `batch-audit` issue (`gh issue create --label
+- The audit, written to `logs/flow-audit.md` and posted from it (`--body-file`) on the
+  batch's `batch-audit` issue (`gh issue create --label
   batch-audit --title "Batch <dates>"` first if it has none): `## Measured`, each figure
   beside the previous one (`35, was 19`), a "Reading" paragraph of three sentences — what
   the figures say, not what was done — then `## Not in the records`, then `## Left at the
@@ -87,11 +88,11 @@ cost — and never softened because the same agent family did the work.
   the owner's Inbox tickets not yet refined apart, no defect. The Project is the one
   `plan-batch.owner` and `.number` name.
   Then `## Open questions`, each with its issue; `## Filed elsewhere`, each issue filed
-  on another repository; `## Proposed`, the task, or "nothing", the usual outcome.
+  on another repository; `## Proposed`, the task, or "nothing".
 - Each settled issue labelled `flow`: a comment naming the PR that settled it, then closed.
 - A finding for another repository, not filed yet: file it there (method § 2).
 - The proposal creates no issue: the owner's yes does.
-- Then empty `logs/usage.log` (local, never committed): its figures are recorded.
+- Then empty `logs/usage.log` (local): its figures are recorded.
 
 Reply with the audit's link and its last three sections: the session that called you asks
 the owner. Nothing is committed and no proposal is applied.

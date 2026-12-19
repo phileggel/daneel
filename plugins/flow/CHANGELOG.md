@@ -15,6 +15,8 @@ What a project must act on when it takes a new version of this plugin.
   - The audit's comment on the `batch-audit` issue gains three sections: `## Open
     questions`, `## Filed elsewhere`, `## Proposed`. `/flow:flow-audit` creates no issue
     in the project.
+  - `/flow:flow-audit` writes its text to `logs/flow-audit.md` and posts the comment from
+    that file, so a page can show it without an agent retyping it (#328).
   - Gone: the `flow` form, "at most one open flow issue", `backlog.py check --flow`, and
     the Decision a flow issue waited for.
 

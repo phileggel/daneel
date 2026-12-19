@@ -4,6 +4,17 @@ What a project must act on when it takes a new version of this plugin.
 
 ## Unreleased
 
+- A batch's end opens a page of its report (#328): `proposal-view.py report`, a third
+  kind of page. It shows, in this order: the report (the batch's figures beside the
+  batch before's, the backlog, the issues created and closed, the pull requests, the
+  reviewers by lane, the tools used, what is left at the end), the audit's open
+  questions, then its tickets (those filed on another repository, and the one task
+  proposed). Every figure is read from the document the audit's measure writes.
+  `/app:run-batch` opens it after `/flow:flow-audit`, then asks the audit's open
+  questions and the yes for the task it proposes, one at a time, before the closing
+  brief. The page is static and is no record: the `batch-audit` issue is. To take it:
+  `flow` from the release that writes `logs/flow-audit.md`; with an older `flow` the
+  page is refused and the batch goes on. Nothing else.
 - `merge.py` lands a Dependabot pull request that carries a `fixup!` (#296). It gave
   GitHub the folded commit's address as `--author-email`; GitHub takes only an address
   of the account that merges and answered "Invalid email address", so the pull request

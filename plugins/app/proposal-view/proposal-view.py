@@ -13,6 +13,16 @@
       or removed rule, before on the left, after on the right, the changed words marked.
       Any other file shows by section heading, its changed lines one under the other. A
       folder inside a checkout shows that folder's change only.
+  proposal-view.py report --out <page> [--audit <text>] <figures>
+      a batch's end, for `/app:run-batch`. <figures> is the JSON document the batch-end
+      audit's measure writes; <text> is the audit's Markdown, as posted. The page holds
+      three parts in this order. 1, the report: the batch's figures beside the batch
+      before's, the backlog, the issues created and closed, the pull requests merged, the
+      reviewers' findings by lane with their grades, the tools the usage log saw, the
+      guides' lengths, what is left at the end. 2, the audit's `## Open questions`. 3, its
+      `## Filed elsewhere` and `## Proposed`. The audit's other sections are folded under
+      them. Every figure is read from <figures>; one the document does not hold says so.
+      The page is read and answered in chat; it is no record: the audit's issue is.
 
 A rule is known by its ID: capital letters, a hyphen, digits (`ORD-120`), in the bold
 title that begins a paragraph (`**ORD-120 — Title**`) or in the first cell of a table row.
@@ -54,7 +64,7 @@ The page's title, which a browser shows on its tab, says whose page it is: the p
 (the repository the script is run from, by its `origin`, else by its folder; none outside
 a checkout), the page's version from the second on, then `Mocks` and its proposals, or
 `Spec` and the tickets `--for` gives (comma-separated; without it, its folders), as in
-`acme · v2 · Mocks 870, 876`. The version is counted in the page's folder: one more than
+`acme · v2 · Mocks 870, 876`; a report's is `Batch` and its two dates. The version is counted in the page's folder: one more than
 the last page there with the same project, kind and tickets, and the same as that page
 when what the two show is the same.
 
@@ -85,6 +95,7 @@ import subprocess
 import sys
 import time
 import webbrowser
+from datetime import datetime
 from pathlib import Path
 
 PAGE = Path(__file__).with_name("page.html")
@@ -879,6 +890,331 @@ def drawing(changes: list[dict]) -> str:
     return f"\n<script>{bundle}</script>\n<script>{DRAW}</script>"
 
 
+MISSING = '<span class="none">not in the figures</span>'
+NOT_WORK = "batch-audit"  # the label of the issue that holds a batch's audit
+# The audit's sections the page shows as its parts 2 and 3, each by how its heading starts.
+QUESTIONS, ELSEWHERE, PROPOSED = "open questions", "filed elsewhere", "proposed"
+CAUSES = (("fix", "a fix"), ("rebase", "a rebase"), ("rebase_after_a_failed_check", "a rebase after a failed check"),
+          ("after_a_failed_check", "a failed check"), ("unreadable", "not read"))
+GRADES = (("a", "Fixed (a)"), ("b", "Folded or filed (b)"), ("c", "Rejected (c)"), ("ungraded", "Ungraded"))
+LEFT = (("pull_requests", "Open pull requests", "#"), ("branches", "Remote branches", ""), ("draft_releases", "Draft releases", ""))
+LEFT_ON_THE_PROJECT = (("in_flight", "In progress or In review on the Project"), ("closed_not_done", "Closed, not Done on the Project"),
+                       ("unsized", "Open with no size"))
+
+
+def gather_report(figures: Path, audit: Path | None) -> dict:
+    """The audit's figures as its measure wrote them, and its text by `##` section (None: not given)."""
+    def read(file: Path) -> str:
+        try:
+            return file.read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError) as error:
+            raise Refused(f"{file} cannot be read: {getattr(error, 'strerror', None) or error}") from error
+
+    try:
+        document = json.loads(read(figures))
+    except ValueError as error:
+        raise Refused(f"{figures} is not JSON: {error}") from error
+    if not isinstance(document, dict) or not isinstance(document.get("current"), dict):
+        raise Refused(f"{figures} holds no `current` window: it is not the document the audit's measure writes")
+    return {"figures": document, "audit": None if audit is None else audit_sections(read(audit).splitlines())}
+
+
+def audit_sections(lines: list[str]) -> list[tuple[str, list[str]]]:
+    """The audit's text, each `##` heading with the lines under it; what precedes the first has no heading."""
+    found, fenced = [("", [])], False
+    for line in lines:
+        if line.strip().startswith(FENCES):
+            fenced = not fenced
+        heading = None if fenced else re.fullmatch(r"##\s+(.*?)\s*#*", line.rstrip())
+        if heading:
+            found.append((heading[1], []))
+        else:
+            found[-1][1].append(line)
+    return [(heading, held) for heading, held in found if heading or any(line.strip() for line in held)]
+
+
+def at(value: object, *keys: str) -> object:
+    """A value deep in the figures; MISSING where the document does not hold it."""
+    for key in keys:
+        if not isinstance(value, dict) or key not in value:
+            return MISSING
+        value = value[key]
+    return value
+
+
+def figure(value: object, none: str = "—") -> str:
+    """A figure as the page writes it: a number, `name count` for each of a mapping's, a list's items."""
+    if value is MISSING:
+        return MISSING
+    if value is None or value == {} or value == []:
+        return none
+    if isinstance(value, bool):
+        return "yes" if value else "no"
+    if isinstance(value, int):
+        return f"{value:,}"
+    if isinstance(value, float):
+        return f"{value:,.1f}"
+    if isinstance(value, dict):
+        return ", ".join(f"{esc(str(name))} {figure(held)}" for name, held in value.items())
+    if isinstance(value, list):
+        return ", ".join(figure(item) for item in value)
+    return esc(str(value))
+
+
+def numbers(value: object, sign: str = "#") -> str:
+    """A list of issue or pull request numbers, or of names."""
+    if not isinstance(value, list):
+        return figure(value)
+    return ", ".join(f"{sign}{esc(str(item))}" for item in value) or "none"
+
+
+def causes(window: object) -> object:
+    """What caused the rounds beyond a branch's first, the causes that happened only."""
+    sorted_rounds = at(window, "ci", "later_rounds")
+    if not isinstance(sorted_rounds, dict):
+        return sorted_rounds
+    named = dict(CAUSES)
+    return {named.get(cause, cause.replace("_", " ")): count for cause, count in sorted_rounds.items() if count} or None
+
+
+def reruns(window: object) -> object:
+    again = at(window, "ci", "reruns")
+    if not isinstance(again, list):
+        return again
+    return [f"{one.get('workflow')} on {one.get('branch')}" + (f" ×{one['failed_attempts']}" if one.get("failed_attempts", 1) > 1 else "")
+            for one in again if isinstance(one, dict)]
+
+
+def start_to_end(window: object, *keys: str) -> object:
+    start, end = at(window, *keys, "at_start"), at(window, *keys, "at_end")
+    return MISSING if MISSING in (start, end) else f"{figure(start)} → {figure(end)}"
+
+
+# Each figure of a window: its name, and how it is read from the window.
+FIGURES = (
+    ("Pull requests merged", lambda w: at(w, "pull_requests", "merged")),
+    ("By type", lambda w: at(w, "pull_requests", "by_type")),
+    ("Closed without merging", lambda w: numbers(at(w, "pull_requests", "closed_without_merging"))),
+    ("Lines added", lambda w: at(w, "pull_requests", "lines_added")),
+    ("Minutes from opened to merged, median", lambda w: at(w, "pull_requests", "median_minutes_to_merge")),
+    ("Minutes from opened to merged, mean", lambda w: at(w, "pull_requests", "mean_minutes_to_merge")),
+    ("CI rounds", lambda w: at(w, "ci", "rounds")),
+    ("CI rounds beyond a branch's first", lambda w: at(w, "ci", "rounds_beyond_the_first")),
+    ("What caused them", causes),
+    ("Failed checks, by workflow", lambda w: at(w, "ci", "failures_by_workflow")),
+    ("Cancelled checks, by workflow", lambda w: at(w, "ci", "cancelled_by_workflow")),
+    ("Checks run again after a failure", reruns),
+    ("Minutes a check takes, median by workflow", lambda w: at(w, "ci", "median_minutes_by_workflow")),
+    ("Open issues, start → end", lambda w: start_to_end(w, "open", "issues")),
+    ("Open Dependabot pull requests, start → end", lambda w: start_to_end(w, "open", "dependabot_pull_requests")),
+)
+# What the measure counts for the batch alone: the batch before has none of it.
+CURRENT_ONLY = {"What caused them", "Open issues, start → end", "Open Dependabot pull requests, start → end"}
+
+
+def table(head: list[str], rows: list[list[str]], numeric: int = 1) -> str:
+    """A small table; its cells are HTML already. Columns from `numeric` on are numbers."""
+    def row(name: str, held: list[str]) -> str:
+        return "<tr>" + "".join(f'<{name}{" class=num" if index >= numeric else ""}>{cell}</{name}>'
+                                for index, cell in enumerate(held)) + "</tr>"
+    return '<table class="cells figures">' + row("th", head) + "".join(row("td", held) for held in rows) + "</table>"
+
+
+def moment(text: object) -> datetime | None:
+    try:
+        found = datetime.fromisoformat(str(text).replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    return found if found.tzinfo else None
+
+
+def day(text: object) -> str:
+    return str(text)[:10] if moment(text) else "?"
+
+
+def render_text(lines: list[str]) -> str:
+    """A section of the audit, its Markdown drawn as a rule's is; a heading inside it as a small one."""
+    out, run, fenced = [], [], False
+
+    def flush() -> None:
+        while run and not run[0].strip():
+            run.pop(0)
+        while run and not run[-1].strip():
+            run.pop()
+        if run:
+            shown = [(kind, text, [False] * len(text)) for kind, text in for_reading(run)]
+            out.append(f'<div class="rules audit">{render_side(shown, "ins")}</div>')
+        run.clear()
+
+    for line in lines:
+        if line.strip().startswith(FENCES):
+            fenced = not fenced
+        heading = None if fenced else HEADING.fullmatch(line.strip())
+        if heading:
+            flush()
+            out.append(f"<h4>{inline(heading[2], [False] * len(heading[2]), 'ins')}</h4>")
+        else:
+            run.append(line)
+    flush()
+    return "".join(out) or '<p class="none">Nothing.</p>'
+
+
+def render_issues(issues: list, key: str, since: datetime | None, until: datetime | None) -> str:
+    """The issues whose `key` moment is in the window, the batch's audit issue apart."""
+    rows = []
+    for issue in issues:
+        when = moment(issue.get(key)) if isinstance(issue, dict) else None
+        if not (when and since and until and since < when <= until) or NOT_WORK in (issue.get("labels") or []):
+            continue
+        how = "not planned" if key == "closedAt" and issue.get("stateReason") == "NOT_PLANNED" else ""
+        rows.append([f"#{esc(str(issue.get('number')))}", esc(str(issue.get("title") or "")),
+                     esc(", ".join(issue.get("labels") or [])), *([how] if key == "closedAt" else [])])
+    if not rows:
+        return '<p class="none">None.</p>'
+    return table(["Issue", "Title", "Labels", *(["Closed as"] if key == "closedAt" else [])], rows, numeric=9)
+
+
+def render_backlog(backlog: object) -> str:
+    if not isinstance(backlog, dict):
+        return f"<p>{MISSING}</p>"
+    def sized(key: str, group: str) -> str:
+        held = at(backlog, key, group)
+        if not isinstance(held, list):
+            return figure(held)
+        return ", ".join(f"#{esc(str(one.get('number')))} {esc(str(one.get('size') or 'unsized'))}" for one in held
+                         if isinstance(one, dict)) or "none"
+    within = at(backlog, "within_ceiling")
+    rows = [
+        ["Weight, start → end", start_to_end(backlog)],
+        ["Tickets, start → end", f"{figure(at(backlog, 'tickets', 'start'))} → {figure(at(backlog, 'tickets', 'end'))}"],
+        ["By size at the end", figure(at(backlog, "by_size", "end"), "none")],
+        ["Ceiling", figure(at(backlog, "ceiling")) + ("" if within is MISSING else " ✅ within it" if within
+                                                       else ' <span class="warn">over it</span>')],
+        ["Room under it", figure(at(backlog, "room"))],
+        ["Healthy size the project sets", figure(at(backlog, "target"), "none set")],
+        ["Added by the agent", sized("added", "coder")],
+        ["Added by the owner", sized("added", "owner")],
+        ["Added, waived", sized("added", "waived")],
+        ["Removed: done", sized("removed", "done")],
+        ["Removed: folded", sized("removed", "folded")],
+        ["Removed: closed", sized("removed", "closed")],
+    ]
+    return table(["Backlog", "This batch"], rows, numeric=9)
+
+
+def render_left(document: dict) -> str:
+    """What a clean batch end leaves none of: ✅, what is left, or why it was not read."""
+    def left(value: object, sign: str = "") -> str:
+        if value is MISSING:
+            return MISSING
+        if isinstance(value, dict) and "unknown" in value:
+            return f'<span class="warn">not read</span>: {esc(str(value["unknown"]))}'
+        if not value:
+            return "✅ none"
+        return f'<span class="warn">{numbers(value, sign)}</span>'
+
+    leftovers = at(document, "leftovers")
+    rows = [[name, left(at(leftovers, key), sign)] for key, name, sign in LEFT]
+    project = at(leftovers, "project")
+    if isinstance(project, dict) and "unknown" not in project:
+        rows += [[name, left(at(project, key), "#")] for key, name in LEFT_ON_THE_PROJECT]
+        inbox = at(project, "owner_inbox_unrefined")
+        rows.append(["The owner's Inbox tickets not yet refined (no defect)", figure(inbox) if inbox is MISSING else numbers(inbox)])
+    else:
+        rows.append(["The Project", left(project)])
+    for kind, name in (("dead", "Paths a guide names that are gone"), ("ignored", "Paths a guide names that git ignores")):
+        paths = at(document, "repository", "dangling_paths", kind)
+        rows.append([name, left(paths) if not isinstance(paths, dict) or not paths else '<span class="warn">' + "; ".join(
+            f"{esc(str(guide))}: {esc(', '.join(map(str, held)))}" for guide, held in paths.items()) + "</span>"])
+    return table(["Left at the end", "Found"], rows, numeric=9)
+
+
+def render_report(found: dict) -> tuple[str, str]:
+    """The page's kind for its title, and its body: the report, the open questions, the tickets."""
+    document, audit = found["figures"], found["audit"]
+    current, previous = document["current"], document.get("previous")
+    since, until = moment(current.get("since")), moment(current.get("until"))
+    kind = f"Batch {day(current.get('since'))} to {day(current.get('until'))}"
+    out = [f'<p class="count">Every figure is read from the audit\'s measure; '
+           f'{"the batch before runs from " + day(previous.get("since")) + " to " + day(previous.get("until")) if isinstance(previous, dict) else "there is no batch before to compare"}.</p>']
+    cut_short = document.get("truncated")
+    if cut_short:
+        out.append(f'<p class="warn">The list of {esc(" and ".join(map(str, cut_short)))} does not reach back to the earliest batch end: the oldest figures are incomplete.</p>')
+
+    out.append("<h2>1. Report</h2><h3>Figures</h3>")
+    rows = []
+    for name, read in FIGURES:
+        before = "—" if not isinstance(previous, dict) or name in CURRENT_ONLY else figure(read(previous))
+        rows.append([name, figure(read(current)), before])
+    out.append(table(["Figure", "This batch", "The batch before"], rows))
+    out.append("<h3>Backlog</h3>" + render_backlog(at(current, "backlog")))
+
+    issues = at(document, "records", "issues")
+    pulls = at(document, "records", "pull_requests")
+    out.append("<h3>Issues created</h3>" + (render_issues(issues, "createdAt", since, until) if isinstance(issues, list) else f"<p>{MISSING}</p>"))
+    out.append("<h3>Issues closed</h3>" + (render_issues(issues, "closedAt", since, until) if isinstance(issues, list) else f"<p>{MISSING}</p>"))
+    out.append("<h3>Pull requests merged</h3>")
+    if not isinstance(pulls, list):
+        out.append(f"<p>{MISSING}</p>")
+    elif not pulls:
+        out.append('<p class="none">None.</p>')
+    else:
+        out.append(table(["Pull request", "Title", "Merged"], [
+            [f"#{esc(str(pr.get('number')))}", esc(str(pr.get("title") or "")), esc(str(pr.get("mergedAt") or "")[:16].replace("T", " "))]
+            for pr in pulls if isinstance(pr, dict)], numeric=9))
+
+    out.append("<h3>Reviewers</h3>")
+    lanes = at(document, "lanes", "by_lane")
+    if not isinstance(lanes, dict):
+        out.append(f"<p>{MISSING}</p>")
+    elif not lanes:
+        out.append('<p class="none">No lane reported on a pull request of the batch.</p>')
+    else:
+        out.append(table(["Lane", "Reports", "🔴 and 🟡 findings", *(name for _, name in GRADES)], [
+            [esc(str(lane)), figure(at(held, "reports")), figure(at(held, "findings")), *(figure(at(held, grade)) for grade, _ in GRADES)]
+            for lane, held in lanes.items()]))
+    cut = at(document, "lanes", "cut")
+    if isinstance(cut, list) and cut:
+        out.append(f'<p class="warn">GitHub gave the comments of {numbers(cut)} in part: the figures above may be short.</p>')
+
+    out.append("<h3>Tools the usage log saw</h3>")
+    usage = at(document, "repository", "usage")
+    if not isinstance(usage, dict):
+        out.append(f"<p>{MISSING}</p>")
+    else:
+        counts = [usage.get(key) if isinstance(usage.get(key), dict) else {} for key in ("runs", "failed", "no_outcome")]
+        tools = sorted(set().union(*counts))
+        if tools:
+            out.append(table(["Tool", "Runs", "Failed", "No outcome"], [[esc(str(tool)), *(figure(held.get(tool, 0)) for held in counts)] for tool in tools]))
+        first = usage.get("first_line")
+        out.append(f'<p class="count">{"The log starts at " + esc(str(first)) if first else "The log holds no line in the batch"}: '
+                   "it is local and CI writes none, so a tool it never saw is no finding.</p>")
+        never = usage.get("never_run")
+        if never:
+            out.append(f"<p>Never seen: {numbers(never, '')}.</p>")
+
+    guides = at(document, "repository", "guides")
+    if isinstance(guides, dict) and guides:
+        out.append("<h3>Guides, in lines</h3>" + table(["Guide", "Now", "At the batch before"], [
+            [esc(str(guide)), figure(at(held, "lines"), "gone"), figure(at(held, "was"), "new")] for guide, held in guides.items()]))
+    out.append("<h3>Left at the end</h3>" + render_left(document))
+
+    def part(start: str) -> str:
+        if audit is None:
+            return '<p class="none">The audit\'s text was not given (<code>--audit</code>).</p>'
+        held = [lines for heading, lines in audit if heading.lower().startswith(start)]
+        return render_text(held[0]) if held else f'<p class="none">The audit has no section "{esc(start.capitalize())}".</p>'
+
+    out.append("<h2>2. Open questions</h2>" + part(QUESTIONS))
+    out.append("<h2>3. Tickets</h2><h3>Filed on another repository</h3>" + part(ELSEWHERE))
+    out.append("<h3>Proposed for the next batch: one task at most, created on the owner's yes</h3>" + part(PROPOSED))
+    others = [(heading, lines) for heading, lines in audit or [] if not heading.lower().startswith((QUESTIONS, ELSEWHERE, PROPOSED))]
+    if others:
+        out.append(f'<details class="fold"><summary>The audit\'s other sections ({len(others)})</summary>'
+                   + "".join((f"<h3>{esc(heading)}</h3>" if heading else "") + render_text(lines) for heading, lines in others) + "</details>")
+    return kind, "".join(out)
+
+
 def project() -> str:
     """The repository the script is run from: its origin's name, else its folder's; none outside a checkout."""
     top = git(Path.cwd(), "rev-parse", "--show-toplevel")
@@ -976,6 +1312,10 @@ def main(argv: list[str] | None = None) -> int:
     diff.add_argument("--first", metavar="<heading>", help="the section that holds the scenarios the owner reviews; the rest is folded")
     diff.add_argument("--for", dest="tickets", metavar="<tickets>", help="the tickets the change is for, comma-separated, for the page's title")
     diff.add_argument("folders", nargs="+", type=Path, metavar="<folder>")
+    report = kinds.add_parser("report", help="a batch's end: its figures, then the audit's open questions and tickets")
+    report.add_argument("--out", required=True, type=Path, metavar="<page>")
+    report.add_argument("--audit", type=Path, metavar="<text>", help="the audit's Markdown, for its open questions and its tickets")
+    report.add_argument("figures", type=Path, metavar="<figures>", help="the JSON document the audit's measure writes")
     args = parser.parse_args(argv)
     page = args.out.resolve()
     try:
@@ -986,6 +1326,8 @@ def main(argv: list[str] | None = None) -> int:
         if args.kind == "mocks":
             proposals = gather_mocks(args.folders)
             title, body = "Mocks " + ", ".join(entry["id"] for entry in proposals), render_mocks(proposals)
+        elif args.kind == "report":
+            title, body = render_report(gather_report(args.figures, args.audit))
         else:
             changes = gather_diff(args.folders, args.first)
             if not any(change["files"] for change in changes):
