@@ -77,7 +77,7 @@ findings folded or filed. Then, on the final `main`:
     bash ${CLAUDE_SKILL_DIR}/scripts/batch-end.sh
 
 It tags the fresh `main` `batch/<UTC date>`. Then `/flow:flow-audit` and its page,
-`{page}` a file of the scratchpad (exit 1: say why and go on):
+`{page}` a file of the scratchpad (exit 1: say why; Step 5 still asks):
 
     python3 ${CLAUDE_PLUGIN_ROOT}/proposal-view/proposal-view.py report --out {page} --audit logs/flow-audit.md logs/flow-audit.json
 
