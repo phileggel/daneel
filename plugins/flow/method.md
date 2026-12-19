@@ -187,8 +187,6 @@ checked again on what it changed.
   vulnerability's issue is queued first in the next batch.
 
 A batch is named by its dates, never by a version number, and ends at its tag.
-`/flow:flow-audit` audits the range it closes at once after that tag, before the closing
-brief.
 
 ## 6. The flow audit
 

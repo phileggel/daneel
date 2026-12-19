@@ -4,16 +4,6 @@ After a batch ends, at its `batch/<date>` tag, `/flow:flow-audit` audits it once
 as a comment on that batch's `batch-audit` issue: quality first, weighed against speed
 and effort. Nothing of it runs during a batch.
 
-- **An auditor of its own** — the skill runs forked, with a fresh context, and judges
-  from the figures, the batch's PRs and the issues filed and closed during it —
-  never the session agent's account. What it cannot rebuild from those records is a
-  finding; the questions put to the owner are the dated answers in the issue threads.
-- **Measures** — `scripts/flow-audit.py` counts every figure beside the batch before:
-  the PRs, the batch's length, CI and its rounds sorted by cause, the open
-  issues and Dependabot PRs, the backlog by size against its ceiling, the usage
-  log, dead paths, the guides' length and each reviewer lane's findings by grade; and reads
-  the records the auditor judges (the PRs with their reviews, the issues with their
-  threads) into one document.
 - **Six questions**, asked of every batch: what would have avoided a conflict; where it
   waited, and what would shorten it without costing quality; what can be simplified;
   which script, recipe, skill or agent went unused (keep, fold or remove); where a guide
@@ -30,13 +20,11 @@ and effort. Nothing of it runs during a batch.
   (coder, owner, waived) and removed (done, folded, closed). A project that holds no
   ceiling reads the figure and judges nothing from it.
 
-A flow issue is written and decided as the method's § 6 says. A tool nobody used is
-named, with a verdict: keep, fold or remove.
+A flow issue is written and decided as the method's § 6 says.
 
 ## What the project provides
 
-- What the method's checklist lists (`method.md`, What the project provides), with its
-  `batch-audit` label.
+- What the method's checklist lists (`method.md`, What the project provides).
 - Optionally `logs/usage.log` (local, never committed): one line per run of a project
   script or recipe — `time<TAB>tool<TAB>duration<TAB>result`, the result `ok`, `started`
   for a recipe that runs no script, anything else a failure. A script counts as a tool
