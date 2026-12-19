@@ -2,7 +2,7 @@
 
 What a project must act on when it takes a new version of this plugin.
 
-## Unreleased
+## app 0.28.0 — 2026-12-19
 
 - `scripts/outline.py <path>` prints a folder's Rust and TypeScript files with their
   sizes and ceilings, or a file's items and functions with their lengths (#302), so that

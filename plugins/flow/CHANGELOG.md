@@ -2,7 +2,7 @@
 
 What a project must act on when it takes a new version of this plugin.
 
-## Unreleased
+## flow 0.14.1 — 2026-12-19
 
 - Wording, in two docs (#312). `method.md` § 5 states the security issue that puts users
   at risk as an exception to "folded or filed", where it said "a `fix` instead" of
