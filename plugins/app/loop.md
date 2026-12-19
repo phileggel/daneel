@@ -158,10 +158,9 @@ glossary, ADR or architecture document drifting from right code is a `task`.
 
 Whatever its size.
 
-While a PR waits for its checks, the next task may be prepared on a branch not
-pushed yet: its harness and reviewers run there, the reviewers given its last commit
-only. The branch is rebased onto `main` before its first push — a local rebase, never a
-force-push.
+While a PR waits for its checks, the next task may be prepared on a local branch: its
+harness and reviewers run there, the reviewers on its last commit only. `push.py` holds
+its first push beside an open PR, and prints what to do; never a force-push.
 
 ## 8. Where the loop runs
 

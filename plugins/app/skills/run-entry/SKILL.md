@@ -15,7 +15,9 @@ allowed-tools:
   - Bash(git add *)
   - Bash(git commit -m *)
   - Bash(git commit --fixup *)
-  - Bash(git push -u origin HEAD)
+  - Bash(python3 ${CLAUDE_SKILL_DIR}/scripts/push.py *)
+  - Bash(python3 ${CLAUDE_SKILL_DIR}/scripts/push.py)
+  - Bash(git pull --rebase origin main)
   - Bash(python3 ${CLAUDE_PLUGIN_ROOT}/scripts/checks.py)
   - Bash(python3 ${CLAUDE_PLUGIN_ROOT}/scripts/project.py next)
   - Bash(python3 ${CLAUDE_PLUGIN_ROOT}/scripts/pin-check.py)
@@ -69,9 +71,9 @@ Settings (`.claude/daneel.json`): the Project is `plan-batch.owner` and `.number
 - **A Dependabot PR** (queued or named): loop § Dependabot PRs, not
   Steps 1 to 10; `python3 ${CLAUDE_SKILL_DIR}/scripts/merge.py` on its branch.
 - **Plain request**: no issue is created; its Done when goes in the opening brief.
-- **Decision scan and Ready** (method § 2), for an issue, before the branch exists; a flow
-  issue's Decision and a task's Observation are its Done when. Each open question
-  alone (method § 2), its answer written on the issue.
+- **Decision scan and Ready** (method § 2), for an issue, before the branch exists; a task's
+  Observation is its Done when. Each open question
+  alone, its answer written on the issue.
 
 ## Step 1 — The gates
 
@@ -84,8 +86,7 @@ Before any branch exists and the item moves (loop § 2), in this order:
 3. The issue has no `## Software design` comment: `/app:software-design <id>`, which says
    when the ticket is not concerned.
 
-Under `/app:run-batch` the gates ran at the batch's start; here they catch an item that
-arrives without them. On a no, stop.
+Under `/app:run-batch` they ran at its start. On a no, stop.
 
 ## Step 2 — Opening brief, branch, task list
 
@@ -125,7 +126,7 @@ spec. `app:spec-checker` and `app:contract-reviewer` get the ticket's Spec rule 
 
 ## Step 8 — PR and checks
 
-- Every push: `git push -u origin HEAD`. The body (loop § 1, The PR):
+- Every push: `python3 ${CLAUDE_SKILL_DIR}/scripts/push.py` (exit 1: a PR is open; 2: it could not push; do as it prints). The body (loop § 1, The PR):
   `python3 ${CLAUDE_SKILL_DIR}/scripts/grades.py <file>` until exit 0; `gh pr create --body-file <file>`.
 - `python3 ${CLAUDE_SKILL_DIR}/scripts/watch-pr.py` in the background: exit 0 is green, 1 a
   check failed, 2 GitHub unreachable, 3 timed out, 4 not open, 5 GitHub never reached the
