@@ -71,6 +71,7 @@ the spec of the view that shows them, else in the core's, as
 - A rule is written only when it gives a test that its scenarios and the mock do not: a
   complete list, a limit, a computation, an order, a refusal no scenario plays. A scenario that
   says everything has an empty Rules cell.
+- The scenarios lead: a rule contradicting one is fixed, never the scenario.
 
 Then `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/spec-check.py lint <file>` on each drafted
 file: fix each line it prints about a scenario.
@@ -113,6 +114,6 @@ ask for the yes. On a no, write what the owner wants on the issue and stop. On a
 
 ## Rules
 
-1. Loop § 2 holds the gate's rules.
+1. No spec changes without the owner's yes to its change's scenarios (loop § 2).
 2. With `repo`, the agent edits `{draft}` only: no spec file reaches the project's
    repository.

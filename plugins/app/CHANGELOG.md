@@ -55,8 +55,8 @@ What a project must act on when it takes a new version of this plugin.
 - `/app:spec-proposal` reads one way where a pronoun stood far from its noun (#311): the
   scenarios' rows and their spec, what a scenario says and what the mock says, "a refusal
   no scenario plays", which scenarios Step 5 derives the rules for, what the ticket's
-  body gets. Its rule 1 and its line "the scenarios lead" go: `loop.md` § 2 holds both.
-  To take it: nothing.
+  body gets. Its rule 1 keeps the owner's yes and names `loop.md` § 2 for the rest (the
+  reviewer answers for the rules, a missing rule returns to the gate). To take it: nothing.
 
 ## app 0.27.1 — 2026-12-18
 

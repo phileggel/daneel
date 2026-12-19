@@ -12,7 +12,7 @@ What a project must act on when it takes a new version of this plugin.
 - `audit.md` no longer says again what `method.md` and the skill hold (#311): the
   backlog's weights and what raises its ceiling (`method.md` § 3), what the auditor counts
   from the PRs (`/flow:flow-audit` Step 3), and the checkout, the tags and the workflow a
-  project provides (`method.md`, What the project provides). It is 122 words shorter.
+  project provides (`method.md`, What the project provides). Counted on 2026-12-19, it goes from 650 words to 528.
   `/flow:plan-batch` Step 2 says which item each instruction is for. To take it: nothing.
 
 ## flow 0.14.0 — 2026-12-13
