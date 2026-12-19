@@ -2,6 +2,14 @@
 
 What a project must act on when it takes a new version of this plugin.
 
+## Unreleased
+
+- `merge.py` lands a Dependabot pull request that carries a `fixup!` (#296). It gave
+  GitHub the folded commit's address as `--author-email`; GitHub takes only an address
+  of the account that merges and answered "Invalid email address", so the pull request
+  landed only once `main` had moved. A bot's commit is now squashed without the option,
+  and GitHub gives the commit the pull request's author, the bot. To take it: nothing.
+
 ## app 0.28.0 — 2026-12-19
 
 - `scripts/outline.py <path>` prints a folder's Rust and TypeScript files with their

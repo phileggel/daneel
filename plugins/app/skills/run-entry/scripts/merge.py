@@ -24,7 +24,8 @@ its fixups are folded, GitHub cannot squash it into one, so the folded branch is
 the merge stops until CI has run on it, and the next run lands its commits as they are.
 
 GitHub merges the pull request's tested head; nothing here pushes the target. Squashed
-under the folded commit's message when the branch carried `fixup!` commits, rebased
+under the folded commit's message when the branch carried `fixup!` commits (with its
+author's address, left out for a bot's commit, which GitHub refuses), rebased
 otherwise: the target has a ruleset that accepts only a commit whose checks passed, and
 the repository allows rebase and squash merges. The only push is of the task's own
 branch, with lease, once its fixups are folded or it is rebased (the method's one
@@ -387,6 +388,8 @@ QUOTED = 40  # the opening characters of a finding its grading line quotes
 # comment's `author_association` is not read: it depends on who asks (a member whose
 # membership of the organisation is private reads as CONTRIBUTOR to a workflow's token).
 WORKFLOW_LOGIN = "github-actions[bot]"
+# The address GitHub gives every app's commits: `<id>+<name>[bot]@users.noreply.github.com`.
+BOT_EMAIL = "[bot]@users.noreply.github.com"
 WRITE = {"admin", "write"}  # GitHub reports `maintain` as write and `triage` as read
 COMMENT_FIELDS = ".[] | {body, created_at, updated_at, login: .user.login} | @json"
 
@@ -588,6 +591,10 @@ def merge_method(target: str, before: str, branch: str) -> list[str]:
     A branch that carried `fixup!` commits (`before`, its head before the rebase) is
     squashed under the message and author of the commit they were folded into, so the
     entry still lands as one commit; any other branch is rebased, its commits as they are.
+
+    GitHub takes `--author-email` only from the addresses of the account that merges, and
+    refuses any other ("Invalid email address"). A bot's commit (Dependabot's) is squashed
+    without it: GitHub then gives the commit the pull request's author, the bot.
     """
     if not _fold_commits(target, before):
         return ["--rebase"]
@@ -601,7 +608,8 @@ def merge_method(target: str, before: str, branch: str) -> list[str]:
     subject, body, email = (
         git("log", "-1", f"--format={part}", folded[0]).stdout.strip() for part in ("%s", "%b", "%ae")
     )
-    return ["--squash", "--subject", subject, "--body", body, "--author-email", email]
+    squash = ["--squash", "--subject", subject, "--body", body]
+    return squash if email.endswith(BOT_EMAIL) else [*squash, "--author-email", email]
 
 
 def delete_remote_branch(branch: str) -> str:
