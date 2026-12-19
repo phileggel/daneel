@@ -28,6 +28,9 @@ exports.chromium = {
         return {
           async newPage() {
             const handlers = [];
+            // The page's scroll: a box is given where it sits before any scroll.
+            const view = { x: 0, y: 0 };
+            const shown = (box) => box && { ...box, x: box.x - view.x, y: box.y - view.y };
             return {
               on(event, fn) { if (event === "console") handlers.push(fn); },
               async goto(url) {
@@ -45,12 +48,41 @@ exports.chromium = {
                 return {
                   async count() { return stub.states.includes(state) ? 1 : 0; },
                   async screenshot({ path }) { fs.writeFileSync(path, "png"); },
-                  async boundingBox() { return frame; },
+                  async boundingBox() { return shown(frame); },
                   locator(inner) {
                     const boxes = ((stub.boxes ?? {})[state] ?? {})[inner] ?? [];
+                    const at = (stub.at ?? {})[state]?.[inner] ?? [];
                     return {
                       async count() { return boxes.length; },
-                      nth(i) { return { async boundingBox() { return boxes[i]; } }; },
+                      nth(i) {
+                        return {
+                          async boundingBox() { return shown(boxes[i]); },
+                          // The script's own function, run on a page that answers as a browser does:
+                          // `at` says what is at the element's centre ("self" by default, "inside",
+                          // "holder", "other", "nothing", and "inert" for an element under another
+                          // that takes no pointer events); outside the viewport nothing is hit.
+                          async evaluate(fn) {
+                            const node = {
+                              getBoundingClientRect: () => shown(boxes[i]) ?? { x: 0, y: 0, width: 0, height: 0 },
+                              contains: (other) => other === node || other === inside,
+                            };
+                            const inside = { contains: () => false };
+                            const holder = { contains: (other) => other === node };
+                            const other = { contains: () => false };
+                            const hit = { self: node, inside, holder, other, inert: other, nothing: null }[at[i] ?? "self"];
+                            globalThis.window = {
+                              innerWidth: 1600,
+                              innerHeight: 900,
+                              scrollBy({ left, top }) { view.x += left; view.y += top; },
+                            };
+                            globalThis.document = {
+                              elementFromPoint: (x, y) => (x < 0 || y < 0 || x >= 1600 || y >= 900 ? null : hit),
+                            };
+                            globalThis.getComputedStyle = () => ({ pointerEvents: at[i] === "inert" ? "none" : "auto" });
+                            return fn(node);
+                          },
+                        };
+                      },
                     };
                   },
                 };
@@ -127,11 +159,12 @@ class Capture(unittest.TestCase):
             if alive(pid):
                 os.kill(pid, 9)
 
-    def stub(self, states, console=(), boxes=None, frames=None):
+    def stub(self, states, console=(), boxes=None, frames=None, at=None):
         """What the stand-in Playwright finds: the states, and in each the boxes a selector
-        matches; a state's own box is 400 by 200 at (100, 50) unless `frames` says so."""
+        matches; a state's own box is 400 by 200 at (100, 50) unless `frames` says so. `at`
+        says, per state and selector, what is at each element's centre: itself unless named."""
         (self.dir / "stub.json").write_text(json.dumps(
-            {"states": states, "console": list(console), "boxes": boxes or {}, "frames": frames or {}}))
+            {"states": states, "console": list(console), "boxes": boxes or {}, "frames": frames or {}, "at": at or {}}))
 
     def run_capture(self, *args, env=None):
         command = [NODE, str(SCRIPT), "--port", str(self.port), "--host", "127.0.0.1", "--name", "LoginForm", *args]
@@ -239,6 +272,44 @@ class Capture(unittest.TestCase):
         done = self.run_capture("--states", "row", "--added", ".total")
         self.assertEqual(done.returncode, 1)
         self.assertIn("no element in any state for: .total", done.stderr)
+
+    def test_an_element_that_another_one_covers_has_no_mark(self):
+        """Daneel ticket #330: a list's row under a dialog was outlined over the dialog."""
+        box = {"x": 200, "y": 100, "width": 100, "height": 50}
+        self.stub(states=["dialog"], boxes={"dialog": {".row": [box, {**box, "y": 150}]}}, at={"dialog": {".row": ["other", "self"]}})
+        done = self.run_capture("--states", "dialog", "--added", ".row")
+        self.assertEqual(done.returncode, 0, done.stderr)
+        marks = json.loads((self.dir / "screenshots/LoginForm.marks.json").read_text())
+        self.assertEqual(marks["LoginForm-light-dialog.png"], [[0.25, 0.5, 0.25, 0.25]])
+
+    def test_in_doubt_an_element_keeps_its_mark(self):
+        """What is at its centre is an element it holds, one that holds it, or nothing; or it takes no pointer
+        events, as a disabled button does, and hit testing gives what is under it."""
+        box = {"x": 200, "y": 100, "width": 100, "height": 50}
+        self.stub(states=["idle"], boxes={"idle": {".new": [box] * 4}}, at={"idle": {".new": ["inside", "holder", "nothing", "inert"]}})
+        done = self.run_capture("--added", ".new")
+        self.assertEqual(done.returncode, 0, done.stderr)
+        marks = json.loads((self.dir / "screenshots/LoginForm.marks.json").read_text())
+        self.assertEqual(marks["LoginForm-dark-idle.png"], [[0.25, 0.25, 0.25, 0.25]] * 4)
+
+    def test_an_element_below_the_viewport_is_scrolled_to_and_placed_where_the_scroll_left_its_state(self):
+        frames = {"long": {"x": 100, "y": 50, "width": 400, "height": 4000}}
+        low = {"x": 200, "y": 2050, "width": 100, "height": 400}
+        self.stub(states=["long"], frames=frames, boxes={"long": {".row": [low, {**low, "y": 3050}]}},
+                  at={"long": {".row": ["self", "other"]}})
+        done = self.run_capture("--states", "long", "--added", ".row")
+        self.assertEqual(done.returncode, 0, done.stderr)
+        marks = json.loads((self.dir / "screenshots/LoginForm.marks.json").read_text())
+        self.assertEqual(marks["LoginForm-light-long.png"], [[0.25, 0.5, 0.25, 0.1]])
+
+    def test_a_selector_whose_every_element_is_covered_fails_and_says_so(self):
+        box = {"x": 200, "y": 100, "width": 100, "height": 50}
+        self.stub(states=["dialog"], boxes={"dialog": {".row": [box]}}, at={"dialog": {".row": ["other"]}})
+        done = self.run_capture("--states", "dialog", "--added", ".row")
+        self.assertEqual(done.returncode, 1)
+        self.assertIn("no element in any state for: .row", done.stderr)
+        self.assertIn("an element that another one covers at its centre is not counted", done.stderr)
+        self.assertFalse((self.dir / "screenshots/LoginForm.marks.json").exists())
 
     def test_a_capture_given_nothing_to_mark_writes_no_marks_and_removes_an_earlier_run_s(self):
         (self.dir / "screenshots").mkdir()

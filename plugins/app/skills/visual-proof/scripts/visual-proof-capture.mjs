@@ -25,12 +25,14 @@
  * Writes {out}/{name}-{light|dark}-{state}.png, and {out}/.console-errors.json when the
  * capture saw console errors. With `--added` or `--removed` it writes {out}/{name}.marks.json:
  * per screenshot, where each element found sits in it, as `[left, top, width, height]` in
- * parts of the screenshot's width and height. The screenshots carry no mark: the page that
- * shows them draws the marks (`proposal-view.py`). Prints the report on stdout; progress
+ * parts of the screenshot's width and height. An element that another one covers at its
+ * centre (a list's row under a dialog) is not found: it has no mark. The screenshots carry
+ * no mark: the page that shows them draws the marks (`proposal-view.py`). Prints the report on stdout; progress
  * and errors go to stderr.
  *
  * Exit codes: 0 captured; 1 the capture failed (Vite never answered, a state with no
- * element, a selector of `--added` or `--removed` that found nothing in any state,
+ * element, a selector of `--added` or `--removed` that found nothing, or covered elements
+ * only, in any state,
  * Playwright or git failed), nothing staged; 2 usage error or dependencies missing,
  * nothing written.
  */
@@ -173,18 +175,38 @@ async function startVite() {
   throw new Error(`Vite did not answer at ${url} within ${WAIT_MS / 1000}s`);
 }
 
+// Run in the page: whether another element covers this one at its centre. The page is
+// scrolled to that centre first, since hit testing reads the viewport only; no scroll
+// container inside the page moves, so the state is captured as it was. In doubt the
+// element is kept, the images staying the proof: nothing at its centre, itself, an element
+// it holds or one that holds it, and an element that takes no pointer events (a disabled
+// button, a badge), which hit testing never returns.
+function covered(node) {
+  const centre = () => {
+    const box = node.getBoundingClientRect();
+    return [box.x + box.width / 2, box.y + box.height / 2];
+  };
+  let [x, y] = centre();
+  window.scrollBy({ left: x - window.innerWidth / 2, top: y - window.innerHeight / 2, behavior: "instant" });
+  [x, y] = centre();
+  const top = document.elementFromPoint(x, y);
+  if (!top || getComputedStyle(node).pointerEvents === "none") return false;
+  return !node.contains(top) && !top.contains(node);
+}
+
 // Where each element the selectors find sits in the state's screenshot, in parts of its
-// width and height. An element that is not drawn has no place.
+// width and height. An element that is not drawn, or that another one covers, has no place.
 async function places(state, selectors, found) {
-  const frame = await state.boundingBox();
   const rects = [];
-  if (!frame || frame.width === 0 || frame.height === 0) return rects;
   for (const selector of selectors) {
     const matches = state.locator(selector);
     const count = await matches.count();
     for (let i = 0; i < count; i++) {
+      if (await matches.nth(i).evaluate(covered)) continue;
+      // Both boxes are read after the scroll, which moved them together.
+      const frame = await state.boundingBox();
       const box = await matches.nth(i).boundingBox();
-      if (!box) continue;
+      if (!box || !frame || frame.width === 0 || frame.height === 0) continue;
       found.add(selector);
       rects.push(
         [(box.x - frame.x) / frame.width, (box.y - frame.y) / frame.height, box.width / frame.width, box.height / frame.height].map(
@@ -254,7 +276,7 @@ async function capture() {
   // So is a selector that marks nothing: the page would show a change with no mark on it.
   const unmarked = [...ADDED, ...REMOVED].filter((selector) => !found.has(selector));
   if (unmarked.length > 0) {
-    throw new Error(`no element in any state for: ${unmarked.join(", ")} (--added is looked for in the states but -current, --removed in the -current ones)`);
+    throw new Error(`no element in any state for: ${unmarked.join(", ")} (--added is looked for in the states but -current, --removed in the -current ones; an element that another one covers at its centre is not counted)`);
   }
   if (ADDED.length + REMOVED.length > 0) writeFileSync(MARKS, JSON.stringify(marks, null, 2));
   return { written, consoleErrors, marked: Object.keys(marks).length };

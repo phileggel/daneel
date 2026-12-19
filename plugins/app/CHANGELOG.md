@@ -10,6 +10,14 @@ What a project must act on when it takes a new version of this plugin.
   already passed. The status is now compared up to a dash or a parenthesis. A different
   status (`Accepted (owner-asked)` against `Superseded by ADR-002`) is still reported.
   To take it: nothing.
+- The mocks page no longer outlines an element that another one covers (#330). In a
+  state that shows a dialog over a list, `visual-proof-capture.mjs` recorded the place
+  of the list's added rows, and the page drew their outlines over the dialog, around
+  nothing. The capture now skips an element when another one is at its centre. In doubt
+  it keeps the mark: a covered element that takes no pointer events (a disabled
+  button), and one scrolled out of its container, are still marked. A selector whose
+  every element is covered fails as one that finds nothing does, and the message says
+  so. To take it: nothing.
 - A batch's end opens a page of its report (#328): `proposal-view.py report`, a third
   kind of page. It shows, in this order: the report (the batch's figures beside the
   batch before's, the backlog, the issues created and closed, the pull requests, the
