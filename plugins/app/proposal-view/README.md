@@ -3,7 +3,8 @@
 One page the owner reads before a gate asks for the yes: the mocks of design proposals,
 or a spec change. It exists so that a validation is a reading, not an "LGTM": a spec
 change's key points come first, then the detail; a proposal's mocks show what it adds
-and removes, outlined in red; all in the browser instead of links in chat.
+and removes, outlined in red; all in the browser instead of links in chat. It also
+shows a batch's end: the report, then the audit's open questions, then its tickets.
 
 It is a piece of its own. The skills know one command and nothing of how the page is
 made; the script gathers what is shown apart from how it is displayed, so the display can
@@ -20,6 +21,7 @@ change, or another one can take its place, without a skill changing.
 
     python3 proposal-view.py mocks --out <page> <folder>...
     python3 proposal-view.py diff --out <page> [--first <heading>] [--for <tickets>] <folder>...
+    python3 proposal-view.py report --out <page> [--audit <text>] <figures>
 
 - **`mocks`**: each `<folder>` is what `/app:design-proposal` leaves: the images
   `<name>-<light|dark>-<state>.png`, a state's current image as `<state>-current`, the
@@ -43,12 +45,14 @@ change, or another one can take its place, without a skill changing.
   only. A Markdown file that holds rules shows side by side, by rule (below); any other
   file shows by section heading, its changed lines one under the other, the changed words
   marked.
+- **`report`**: a batch's end (below).
 - **`--out <page>`**: where the page is written, a file of the scratchpad. A page inside
   the checkout the command is run from is refused: it holds a spec's words, which are
   private data, or megabytes of images.
 - **The title**, which a browser shows on its tab, says whose page it is: the project,
   the page's version from the second on, then `Mocks` and its proposals or `Spec` and its
-  tickets, as in `acme · v2 · Mocks 870, 876`. The project is the repository the command
+  tickets, as in `acme · v2 · Mocks 870, 876`; a report's kind is `Batch` and its two
+  dates. The project is the repository the command
   is run from, named by its `origin`, else by its folder; outside a checkout the title
   names none. A spec page's tickets are those `--for <tickets>` gives, comma-separated;
   without it, the page names its folders. The version is counted in the page's folder:
@@ -160,11 +164,36 @@ no script but Mermaid's bundle when it shows a diagram. It reads no file beside 
 fetches nothing. A browser that is handed the one file only, as Firefox installed as a
 snap is, shows it whole.
 
+### A batch's end
+
+`<figures>` is the JSON document the batch-end audit's measure writes
+(`logs/flow-audit.json`); `--audit <text>` is the audit's Markdown as posted
+(`logs/flow-audit.md`). The page has three parts, in the order the owner reads a batch's
+end:
+
+1. **Report**. The batch's figures, each beside the batch before's: the pull requests
+   merged, their types, the lines added, the minutes from opened to merged, the CI
+   rounds and what caused those beyond a branch's first, the failed and cancelled checks.
+   Then the backlog against its ceiling, the issues created and closed in the batch, the
+   pull requests merged, each reviewer lane's reports and findings with their grades,
+   the tools the usage log saw, the guides' lengths, and what is left at the end: ✅,
+   what is left, or why it was not read.
+2. **Open questions**: the audit's `## Open questions` section.
+3. **Tickets**: its `## Filed elsewhere` section, then its `## Proposed` section: the
+   one task the audit may propose, which only the owner's yes creates.
+
+The audit's other sections are folded under them. Every figure is read from the
+document: no agent writes one. A figure the document does not hold shows as "not in the
+figures", and a section the audit lacks is named; a file that is not the measure's
+document is refused. The page is static: the owner reads it and answers in chat. It is
+no record: the comment on the batch's `batch-audit` issue is.
+
 ## Who calls it
 
 `/app:design-proposal` Step 5 and `/app:spec-proposal` Step 5, each with its own
 proposal; `/app:run-batch` Step 2 once with every proposal of the batch, the mocks on one
-page, then the spec changes on one page.
+page, then the spec changes on one page; `/app:run-batch` Step 4 once, after the audit,
+with the batch's report.
 
 ## What needs it
 

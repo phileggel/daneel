@@ -76,13 +76,16 @@ findings folded or filed. Then, on the final `main`:
 
     bash ${CLAUDE_SKILL_DIR}/scripts/batch-end.sh
 
-It tags the fresh `main` `batch/<UTC date>`. Then `/flow:flow-audit`, and the release
-that is due:
+It tags the fresh `main` `batch/<UTC date>`. Then `/flow:flow-audit` and its page,
+`{page}` a file of the scratchpad (exit 1: say why and go on):
+
+    python3 ${CLAUDE_PLUGIN_ROOT}/proposal-view/proposal-view.py report --out {page} --audit logs/flow-audit.md logs/flow-audit.json
+
+Then the release that is due:
 
     python3 ${CLAUDE_PLUGIN_ROOT}/skills/release/scripts/release.py --preview
 
-Exit 0: one is due, its version and changelog printed. Exit 3: none. Nothing cuts it
-here: `/app:release` does, on the owner's word.
+Exit 0: one is due, its version and changelog printed. Exit 3: none.
 
 Then check the repository is clean, each command its own call:
 
@@ -95,7 +98,10 @@ Then check the repository is clean, each command its own call:
 Clean is: nothing uncommitted or untracked, `main` checked out and even with
 `origin/main`, no branch but `main`, no stash, no worktree but the main one. Repair nothing.
 
-## Step 5 — The closing brief, last
+## Step 5 — The audit's questions, then the closing brief, last
+
+Ask the audit's open questions, then the yes for its proposed task, one at a time; the
+yes creates it, labelled `flow` and `owner-asked` (method § 2).
 
 The run says last: what shipped (each issue with
 its PR), what a user notices (the `feat` and `fix` titles, or "nothing"), what

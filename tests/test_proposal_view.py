@@ -3,6 +3,9 @@ to read before a gate asks for the yes. The script runs with a PATH that holds g
 stand-in browser only: no test opens a real browser."""
 
 import base64
+import contextlib
+import importlib.util
+import io
 import json
 import os
 import re
@@ -12,8 +15,10 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 SCRIPT = Path(__file__).resolve().parents[1] / "plugins/app/proposal-view/proposal-view.py"
+MEASURE = Path(__file__).resolve().parents[1] / "plugins/flow/skills/flow-audit/scripts/flow-audit.py"
 ASKED = ("the default browser was asked to open it, which is all that is known: if no page shows, the owner opens "
          "that path by hand; a browser that cannot read its folder needs `proposal-view.folder` in .claude/daneel.json")
 SPEC = """# Invoices
@@ -1083,6 +1088,261 @@ class TheDiagramsPage(View):
         """A reviewer is given the pull request's diff: the bundle's 5.7 MB stay out of it."""
         root = SCRIPT.parents[3]
         self.assertIn("plugins/app/proposal-view/mermaid.min.js -diff", (root / ".gitattributes").read_text(encoding="utf-8"))
+
+
+FIGURES = {
+    "current": {
+        "since": "2026-10-03T22:00:00+00:00", "until": "2026-10-10T09:00:00+00:00",
+        "pull_requests": {"merged": 15, "first": 40, "last": 58, "closed_without_merging": [44], "lines_added": 4631,
+                          "mean_minutes_to_merge": 100.4, "median_minutes_to_merge": 8.2,
+                          "minutes_first_opened_to_last_merged": 900.0, "by_type": {"feat": 4, "fix": 11}},
+        "ci": {"rounds": 28, "branches": 18, "rounds_beyond_the_first": 10, "failures_by_workflow": {"Quality": 3},
+               "cancelled_by_workflow": {}, "reruns": [{"workflow": "Review", "branch": "fix/50-total", "failed_attempts": 2}],
+               "median_minutes_by_workflow": {"Quality": 3.0},
+               "later_rounds": {"after_a_failed_check": 0, "rebase_after_a_failed_check": 2, "rebase": 3, "fix": 5, "unreadable": 0}},
+        "open": {"issues": {"at_start": 17, "at_end": 30}, "dependabot_pull_requests": {"at_start": 0, "at_end": 1}},
+        "backlog": {"at_start": 59, "at_end": 90, "ceiling": 107, "target": None, "within_ceiling": True, "room": 17,
+                    "tickets": {"start": 17, "end": 30}, "by_size": {"start": {"L": 11}, "end": {"L": 17, "S": 4}},
+                    "added": {"coder": [{"number": 61, "size": "S"}], "owner": [{"number": 60, "size": "L"}], "waived": []},
+                    "removed": {"done": [{"number": 26, "size": "XL"}], "folded": [], "closed": []}},
+    },
+    "previous": {
+        "since": "2026-09-26T22:00:00+00:00", "until": "2026-10-03T22:00:00+00:00",
+        "pull_requests": {"merged": 7, "first": 30, "last": 39, "closed_without_merging": [], "lines_added": 3357,
+                          "mean_minutes_to_merge": 17.1, "median_minutes_to_merge": 5.8,
+                          "minutes_first_opened_to_last_merged": 578.3, "by_type": {"feat": 7}},
+        "ci": {"rounds": 9, "branches": 7, "rounds_beyond_the_first": 3, "failures_by_workflow": {}, "cancelled_by_workflow": {},
+               "reruns": [], "median_minutes_by_workflow": {"Quality": 5.2}},
+    },
+    "records": {
+        "pull_requests": [{"number": 50, "title": "fix: an invoice's total counts its <discount>", "mergedAt": "2026-10-05T08:46:37Z"}],
+        "issues": [
+            {"number": 60, "title": "An invoice is paid in two parts", "createdAt": "2026-10-04T10:00:00Z", "closedAt": None,
+             "stateReason": None, "labels": ["feature", "size:L"]},
+            {"number": 26, "title": "A reminder is sent twice", "createdAt": "2026-09-01T10:00:00Z",
+             "closedAt": "2026-10-06T10:00:00Z", "stateReason": "COMPLETED", "labels": ["bug", "size:S"]},
+            {"number": 27, "title": "A report nobody reads", "createdAt": "2026-09-01T10:00:00Z",
+             "closedAt": "2026-10-07T10:00:00Z", "stateReason": "NOT_PLANNED", "labels": ["task"]},
+            {"number": 12, "title": "An older question still discussed", "createdAt": "2026-08-01T10:00:00Z", "closedAt": None,
+             "stateReason": None, "labels": ["task"]},
+            {"number": 62, "title": "Batch 2026-10-03 to 2026-10-10", "createdAt": "2026-10-10T08:00:00Z", "closedAt": None,
+             "stateReason": None, "labels": ["batch-audit"]},
+        ],
+        "batch_audits": [], "open_flow": [], "release": None,
+    },
+    "lanes": {"by_lane": {"frontend": {"reports": 5, "findings": 3, "a": 2, "b": 0, "c": 1, "ungraded": 0}}, "cut": []},
+    "leftovers": {"pull_requests": [], "branches": [], "draft_releases": [],
+                  "project": {"in_flight": [], "closed_not_done": [], "unsized": [], "owner_inbox_unrefined": []}},
+    "repository": {"usage": {"first_line": "2026-10-04T08:00:00Z", "runs": {"harness": 12, "dev": 2}, "failed": {"harness": 3},
+                             "no_outcome": {}, "never_run": ["generate-types"]},
+                   "dangling_paths": {"dead": {}, "ignored": {}},
+                   "guides": {"CLAUDE.md": {"lines": 24, "was": 23}, "docs/new-rules.md": {"lines": 12, "was": None}}},
+    "truncated": [],
+}
+AUDIT = """## Measured
+
+- Pull requests merged: 15, was 7.
+
+Reading. The batch merged twice as many pull requests.
+
+## Not in the records
+
+Nothing.
+
+## Open questions
+
+- **#60**: is a part paid by `transfer` shown the day it is sent? <b>Not markup</b>.
+
+## Filed elsewhere
+
+- `acme/tools#12`: the review workflow reports a superseded run as failed.
+
+## Proposed
+
+One task: a check that names the test a pull request's body claims red, size S.
+"""
+
+
+class TheReportPage(View):
+    """A batch's end for its reader: the report, then the open questions, then the tickets (Daneel ticket #328)."""
+
+    def report(self, figures=FIGURES, audit=AUDIT, **options):
+        file = self.top / "flow-audit.json"
+        file.write_text(figures if isinstance(figures, str) else json.dumps(figures), encoding="utf-8")
+        args = ["report", "--out", str(self.page)]
+        if audit is not None:
+            text = self.top / "flow-audit.md"
+            text.write_text(audit, encoding="utf-8")
+            args += ["--audit", str(text)]
+        return self.written(*args, str(file), **options)
+
+    def row(self, page: str, name: str) -> list[str]:
+        """The cells of the table row that starts with `name`."""
+        for row in re.findall(r"<tr>(.*?)</tr>", page, re.DOTALL):
+            cells = [re.sub(r"<[^>]+>", "", cell) for cell in re.findall(r"<t[dh][^>]*>(.*?)</t[dh]>", row, re.DOTALL)]
+            if cells and cells[0] == name:
+                return cells[1:]
+        self.fail(f"no row {name!r}")
+
+    def without(self, *keys):
+        """The figures, one key deep in them taken away."""
+        figures = json.loads(json.dumps(FIGURES))
+        held = figures
+        for key in keys[:-1]:
+            held = held[key]
+        del held[keys[-1]]
+        return figures
+
+    def test_its_three_parts_come_in_the_owner_s_order(self):
+        page = text_of(self.report())
+        order = [page.index(part) for part in ("1. Report", "2. Open questions", "3. Tickets", "The audit's other sections")]
+        self.assertEqual(order, sorted(order))
+
+    def test_each_figure_stands_beside_the_batch_before_s(self):
+        page = self.report()
+        self.assertEqual(self.row(page, "Pull requests merged"), ["15", "7"])
+        self.assertEqual(self.row(page, "Lines added"), ["4,631", "3,357"])
+        self.assertEqual(self.row(page, "Minutes from opened to merged, median"), ["8.2", "5.8"])
+        self.assertEqual(self.row(page, "By type"), ["feat 4, fix 11", "feat 7"])
+        self.assertEqual(self.row(page, "Closed without merging"), ["#44", "none"])
+        self.assertEqual(self.row(page, "Failed checks, by workflow"), ["Quality 3", "—"])
+        self.assertEqual(self.row(page, "Checks run again after a failure"), ["Review on fix/50-total ×2", "—"])
+
+    def test_the_causes_of_the_later_rounds_are_those_that_happened_and_the_batch_s_alone(self):
+        self.assertEqual(self.row(self.report(), "What caused them"),
+                         ["a rebase after a failed check 2, a rebase 3, a fix 5", "—"])
+
+    def test_a_first_batch_has_no_batch_before(self):
+        page = self.report(self.without("previous"))
+        self.assertEqual(self.row(page, "Pull requests merged"), ["15", "—"])
+        self.assertIn("there is no batch before to compare", page)
+
+    def test_the_backlog_is_shown_against_its_ceiling(self):
+        page = self.report()
+        self.assertEqual(self.row(page, "Weight, start → end"), ["59 → 90"])
+        self.assertEqual(self.row(page, "Ceiling"), ["107 ✅ within it"])
+        self.assertEqual(self.row(page, "Healthy size the project sets"), ["none set"])
+        self.assertEqual(self.row(page, "Added by the agent"), ["#61 S"])
+        self.assertEqual(self.row(page, "Removed: done"), ["#26 XL"])
+        over = json.loads(json.dumps(FIGURES))
+        over["current"]["backlog"]["within_ceiling"] = False
+        self.assertEqual(self.row(self.report(over), "Ceiling"), ["107 over it"])
+
+    def test_the_issues_are_those_created_and_closed_in_the_batch_and_never_its_audit_s(self):
+        page = text_of(self.report())
+        created = page.split("Issues created")[1].split("Issues closed")[0]
+        closed = page.split("Issues closed")[1].split("Pull requests merged")[0]
+        self.assertIn("An invoice is paid in two parts", created)
+        self.assertNotIn("A reminder is sent twice", created)
+        self.assertNotIn("An older question", created + closed)
+        self.assertNotIn("Batch 2026-10-03", created + closed)
+        self.assertIn("A reminder is sent twice", closed)
+        self.assertEqual(self.row(self.report(), "#27"), ["A report nobody reads", "task", "not planned"])
+
+    def test_a_pull_request_s_title_is_shown_as_text(self):
+        page = self.report()
+        self.assertEqual(self.row(page, "#50"), ["fix: an invoice&#x27;s total counts its &lt;discount&gt;", "2026-10-05 08:46"])
+        self.assertNotIn("<discount>", page)
+
+    def test_a_lane_shows_its_reports_its_findings_and_how_each_was_graded(self):
+        page = self.report()
+        self.assertEqual(self.row(page, "frontend"), ["5", "3", "2", "0", "1", "0"])
+        cut = json.loads(json.dumps(FIGURES))
+        cut["lanes"]["cut"] = [50]
+        self.assertIn("GitHub gave the comments of #50 in part", text_of(self.report(cut)))
+
+    def test_the_usage_log_s_tools_show_their_runs_and_their_failures(self):
+        page = self.report()
+        self.assertEqual(self.row(page, "harness"), ["12", "3", "0"])
+        self.assertEqual(self.row(page, "dev"), ["2", "0", "0"])
+        self.assertIn("Never seen: generate-types.", text_of(page))
+        self.assertEqual(self.row(page, "docs/new-rules.md"), ["12", "new"])
+
+    def test_a_clean_end_shows_none_left_and_what_is_left_or_not_read_is_named(self):
+        self.assertEqual(self.row(self.report(), "Remote branches"), ["✅ none"])
+        left = json.loads(json.dumps(FIGURES))
+        left["leftovers"].update(branches=["fix/50-total"], pull_requests=[57],
+                                 project={"unknown": "no Project set (`plan-batch.owner`, `.number`)"})
+        left["repository"]["dangling_paths"]["dead"] = {"docs/rules.md": ["src/old.rs"]}
+        page = self.report(left)
+        self.assertEqual(self.row(page, "Remote branches"), ["fix/50-total"])
+        self.assertEqual(self.row(page, "Open pull requests"), ["#57"])
+        self.assertEqual(self.row(page, "The Project"), ["not read: no Project set (`plan-batch.owner`, `.number`)"])
+        self.assertEqual(self.row(page, "Paths a guide names that are gone"), ["docs/rules.md: src/old.rs"])
+
+    def test_the_audit_s_questions_and_tickets_are_its_own_words_drawn(self):
+        page = self.report()
+        questions = page.split("2. Open questions")[1].split("3. Tickets")[0]
+        self.assertIn("<strong>#60</strong>: is a part paid by <code>transfer</code>", questions)
+        self.assertIn("&lt;b&gt;Not markup&lt;/b&gt;", questions)
+        tickets = text_of(page.split("3. Tickets")[1].split("<details")[0])
+        self.assertLess(tickets.index("acme/tools#12"), tickets.index("One task: a check"))
+        folded = text_of(page.split("<details")[1])
+        self.assertIn("The audit's other sections (2)", folded)
+        self.assertIn("Reading. The batch merged twice as many pull requests.", folded)
+        self.assertNotIn("is a part paid", folded)
+
+    def test_a_section_the_audit_lacks_and_an_audit_not_given_are_said(self):
+        page = text_of(self.report(audit="## Open questions\n\nNone.\n"))
+        self.assertIn('The audit has no section "Filed elsewhere".', page)
+        self.assertIn('The audit has no section "Proposed".', page)
+        self.assertEqual(text_of(self.report(audit=None)).count("The audit's text was not given (--audit)."), 3)
+
+    def test_a_figure_the_document_does_not_hold_says_so_and_the_page_is_written(self):
+        page = self.report(self.without("current", "ci", "rounds"))
+        self.assertEqual(self.row(page, "CI rounds"), ["not in the figures", "9"])
+        bare = text_of(self.report({"current": {}}))
+        self.assertIn("not in the figures", bare)
+        self.assertIn("3. Tickets", bare)
+
+    def test_the_incomplete_oldest_figures_are_said_first(self):
+        cut = json.loads(json.dumps(FIGURES))
+        cut["truncated"] = ["pull requests", "CI runs"]
+        page = text_of(self.report(cut))
+        self.assertLess(page.index("The list of pull requests and CI runs does not reach back"), page.index("1. Report"))
+
+    def test_its_title_names_the_batch_by_its_dates(self):
+        page = self.report()
+        self.assertEqual(page.split("<title>")[1].split("</title>")[0], "Batch 2026-10-03 to 2026-10-10")
+
+    def test_what_is_not_the_audit_s_figures_is_refused_and_no_page_written(self):
+        file = self.top / "flow-audit.json"
+        for text, reason in (("", "is not JSON"), ("[]", "holds no `current` window"), ('{"previous": {}}', "holds no `current` window")):
+            file.write_text(text, encoding="utf-8")
+            result = self.view("report", "--out", str(self.page), str(file))
+            self.assertEqual(result.returncode, 1)
+            self.assertIn(reason, result.stderr)
+        result = self.view("report", "--out", str(self.page), str(self.top / "none.json"))
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("cannot be read", result.stderr)
+        file.write_text(json.dumps(FIGURES), encoding="utf-8")
+        result = self.view("report", "--out", str(self.page), "--audit", str(self.top / "none.md"), str(file))
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("none.md cannot be read", result.stderr)
+        self.assertFalse(self.page.exists())
+
+    def test_it_reads_every_figure_from_the_document_the_audit_s_measure_writes(self):
+        """The page is `app`'s and the document `flow`'s: the measure's own `main`, its readers of git and GitHub
+        answering nothing, writes one; the page then holds no figure it could not find."""
+        spec = importlib.util.spec_from_file_location("flow_audit_measure", MEASURE)
+        measure = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(measure)
+        ends = {"batch/3": "2026-10-10T09:00:00+00:00", "batch/2": "2026-10-03T22:00:00+00:00", "batch/1": "2026-09-26T22:00:00+00:00"}
+        nothing = {"collect": ([], []), "_gh_json": [], "_gh_json_lines": [], "collect_reruns": [], "search_issues": [],
+                   "collect_pull_request_records": [], "collect_release": None, "guide_lengths": {}, "_git": "",
+                   "project_settings": None}
+        out = io.StringIO()
+        with contextlib.ExitStack() as stack:
+            for name, answer in nothing.items():
+                stack.enter_context(mock.patch.object(measure, name, return_value=answer))
+            stack.enter_context(mock.patch.object(measure, "batch_end_moment", side_effect=lambda tag: measure.parse_moment(ends[tag])))
+            stack.enter_context(mock.patch.object(measure.backlog, "collect_backlog", return_value=[]))
+            stack.enter_context(contextlib.redirect_stdout(out))
+            self.assertEqual(measure.main(["batch/2", "batch/3", "--previous", "batch/1"]), 0)
+        page = self.report(out.getvalue())
+        self.assertNotIn("not in the figures", page)
+        self.assertEqual(self.row(page, "Pull requests merged"), ["0", "0"])
+        self.assertEqual(self.row(page, "The Project"), ["not read: no Project set (`plan-batch.owner`, `.number`)"])
 
 
 class ThePage(View):
