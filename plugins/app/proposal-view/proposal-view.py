@@ -6,7 +6,7 @@
       `<name>-<light|dark>-<state>.png`, a state's current image as `<state>-current`,
       and the note `<id>.md`. A folder is one proposal; a folder holding several notes,
       none named as the folder, is one proposal per name.
-  proposal-view.py diff --out <page> [--first <heading>] <folder>...
+  proposal-view.py diff --out <page> [--first <heading>] [--for <tickets>] <folder>...
       the change each <folder> under git holds against its HEAD, new files included. A
       Markdown file that holds rules shows side by side, by rule: one row per changed, new
       or removed rule, before on the left, after on the right, the changed words marked.
@@ -47,6 +47,14 @@ beside its state; a state's current image stands beside the proposed one where b
 at their own width, above it where they do not. The script reads the folders and git
 itself, so nothing the owner validates is retyped on the way.
 
+The page's title, which a browser shows on its tab, says whose page it is: the project
+(the repository the script is run from, by its `origin`, else by its folder; none outside
+a checkout), the page's version from the second on, then `Mocks` and its proposals, or
+`Spec` and the tickets `--for` gives (comma-separated; without it, its folders), as in
+`acme · v2 · Mocks 870, 876`. The version is counted in the page's folder: one more than
+the last page there with the same project, kind and tickets, and the same as that page
+when what the two show is the same.
+
 It prints the page's path, then whether the default browser was asked to open it: asked
 is all it knows, so the line says to open the path by hand when no page shows. It asks no
 browser when there is no display (Linux with no DISPLAY, WAYLAND_DISPLAY or BROWSER), and
@@ -65,6 +73,7 @@ Exit codes: 0 the page is written; 1 refused or nothing to show, the reason prin
 import argparse
 import base64
 import difflib
+import hashlib
 import html
 import json
 import os
@@ -77,6 +86,8 @@ from pathlib import Path
 
 PAGE = Path(__file__).with_name("page.html")
 SETTINGS = {"folder"}
+# What a page says of itself in its first lines, for the next page of the same subject to count from.
+META = re.compile(r'<meta name="proposal-view" content="([^"]*)" data-version="(\d+)" data-body="([0-9a-f]*)">')
 ASKED = ("the default browser was asked to open it, which is all that is known: if no page shows, the owner opens "
          "that path by hand; a browser that cannot read its folder needs `proposal-view.folder` in .claude/daneel.json")
 MERMAID = Path(__file__).with_name("mermaid.min.js")
@@ -848,9 +859,41 @@ def drawing(changes: list[dict]) -> str:
     return f"\n<script>{bundle}</script>\n<script>{DRAW}</script>"
 
 
-def write_page(page: Path, title: str, body: str) -> None:
+def project() -> str:
+    """The repository the script is run from: its origin's name, else its folder's; none outside a checkout."""
+    top = git(Path.cwd(), "rev-parse", "--show-toplevel")
+    if top.returncode != 0:
+        return ""
+    origin = os.fsdecode(git(Path.cwd(), "config", "remote.origin.url").stdout).strip().rstrip("/")
+    name = re.split(r"[/:]", origin)[-1].removesuffix(".git")
+    return name or Path(os.fsdecode(top.stdout).rstrip("\n")).name
+
+
+def version(page: Path, subject: str, mark: str) -> int:
+    """One more than the last page of that subject in the page's folder, or that page's
+    own when it shows the same; 1 for a subject's first page."""
+    last = (0, "")
+    for other in page.parent.glob("*.html"):
+        try:
+            with other.open(encoding="utf-8", errors="replace") as file:
+                said = META.search(file.read(2048))
+        except OSError:
+            continue
+        if said and html.unescape(said[1]) == subject:
+            last = max(last, (int(said[2]), said[3]))
+    return last[0] if last[0] and last[1] == mark else last[0] + 1
+
+
+def write_page(page: Path, kind: str, body: str) -> None:
+    """The page, titled by its project, its version from the second on, then its kind."""
+    name = project()
+    subject = " · ".join(filter(None, (name, kind)))
+    mark = hashlib.sha256(body.encode("utf-8")).hexdigest()[:16]
+    number = version(page, subject, mark)
+    title = " · ".join(filter(None, (name, f"v{number}" if number > 1 else "", kind)))
     text = PAGE.read_text(encoding="utf-8")
-    for key, value in (("title", esc(title)), ("when", time.strftime("%Y-%m-%d %H:%M")), ("body", body)):
+    for key, value in (("title", esc(title)), ("subject", esc(subject)), ("version", str(number)), ("mark", mark),
+                       ("when", time.strftime("%Y-%m-%d %H:%M")), ("body", body)):
         text = text.replace("{{" + key + "}}", value)
     page.parent.mkdir(parents=True, exist_ok=True)
     page.write_text(text, encoding="utf-8")
@@ -911,6 +954,7 @@ def main(argv: list[str] | None = None) -> int:
     diff = kinds.add_parser("diff", help="the change each folder under git holds")
     diff.add_argument("--out", required=True, type=Path, metavar="<page>")
     diff.add_argument("--first", metavar="<heading>", help="the section that holds the scenarios the owner reviews; the rest is folded")
+    diff.add_argument("--for", dest="tickets", metavar="<tickets>", help="the tickets the change is for, comma-separated, for the page's title")
     diff.add_argument("folders", nargs="+", type=Path, metavar="<folder>")
     args = parser.parse_args(argv)
     page = args.out.resolve()
@@ -921,12 +965,14 @@ def main(argv: list[str] | None = None) -> int:
         outside_the_project(page)
         if args.kind == "mocks":
             proposals = gather_mocks(args.folders)
-            title, body = "Mocks — " + ", ".join(entry["id"] for entry in proposals), render_mocks(proposals)
+            title, body = "Mocks " + ", ".join(entry["id"] for entry in proposals), render_mocks(proposals)
         else:
             changes = gather_diff(args.folders, args.first)
             if not any(change["files"] for change in changes):
                 raise Refused("no folder holds a change: there is nothing to show")
-            title, body = "Spec change — " + ", ".join(change["id"] for change in changes), render_diff(changes, args.first) + drawing(changes)
+            tickets = [one.strip() for one in (args.tickets or "").split(",") if one.strip()]
+            title = "Spec " + ", ".join(tickets or [change["id"] for change in changes])
+            body = render_diff(changes, args.first) + drawing(changes)
         write_page(page, title, body)
     except Refused as refused:
         print(f"proposal-view: {refused}", file=sys.stderr)

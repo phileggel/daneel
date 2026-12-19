@@ -197,7 +197,7 @@ class TheMocksPage(View):
         one = self.proposal("proposals/12", ["orders-light-rows.png", "orders-dark-rows.png"], {"12": "The note of twelve."})
         two = self.proposal("proposals/15", ["settings-light-saved.png", "settings-dark-saved.png"], {"15": "The note of fifteen."})
         page = self.mocks(one, two)
-        self.assertIn("<title>Mocks — 12, 15</title>", page)
+        self.assertIn("<title>Mocks 12, 15</title>", page)
         self.assertNotIn("Key points", page)
         self.assertEqual((page.count("The note of twelve."), page.count("The note of fifteen.")), (1, 1))
         first, second = page.split('<h2 id="p1">')[1].split('<h2 id="p2">')
@@ -210,7 +210,7 @@ class TheMocksPage(View):
     def test_a_folder_several_proposals_share_is_one_proposal_per_note(self):
         files = ["12-light-rows.png", "12-dark-rows.png", "15-light-saved.png", "15-dark-saved.png"]
         page = self.mocks(self.proposal("screenshots/design", files, {"12": "The note of twelve.", "15": "The note of fifteen."}))
-        self.assertIn("<title>Mocks — 12, 15</title>", page)
+        self.assertIn("<title>Mocks 12, 15</title>", page)
         first, second = page.split('<h2 id="p1">')[1].split('<h2 id="p2">')
         self.assertIn("The note of twelve.", first)
         self.assertNotIn("15-light-saved.png", first)
@@ -219,7 +219,7 @@ class TheMocksPage(View):
 
     def test_a_folder_with_one_note_is_named_by_it(self):
         page = self.mocks(self.proposal("screenshots/design", ["12-light-rows.png", "12-dark-rows.png"], {"12": "n"}))
-        self.assertIn("<title>Mocks — 12</title>", page)
+        self.assertIn("<title>Mocks 12</title>", page)
 
     def test_a_note_s_markup_is_shown_as_text(self):
         page = self.mocks(self.proposal("proposals/12", ["a-light-x.png", "a-dark-x.png"], {"12": "<script>alert(1)</script> & <b>"}))
@@ -247,6 +247,101 @@ class TheMocksPage(View):
         self.assertIn("is not a folder", result.stderr)
 
 
+class ThePageTitle(TheMocksPage):
+    """Whose page it is, on the browser's tab: the project, the version from the second on, the kind and its tickets."""
+
+    def project(self, origin=None, name="work"):
+        repo = self.top / name
+        repo.mkdir(exist_ok=True)
+        git(repo, "init", "-q", "-b", "main")
+        if origin:
+            git(repo, "remote", "add", "origin", origin)
+        return repo
+
+    def title(self, page: str) -> str:
+        return page.split("<title>")[1].split("</title>")[0]
+
+    def test_it_starts_with_the_project_named_by_its_origin(self):
+        folder = self.proposal("12", ["invoice-light-idle.png", "invoice-dark-idle.png"])
+        for origin in ("git@github.com:acme/app.git", "https://github.com/acme/app.git", "https://github.com/acme/app/"):
+            with self.subTest(origin):
+                repo = self.project(origin, name=f"clone-{len(origin)}")
+                page = self.mocks(folder, cwd=repo)
+                self.assertEqual(self.title(page), "app · Mocks 12")
+                self.assertIn("<h1>app · Mocks 12</h1>", page)
+
+    def test_a_project_with_no_origin_is_named_by_its_folder_from_any_folder_of_it(self):
+        repo = self.project()
+        (repo / "src").mkdir()
+        folder = self.proposal("12", ["invoice-light-idle.png", "invoice-dark-idle.png"])
+        self.assertEqual(self.title(self.mocks(folder, cwd=repo / "src")), "work · Mocks 12")
+
+    def test_outside_a_checkout_it_names_no_project(self):
+        folder = self.proposal("12", ["invoice-light-idle.png", "invoice-dark-idle.png"])
+        self.assertEqual(self.title(self.mocks(folder)), "Mocks 12")
+
+    def test_a_page_that_shows_something_else_for_the_same_tickets_is_the_next_version(self):
+        repo = self.project("git@github.com:acme/app.git")
+        folder = self.proposal("12", ["invoice-light-idle.png", "invoice-dark-idle.png"])
+        self.assertEqual(self.title(self.mocks(folder, cwd=repo)), "app · Mocks 12")
+        (folder / "invoice-light-idle.png").write_bytes(b"corrected")
+        self.assertEqual(self.title(self.mocks(folder, cwd=repo)), "app · v2 · Mocks 12")
+        (folder / "invoice-light-idle.png").write_bytes(b"corrected again")
+        self.assertEqual(self.title(self.mocks(folder, cwd=repo)), "app · v3 · Mocks 12")
+
+    def test_a_page_written_again_with_nothing_changed_keeps_its_version(self):
+        folder = self.proposal("12", ["invoice-light-idle.png", "invoice-dark-idle.png"])
+        self.mocks(folder)
+        (folder / "invoice-light-idle.png").write_bytes(b"corrected")
+        self.assertEqual(self.title(self.mocks(folder)), "v2 · Mocks 12")
+        self.assertEqual(self.title(self.mocks(folder)), "v2 · Mocks 12")
+
+    def test_the_version_is_counted_over_the_folder_whatever_the_page_s_name(self):
+        folder = self.proposal("12", ["invoice-light-idle.png", "invoice-dark-idle.png"])
+        self.mocks(folder)
+        (folder / "invoice-light-idle.png").write_bytes(b"corrected")
+        other = self.page.with_name("again.html")
+        self.assertEqual(self.view("mocks", "--out", str(other), str(folder)).returncode, 0)
+        self.assertEqual(self.title(other.read_text(encoding="utf-8")), "v2 · Mocks 12")
+
+    def test_other_tickets_another_kind_or_another_project_start_at_the_first_version(self):
+        repo = self.project("git@github.com:acme/app.git")
+        folder = self.proposal("12", ["invoice-light-idle.png", "invoice-dark-idle.png"])
+        self.mocks(folder, cwd=repo)
+        first = self.page.read_text(encoding="utf-8")
+        self.page.with_name("kept.html").write_text(first, encoding="utf-8")
+        self.assertEqual(self.title(self.mocks(self.proposal("15", ["order-light-idle.png", "order-dark-idle.png"]), cwd=repo)), "app · Mocks 15")
+        self.assertEqual(self.title(self.mocks(self.proposal("other/12", ["invoice-light-new.png", "invoice-dark-new.png"]),
+                                               cwd=self.project("git@github.com:acme/site.git", name="site"))), "site · Mocks 12")
+        draft = self.checkout()
+        self.edit(draft, "due 30 days", "due 45 days")
+        page = self.written("diff", "--out", str(self.page), "--for", "12", str(draft), cwd=repo)
+        self.assertEqual(self.title(page), "app · Spec 12")
+
+    def test_a_spec_page_names_the_tickets_it_is_given(self):
+        draft = self.checkout()
+        self.edit(draft, "due 30 days", "due 45 days")
+        page = self.written("diff", "--out", str(self.page), "--for", "870, 876,", str(draft))
+        self.assertEqual(self.title(page), "Spec 870, 876")
+        self.edit(draft, "due 45 days", "due 60 days")
+        self.assertEqual(self.title(self.written("diff", "--out", str(self.page), "--for", "870,876", str(draft))), "v2 · Spec 870, 876")
+
+    def test_a_page_that_is_no_proposal_page_or_cannot_be_read_counts_for_nothing(self):
+        self.page.parent.mkdir()
+        (self.page.parent / "other.html").write_text("<title>Mocks 12</title>", encoding="utf-8")
+        (self.page.parent / "broken.html").symlink_to(self.top / "nowhere.html")
+        folder = self.proposal("12", ["invoice-light-idle.png", "invoice-dark-idle.png"])
+        self.assertEqual(self.title(self.mocks(folder)), "Mocks 12")
+
+    def test_a_title_s_markup_is_shown_as_text(self):
+        repo = self.project(name="a&b")
+        folder = self.proposal("12", ["invoice-light-idle.png", "invoice-dark-idle.png"])
+        self.mocks(folder, cwd=repo)
+        (folder / "invoice-light-idle.png").write_bytes(b"corrected")
+        page = self.mocks(folder, cwd=repo)
+        self.assertIn("<title>a&amp;b · v2 · Mocks 12</title>", page)
+
+
 class TheDiffPage(View):
     def diff(self, *args, **options):
         return self.written("diff", "--out", str(self.page), *map(str, args), **options)
@@ -258,7 +353,7 @@ class TheDiffPage(View):
         self.assertIn("invoices.md, changed: Invoices › Due date +1 −1", self.keys(page))
         self.assertIn('<div class="del">- - INV-010 An invoice is due <del>30</del> days after its issue date.</div>', page)
         self.assertIn('<div class="add">+ - INV-010 An invoice is due <ins>45</ins> days after its issue date.</div>', page)
-        self.assertIn("<title>Spec change — draft</title>", page)
+        self.assertIn("<title>Spec draft</title>", page)
 
     def test_a_key_point_links_to_its_section(self):
         repo = self.checkout()
@@ -364,7 +459,7 @@ class TheDiffPage(View):
         self.assertIn("docs/spec/invoices.md, changed: Invoices › Due date +1 −1", self.keys(page))
         self.assertNotIn("notes.md", page)
         self.assertNotIn("new.md", page)
-        self.assertIn("<title>Spec change — spec</title>", page)
+        self.assertIn("<title>project · Spec spec</title>", page)
 
     def test_several_checkouts_share_one_page_and_one_with_no_change_says_so(self):
         one, two = self.checkout("draft-12"), self.checkout("draft-15")
