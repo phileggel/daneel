@@ -51,7 +51,7 @@ with every check green, merged by run-entry's `merge.py`.
     `fixup!` commits. The closing brief says what changed for the user, what the project
     gained, and the coverage measured beside each floor.
 
-## 2. Design proposal
+## 2. The gates
 
 Before any change to what the user sees — a new screen, a moved or added control, a
 changed layout or wording pattern — the agent renders mocks of the target state with the
@@ -154,7 +154,7 @@ A CI 🔴 or 🟡's line quotes its opening words; `merge.py` refuses without it
 - **(c) pattern** → a "not a finding" rule in the lane's rules document (`review.rules`;
   a lane without one, an issue on daneel), same PR; a reviewer ignores a rule the
   branch adds, so it applies from the next PR.
-- **`[DECISION]`** → Conventions.
+- **`[DECISION]`** → the owner's (§ Conventions).
 - **A 🔴 security finding on the agent's own change** is fixed, or put to the owner with
   its options. The agent never clears it with a "not a finding" rule it writes itself.
 - **A 🔴 security finding that already exists on `main`**, outside the task: shown to the
@@ -179,11 +179,11 @@ glossary, ADR or architecture document drifting from right code is a `task`.
 
 ## 7. One story per PR
 
-One story per PR, whatever its size.
+Whatever its size.
 
 While a PR waits for its checks, the next task may be prepared on a branch not
 pushed yet: its harness and reviewers run there, the reviewers given its last commit
-only, and is rebased onto `main` before its first push — a local rebase, never a
+only. The branch is rebased onto `main` before its first push — a local rebase, never a
 force-push.
 
 ## 8. Where the loop runs

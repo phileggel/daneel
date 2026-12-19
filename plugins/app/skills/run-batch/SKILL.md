@@ -91,8 +91,7 @@ Then check the repository is clean, each command its own call:
     git worktree list
 
 Clean is: nothing uncommitted or untracked, `main` checked out and even with
-`origin/main`, no branch but `main`, no stash, no worktree but the main one. Nothing is
-fixed.
+`origin/main`, no branch but `main`, no stash, no worktree but the main one. Repair nothing.
 
 ## Step 5 — The closing brief, last
 

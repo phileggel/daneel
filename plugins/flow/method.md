@@ -172,8 +172,8 @@ marks every issue it files (`agent-filed`, or `backlog.coder_mark`).
 
 Every batch ends alike: the project's batch-end checks, what they find folded or filed
 (§ 2), then the batch tag, its flow audit, and last the closing brief.
-A security issue that puts users at
-risk is a `fix` instead: a `bug` issue put to the owner, worked before the batch ends,
+Except a security issue that puts users at
+risk: it is a `bug` issue put to the owner, worked before the batch ends,
 checked again on what it changed.
 
 - **The agent closes a batch with a `batch/<date>` tag.** It publishes nothing, and its
