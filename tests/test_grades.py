@@ -25,6 +25,16 @@ class ADeferredFinding(unittest.TestCase):
     def test_a_b_line_with_its_issue_passes(self):
         self.assertEqual(lacking("- (b) the retry has no ceiling — filed #412\n"), [])
 
+    def test_a_b_line_dropped_with_its_reason_passes(self):
+        for line in ("- (b) no test names ORD-020 — dropped — written with the rule's next change\n",
+                     "- (b) a clearer name for `total` — Dropped - a wording, nothing a user sees\n"):
+            self.assertEqual(lacking(line), [], line)
+
+    def test_a_b_line_dropped_with_no_reason_is_refused(self):
+        for line in ("- (b) no test names ORD-020 — dropped\n", "- (b) dropped: later\n",
+                     "- (b) the retry has no ceiling — dropped —\n", "- (b) the dropped frames — not now\n"):
+            self.assertEqual(lacking(line), [(1, grades.NO_ISSUE)], line)
+
     def test_a_b_line_with_no_issue_is_refused(self):
         self.assertEqual(lacking("- (b) the retry has no ceiling — in the spec's open questions\n"),
                          [(1, grades.NO_ISSUE)])

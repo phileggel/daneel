@@ -142,7 +142,7 @@ spec. `app:spec-checker` and `app:contract-reviewer` get the ticket's Spec rule 
 ## Step 9 — Closure
 
 - **The source docs still match the code** (spec, contract, ADR, architecture doc), a spec changed at Step 1 only; the PR body says which, or "docs: none needed".
-- What the task met and did not fix is folded or filed as loop § 5 says; a task issue the work resolved is `Closes #NN` too.
+- What the task met and did not fix is folded, filed or dropped (loop § 5); a task issue the work resolved is `Closes #NN` too.
 - A slice split off the item, once its issue is filed, is Queued right after it (method § 2):
   `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/project.py slice <the slice's number> 123`.
 

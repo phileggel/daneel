@@ -845,6 +845,7 @@ class BacklogBeforeTheFirstBatchEndTest(unittest.TestCase):
     def test_a_target_bounds_the_backlog(self):
         code, out = self.run_check("XL", 1, [])
         self.assertIn("does not fit", out)
+        self.assertIn("never fold it into another problem's issue", out)
 
 
 class LeftoversTest(unittest.TestCase):

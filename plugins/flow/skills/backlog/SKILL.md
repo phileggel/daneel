@@ -1,23 +1,22 @@
 ---
 name: backlog
-description: Before the coding agent files an issue, finds an open one to fold it into and checks its size fits under the backlog ceiling. Use every time the agent is about to file an issue.
+description: Before the coding agent files an issue, finds the open one naming the same problem and checks its size fits under the backlog ceiling. Use every time the agent is about to file an issue.
 allowed-tools: Bash(python3 ${CLAUDE_SKILL_DIR}/scripts/backlog.py *)
 ---
 
 # Backlog ceiling
 
-The ceiling binds the coding agent alone; its rules, `backlog.target` included, are
-`${CLAUDE_SKILL_DIR}/../../method.md` § 3.
+Its rules, `backlog.target` included: `${CLAUDE_SKILL_DIR}/../../method.md` § 3.
 
 A finding only another repository can fix is filed there (method § 2): none of these
-steps.
+steps. An issue the owner's yes files (`owner-asked`): no step 3.
 
-1. A finding that belongs to the issue under way is folded into it; nothing is filed.
+1. New evidence of the issue under way's problem is folded into it.
 2. The draft's Where keys (paths, rule IDs, symbols):
 
        python3 ${CLAUDE_SKILL_DIR}/scripts/backlog.py match <key> [<key> ...]
 
-   Fold into a hit holding the same observation; else the issue lists the hits.
+   Fold only into a hit naming the same problem; else the issue lists them.
 3. Then:
 
        python3 ${CLAUDE_SKILL_DIR}/scripts/backlog.py check <S|M|L|XL>            # --waived: security, data loss, flaky

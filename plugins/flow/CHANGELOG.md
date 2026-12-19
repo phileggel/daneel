@@ -4,6 +4,25 @@ What a project must act on when it takes a new version of this plugin.
 
 ## Unreleased
 
+- An issue holds one problem (#335). The method let a finding join an open issue "in
+  the same files", and the ceiling fold an issue that did not fit into "an open one that
+  holds it": backlogs filled with catch-all issues, and real defects stayed buried in
+  them.
+  - Only new evidence of the problem an open issue names is folded into it. Another
+    problem never joins it, even on the same screen, spec or file (`method.md` § 2,
+    `/flow:backlog`).
+  - An issue the ceiling refuses is dropped, when it is not really important, else put
+    to the owner. It is never folded into another problem's issue; `backlog.py check`
+    says so when it refuses.
+  - A missing test or a spec's wording is no issue: it is written with the change it
+    concerns, else dropped.
+  - What a batch's end checks find is one list for the owner. A yes files the issue,
+    labelled `owner-asked`; a `security`, `data-loss` or `flaky` one is still filed at
+    once (`method.md` § 5).
+
+  To take it: remove from the project's own workflow document any rule that says the
+  same, or the opposite; give each open catch-all issue one problem, by splitting or
+  closing it. Nothing checks the second.
 - `/flow:flow-audit` no longer counts a 🔵 or ℹ️ line that names 🔴 or 🟡 in its
   sentence as a finding of its lane (#336): the first severity sign of a line decides,
   as in `app`'s landing script. A batch measured before this change may show one

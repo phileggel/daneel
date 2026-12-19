@@ -11,8 +11,8 @@ healthy size (`target`): at or under it, the agent files up to it. Before the fi
 end only the target holds, and with no target every ticket fits.
 
 Before filing, `match` lists the open issues that name each key of the draft (its paths,
-also by folder, its rule IDs, its symbols), read in one call: the agent folds into a hit
-that holds the same observation, or files and lists the hits.
+also by folder, its rule IDs, its symbols), read in one call: the agent folds only into
+a hit that names the same problem, else files and lists the hits.
 
 Usage, from the project's checkout:
     python3 <plugin>/scripts/backlog.py match src/auth/service.rs ORD-010 place_order
@@ -313,7 +313,7 @@ def main(argv: list[str] | None = None) -> int:
     print(
         f"backlog {block['at_end']}, ceiling {block['ceiling']}, room {block['room']}: "
         + ("waived, file it" if args.waived else f"an {args.size} ({needed}) "
-           + ("fits, file it" if fits else "does not fit: fold it, else drop it if it is not really important, else put it to the owner"))
+           + ("fits, file it" if fits else "does not fit: drop it if it is not really important, else put it to the owner; never fold it into another problem's issue"))
     )
     return 0 if fits else 1
 

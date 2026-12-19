@@ -63,11 +63,12 @@ says `Closes #123`, so its merge closes the issue.
   the project calls) is an issue on that repository, filed when it is met, with its
   evidence: `gh issue create --repo <owner>/<name>`. The ceiling (§ 3) does not weigh
   it. The plugins' repository is the marketplace's source in `.claude/settings.json`.
-- **Fixed, folded, then filed**: a gap in a PR's own files is fixed in it; one
-  in the files of an open issue joins that issue with its evidence, while it stays one
-  PR; else it is filed. A fold puts the clause in the target's body and re-labels
-  its size, on a feature or a bug by asking the owner. The target stays open until the
-  clause is done; if it closes or moves first, the clause is folded again or filed.
+- **One issue, one problem**: a gap in a PR's own files is fixed in it. New evidence of
+  an open issue's problem is folded into it: written in its body, its size re-labelled,
+  on a feature or a bug by asking the owner. Another problem never joins it, even on the
+  same screen, spec or file.
+- **A missing test or a spec's wording is no issue**: it is written with the change it
+  concerns, else dropped.
 - **A dependency** is GitHub's "blocked by"; the slices of a programme are its
   sub-issues.
 - **A gate** an issue carries ("when next touched", "not as a sweep") is honoured, or the
@@ -139,9 +140,8 @@ marks every issue it files (`agent-filed`, or `backlog.coder_mark`).
 - **A healthy size** (`backlog.target`, optional): at or under it the agent files up to
   it; over it the ceiling only lets the backlog shrink back. Before the first batch end
   only the target holds; with no target every issue fits.
-- An issue that does not fit, an audit's proposal included, is folded into an open one
-  that holds it; else dropped, when it is not really important; else put to the owner.
-  Never filed anyway.
+- An issue that does not fit, an audit's proposal included, is dropped, when it is not
+  really important; else put to the owner. Never filed anyway.
 
 ## 4. Budget and stop rules
 
@@ -170,8 +170,9 @@ marks every issue it files (`agent-filed`, or `backlog.coder_mark`).
 
 ## 5. How a batch ends
 
-Every batch ends alike: the project's batch-end checks, what they find folded or filed
-(§ 2), then the batch tag, its flow audit, and last the closing brief.
+Every batch ends alike: the project's batch-end checks, the batch tag, its flow audit,
+and last the closing brief. The checks' findings are one list for the owner: a yes files
+the issue (`owner-asked`); a waived one (§ 3) is filed at once.
 Except a security issue that puts users at
 risk: it is a `bug` issue put to the owner, worked before the batch ends,
 checked again on what it changed.

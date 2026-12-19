@@ -896,7 +896,7 @@ NOT_WORK = "batch-audit"  # the label of the issue that holds a batch's audit
 QUESTIONS, ELSEWHERE, PROPOSED = "open questions", "filed elsewhere", "proposed"
 CAUSES = (("fix", "a fix"), ("rebase", "a rebase"), ("rebase_after_a_failed_check", "a rebase after a failed check"),
           ("after_a_failed_check", "a failed check"), ("unreadable", "not read"))
-GRADES = (("a", "Fixed (a)"), ("b", "Folded or filed (b)"), ("c", "Rejected (c)"), ("ungraded", "Ungraded"))
+GRADES = (("a", "Fixed (a)"), ("b", "Folded, filed or dropped (b)"), ("c", "Rejected (c)"), ("ungraded", "Ungraded"))
 LEFT = (("pull_requests", "Open pull requests", "#"), ("branches", "Remote branches", ""), ("draft_releases", "Draft releases", ""))
 LEFT_ON_THE_PROJECT = (("in_flight", "In progress or In review on the Project"), ("closed_not_done", "Closed, not Done on the Project"),
                        ("unsized", "Open with no size"))

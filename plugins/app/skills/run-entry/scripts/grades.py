@@ -10,7 +10,8 @@ Exit: 0 every (b) and (c) line carries its source
       2 the file, or the branch's diff against <base>, could not be read
 
 A grade line is any line carrying (b) or (c). A (b) line carries the `#NNN` of the issue
-the finding was folded into or filed as. A (c) line carries, after a dash, what overrides
+the finding was folded into or filed as, or `dropped` and, after a dash, why no issue
+holds it. A (c) line carries, after a dash, what overrides
 the finding: a path, `#NNN`, an ADR, a figure or `owner`. A (c) whose every cited path is a
 file the branch changes (`git diff --name-only <base>...HEAD`) stands only when it says
 `measured`, cites `owner`, a `#NNN` or an ADR, or quotes a backticked phrase the cited file
@@ -28,6 +29,8 @@ from pathlib import Path
 SOURCED, UNSOURCED, UNREADABLE = 0, 1, 2
 
 ISSUE = re.compile(r"#\d+")
+# A finding that is true and gets no issue: the word, a dash, then the reason.
+DROPPED = re.compile(r"\bdropped\s+[—–-]\s+\S", re.IGNORECASE)
 DASH = re.compile(r"\s[—–-]\s")
 # A figure (an issue's number and most rule IDs carry one), an ADR, the owner, a path.
 CITATION = re.compile(r"\d|\bADR\b|\bowner\b|[\w.-]+/[\w./-]+|\b[\w-]{2,}\.[A-Za-z]{1,5}\b", re.IGNORECASE)
@@ -36,7 +39,7 @@ PATH = re.compile(r"[\w.-]+/[\w./-]*[\w-]|\b[\w-]{2,}\.[A-Za-z]{1,5}\b")
 STANDS = re.compile(r"\bmeasured\b|\bowner\b|#\d+|\bADR\b", re.IGNORECASE)
 QUOTED = re.compile(r"`([^`]+)`")
 
-NO_ISSUE = "(b) with no #NNN"
+NO_ISSUE = "(b) with no #NNN, nor `dropped` and why after a dash"
 NO_CITATION = "(c) with no citation after a dash (a path, #NNN, an ADR, a figure or `owner`)"
 BRANCH_ONLY = ("(c) citing only files this branch changes (cite main or a file it leaves alone,"
                " say `measured`, cite `owner`, #NNN or an ADR, or quote the cited file's code)")
@@ -67,7 +70,7 @@ def unsourced(body: str, changed: Iterable[str] = (),
     changed = tuple(changed)
     found = []
     for number, line in enumerate(body.splitlines(), 1):
-        if "(b)" in line and not ISSUE.search(line):
+        if "(b)" in line and not ISSUE.search(line) and not DROPPED.search(line):
             found.append((number, NO_ISSUE, line.strip()))
         if "(c)" in line:
             after = DASH.split(line.split("(c)", 1)[1], maxsplit=1)

@@ -731,7 +731,7 @@ def severe_findings(report: str) -> list[str]:
 
 def measure_lanes(pull_requests: list[dict]) -> dict:
     """Per reviewer lane, over the window's merged pull requests: the reports it posted, its
-    🔴 and 🟡 findings, and how each was graded — (a) fixed, (b) folded or filed, (c)
+    🔴 and 🟡 findings, and how each was graded — (a) fixed, (b) folded, filed or dropped, (c)
     rejected — or `ungraded`. A lane's newest report on a pull request counts; its grades are
     the lines of the newer comments. `cut` lists the pull requests whose comments GitHub gave
     in part, so their figures may be short."""
