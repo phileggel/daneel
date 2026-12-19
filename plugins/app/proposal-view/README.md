@@ -19,7 +19,7 @@ change, or another one can take its place, without a skill changing.
 ## The command
 
     python3 proposal-view.py mocks --out <page> <folder>...
-    python3 proposal-view.py diff --out <page> [--first <heading>] <folder>...
+    python3 proposal-view.py diff --out <page> [--first <heading>] [--for <tickets>] <folder>...
 
 - **`mocks`**: each `<folder>` is what `/app:design-proposal` leaves: the images
   `<name>-<light|dark>-<state>.png`, a state's current image as `<state>-current`, and the
@@ -39,6 +39,14 @@ change, or another one can take its place, without a skill changing.
 - **`--out <page>`**: where the page is written, a file of the scratchpad. A page inside
   the checkout the command is run from is refused: it holds a spec's words, which are
   private data, or megabytes of images.
+- **The title**, which a browser shows on its tab, says whose page it is: the project,
+  the page's version from the second on, then `Mocks` and its proposals or `Spec` and its
+  tickets, as in `acme · v2 · Mocks 870, 876`. The project is the repository the command
+  is run from, named by its `origin`, else by its folder; outside a checkout the title
+  names none. A spec page's tickets are those `--for <tickets>` gives, comma-separated;
+  without it, the page names its folders. The version is counted in the page's folder:
+  one more than the last page there with the same project, kind and tickets, whatever
+  its file's name, and the same as that page when the two show the same.
 
 ### A spec change, by rule
 

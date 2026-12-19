@@ -20,6 +20,13 @@ What a project must act on when it takes a new version of this plugin.
   comment does not name stops the task: the agent asks. To take it: nothing; the owner
   gets one more message at a batch's start.
 
+- A proposal page's title says whose page it is (#308): the project, the page's version
+  from the second on, then `Mocks` and its proposals or `Spec` and its tickets, as in
+  `acme · v2 · Mocks 870, 876`; it was `Mocks — 870, 876`. With several projects open, a
+  browser tab names its project, and a corrected page is told from the one it replaces.
+  `proposal-view.py diff` takes the tickets by a new option, `--for`, which
+  `/app:spec-proposal` and `/app:run-batch` give it. To take it: nothing.
+
 ## app 0.27.1 — 2026-12-18
 
 - `size-check.py` tells a change that made a file already over its ceiling longer how to

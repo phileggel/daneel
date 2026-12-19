@@ -95,9 +95,9 @@ With `repo`, `git -C {draft} diff` goes on the ticket, one comment
 (`gh issue comment {id} --body-file <file>`).
 
 Open the scenarios:
-`python3 ${CLAUDE_PLUGIN_ROOT}/proposal-view/proposal-view.py diff --first {scenarios} --out {page} {draft}`,
+`python3 ${CLAUDE_PLUGIN_ROOT}/proposal-view/proposal-view.py diff --first {scenarios} --for {id} --out {page} {draft}`,
 `{page}` a scratchpad file (exit 1: say why and stop),
-except in a batch, where `/app:run-batch` opens all before any ask.
+except in a batch: `/app:run-batch` opens all first.
 
 Say how many scenarios the first draft held and, with its reason, each one merged or
 dropped since. Ask which scenarios are wrong and which real situation is missing; a
