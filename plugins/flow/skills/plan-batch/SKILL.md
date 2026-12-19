@@ -19,7 +19,7 @@ item stands and proposes an order; it never decides, and never commits.
 ## Step 1 — Collect
 
 The Project is the project's: `.claude/daneel.json`, key `plan-batch`, gives its `owner`
-and `number`, and optionally `workflow` (`{"plan-batch": {"owner": "acme", "number": 1, "workflow": "docs/workflow.md"}}`).
+and `number`, and optionally `workflow`.
 
 `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/project.py board` prints where it stands: the items by
 Status, the `needs-owner` issues, open issues not on the Project, open Dependabot PRs,
@@ -30,15 +30,15 @@ An issue's text: `gh issue view 123 --json title,body,labels,comments`.
 
 ## Step 2 — Check what is not Ready
 
-- **Inbox**: give each its label, its form's fields and its size, as the method says;
-  one that changes what a user sees, or a business rule, has its Design or Spec
-  `needed`, settled at the batch's start (method § 2), not here; Ready as
-  the method defines it.
-- **Task**: obsolete (the path is gone or the observation no longer holds: grep the
-  code, read the git log), propose closing it with the reason; the owner's call (a visible
-  change, a product call), its question goes to **Needs you**. One theme is one line.
-- **Flow**: every open one is proposed first in the batch, with its question when it has
-  no Decision yet, or for closing (method § 2).
+- **Inbox**: give each item its label, its form's fields and its size (method § 2). One
+  that changes what a user sees, or a business rule, gets Design or Spec `needed`: the
+  batch's start settles it (method § 2), not this skill.
+- **Task**: for an obsolete one (its path is gone or its observation no longer holds:
+  grep the code, read the git log), propose closing it, with the reason. For one that is
+  the owner's call (a visible change, a product call), put its question in **Needs
+  you**. Tasks of one theme are one line.
+- **Flow**: propose every open one first in the batch, with its question when it has no
+  Decision, or propose closing it (method § 2).
 
 ## Step 3 — Draft and refine
 

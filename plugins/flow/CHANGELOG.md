@@ -9,6 +9,15 @@ What a project must act on when it takes a new version of this plugin.
   nothing named. `/flow:plan-batch`'s rule 2 says it queues and runs nothing; it named a
   `/run-batch` skill that `flow` does not ship. To take it: nothing.
 
+- `audit.md` no longer says again what `method.md` and the skill hold (#311): the
+  backlog's weights and what raises its ceiling (`method.md` § 3), what the auditor counts
+  from the PRs (`/flow:flow-audit` Step 3), and the checkout, the tags and the workflow a
+  project provides (`method.md`, What the project provides); how the auditor works and
+  what the script measures (`/flow:flow-audit`, its opening and Steps 1 to 3). Counted on
+  2026-12-19, it goes from 650 words to 379. `method.md` § 5 says the order of a batch's
+  end once. `/flow:plan-batch` Step 2 says which item each instruction is for, and its
+  Step 1 names its three keys without the JSON example. To take it: nothing.
+
 ## flow 0.14.0 — 2026-12-13
 
 - What enters a batch and its order are two rules (#283, `method.md` § 2). What enters:
