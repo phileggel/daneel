@@ -41,8 +41,12 @@ simple and portable. `README.md` says what it holds.
   exactly as the other scripts do.
 - A script's exit codes read the same in its header and in the skill that acts on them.
 - A claim that something was measured says what, when, and covers only that.
-- Every doc follows plain language (ISO 24495-1): one term per thing, a sentence understood
-  on first reading, an exception stated as `except`.
+- A doc people read too (a README, a changelog, the common rules, an issue, a PR) follows
+  plain language (ISO 24495-1): one term per thing, a sentence understood on first
+  reading, an exception stated as `except`.
+- A doc for the agent alone (a skill, an agent, `loop.md`, `method.md`, `protocol.md`)
+  shows the owner its purpose and its steps by their titles. Its detail is instructions
+  to a model: dense, one term per thing, and no sentence an agent can read two ways.
 - Every doc an agent reads is as concise as it can be: each line is one the agent acts
   on. Each has a word ceiling in `doc-ceilings.json`, lowered with the doc; only the owner
   raises one.
