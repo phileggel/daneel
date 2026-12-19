@@ -43,7 +43,8 @@ move; a `version` moved with no word of the owner; a claim of a measurement that
 say what and when.
 
 A breach of `CLAUDE.md`'s plain-language line is a `warning`, never critical: name the two
-terms, or quote the sentence.
+terms, or quote the sentence. In a doc for the agent alone, only a sentence an agent can
+read two ways is one: give both readings.
 
 Quote the line of `CLAUDE.md` a critical rests on. Without one that you can quote or
 behaviour you can show breaks, it is a warning. No style preferences. An empty list is a
