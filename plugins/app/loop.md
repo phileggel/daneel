@@ -204,9 +204,9 @@ Each lane's `## Files read` goes into the closing brief. Then the dead code:
 
 Exit 1: each line is a finding; a kept item is named in `dead-code.keep`, with why. Exit 2:
 it could not run; say why.
-What they find is not fixed in the batch, except in the method's user-risk case, but
-listed for the owner: bugs first, each line a finding, its evidence and a verdict (file,
-or drop and why); no missing test or spec's wording. Items the owner adds after it get a
+What they find is listed for the owner, not fixed: each with evidence and a verdict
+(file, or drop and why), bugs first; no missing test or spec's wording. Except (method
+§ 5): users at risk; a waived finding, filed at once. Items the owner adds after it get a
 second sweep before the batch ends, on what merged since (`<tag>` the commit the first
 read up to).
 

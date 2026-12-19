@@ -65,9 +65,9 @@ says `Closes #123`, so its merge closes the issue.
   it. The plugins' repository is the marketplace's source in `.claude/settings.json`.
 - **One issue, one problem**: a gap in a PR's own files is fixed in it. New evidence of
   an open issue's problem is folded into it: written in its body, its size re-labelled,
-  on a feature or a bug by asking the owner. Another problem never joins it, even on the
-  same screen, spec or file.
-- **A missing test or a spec's wording is no issue**: it is written with the change it
+  on a feature or a bug by asking the owner. Another problem, even on the same screen,
+  spec or file, is its own issue (§ 3).
+- **A missing test or a spec's wording is no issue**: written with the change it
   concerns, else dropped.
 - **A dependency** is GitHub's "blocked by"; the slices of a programme are its
   sub-issues.
@@ -171,7 +171,7 @@ marks every issue it files (`agent-filed`, or `backlog.coder_mark`).
 ## 5. How a batch ends
 
 Every batch ends alike: the project's batch-end checks, the batch tag, its flow audit,
-and last the closing brief. The checks' findings are one list for the owner: a yes files
+and last the closing brief. The checks' findings are the owner's list: a yes files
 the issue (`owner-asked`); a waived one (§ 3) is filed at once.
 Except a security issue that puts users at
 risk: it is a `bug` issue put to the owner, worked before the batch ends,

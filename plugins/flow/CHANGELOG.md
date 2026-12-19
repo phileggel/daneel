@@ -9,8 +9,8 @@ What a project must act on when it takes a new version of this plugin.
   holds it": backlogs filled with catch-all issues, and real defects stayed buried in
   them.
   - Only new evidence of the problem an open issue names is folded into it. Another
-    problem never joins it, even on the same screen, spec or file (`method.md` § 2,
-    `/flow:backlog`).
+    problem, even on the same screen, spec or file, is its own issue, under the
+    ceiling (`method.md` § 2, `/flow:backlog`).
   - An issue the ceiling refuses is dropped, when it is not really important, else put
     to the owner. It is never folded into another problem's issue; `backlog.py check`
     says so when it refuses.
