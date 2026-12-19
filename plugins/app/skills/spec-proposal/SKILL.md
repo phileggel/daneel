@@ -49,17 +49,17 @@ In `{draft}`, as the README says: with `repo`, a clone in the scratchpad
 (`gh repo clone {repo} {draft}`, or `git -C {draft} pull --ff-only` on an existing one);
 without, `{folder}`, on `main`, before any branch.
 
-With the rules, the scenarios, which the owner reviews in their place: rows
-`| ID | Scenario | What the owner sees | Rules |` under `## {scenarios}` of the spec where
-the owner sees them (a view's, else the core's), as
+Write the scenarios with the rules: the owner reviews the scenarios in the rules' place.
+They are rows `| ID | Scenario | What the owner sees | Rules |` under `## {scenarios}`, in
+the spec of the view that shows them, else in the core's, as
 
     | ORD-S1 | **A late cancel**<br><br>1. Ana orders a book.<br>2. It ships.<br>Note: the order is `Shipped`.<br>3. Ana cancels. | `Too late to cancel.`<br>The **order** is still `Shipped`. | ORD-010, ORD-020 |
 
 - The ID is the spec's trigram, `-S`, a number. A scenario is a situation from start to
   end, drawn from the change's specs read together, with invented data; a person is a
   first name, no two alike.
-- It says what becomes of the data, and the mock what the screen displays: a case whose
-  result is a list of displayed elements goes to the mock or a test.
+- A scenario says what becomes of the data; the mock says what the screen displays. A
+  case whose result is a list of displayed elements goes to the mock or a test.
 - A person reads it at once: full sentences, one action per step, one idea per line, no
   shorthand, no name from the code; a `Note: …` line only where what is seen on the way
   helps. Two results to judge are two scenarios.
@@ -69,9 +69,8 @@ the owner sees them (a view's, else the core's), as
   say why in a line (nothing changes for a user, or `ORD-S2` already shows it). Each
   request of the task, and each choice a user would see, is in one, never in a rule alone.
 - A rule is written only when it gives a test that its scenarios and the mock do not: a
-  complete list, a limit, a computation, an order, a refusal none plays. A scenario that
+  complete list, a limit, a computation, an order, a refusal no scenario plays. A scenario that
   says everything has an empty Rules cell.
-- The scenarios lead: a rule contradicting one is fixed, never the scenario.
 
 Then `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/spec-check.py lint <file>` on each drafted
 file: fix each line it prints about a scenario.
@@ -101,21 +100,19 @@ except in a batch: `/app:run-batch` opens all first.
 
 Say how many scenarios the first draft held and, with its reason, each one merged or
 dropped since. Ask which scenarios are wrong and which real situation is missing; a
-missing one becomes a scenario. For each, derive the rules again and run Step 4 again; ask again only when
-another scenario changes. Then each question alone, then
-the yes. On a no, write what the owner wants on the issue and stop. On a yes:
+missing one becomes a scenario. For each scenario changed or added, derive the rules again and run Step 4 again; ask again only when
+another scenario changes. Then ask each open question alone, then
+ask for the yes. On a no, write what the owner wants on the issue and stop. On a yes:
 
 - with `repo`: `bash ${CLAUDE_SKILL_DIR}/scripts/publish.sh {repo} {draft} {id}` commits
   the change, pushes the spec repository's `main` and prints the sha (exit 1: refused,
-  the reason printed; say it and stop). Then `git -C {folder} pull --ff-only`, and in the
-  ticket's body, otherwise kept, Spec becomes `validated`, the rule IDs and the sha
+  the reason printed; say it and stop). Then `git -C {folder} pull --ff-only`, and the
+  ticket's body, otherwise unchanged, gets Spec `validated`, the rule IDs and the sha
   (`gh issue edit {id} --body-file <file>`).
 - without: the change goes uncommitted into the task's commit.
 
 ## Rules
 
-1. No spec changes without the owner's yes to the scenarios of its change;
-   `app:spec-reviewer` answers for the rules. A rule or a scenario found missing later
-   comes back here.
+1. Loop § 2 holds the gate's rules.
 2. With `repo`, the agent edits `{draft}` only: no spec file reaches the project's
    repository.

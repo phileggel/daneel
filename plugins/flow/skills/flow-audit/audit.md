@@ -13,9 +13,7 @@ and effort. Nothing of it runs during a batch.
   issues and Dependabot PRs, the backlog by size against its ceiling, the usage
   log, dead paths, the guides' length and each reviewer lane's findings by grade; and reads
   the records the auditor judges (the PRs with their reviews, the issues with their
-  threads) into one document. The auditor counts from the PRs
-  what the reviewers caught, got wrong and left to CI and, if the project has a
-  guide that lists the agent's tools, reads each generic piece against its line there.
+  threads) into one document.
 - **Six questions**, asked of every batch: what would have avoided a conflict; where it
   waited, and what would shorten it without costing quality; what can be simplified;
   which script, recipe, skill or agent went unused (keep, fold or remove); where a guide
@@ -27,23 +25,18 @@ and effort. Nothing of it runs during a batch.
   and a proposal, through `/flow:backlog` (method § 2, § 3), when no flow issue is open;
   the rest stay in the audit's text. Where nothing should
   change, "keep" is a verdict said in the audit, and no issue is filed.
-- **The ceiling** — the open backlog by size (S 1, M 2, L 4, XL 8; no size 2; a parent
-  with an open slice 0; `batch-audit` none) at a batch end stays at or under the last
-  end's, raised by the owner's issues (every issue without the coder's mark, and the
-  coder's marked `owner-asked`) and the waived ones (security, data loss, flaky). The audit's
-  Backlog block states it by size at both ends, the ceiling, what was added (coder,
-  owner, waived) and removed (done, folded, closed). A project that holds no ceiling
-  reads the figure and judges nothing from it.
+- **The ceiling** — the open backlog by size against its ceiling (method § 3). The
+  audit's Backlog block states it by size at both ends, the ceiling, what was added
+  (coder, owner, waived) and removed (done, folded, closed). A project that holds no
+  ceiling reads the figure and judges nothing from it.
 
 A flow issue is written and decided as the method's § 6 says. A tool nobody used is
 named, with a verdict: keep, fold or remove.
 
 ## What the project provides
 
-- A git checkout with an `origin` on GitHub, and `gh` signed in to it.
-- Batch ends as tags: releases `v*` (published or still a draft) or `batch/<date>` tags, each dated by its tag.
-- PRs whose CI runs one workflow on every push (`round_workflow`, default
-  `Quality`), and a `batch-audit` label.
+- What the method's checklist lists (`method.md`, What the project provides), with its
+  `batch-audit` label.
 - Optionally `logs/usage.log` (local, never committed): one line per run of a project
   script or recipe — `time<TAB>tool<TAB>duration<TAB>result`, the result `ok`, `started`
   for a recipe that runs no script, anything else a failure. A script counts as a tool
