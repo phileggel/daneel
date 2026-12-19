@@ -4,6 +4,12 @@ What a project must act on when it takes a new version of this plugin.
 
 ## Unreleased
 
+- `adr-check.py` no longer reports a note in parentheses after an index row's status as
+  a difference (#326). `Accepted (owner-asked)` in a row, over a file whose status is
+  `Accepted`, printed a 🟡 at every review and every batch sweep; a note after a dash
+  already passed. The status is now compared up to a dash or a parenthesis. A different
+  status (`Accepted (owner-asked)` against `Superseded by ADR-002`) is still reported.
+  To take it: nothing.
 - A batch's end opens a page of its report (#328): `proposal-view.py report`, a third
   kind of page. It shows, in this order: the report (the batch's figures beside the
   batch before's, the backlog, the issues created and closed, the pull requests, the
