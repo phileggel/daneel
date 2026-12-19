@@ -109,6 +109,7 @@ each line's state: done, added, to do by the project, or the owner's to check or
 | 11 | The mocks | to decide | they live in the project (`screenshots/design/`), or `design-proposal.repo` names a repository that holds only mocks and notes; with it, `design-proposal.views` names the views doc, which lists the views, and the repository is laid out by view |
 | 12 | The spec | to decide | it lives in the project, or `spec-proposal.repo` names its own repository (§ A spec in its own repository gives the steps) |
 | 13 | The release | to decide | `release.version_files`, `.changelog`, `.release_workflow` and `.release_check` are set where a default does not fit |
+| 14 | The allow line | the owner | where the agent runs in auto mode, the machine's settings allow `batch-end.sh` (§ The allow line of auto mode) |
 
 `gh` 2.50.0 is the first with `gh pr checks --json`, which `release.py` reads; no other
 command was checked against an older `gh`.
@@ -134,6 +135,41 @@ Lines 6 to 9 by hand, in this order, since a ruleset refuses a project's own pus
 
        gh api repos/<owner>/<repo>/rulesets --method POST --input <copy>
        gh api repos/<owner>/<repo>/rulesets/<id> --method PUT --input <copy>
+
+### The allow line of auto mode
+
+Claude Code keeps a skill's `allowed-tools` until the owner's next message, not until
+the skill ends (its documentation, read on 2026-12-19). At the end of a batch that
+permission is gone, and in auto mode the mode's own check decides. It can refuse
+`batch-end.sh`, which pushes the batch's tag: the batch then stops with no tag, and its
+audit waits. Measured in one project: refused twice on 2026-12-13 (`app` 0.25.0) and
+three times on 2026-12-14 (`app` 0.27.0).
+
+Where the agent runs in auto mode, the owner adds one allow line. It names the script
+for every version of the plugin:
+
+```json
+{ "permissions": { "allow": ["Bash(bash /home/<user>/.claude/plugins/cache/daneel/app/*/skills/run-batch/scripts/batch-end.sh)"] } }
+```
+
+- **Where**: the owner's own settings on the machine that runs the agent
+  (`~/.claude/settings.json`), where the line serves every project; or the project's
+  `.claude/settings.local.json`. Never the project's `.claude/settings.json`: the line
+  holds one user's home folder.
+- **The home folder is written in full**, never as `~`. A rule is compared with the
+  command as the agent types it, and the skill gives the full path. Measured on
+  2026-12-19 with Claude Code 2.1.353, outside auto mode: a rule written with `~` let
+  the command typed with `~` run, and refused the same command typed with the full path.
+- **The version is `*`**. A line saved by answering "always allow" names one version's
+  folder, and no longer matches after the plugin's next update. In the project above, on
+  2026-12-14, the saved line with its version replaced by `*` let the script run at
+  once in auto mode.
+- **The folder** is `~/.claude/plugins/cache` unless `CLAUDE_CODE_PLUGIN_CACHE_DIR` names
+  another one.
+
+The line lets one script run without a check: `batch-end.sh` tags a fresh `main` and
+pushes the tag. It publishes nothing. No other script of the plugins was measured as
+refused; one that is takes a line of the same shape.
 
 ## Lanes
 
