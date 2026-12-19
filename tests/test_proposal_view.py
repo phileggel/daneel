@@ -109,8 +109,6 @@ class View(unittest.TestCase):
         """The key points: what the page puts first."""
         return text_of(page.split('<section class="keys">')[1].split("</section>")[0])
 
-
-class TheMocksPage(View):
     def proposal(self, name, files, notes=None):
         """A proposal's folder: each image holds its own name as bytes, so a test can tell which is where."""
         folder = self.top / name
@@ -124,6 +122,8 @@ class TheMocksPage(View):
     def mocks(self, *folders, **options):
         return self.written("mocks", "--out", str(self.page), *map(str, folders), **options)
 
+
+class TheMocksPage(View):
     def test_a_changed_state_shows_its_current_image_beside_the_proposed_one_in_both_themes(self):
         files = [f"orders-{theme}-rows{side}.png" for theme in ("light", "dark") for side in ("", "-current")]
         page = self.mocks(self.proposal("proposals/12", files, {"12": "Adds: a Due column.\nOpen point: a narrow window."}))
@@ -247,7 +247,7 @@ class TheMocksPage(View):
         self.assertIn("is not a folder", result.stderr)
 
 
-class ThePageTitle(TheMocksPage):
+class ThePageTitle(View):
     """Whose page it is, on the browser's tab: the project, the version from the second on, the kind and its tickets."""
 
     def project(self, origin=None, name="work"):
