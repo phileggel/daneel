@@ -7,8 +7,18 @@ What a project must act on when it takes a new version of this plugin.
 - `scripts/outline.py <path>` prints a folder's Rust and TypeScript files with their
   sizes and ceilings, or a file's items and functions with their lengths (#302), so that
   an agent says what a large file holds without reading it whole. It reads the
-  `size-check` settings from the working tree and writes nothing. To take it: nothing; no
-  skill calls it yet.
+  `size-check` settings from the working tree and writes nothing. To take it: nothing.
+
+- A third gate before the code, `/app:software-design` (#303): how the software is cut.
+  For a feature, a refactor that splits a file, or a task that changes a file over its
+  ceiling, the owner sees where the code goes: the paths that receive it, their sizes and
+  themes (`outline.py`), what is created; no code to read. `/app:run-batch` runs it at the
+  batch's start, after the mocks and the specs, once for every item; `/app:run-entry` runs
+  it for an issue with no `## Software design` comment, and the skill says when a ticket
+  is not concerned. What the owner settles is that comment on the issue; nothing is
+  written in the repository. While coding, a file over its ceiling or a new folder the
+  comment does not name stops the task: the agent asks. To take it: nothing; the owner
+  gets one more message at a batch's start.
 
 ## app 0.27.1 — 2026-12-18
 

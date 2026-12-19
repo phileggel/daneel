@@ -20,7 +20,7 @@ with every check green, merged by run-entry's `merge.py`.
      is allowed is a question;
    - for every record the issue writes, the ADRs that name it: a Done when that stands
      against one is a question.
-2. **Design and spec gates** (§ 2), before any branch exists. Then the
+2. **The gates** (§ 2), before any branch exists. Then the
    opening brief states Task, Scope, Design, Touching; the branch is made and the item
    moves to In progress.
 3. **Acceptance first.** Each Done-when clause becomes a failing test in the layers the
@@ -66,8 +66,17 @@ written only for what the scenarios and the mock leave open, and `app:spec-revie
 answers for the rules. Where two disagree, the scenario and the mock win over the rule,
 the rule over the code: what is wrong is changed at the gate first, never aligned on the
 code. With `spec-proposal.repo`, the ticket's Spec then `validated`. Nothing else changes
-a spec: a missing rule or scenario returns to the gate. Both gates run for the whole batch at
-its start (`/app:run-batch` Step 2), the mocks before the specs.
+a spec: a missing rule or scenario returns to the gate.
+
+How the software is cut has its gate too, `/app:software-design`: for a feature, a
+refactor that splits a file, or a task that changes a file over its ceiling, the owner
+sees where the code goes (the paths that receive it, their sizes and themes, what is
+created) and reads no code. What is settled is a comment on the issue; the code is its
+only record. While coding, a file over its ceiling or a new folder that the comment does
+not name stops the task: the agent asks. A new file in a folder it names is the agent's.
+
+The gates run for the whole batch at its start (`/app:run-batch` Step 2): the mocks, the
+specs, then the software design.
 
 ## 3. The harness
 
