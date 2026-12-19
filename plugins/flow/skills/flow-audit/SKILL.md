@@ -1,6 +1,6 @@
 ---
 name: flow-audit
-description: After a batch ends, at its tag, judges it from its records alone — the figures of its `flow-audit.py`, the batch's PRs with their review comments, the issues filed and closed — in a forked context that never sees the session's account, posts the audit on the batch's `batch-audit` issue and files the flow issues it proposes. Use once per batch, right after it ends.
+description: After a batch ends, at its tag, judges it from its records alone — the figures of its `flow-audit.py`, the batch's PRs with their review comments, the issues filed and closed — in a forked context that never sees the session's account, posts the audit on the batch's `batch-audit` issue and proposes at most one task. Use once per batch, right after it ends.
 context: fork
 allowed-tools: Read, Grep, Glob, Bash
 model: opus
@@ -40,7 +40,7 @@ The script has read them into `records` (read the document in parts):
 - `issues`: those filed, closed or discussed in the window, with their threads — the
   owner's answers are there.
 - `batch_audits`: the last two `batch-audit` issues, the audit before among them;
-  `open_flow`: the open `flow` issues.
+  `open_flow`: the open issues labelled `flow`.
 
 Fetch from GitHub only what they lack: an item whose `cut` names a list GitHub gave in
 part, or a record the window does not hold. Then read `${CLAUDE_SKILL_DIR}/audit.md`,
@@ -70,8 +70,8 @@ What the records cannot show is itself a finding: name it, and where it belonged
 ## Step 4 — Judge
 
 The owner's six questions (`audit.md`), each answered with its figure or
-"nothing to change". Then each open flow issue: settled by a change of the batch, or
-named for `/flow:plan-batch` to propose first. Then the issue to propose — the strongest alone (`audit.md`, Hard points), only
+"nothing to change". Then each open issue labelled `flow`: settled by a change of the batch, or
+still open. Then the task to propose — the strongest alone (`audit.md`, Hard points), only
 where a figure moved the wrong way, a rule of the method or the project's guides was not
 followed, a guide was wrong, or the owner corrected the flow. A rule not followed is
 stated as plainly as a figure — who was to do what, which PR shows it, what it
@@ -86,12 +86,12 @@ cost — and never softened because the same agent family did the work.
   end`: each of `leftovers` one line, ✅ or what it found, one it could not read said so;
   the owner's Inbox tickets not yet refined apart, no defect. The Project is the one
   `plan-batch.owner` and `.number` name.
-- Each settled flow issue: a comment naming the PR that settled it, then closed.
-- The proposal, only when no flow issue is open (`/flow:backlog`, its check with `--flow`): a
-  `flow` issue from the project's form, Decision left for the owner; the audit comment
-  links it. "Nothing to file" is the usual outcome. Into the open flow issue, only a
-  finding of its own rule is folded, as evidence; another proposal never is.
+  Then `## Open questions`, each with its issue; `## Filed elsewhere`, each issue filed
+  on another repository; `## Proposed`, the task, or "nothing", the usual outcome.
+- Each settled issue labelled `flow`: a comment naming the PR that settled it, then closed.
+- A finding for another repository, not filed yet: file it there (method § 2).
+- The proposal creates no issue: the owner's yes does.
 - Then empty `logs/usage.log` (local, never committed): its figures are recorded.
 
-Reply with the audit's link and the issues filed. Nothing is committed and no proposal
-is applied.
+Reply with the audit's link and its last three sections: the session that called you asks
+the owner. Nothing is committed and no proposal is applied.
