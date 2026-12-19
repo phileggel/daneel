@@ -61,7 +61,7 @@ Produces `{out}/{id}-{light|dark}-{state}.png`, `-current` included. By view, on
 and one capture per view, `--name {view-id}`: each capture removes its preview.
 `--added`, `--removed`: comma-separated selectors of what the proposal adds, in the
 proposed states, and removes, in the `-current` ones; the page outlines them. Leave out
-one no selector serves.
+the option you have no selector for.
 
 ## Step 4 — Write the note
 
