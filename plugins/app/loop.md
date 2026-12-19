@@ -160,8 +160,7 @@ Whatever its size.
 
 While a PR waits for its checks, the next task may be prepared on a local branch: its
 harness and reviewers run there, the reviewers on its last commit only. Its first push
-waits for each PR the session can land (`push.py` holds it), then a local rebase onto
-`main`.
+waits for each PR the session can land (`push.py` holds it), then a rebase onto `main`.
 
 ## 8. Where the loop runs
 
