@@ -75,14 +75,17 @@ Settings (`.claude/daneel.json`): the Project is `plan-batch.owner` and `.number
 
 ## Step 1 — The gates
 
-Before any branch exists and the item moves (loop § 2): anything the user sees
-changes and `Design` is not `validated` — `/app:design-proposal <id>`; the spec changes,
-or `spec-proposal.repo` is set — `/app:spec-proposal <id>`; its issue has no
-`## Software design` comment — `/app:software-design <id>`, which says when the ticket is not concerned. Under
-`/app:run-batch` they ran at the batch's start; here they catch an item that arrives
-without. A Design `validated` with `design-proposal.repo` and `.views` set: `/app:design-proposal <id> promote`
-first (it pushes nothing when done or when the issue has no proposal). Nothing is built
-before the owner's yes to each; on a no, stop.
+Before any branch exists and the item moves (loop § 2), in this order:
+
+1. What the user sees changes and `Design` is not `validated`: `/app:design-proposal <id>`.
+   `Design` is `validated`, with `design-proposal.repo` and `.views` set:
+   `/app:design-proposal <id> promote` (it pushes nothing when done or when the issue has no proposal).
+2. The spec changes, or `spec-proposal.repo` is set: `/app:spec-proposal <id>`.
+3. The issue has no `## Software design` comment: `/app:software-design <id>`, which says
+   when the ticket is not concerned.
+
+Under `/app:run-batch` the gates ran at the batch's start; here they catch an item that
+arrives without them. On a no, stop.
 
 ## Step 2 — Opening brief, branch, task list
 
@@ -95,9 +98,9 @@ before the owner's yes to each; on a no, stop.
 
 ## Step 3 — Acceptance first
 
-- A changed command goes into its contract, with its reviewer, before the code (its
+- A new or changed command goes into its contract, with its reviewer, before the code (its
   folder's `README.md`).
-- Every Done-when clause becomes a failing test, confirmed red, unless no test can prove it (loop § 1, step 3). A clause the agent cannot run: method § 1 (an
+- Every Done-when clause becomes a failing test, confirmed red, unless no test can prove it (loop § 1, Acceptance). A clause the agent cannot run: method § 1 (an
   E2E scenario when it needs the real window).
 
 ## Step 4 — Implement
@@ -112,10 +115,9 @@ Then `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/checks.py`. Exit 1: fix each line it
 
 ## Step 6 — Reviewers
 
-Exactly the lanes `bash ${CLAUDE_PLUGIN_ROOT}/scripts/branch.sh files | bash ${CLAUDE_PLUGIN_ROOT}/scripts/review-lanes.sh` prints, in
-one batch (lane `x` is `app:reviewer-x`; `spec`, `contract`: `app:spec-reviewer`,
-`app:contract-reviewer`), and `app:spec-checker` once when the branch touches or names a
-spec; it and `app:contract-reviewer` get the ticket's Spec rule IDs, if any. Grading and re-reviewing fixes: loop § 5.
+Launch, in one batch, exactly the lanes `bash ${CLAUDE_PLUGIN_ROOT}/scripts/branch.sh files | bash ${CLAUDE_PLUGIN_ROOT}/scripts/review-lanes.sh` prints
+(lane `x` is `app:reviewer-x`, except `spec`, `contract`, `adr`: `app:x-reviewer`), and `app:spec-checker` once when the branch touches or names a
+spec. `app:spec-checker` and `app:contract-reviewer` get the ticket's Spec rule IDs, if any. Grading and re-reviewing fixes: loop § 5.
 
 ## Step 7 — Evidence and commit
 
@@ -123,7 +125,7 @@ spec; it and `app:contract-reviewer` get the ticket's Spec rule IDs, if any. Gra
 
 ## Step 8 — PR and checks
 
-- Every push: `git push -u origin HEAD`. The body (loop § 1, step 8):
+- Every push: `git push -u origin HEAD`. The body (loop § 1, The PR):
   `python3 ${CLAUDE_SKILL_DIR}/scripts/grades.py <file>` until exit 0; `gh pr create --body-file <file>`.
 - `python3 ${CLAUDE_SKILL_DIR}/scripts/watch-pr.py` in the background: exit 0 is green, 1 a
   check failed, 2 GitHub unreachable, 3 timed out, 4 not open, 5 GitHub never reached the
