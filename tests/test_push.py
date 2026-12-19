@@ -18,7 +18,7 @@ push = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(push)
 
 BRANCH = ["git", "branch", "--show-current"]
-ON_REMOTE = ["git", "ls-remote", "--exit-code", "--heads", "origin", "feat/124-refund"]
+ON_REMOTE = ["git", "ls-remote", "--exit-code", "origin", "refs/heads/feat/124-refund"]
 PULLS = ["gh", "pr", "list", "--state", "open", "--limit", "100", "--json", "number,title,headRefName,author"]
 PUSH = ["git", "push", "-u", "origin", "HEAD"]
 AGAIN = f"python3 {SPEC.origin}"
@@ -33,7 +33,7 @@ class Push(unittest.TestCase):
         """Runs the script with its stand-ins; returns its exit code, what it printed and the commands it ran."""
         table = {
             tuple(BRANCH): (0, branch + "\n", ""),
-            tuple(["git", "ls-remote", "--exit-code", "--heads", "origin", branch]): (0 if on_remote else 2, "", ""),
+            tuple(["git", "ls-remote", "--exit-code", "origin", f"refs/heads/{branch}"]): (0 if on_remote else 2, "", ""),
             tuple(PULLS): (0, json.dumps(list(pulls)), ""),
             tuple(PUSH): (0, "", "To origin\n * [new branch] HEAD -> feat/124-refund\n"),
             **(answers or {}),

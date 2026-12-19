@@ -81,7 +81,8 @@ def main(argv: list[str] | None = None) -> int:
             print(f"push.py: not pushed: {'no branch' if not branch else f'`{MAIN}`'} is checked out, and only a task's branch is pushed",
                   file=sys.stderr)
             return NOT_PUSHED
-        first = read(["git", "ls-remote", "--exit-code", "--heads", "origin", branch], NO_SUCH_BRANCH).returncode == NO_SUCH_BRANCH
+        # The full ref: a bare name is a pattern, which `other/<branch>` would match too.
+        first = read(["git", "ls-remote", "--exit-code", "origin", f"refs/heads/{branch}"], NO_SUCH_BRANCH).returncode == NO_SUCH_BRANCH
         held_by = open_beside(args.beside) if first else []
     except Unread as error:
         print(f"push.py: not pushed: {error}", file=sys.stderr)
