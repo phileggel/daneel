@@ -2,6 +2,26 @@
 
 What a project must act on when it takes a new version of this plugin.
 
+## Unreleased
+
+- `flow` is a label, no longer a kind of issue, and a finding goes to the repository
+  that can fix it (#319). The goal: no flow debt in a project.
+  - A finding only another repository can fix (a plugin's skill or script, a workflow
+    the project calls) is an issue on that repository, filed when it is met; the
+    project's ceiling does not weigh it.
+  - A finding about how the project's own work moves is fixed in the batch or dropped.
+    A batch's report may propose one task for the next batch; the owner's yes alone
+    creates it, labelled `flow` and `owner-asked`, first in that batch.
+  - The audit's comment on the `batch-audit` issue gains three sections: `## Open
+    questions`, `## Filed elsewhere`, `## Proposed`. `/flow:flow-audit` creates no issue
+    in the project.
+  - Gone: the `flow` form, "at most one open flow issue", `backlog.py check --flow`, and
+    the Decision a flow issue waited for.
+
+  To take it: delete `.github/ISSUE_TEMPLATE/flow.yml`; give an open `flow` issue the
+  `task` label and a size, or close it; keep the `flow` label. A project's doc that
+  speaks of a flow issue or of its Decision says the task instead.
+
 ## flow 0.14.1 — 2026-12-19
 
 - Wording, in two docs (#312). `method.md` § 5 states the security issue that puts users

@@ -11,16 +11,13 @@ and effort. Nothing of it runs during a batch.
   a tool should do, and which finding belongs to another repository.
 - **Lanes** — a lane whose 🔴 and 🟡 are mostly graded (c), in this batch and the one
   before (its audit's figure), is named with a verdict: keep, narrow or remove.
-- **Hard points** — the strongest difficulty becomes a `flow` issue with its evidence
-  and a proposal, through `/flow:backlog` (method § 2, § 3), when no flow issue is open;
-  the rest stay in the audit's text. Where nothing should
-  change, "keep" is a verdict said in the audit, and no issue is filed.
+- **Hard points** — the strongest difficulty of the project's own is the one task the
+  report proposes (method § 6); the rest stay in the audit's text. Where nothing should
+  change, "keep" is a verdict said in the audit, and nothing is proposed.
 - **The ceiling** — the open backlog by size against its ceiling (method § 3). The
   audit's Backlog block states it by size at both ends, the ceiling, what was added
   (coder, owner, waived) and removed (done, folded, closed). A project that holds no
   ceiling reads the figure and judges nothing from it.
-
-A flow issue is written and decided as the method's § 6 says.
 
 ## What the project provides
 

@@ -37,8 +37,7 @@ An issue's text: `gh issue view 123 --json title,body,labels,comments`.
   grep the code, read the git log), propose closing it, with the reason. For one that is
   the owner's call (a visible change, a product call), put its question in **Needs
   you**. Tasks of one theme are one line.
-- **Flow**: propose every open one first in the batch, with its question when it has no
-  Decision, or propose closing it (method § 2).
+- **Labelled `flow`**: first in the batch (method § 2).
 
 ## Step 3 — Draft and refine
 

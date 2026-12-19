@@ -349,6 +349,16 @@ class MeasureBacklogTest(unittest.TestCase):
         self.assertEqual(backlog["at_end"], 15)
         self.assertFalse(backlog["within_ceiling"])
 
+    def test_the_task_a_report_led_to_raises_the_ceiling_as_any_the_owner_asked_for(self):
+        """Daneel ticket #319: created on the owner's yes, labelled `flow` and `owner-asked`."""
+        issues = [
+            self.issue("2026-10-01T00:00:00Z", labels=["size:M"]),
+            self.issue("2026-10-04T00:00:00Z", labels=["task", "size:S", "flow", "agent-filed", "owner-asked"]),
+        ]
+        backlog = flow_audit.backlog.measure_backlog(issues, SINCE, UNTIL)
+        self.assertEqual((backlog["at_start"], backlog["ceiling"], backlog["at_end"]), (2, 3, 3))
+        self.assertTrue(backlog["within_ceiling"])
+
     def test_daneel_ticket_13_under_its_target_the_backlog_may_grow_to_it(self):
         issues = [
             self.issue("2026-10-01T00:00:00Z", labels=["size:M"]),
@@ -790,31 +800,11 @@ class BacklogBeforeTheFirstBatchEndTest(unittest.TestCase):
             code = self.backlog.main(["check", size])
         return code, out.getvalue()
 
-    def run_flow_check(self, issues):
-        out = io.StringIO()
-        with mock.patch.object(self.backlog, "project_root", return_value=Path("/nowhere")), \
-                mock.patch.object(self.backlog, "load_settings", return_value=dict(self.backlog.SETTINGS)), \
-                mock.patch.object(self.backlog, "last_batch_end", return_value=None), \
-                mock.patch.object(self.backlog, "collect_backlog", return_value=issues), \
-                contextlib.redirect_stdout(out):
-            code = self.backlog.main(["check", "S", "--flow"])
-        return code, out.getvalue()
-
-    def flow_issue(self, number, closed=None, labels=("flow",)):
-        return {"number": number, "createdAt": "2026-11-01T00:00:00Z", "closedAt": closed,
-                "stateReason": None, "labels": list(labels), "subIssues": []}
-
-    def test_a_flow_issue_is_refused_while_one_is_open(self):
-        """Daneel ticket #149: the agent holds at most one open flow issue."""
-        code, out = self.run_flow_check([self.flow_issue(12), self.flow_issue(9)])
-        self.assertEqual(code, 1)
-        self.assertIn("#9 is open", out)
-
-    def test_a_flow_issue_fits_once_the_others_are_closed(self):
-        code, out = self.run_flow_check([self.flow_issue(9, closed="2026-11-20T00:00:00Z"),
-                                         self.flow_issue(10, labels=("feature",))])
-        self.assertEqual(code, 0)
-        self.assertIn("fits", out)
+    def test_the_check_has_no_flow_option(self):
+        """Daneel ticket #319: `flow` is a label on a task, no kind with a check of its own."""
+        with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit) as stop:
+            self.backlog.main(["check", "S", "--flow"])
+        self.assertEqual(stop.exception.code, 2)
 
     def test_no_tag_means_no_batch_end_yet(self):
         done = subprocess.CompletedProcess([], 0, stdout="", stderr="")

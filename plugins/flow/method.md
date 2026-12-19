@@ -13,8 +13,8 @@ its release); where the two disagree on what is here, this file is the rule.
 - **Owner** — publishing a release, outside the agent's run.
 - **Agent** — the task issues: every observation, smell and proposal about the code. The
   owner queues from them.
-- **Agent** — the flow issues: the same about the workflow itself (checks, waits, tools,
-  the owner's part), audited after each batch (§ 6).
+- **Agent** — the same about the workflow itself (checks, waits, tools, the owner's
+  part), reported after each batch (§ 6).
 - **Agent** — the task, end to end: tests, code, review, merge. No pull request (PR) is
   validated by the owner.
 - **Harness** — proving it, mechanically, on every PR. Nothing merges that the
@@ -34,9 +34,9 @@ says `Closes #123`, so its merge closes the issue.
 
 ### Filing an issue
 
-- **Four kinds, one label each**: `feature` and `bug`, what a user will see (a `feat`, a
-  `fix`); `task`, what a user will not (`refactor`, `chore`, an enabler for a feature);
-  `flow`, how the work moves (guides, scripts, recipes, hooks, workflows).
+- **Three kinds, one label each**: `feature` and `bug`, what a user will see (a `feat`, a
+  `fix`); `task`, what a user will not (`refactor`, `chore`, an enabler for a feature, a
+  change to how the work moves: guides, scripts, recipes, hooks, workflows).
 - **From its form** (`.github/ISSUE_TEMPLATE/`), the CLI included: `gh issue create` with
   `--label <kind> --label size:<S|M|L|XL>` and the form's fields as `### <field>`
   sections, then `gh project item-add`. Its title is one plain sentence stating the
@@ -47,20 +47,22 @@ says `Closes #123`, so its merge closes the issue.
   layer, nothing from the owner; **M**: any other single PR — several layers,
   a spec, an answer from the owner; **L**: two or three PRs, or mocks or a spec
   interview with the owner; **XL**: a programme, sliced into sub-issues before it is
-  queued. The agent sets it on a task or a flow issue; on a feature or a bug
+  queued. The agent sets it on a task; on a feature or a bug
   `/flow:plan-batch` proposes it and the owner confirms it.
 - **What waits on the owner** is a comment on the issue and the `needs-owner` label; the
   owner answers in the thread and the label goes once nothing is open. A feature or bug
-  the agent files waits for the owner to confirm its User value; a flow issue waits for
-  its Decision. The agent does not change, without asking, what the owner confirmed.
+  the agent files waits for the owner to confirm its User value. The agent does not
+  change, without asking, what the owner confirmed.
 - **A bug is always filed**, even when fixed in the same session: its PR closes
-  it. A chat request that is not a bug needs no issue: the PR is its record. A rule
-  about how we work is the exception: it starts with its flow issue. An issue someone
-  else opens is given its label, its form's fields and its size.
-- **At most one open flow issue**: the agent files no flow issue while one is open,
-  whoever filed it; the owner files at any time, and may add one to the batch under way.
-  An open flow issue is proposed first in the next batch, or for closing, and never waits
-  from batch to batch; the owner's refusal closes it.
+  it. A chat request that is not a bug needs no issue: the PR is its record. An issue
+  someone else opens is given its label, its form's fields and its size.
+- **A finding about how the work moves** is fixed in the batch or dropped, except the
+  one task a batch's report may propose (§ 6): the owner's yes alone creates it, labelled
+  `flow` and `owner-asked`, first in the next batch.
+- **A finding only another repository can fix** (a plugin's skill or script, a workflow
+  the project calls) is an issue on that repository, filed when it is met, with its
+  evidence: `gh issue create --repo <owner>/<name>`. The ceiling (§ 3) does not weigh
+  it. The plugins' repository is the marketplace's source in `.claude/settings.json`.
 - **Fixed, folded, then filed**: a gap in a PR's own files is fixed in it; one
   in the files of an open issue joins that issue with its evidence, while it stays one
   PR; else it is filed. A fold puts the clause in the target's body and re-labels
@@ -83,8 +85,7 @@ says `Closes #123`, so its merge closes the issue.
   asks what is still open before its branch exists.
 - **Banked** — a question is asked alone only where the options differ in cost, risk or
   what is seen; a trivial one is the agent's. A choice where one option keeps what a user
-  sees today is not asked: it is taken and stated in the PR. A flow proposal so
-  answered is recorded as accepted ("banked" in its Decision) and reported in one line.
+  sees today is not asked: it is taken and stated in the PR.
 - During the work, a question remains right for what the reading could not show — a
   reviewer's finding, a failing machine, a behaviour found in the code: ask, never guess.
 
@@ -96,8 +97,7 @@ says `Closes #123`, so its merge closes the issue.
 - **Each status adds to the one before.** Inbox: its kind label, on the Project. Ready, a
   candidate for a batch: its form's fields written, its `size:` label set, its observation
   still true in the code, no `needs-owner`; a feature or bug whose User value, Done when
-  and size the owner confirmed, its Design and Spec `none`, `needed` or `validated`; a
-  flow issue with its Decision; an XL sliced, its first slice Ready, the parent in the
+  and size the owner confirmed, its Design and Spec `none`, `needed` or `validated`; an XL sliced, its first slice Ready, the parent in the
   Inbox. Queued: the decision scan answered on the issue, what it depends on done or
   queued before it.
 - **At the batch's start**, before any item starts, the project's design and spec steps,
@@ -110,7 +110,7 @@ says `Closes #123`, so its merge closes the issue.
   `/flow:plan-batch` proposes it in chat; the owner's yes sets Batch, order and Status,
   and nothing else makes an item Queued, except a slice split off an item during its run
   (its own issue, Queued in the same Batch right after its parent; it is the item, not an
-  addition) and a flow issue the owner adds in chat. A cut during a batch is the owner's.
+  addition). A cut during a batch is the owner's.
 - **What enters**: the Ready items by priority, highest first, where the project marks
   one; an item much alike one that enters (the same files, the same screen) comes with it.
 - **Sized by its work**, not its number of items: the sum of the proposal's sizes stops
@@ -190,15 +190,15 @@ A batch is named by its dates, never by a version number, and ends at its tag.
 
 ## 6. The flow audit
 
-After a batch ends, `/flow:flow-audit` audits it once, on its
-`batch-audit` issue.
+After a batch ends, `/flow:flow-audit` audits it once, on its `batch-audit` issue. That
+issue holds the batch's report, in this order: the figures beside the batch before's,
+the open questions, the issues filed on another repository (§ 2), and at most one task
+proposed for the next batch.
 
-A flow issue carries `Observed` with its evidence — a count, a duration, a PR —
-then a `Proposal` with what it `Costs` and what it protects. A change that buys speed
-says what it risks; one that buys safety says what it costs. The owner decides each in
-its thread, or has banked it (§ 2); the agent copies the decision, dated, into its
-Decision field, and it can be queued. One done, or whose verdict is to keep things as
-they are, is closed.
+That task says what was observed, with its evidence — a count, a duration, a PR — then
+what it proposes, what it costs and what it protects. A change that buys speed says what
+it risks; one that buys safety says what it costs. Without the owner's yes it is
+dropped; the next audit says if the problem came back.
 
 ## 7. Conventions
 
@@ -223,7 +223,8 @@ The checklist `/flow:init` sets up.
 - **A repository** on GitHub, a checkout with `origin`, and `gh` signed in with the
   `project` scope.
 - **Labels the flow defines and relies on**:
-  - `feature`, `bug`, `task`, `flow` — the four kinds (§ 2), one per issue;
+  - `feature`, `bug`, `task` — the three kinds (§ 2), one per issue;
+  - `flow` — the task a batch's report led to (§ 2), beside its kind;
   - `size:S`, `size:M`, `size:L`, `size:XL` — the size (§ 2), weighed by the ceiling;
   - `needs-owner` — a question is open for the owner;
   - `batch-audit` — the issue that holds a batch's audit, no work;
