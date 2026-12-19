@@ -86,6 +86,16 @@ class Publish(Repos):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(self.pushed("design", "main"), ["proposals/17/ORD-1-light-idle.png"])
 
+    def test_the_capture_s_marks_go_with_the_images_and_are_no_view_s_current_mock(self):
+        self.mocks(self.clone / "proposals/17")
+        (self.clone / "proposals/17/ORD-1.marks.json").write_text('{"ORD-1-light-idle.png": [[0, 0, 1, 1]]}')
+        result = publish(self.project, "repo", "acme/design", str(self.clone), "17")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.pushed("design", "main"), ["proposals/17/ORD-1-light-idle.png", "proposals/17/ORD-1.marks.json"])
+        result = publish(self.project, "promote", "acme/design", str(self.clone), "17", "docs/spec/README.md")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual([path for path in self.pushed("design", "main") if path.startswith("views/")], ["views/ORD-1/idle-light.png"])
+
     def proposal(self, ident, *names):
         folder = self.clone / "proposals" / ident
         folder.mkdir(parents=True)

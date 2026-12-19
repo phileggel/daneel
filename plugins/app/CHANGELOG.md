@@ -27,6 +27,15 @@ What a project must act on when it takes a new version of this plugin.
   `proposal-view.py diff` takes the tickets by a new option, `--for`, which
   `/app:spec-proposal` and `/app:run-batch` give it. To take it: nothing.
 
+- The mocks page shows what a proposal adds and removes, and no longer its note (#307).
+  What it adds is outlined in red on the proposed image; what it removes is outlined in
+  red and crossed on the current one. `/app:design-proposal` names them to the capture by
+  selector (`visual-proof-capture.mjs --added`, `--removed`), the capture writes where
+  they sit in `<name>.marks.json` beside the images, and the page draws them over the
+  images, which stay as captured. A change no selector names has no mark. The note stays
+  on the issue. To take it: nothing; a mocks repository gets one small `.marks.json` per
+  capture that marked something.
+
 ## app 0.27.1 — 2026-12-18
 
 - `size-check.py` tells a change that made a file already over its ceiling longer how to

@@ -15,15 +15,24 @@
  *   --name / VP_NAME   the component's name, in the page title and the file names (required)
  *   --states / VP_STATES  comma-separated states, each a `#state-{name}` id (default: idle)
  *   --mask / VP_MASK   comma-separated CSS selectors masked in the screenshots
+ *   --added            comma-separated selectors of what a proposal adds, looked for in each
+ *                      state but a `-current` one
+ *   --removed          comma-separated selectors of what it removes, looked for in each
+ *                      `-current` state
  *   --out / VP_OUT_DIR the output folder (default `screenshots`, under the working directory)
  *   --stage            `git add` the screenshots this run wrote, never `.console-errors.json`
  *
  * Writes {out}/{name}-{light|dark}-{state}.png, and {out}/.console-errors.json when the
- * capture saw console errors. Prints the report on stdout; progress and errors go to stderr.
+ * capture saw console errors. With `--added` or `--removed` it writes {out}/{name}.marks.json:
+ * per screenshot, where each element found sits in it, as `[left, top, width, height]` in
+ * parts of the screenshot's width and height. The screenshots carry no mark: the page that
+ * shows them draws the marks (`proposal-view.py`). Prints the report on stdout; progress
+ * and errors go to stderr.
  *
  * Exit codes: 0 captured; 1 the capture failed (Vite never answered, a state with no
- * element, Playwright or git failed), nothing staged; 2 usage error or dependencies
- * missing, nothing written.
+ * element, a selector of `--added` or `--removed` that found nothing in any state,
+ * Playwright or git failed), nothing staged; 2 usage error or dependencies missing,
+ * nothing written.
  */
 
 import { spawn, execFileSync } from "node:child_process";
@@ -45,7 +54,7 @@ function usage(message) {
 // its arguments, where an environment-variable prefix would not match.
 // A flag it does not know is a usage error: `--state` for `--states` would capture idle
 // alone and pass.
-const FLAGS = new Set(["port", "host", "name", "states", "mask", "out"]);
+const FLAGS = new Set(["port", "host", "name", "states", "mask", "out", "added", "removed"]);
 const ARGS = {};
 let STAGE = false;
 for (let i = 2; i < process.argv.length; i++) {
@@ -66,6 +75,9 @@ const NAME = ARGS.name ?? process.env.VP_NAME;
 const STATES = (ARGS.states ?? process.env.VP_STATES ?? "idle").split(",");
 const MASK_SELECTORS = (ARGS.mask ?? process.env.VP_MASK ?? "").split(",").filter(Boolean);
 const OUT_DIR = ARGS.out ?? process.env.VP_OUT_DIR ?? "screenshots";
+const ADDED = (ARGS.added ?? "").split(",").filter(Boolean);
+const REMOVED = (ARGS.removed ?? "").split(",").filter(Boolean);
+const MARKS = `${OUT_DIR}/${NAME}.marks.json`;
 
 if (!PORT || !HOST || !NAME) usage("--port, --host and --name (or VP_PORT, VP_HOST, VP_NAME) are required");
 
@@ -161,13 +173,40 @@ async function startVite() {
   throw new Error(`Vite did not answer at ${url} within ${WAIT_MS / 1000}s`);
 }
 
+// Where each element the selectors find sits in the state's screenshot, in parts of its
+// width and height. An element that is not drawn has no place.
+async function places(state, selectors, found) {
+  const frame = await state.boundingBox();
+  const rects = [];
+  if (!frame || frame.width === 0 || frame.height === 0) return rects;
+  for (const selector of selectors) {
+    const matches = state.locator(selector);
+    const count = await matches.count();
+    for (let i = 0; i < count; i++) {
+      const box = await matches.nth(i).boundingBox();
+      if (!box) continue;
+      found.add(selector);
+      rects.push(
+        [(box.x - frame.x) / frame.width, (box.y - frame.y) / frame.height, box.width / frame.width, box.height / frame.height].map(
+          (part) => Math.round(part * 10000) / 10000,
+        ),
+      );
+    }
+  }
+  return rects;
+}
+
 async function capture() {
   const written = [];
+  const marks = {};
+  const found = new Set();
   const consoleErrors = [];
   const missing = new Set();
   mkdirSync(OUT_DIR, { recursive: true });
   // The file exists after a run only if that run saw console errors.
   rmSync(`${OUT_DIR}/.console-errors.json`, { force: true });
+  // And the marks' file only if this run was given something to mark.
+  rmSync(MARKS, { force: true });
 
   const browser = await chromium.launch({ args: ["--no-sandbox"] });
   try {
@@ -192,6 +231,8 @@ async function capture() {
             continue;
           }
           const path = `${OUT_DIR}/${NAME}-${scheme}-${state}.png`;
+          const rects = await places(el, state.endsWith("-current") ? REMOVED : ADDED, found);
+          if (rects.length > 0) marks[`${NAME}-${scheme}-${state}.png`] = rects;
           await el.screenshot({ path, mask: masks });
           written.push(path);
           console.error(`  → ${path}`);
@@ -210,14 +251,21 @@ async function capture() {
   if (missing.size > 0) {
     throw new Error(`no #state-{name} element for: ${[...missing].join(", ")}`);
   }
-  return { written, consoleErrors };
+  // So is a selector that marks nothing: the page would show a change with no mark on it.
+  const unmarked = [...ADDED, ...REMOVED].filter((selector) => !found.has(selector));
+  if (unmarked.length > 0) {
+    throw new Error(`no element in any state for: ${unmarked.join(", ")} (--added is looked for in the states but -current, --removed in the -current ones)`);
+  }
+  if (ADDED.length + REMOVED.length > 0) writeFileSync(MARKS, JSON.stringify(marks, null, 2));
+  return { written, consoleErrors, marked: Object.keys(marks).length };
 }
 
-function report({ written, consoleErrors }) {
+function report({ written, consoleErrors, marked }) {
   const lines = [`## visual-proof — ${NAME}`, ""];
   lines.push(`Screenshots ${STAGE ? "staged" : "written"} (${written.length}):`);
   for (const path of written) lines.push(`- ${path}`);
   lines.push("");
+  if (marked > 0) lines.push(`Marks written for ${marked} of them: ${MARKS}`, "");
   if (consoleErrors.length === 0) {
     lines.push("No console errors detected during capture.");
   } else {

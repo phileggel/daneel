@@ -135,26 +135,62 @@ class TheMocksPage(View):
             self.assertEqual(re.findall(r'src="([^"]+)"', row),
                              [data(f"orders-{theme}-rows-current.png".encode()), data(f"orders-{theme}-rows.png".encode())])
 
-    def test_the_page_opens_on_the_proposal_its_note_then_its_states_with_no_key_points(self):
+    def test_the_page_opens_on_the_proposal_then_its_states_with_no_key_points_and_no_note(self):
         files = ["orders-light-rows.png", "orders-dark-rows.png", "orders-light-rows-current.png",
                  "orders-dark-rows-current.png", "orders-light-empty.png", "orders-dark-empty.png"]
-        page = self.mocks(self.proposal("proposals/12", files, {"12": "Adds: a Due column.\nOpen point: a narrow window."}))
+        page = self.mocks(self.proposal("proposals/12", files, {"12": "Adds: a Due column.\nOpen point: a <b>narrow</b> window."}))
         self.assertNotIn("Key points", page)
         self.assertNotIn('class="keys"', page)
         self.assertNotIn("states:", text_of(page))
-        self.assertLess(page.index('<h2 id="p1">12</h2>'), page.index("Open point"))
-        self.assertLess(page.index("Open point"), page.index('<section class="state">'))
+        self.assertEqual(text_of(page.split('<h2 id="p1">12</h2>')[1].split('<section class="state">')[0]).split(), ["orders", "empty", "—", "new"])
+        for word in ("Open point", "Due column", "narrow", "No note"):
+            self.assertNotIn(word, page)
         self.assertNotIn("<table", page)   # no column fixes two images side by side
-        self.assertEqual(page.count("Open point"), 1)
 
-    def test_a_note_s_labels_are_one_column_and_their_text_the_next(self):
-        note = "Adds: a Due column.\n- Open point: a narrow window.\n\nA line with no label.\nSee https://example.com/x for more."
-        page = self.mocks(self.proposal("proposals/12", ["a-light-x.png", "a-dark-x.png"], {"12": note}))
-        self.assertIn('<div class="note">'
-                      '<span class="label">Adds:</span><span>a Due column.</span>'
-                      '<span class="label">Open point:</span><span>a narrow window.</span>'
-                      '<span class="whole">A line with no label.</span>'
-                      '<span class="whole">See https://example.com/x for more.</span></div>', page)
+    def test_what_the_capture_marked_is_drawn_over_the_images_which_stay_as_captured(self):
+        files = [f"orders-{theme}-rows{side}.png" for theme in ("light", "dark") for side in ("", "-current")]
+        folder = self.proposal("proposals/12", files, {"12": "n"})
+        (folder / "orders.marks.json").write_text(json.dumps({
+            "orders-light-rows.png": [[0.25, 0.5, 0.125, 0.1]],
+            "orders-light-rows-current.png": [[0, 0, 1, 0.1], [0.5, 0.5, 0.1, 0.05]],
+            "orders-dark-rows.png": [[0.25, 0.5, 0.125, 0.1]],
+        }))
+        page = self.mocks(folder)
+        light, dark = page.split('<div class="sides">')[1:3]
+        current, proposed = light.split("<figure>")[1:3]
+        self.assertIn(f'<span class="marked"><img alt="orders-light-rows.png" src="{data(b"orders-light-rows.png")}">'
+                      '<i class="mark added" style="left:25.00%;top:50.00%;width:12.50%;height:10.00%"></i></span>', proposed)
+        self.assertIn('<figcaption>Proposed (outlined: added)</figcaption>', proposed)
+        self.assertIn(f'<span class="marked"><img alt="orders-light-rows-current.png" src="{data(b"orders-light-rows-current.png")}">'
+                      '<i class="mark removed" style="left:0.00%;top:0.00%;width:100.00%;height:10.00%"></i>'
+                      '<i class="mark removed" style="left:50.00%;top:50.00%;width:10.00%;height:5.00%"></i></span>', current)
+        self.assertIn('<figcaption>Current (crossed: removed)</figcaption>', current)
+        current, proposed = dark.split("<figure>")[1:3]
+        self.assertIn('<figcaption>Current</figcaption><img alt="orders-dark-rows-current.png"', current)
+        self.assertNotIn("mark", current)
+        self.assertIn('class="mark added"', proposed)
+
+    def test_an_image_with_no_mark_is_shown_as_it_was_and_several_captures_marks_are_read(self):
+        files = ["orders-light-rows.png", "orders-dark-rows.png", "settings-light-saved.png", "settings-dark-saved.png"]
+        folder = self.proposal("proposals/12", files, {"12": "n"})
+        self.assertNotIn('class="mark', self.mocks(folder))
+        (folder / "orders.marks.json").write_text(json.dumps({"orders-light-rows.png": [[0, 0, 0.5, 0.5]], "orders-dark-rows.png": []}))
+        (folder / "settings.marks.json").write_text(json.dumps({"settings-dark-saved.png": [[0.5, 0.5, 0.5, 0.5]]}))
+        page = self.mocks(folder)
+        self.assertEqual(page.count('class="mark added"'), 2)
+        self.assertEqual(page.count('<span class="marked">'), 2)
+        self.assertEqual(page.count("<img "), 4)
+
+    def test_marks_that_are_not_the_capture_s_are_refused_and_no_page_written(self):
+        folder = self.proposal("proposals/12", ["a-light-x.png", "a-dark-x.png"], {"12": "n"})
+        for text, said in (("{", "is not JSON"), ("[]", "is not the capture's marks"), ('{"a-light-x.png": [[0, 0, 1]]}', "is not the capture's marks"),
+                           ('{"a-light-x.png": [[0, 0, 1, "1"]]}', "is not the capture's marks"), ('{"a-light-x.png": {"x": 1}}', "is not the capture's marks")):
+            with self.subTest(text):
+                (folder / "a.marks.json").write_text(text)
+                result = self.view("mocks", "--out", str(self.page), str(folder))
+                self.assertEqual(result.returncode, 1)
+                self.assertIn(said, result.stderr)
+                self.assertFalse(self.page.exists())
 
     def test_a_new_state_has_no_current_column(self):
         page = self.mocks(self.proposal("proposals/12", ["orders-light-empty.png", "orders-dark-empty.png"], {"12": "n"}))
@@ -193,17 +229,16 @@ class TheMocksPage(View):
         self.assertIn("order-list", shown)
         self.assertIn("row-hover — changed", shown)
 
-    def test_several_proposals_share_one_page_each_with_its_note_above_its_images(self):
+    def test_several_proposals_share_one_page_each_under_its_heading(self):
         one = self.proposal("proposals/12", ["orders-light-rows.png", "orders-dark-rows.png"], {"12": "The note of twelve."})
         two = self.proposal("proposals/15", ["settings-light-saved.png", "settings-dark-saved.png"], {"15": "The note of fifteen."})
         page = self.mocks(one, two)
         self.assertIn("<title>Mocks 12, 15</title>", page)
         self.assertNotIn("Key points", page)
-        self.assertEqual((page.count("The note of twelve."), page.count("The note of fifteen.")), (1, 1))
         first, second = page.split('<h2 id="p1">')[1].split('<h2 id="p2">')
-        self.assertIn("The note of twelve.", first)
+        self.assertTrue(first.startswith("12</h2>"))
         self.assertIn(data(b"orders-light-rows.png"), first)
-        self.assertIn("The note of fifteen.", second)
+        self.assertTrue(second.startswith("15</h2>"))
         self.assertIn(data(b"settings-dark-saved.png"), second)
         self.assertNotIn("settings", first)
 
@@ -212,19 +247,20 @@ class TheMocksPage(View):
         page = self.mocks(self.proposal("screenshots/design", files, {"12": "The note of twelve.", "15": "The note of fifteen."}))
         self.assertIn("<title>Mocks 12, 15</title>", page)
         first, second = page.split('<h2 id="p1">')[1].split('<h2 id="p2">')
-        self.assertIn("The note of twelve.", first)
+        self.assertTrue(first.startswith("12</h2>"))
         self.assertNotIn("15-light-saved.png", first)
-        self.assertIn("The note of fifteen.", second)
+        self.assertTrue(second.startswith("15</h2>"))
         self.assertIn(data(b"15-light-saved.png"), second)
 
     def test_a_folder_with_one_note_is_named_by_it(self):
         page = self.mocks(self.proposal("screenshots/design", ["12-light-rows.png", "12-dark-rows.png"], {"12": "n"}))
         self.assertIn("<title>Mocks 12</title>", page)
 
-    def test_a_note_s_markup_is_shown_as_text(self):
-        page = self.mocks(self.proposal("proposals/12", ["a-light-x.png", "a-dark-x.png"], {"12": "<script>alert(1)</script> & <b>"}))
-        self.assertIn("&lt;script&gt;alert(1)&lt;/script&gt; &amp; &lt;b&gt;", page)
-        self.assertNotIn("<script", page)
+    def test_a_name_s_markup_is_shown_as_text(self):
+        page = self.mocks(self.proposal("proposals/a&<b>", ["a-light-<i>.png", "a-dark-<i>.png"]))
+        self.assertIn('<h2 id="p1">a&amp;&lt;b&gt;</h2>', page)
+        self.assertIn("<h4>&lt;i&gt; — new</h4>", page)
+        self.assertNotIn("<i>", page)
 
     def test_the_page_reads_no_file_beside_it_and_fetches_nothing(self):
         files = [f"orders-{theme}-rows{side}.png" for theme in ("light", "dark") for side in ("", "-current")]

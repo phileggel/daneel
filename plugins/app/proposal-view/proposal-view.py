@@ -4,8 +4,9 @@
   proposal-view.py mocks --out <page> <folder>...
       the mocks of design proposals. Each <folder> is what `/app:design-proposal` leaves:
       `<name>-<light|dark>-<state>.png`, a state's current image as `<state>-current`,
-      and the note `<id>.md`. A folder is one proposal; a folder holding several notes,
-      none named as the folder, is one proposal per name.
+      the note `<id>.md`, and the capture's `<name>.marks.json` if it marked anything. A
+      folder is one proposal; a folder holding several notes, none named as the folder,
+      is one proposal per name. A note names its proposal and is not shown.
   proposal-view.py diff --out <page> [--first <heading>] [--for <tickets>] <folder>...
       the change each <folder> under git holds against its HEAD, new files included. A
       Markdown file that holds rules shows side by side, by rule: one row per changed, new
@@ -42,10 +43,12 @@ file's scenarios show its rules.
 The page is one HTML file with everything in it (images as `data:` URIs, styles inline,
 Mermaid's bundle when it shows a diagram, its only script): it reads no file beside it and
 fetches nothing. A spec change's key points come first: what changed and where. The
-mocks page opens on the first proposal: its note, then its states, a missing image named
-beside its state; a state's current image stands beside the proposed one where both fit
-at their own width, above it where they do not. The script reads the folders and git
-itself, so nothing the owner validates is retyped on the way.
+mocks page opens on the first proposal: its states, a missing image named beside its
+state; a state's current image stands beside the proposed one where both fit at their own
+width, above it where they do not. What the capture marked is drawn over the images, which
+stay as captured: a red outline around what the proposal adds, on the proposed image; a
+red outline and a cross over what it removes, on the current one. The script reads the
+folders and git itself, so nothing the owner validates is retyped on the way.
 
 The page's title, which a browser shows on its tab, says whose page it is: the project
 (the repository the script is run from, by its `origin`, else by its folder; none outside
@@ -113,7 +116,6 @@ IMAGE = re.compile(r"(?P<name>.+?)-(?P<theme>light|dark)-(?P<state>.+)\.png")
 THEMES = ("light", "dark")
 HEADING = re.compile(r"(#{1,6})\s+(.*)")
 TOKEN = re.compile(r"\s+|\w+|[^\w\s]")
-LABEL = re.compile(r"(?:[-*] )?(?P<label>[^\s:][^:]{0,23}:)\s+(?P<text>\S.*)")  # `Adds: a column`
 NO_HEADING = "(before the first heading)"
 CONTEXT = 3
 ALIKE = 0.5  # two lines sharing at least this part of their words have the changed ones marked
@@ -139,12 +141,15 @@ class Refused(Exception):
 
 
 def gather_mocks(folders: list[Path]) -> list[dict]:
-    """One entry per proposal: its id, its note, its views with each state's images."""
+    """One entry per proposal: its id, its views with each state's images and their marks."""
     proposals = []
     for folder in folders:
         if not folder.is_dir():
             raise Refused(f"{folder} is not a folder")
-        notes = {note.stem: note.read_text(encoding="utf-8").strip() for note in sorted(folder.glob("*.md"))}
+        notes = [note.stem for note in sorted(folder.glob("*.md"))]
+        marks: dict[str, list] = {}
+        for file in sorted(folder.glob("*.marks.json")):
+            marks.update(marks_of(file))
         names: dict[str, dict] = {}
         for file in sorted(folder.glob("*.png")):
             match = IMAGE.fullmatch(file.name)
@@ -158,15 +163,28 @@ def gather_mocks(folders: list[Path]) -> list[dict]:
             raise Refused(f"{folder} holds no mock (<name>-<light|dark>-<state>.png)")
         name = folder.resolve().name
         if len(notes) > 1 and name not in notes:
-            groups = [(one, notes.get(one, ""), {one: states}) for one, states in names.items()]
+            groups = [(one, {one: states}) for one, states in names.items()]
         else:
-            ident = name if name in notes or not notes else next(iter(notes))
-            groups = [(ident, notes.get(ident, ""), names)]
-        proposals += [proposal(ident, note, views) for ident, note, views in groups]
+            groups = [(name if name in notes or not notes else notes[0], names)]
+        proposals += [proposal(ident, views, marks) for ident, views in groups]
     return proposals
 
 
-def proposal(ident: str, note: str, names: dict) -> dict:
+def marks_of(file: Path) -> dict[str, list]:
+    """What the capture marked: per image, where each element sits, in parts of the image."""
+    try:
+        marks = json.loads(file.read_text(encoding="utf-8"))
+    except ValueError as error:
+        raise Refused(f"{file} is not JSON: {error}") from error
+    part = lambda value: isinstance(value, (int, float)) and not isinstance(value, bool)  # noqa: E731
+    if not isinstance(marks, dict) or not all(
+            isinstance(rects, list) and all(isinstance(rect, list) and len(rect) == 4 and all(map(part, rect)) for rect in rects)
+            for rects in marks.values()):
+        raise Refused(f"{file} is not the capture's marks: per image, a list of [left, top, width, height]")
+    return marks
+
+
+def proposal(ident: str, names: dict, marks: dict[str, list]) -> dict:
     views = []
     for name, found in names.items():
         states = []
@@ -183,11 +201,12 @@ def proposal(ident: str, note: str, names: dict) -> dict:
                 "state": state,
                 "kind": "changed" if changed else "new",
                 "warnings": warnings,
-                "themes": [{"theme": theme, **{side: themes.get(theme, {}).get(side) for side in ("current", "proposed")}}
+                "themes": [{"theme": theme, **{side: themes.get(theme, {}).get(side) for side in ("current", "proposed")},
+                            "marks": {side: marks.get(file.name, []) for side, file in themes.get(theme, {}).items()}}
                            for theme in THEMES],
             })
         views.append({"name": name, "states": states})
-    return {"id": ident, "note": note, "views": views}
+    return {"id": ident, "views": views}
 
 
 def git(checkout: Path, *args: str) -> subprocess.CompletedProcess:
@@ -557,23 +576,24 @@ def esc(text: str) -> str:
     return html.escape(text, quote=True)
 
 
-def image(file: Path | None) -> str:
+MARKED = {"current": ("removed", "crossed: removed"), "proposed": ("added", "outlined: added")}
+
+
+def image(file: Path | None, side: str = "proposed", rects: list | None = None) -> str:
+    """The image as captured; what the capture marked in it is drawn over it, not in it."""
     if file is None:
         return '<span class="warn">missing</span>'
     data = base64.b64encode(file.read_bytes()).decode("ascii")
-    return f'<img alt="{esc(file.name)}" src="data:image/png;base64,{data}">'
+    shown = f'<img alt="{esc(file.name)}" src="data:image/png;base64,{data}">'
+    if not rects:
+        return shown
+    boxes = "".join(f'<i class="mark {MARKED[side][0]}" style="left:{left:.2%};top:{top:.2%};width:{width:.2%};height:{height:.2%}"></i>'
+                    for left, top, width, height in rects)
+    return f'<span class="marked">{shown}{boxes}</span>'
 
 
-def note_of(entry: dict) -> str:
-    """The note, its labels (`Adds:`, `Open point:`) in one column and their text in the next."""
-    if not entry["note"]:
-        return '<p class="none">No note.</p>'
-    rows = []
-    for line in filter(None, map(str.strip, entry["note"].splitlines())):
-        match = LABEL.fullmatch(line)
-        rows.append(f'<span class="label">{esc(match["label"])}</span><span>{esc(match["text"])}</span>' if match
-                    else f'<span class="whole">{esc(line)}</span>')
-    return f'<div class="note">{"".join(rows)}</div>'
+def caption(side: str, rects: list) -> str:
+    return side.capitalize() + (f" ({MARKED[side][1]})" if rects else "")
 
 
 def count(number: int, word: str) -> str:
@@ -581,11 +601,10 @@ def count(number: int, word: str) -> str:
 
 
 def render_mocks(proposals: list[dict]) -> str:
-    """Each proposal in turn: its heading, its note, its states. Nothing sums them up above."""
+    """Each proposal in turn: its heading, its states. Nothing sums them up above."""
     detail = []
     for index, entry in enumerate(proposals, 1):
         detail.append(f'<h2 id="p{index}">{esc(entry["id"])}</h2>')
-        detail.append(note_of(entry))
         for view in entry["views"]:
             if len(entry["views"]) > 1 or view["name"] != entry["id"]:
                 detail.append(f'<h3>{esc(view["name"])}</h3>')
@@ -599,7 +618,8 @@ def render_mocks(proposals: list[dict]) -> str:
                 detail.append('<section class="state">')
                 for theme in state["themes"]:
                     detail.append(f'<div class="sides"><span class="theme">{theme["theme"]}</span>'
-                                  + "".join(f"<figure><figcaption>{side.capitalize()}</figcaption>{image(theme[side])}</figure>"
+                                  + "".join(f"<figure><figcaption>{caption(side, theme['marks'].get(side))}</figcaption>"
+                                            f"{image(theme[side], side, theme['marks'].get(side))}</figure>"
                                             for side in sides) + "</div>")
                 detail.append("</section>")
     return "\n".join(detail)

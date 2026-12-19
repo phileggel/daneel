@@ -29,7 +29,6 @@ a { color: var(--link); }
 .keys { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 14px 18px; margin: 16px 0; }
 .keys > h2 { border: 0; margin: 0 0 8px; padding: 0; font-size: 16px; }
 .keys ul { margin: 6px 0 0; padding-left: 20px; }
-.note { display: grid; grid-template-columns: max-content 1fr; column-gap: 16px; row-gap: 2px; margin: 6px 0 12px; padding: 10px 14px; background: var(--panel); border-left: 3px solid var(--link); border-radius: 0 6px 6px 0; }
 table.pair { border-collapse: collapse; width: 100%; margin: 6px 0 18px; table-layout: fixed; }
 table.pair th { text-align: left; font-size: 13px; color: var(--muted); font-weight: 600; padding: 4px 8px; }
 table.pair td { padding: 8px; vertical-align: top; border: 1px solid var(--line); background: var(--panel); }
@@ -39,9 +38,12 @@ table.pair img { max-width: 100%; height: auto; display: block; }
 .sides figure { flex: 0 1 auto; max-width: 100%; margin: 0; padding: 8px; border: 1px solid var(--line); background: var(--panel); }
 .sides figcaption { font-size: 13px; color: var(--muted); font-weight: 600; padding-bottom: 6px; }
 .sides img { max-width: 100%; height: auto; display: block; }
-.note .label { color: var(--muted); font-weight: 600; }
-.note .whole { grid-column: 1 / -1; }
 .none { color: var(--muted); font-style: italic; }
+.marked { position: relative; display: block; width: fit-content; max-width: 100%; }
+.mark { position: absolute; outline: 2px solid #e5202e; outline-offset: 2px; border-radius: 2px; pointer-events: none; }
+.mark.removed { background:
+  linear-gradient(to top right, transparent calc(50% - 1.5px), #e5202e calc(50% - 1.5px), #e5202e calc(50% + 1.5px), transparent calc(50% + 1.5px)),
+  linear-gradient(to bottom right, transparent calc(50% - 1.5px), #e5202e calc(50% - 1.5px), #e5202e calc(50% + 1.5px), transparent calc(50% + 1.5px)); }
 .warn { color: var(--warn); font-weight: 600; }
 ul.warn { margin: 4px 0 10px; padding-left: 20px; }
 code { font: 13px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
