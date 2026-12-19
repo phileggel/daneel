@@ -4,6 +4,10 @@ What a project must act on when it takes a new version of this plugin.
 
 ## Unreleased
 
+- `/flow:flow-audit` no longer counts a 🔵 or ℹ️ line that names 🔴 or 🟡 in its
+  sentence as a finding of its lane (#336): the first severity sign of a line decides,
+  as in `app`'s landing script. A batch measured before this change may show one
+  ungraded finding too many per such line. To take it: nothing.
 - `flow` is a label, no longer a kind of issue, and a finding goes to the repository
   that can fix it (#319). The goal: no flow debt in a project.
   - A finding only another repository can fix (a plugin's skill or script, a workflow

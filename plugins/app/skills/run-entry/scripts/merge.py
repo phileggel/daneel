@@ -7,9 +7,9 @@ Exit: 0 landed · 1 refused or failed (the reason and the way back are printed)
 The merge guard: the branch must be the head of an open pull request whose every check
 run is green, and every check named in `required-checks.json` (at the checkout's root)
 must be among them. Every 🔴 and 🟡 of each reviewer lane's newest comment (headed
-`<!-- review:<lane> -->`), an item under a 🔴 or 🟡 heading or any line carrying the mark,
-must be graded in a newer comment: a line with (a), (b) or (c) and the finding's opening
-words, the 40 characters a refusal prints. A report or a grade counts only from the repository's
+`<!-- review:<lane> -->`), an item under a 🔴 or 🟡 heading or any line whose first severity
+sign is one, must be graded in a newer comment: a line with (a), (b) or (c) and the
+finding's opening words, the 40 characters a refusal prints. A report or a grade counts only from the repository's
 own workflow (`github-actions[bot]`) or an account whose permission on the repository is
 `admin` or `write`, asked of GitHub once per account; any other account's comment is ignored,
 and so is one whose permission GitHub did not give. When the rebase moved the tested tree (the target advanced), the
@@ -435,6 +435,7 @@ def _words(text: str) -> str:
 
 
 MARK = re.compile("[🔴🟡]")
+SIGN = re.compile("[🔴🟡🔵ℹ]")
 COUNTED = re.compile(r"[🔴🟡]\s*\d+\s+(?:critical|warning)")
 # A section line written without `#`: a sign and a section word alone (`🟡 Warnings`,
 # `**🔵 Suggestions**`, `🔴 Critical (must fix)`).
@@ -447,8 +448,9 @@ SECTION = re.compile(
 
 def severe_findings(body: str) -> list[str]:
     """The 🔴 and 🟡 findings of a lane comment, by their opening words: each top-level
-    `- ` item under a heading that carries 🔴 or 🟡, and any other line that carries one,
-    wherever the reviewer wrote it (`**B — Rule quality**: 🟡 …`). A heading is no finding,
+    `- ` item under a heading that carries 🔴 or 🟡, and any other line whose first severity
+    sign is one, wherever the reviewer wrote it (`**B — Rule quality**: 🟡 …`). A 🔴 or 🟡
+    after a 🔵 or ℹ️ is prose (`🔵 rather than 🟡 because …`). A heading is no finding,
     nor is a line that only counts them (`🔴 1 critical, 🟡 2 warning(s) …`). A section line
     with no `#` (`🟡 Warnings`, `🔵 Suggestions`) is a heading too, opening or closing the
     severe items by its sign. The words start after the mark when the line has one. A line
@@ -463,7 +465,7 @@ def severe_findings(body: str) -> list[str]:
         marks = MARK.findall(line)
         if marks and len(COUNTED.findall(line)) == len(marks):
             continue
-        if marks:
+        if marks and MARK.match(SIGN.search(line).group()):
             after = _words(MARK.split(line, maxsplit=1)[1]).lstrip(":—- ")
             found.append((after or _words(line))[:QUOTED])
         elif severe and line.startswith("- "):

@@ -695,6 +695,7 @@ def collect_records(pull_requests: list[dict], since: datetime, until: datetime)
 LANE_REPORT = re.compile(r"^<!-- review:(?P<lane>[\w-]+) -->")
 GRADE_LETTER = re.compile(r"\(([abc])\)")
 SEVERE_MARK = re.compile("[🔴🟡]")
+SEVERITY_SIGN = re.compile("[🔴🟡🔵ℹ]")
 SEVERE_COUNT = re.compile(r"[🔴🟡]\s*\d+\s+(?:critical|warning)")
 SECTION_LINE = re.compile(
     r"^\s*(?:\*\*)?\s*([🔴🟡🔵]|ℹ️?)\s*(?:critical|warnings?|suggestions?)\s*(?:\([^)]*\))?"
@@ -710,7 +711,8 @@ def _spaced(text: str) -> str:
 
 def severe_findings(report: str) -> list[str]:
     """The opening words of each 🔴 and 🟡 finding of a lane's report: an item under a
-    heading that carries one, or a line that carries one and does not only count them."""
+    heading that carries one, or a line whose first severity sign is one and that does not
+    only count them. A 🔴 or 🟡 after a 🔵 or ℹ️ is prose."""
     severe, found = False, []
     for line in report.splitlines():
         if line.lstrip().startswith("#") or SECTION_LINE.match(line):
@@ -719,7 +721,7 @@ def severe_findings(report: str) -> list[str]:
         marks = SEVERE_MARK.findall(line)
         if marks and len(SEVERE_COUNT.findall(line)) == len(marks):
             continue
-        if marks:
+        if marks and SEVERE_MARK.match(SEVERITY_SIGN.search(line).group()):
             after = _spaced(SEVERE_MARK.split(line, maxsplit=1)[1]).lstrip(":—- ")
             found.append((after or _spaced(line))[:OPENING])
         elif severe and line.startswith("- "):

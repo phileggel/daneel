@@ -4,6 +4,13 @@ What a project must act on when it takes a new version of this plugin.
 
 ## Unreleased
 
+- The landing script no longer asks a grade for a 🔵 or ℹ️ line that names 🔴 or 🟡 in
+  its sentence (#336). A reviewer that says why it lowered a rule's level writes both
+  signs ("🔵 rather than 🟡 because …"); `merge.py` read that line as a 🟡 finding and
+  refused the merge on a report whose findings were all graded. The first severity sign
+  of a line now decides: 🔵 or ℹ️ first, no finding; 🔴 or 🟡 first, a finding, under
+  any heading. An item under a 🔴 or 🟡 heading is a finding as before. To take it:
+  nothing.
 - `/app:run-entry` holds a branch's first push while another pull request is open (#294).
   The rule was written (`loop.md` § 7) and no step checked it: a branch pushed early is
   behind `main` once the other pull request lands, the landing script rebases it, and
