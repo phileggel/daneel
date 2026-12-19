@@ -4,6 +4,17 @@ What a project must act on when it takes a new version of this plugin.
 
 ## Unreleased
 
+- `/app:run-entry` holds a branch's first push while another pull request is open (#294).
+  The rule was written (`loop.md` § 7) and no step checked it: a branch pushed early is
+  behind `main` once the other pull request lands, the landing script rebases it, and
+  CI and its reviewers run a second time. Step 8 now pushes with `push.py`: it refuses
+  the first push, names each open pull request and prints what to do. The agent lands
+  its own first, then rebases locally (`git pull --rebase origin main`) and pushes. A
+  pull request that is not the session's to land (the owner's, another session's, one
+  that waits on the owner) holds nothing: the agent names it (`--beside <number>`) and
+  says so in the pull request's body, without asking. Dependabot's hold nothing, and a
+  later push of the same branch is never held. To take it: a project whose allow list
+  names `git push -u origin HEAD` for `run-entry` may drop that line; nothing else.
 - `adr-check.py` no longer reports a note in parentheses after an index row's status as
   a difference (#326). `Accepted (owner-asked)` in a row, over a file whose status is
   `Accepted`, printed a 🟡 at every review and every batch sweep; a note after a dash
