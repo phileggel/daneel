@@ -68,8 +68,8 @@ Only what is missing, replacing nothing:
 2. **`required-checks.json`**: when absent, the checks named in the reply, names CI reports.
 3. **Deny lines**, for the owner to add to `.claude/settings.json`, never edited by the agent: `"Bash(gh release create *)"`, `"Bash(gh release edit *)"`,
    `"Bash(gh api *releases*)"` under `permissions.deny`.
-4. **Allow line**, where the agent runs in auto mode, for the owner's `~/.claude/settings.json` (`permissions.allow`):
-   `"Bash(bash ${CLAUDE_PLUGIN_ROOT}/skills/run-batch/scripts/batch-end.sh)"`, its version folder written `*`.
+4. **Allow line**, always named (auto mode needs it), for the owner's `~/.claude/settings.json` (`permissions.allow`):
+   `"Bash(bash ${CLAUDE_PLUGIN_ROOT}/skills/run-batch/scripts/batch-end.sh)"`, its version folder replaced by `*`.
 5. **Ruleset**: `${CLAUDE_PLUGIN_ROOT}/ruleset.json` with its example check replaced by
    those of `required-checks.json`, written to a file; the owner runs
    `gh api repos/<owner>/<repo>/rulesets --method POST --input <file>` (none yet) or
