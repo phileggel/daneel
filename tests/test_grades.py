@@ -1,5 +1,5 @@
-"""Tests for app's grades.py — every (b) and (c) grade of a PR body carries its source —
-run with `python3 -m unittest discover -s tests`. The script reads one local file and
+"""Tests for app's grades.py — every (b) and (c) grade of a PR body carries its source,
+and each test it says was seen red is named — run with `python3 -m unittest discover -s tests`. The script reads one local file and
 the branch's diff, which the tests stand in for."""
 
 import contextlib
@@ -102,17 +102,86 @@ class ABody(unittest.TestCase):
         self.assertEqual(lacking(body), [(2, grades.NO_ISSUE), (4, grades.NO_CITATION)])
 
 
+class ATestSeenRed(unittest.TestCase):
+    """Daneel ticket #325: the loop asks a pull request's body where each test was seen
+    red, and 25 of 53 merged `feat` and `fix` bodies of three projects did not say it."""
+
+    CHANGED = ("src-tauri/src/invoice/split.rs", "src/features/invoice/Split.test.tsx", "docs/removed.md")
+    FILES = {"src-tauri/src/invoice/split.rs": "#[test]\nfn inv_031_a_refund_keeps_its_sign() {}\nfn main() {}",
+             "src/features/invoice/Split.test.tsx": 'it("refuses a part over the total (#124)", () => {})'}
+
+    def lacking(self, body, kind="fix", changed=None):
+        found = grades.unproven(body, kind, self.CHANGED if changed is None else changed, self.FILES.get, "origin/main")
+        return [(number, lacks) for number, lacks, _ in found]
+
+    def test_a_test_named_as_a_changed_file_writes_it_passes(self):
+        for line in ("- a refund keeps its sign — `inv_031_a_refund_keeps_its_sign`, seen red on `main`\n",
+                     "- a part over the total is refused: `refuses a part over the total (#124)`. Seen red: accepted before.\n",
+                     "- Seen red: `split.rs::inv_031_a_refund_keeps_its_sign` gave -3 for 3\n",
+                     "- Seen red: without the guard, `inv_031_a_refund_…` keeps the minus\n",
+                     "Tests first: five seen red (`src/features/invoice/Split.test.tsx`).\n"):
+            self.assertEqual(self.lacking(line), [], line)
+
+    def test_a_name_on_the_line_that_continues_the_item_passes(self):
+        body = "- a refund keeps its sign (INV-031):\n  `inv_031_a_refund_keeps_its_sign`,\n  seen red on `main`\n"
+        self.assertEqual(self.lacking(body), [])
+
+    def test_seen_red_with_no_test_a_changed_file_holds_is_refused(self):
+        for line in ("Tests first: five seen red. No `.tsx` changed.\n",
+                     "- Seen red: flooring replaced by rounding up failed 3 of the core's 8 tests\n",
+                     "- Six were seen red on `main`'s code\n",
+                     "- seen red: `inv_099_no_such_test`\n",
+                     "- seen red: `…`\n",
+                     "- seen red: `fn`\n",
+                     "- seen red: `docs/removed.md`\n"):
+            self.assertEqual(self.lacking(line), [(1, grades.NOT_NAMED)], line)
+
+    def test_the_test_is_looked_for_in_its_own_item_only(self):
+        body = "- `inv_031_a_refund_keeps_its_sign` guards INV-031\n- the total: seen red\n\n`inv_031_a_refund_keeps_its_sign`\n"
+        self.assertEqual(self.lacking(body), [(2, grades.NOT_NAMED)])
+
+    def test_a_feat_or_a_fix_that_says_nothing_of_its_tests_is_refused(self):
+        for kind in ("feat", "fix"):
+            self.assertEqual(self.lacking("Closes #124\n\nA refund keeps its sign.\n", kind), [(0, grades.NO_RED)], kind)
+        for kind in ("refactor", "chore", "docs", ""):
+            self.assertEqual(self.lacking("Closes #124\n\nA refund keeps its sign.\n", kind), [], kind)
+
+    def test_no_test_with_its_reason_after_a_dash_passes(self):
+        for line in ("- the guide's wording — no test — closed by its diff\n", "No test - a guide's wording only.\n"):
+            self.assertEqual(self.lacking(line, "feat"), [], line)
+        for line in ("- no test\n", "- no test —\n", "- no test: later\n", "- no tester — was free\n"):
+            self.assertEqual(self.lacking(line, "feat"), [(0, grades.NO_RED)], line)
+
+
 class TheExitCode(unittest.TestCase):
-    def run_on(self, body: str) -> tuple[int, str]:
+    def run_on(self, body: str, kind: str = "chore") -> tuple[int, str]:
         with tempfile.TemporaryDirectory() as folder:
             file = Path(folder) / "body.md"
             file.write_text(body, encoding="utf-8")
             out = io.StringIO()
             with contextlib.redirect_stdout(out), \
+                    mock.patch.object(grades, "branch_kind", return_value=kind), \
                     mock.patch.object(grades, "branch_files", return_value=[]) as diff:
                 code = grades.main([str(file)])
         diff.assert_called_once_with("origin/main")
         return code, out.getvalue()
+
+    def test_one_when_a_fix_says_nothing_of_its_tests_and_zero_when_it_says_why_none(self):
+        code, out = self.run_on("Closes #124\n", "fix")
+        self.assertEqual(code, 1)
+        self.assertIn("the body: a `feat` or `fix` whose body has no `seen red`", out)
+        self.assertEqual(self.run_on("Closes #124\n- no test — a guide's wording\n", "fix")[0], 0)
+
+    def test_two_when_the_branch_cannot_be_read(self):
+        with tempfile.TemporaryDirectory() as folder:
+            file = Path(folder) / "body.md"
+            file.write_text("- (a) fixed\n", encoding="utf-8")
+            err = io.StringIO()
+            failed = subprocess.CalledProcessError(128, ["git", "branch"])
+            with contextlib.redirect_stderr(err), mock.patch.object(grades, "branch_kind", side_effect=failed), \
+                    mock.patch.object(grades, "branch_files", return_value=[]):
+                self.assertEqual(grades.main([str(file)]), 2)
+        self.assertIn("could not be read", err.getvalue())
 
     def test_zero_when_every_line_carries_its_source(self):
         code, _ = self.run_on("- (b) the retry has no ceiling — #412\n- (c) a shorter name — the owner keeps it\n")
@@ -130,7 +199,7 @@ class TheExitCode(unittest.TestCase):
             file.write_text("- (a) fixed\n", encoding="utf-8")
             err = io.StringIO()
             failed = subprocess.CalledProcessError(128, ["git", "diff"])
-            with contextlib.redirect_stderr(err), \
+            with contextlib.redirect_stderr(err), mock.patch.object(grades, "branch_kind", return_value="fix"), \
                     mock.patch.object(grades, "branch_files", side_effect=failed) as diff:
                 self.assertEqual(grades.main([str(file), "origin/trunk"]), 2)
         diff.assert_called_once_with("origin/trunk")

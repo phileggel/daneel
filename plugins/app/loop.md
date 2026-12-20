@@ -33,8 +33,8 @@ does not state:
 - **Self-check:** the scoped recipes while working, then the harness (§ 3). A run is
   judged by its exit code, never by a line picked out of its output.
 - **The PR** is opened for the record, not for approval. Body under 20 lines:
-  `Closes #123`, the task, each Done-when clause with the test that proves it and where
-  it was seen red (or why it could not be), findings that changed something, issues
+  `Closes #123`, the task, each Done-when clause with its test's name in backticks and
+  where it was `seen red` (or `no test — <why>`), findings that changed something, issues
   filed, screenshots. The commit title is the changelog line.
 - **The closing brief** says what changed for the user, what the project gained, and
   the coverage measured beside each floor.

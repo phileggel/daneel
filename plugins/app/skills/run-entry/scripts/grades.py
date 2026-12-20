@@ -1,13 +1,16 @@
 #!/usr/bin/env python3
-"""Does every (b) and (c) grade of a PR body carry its source?
+"""Does a PR body carry the source of every (b) and (c) grade, and name each test it says
+was seen red?
 
-Run-entry checks the file of the body before the PR exists (loop § 5): a finding
-deferred or rejected with no source is one a CI reviewer raises again.
+Run-entry checks the file of the body before the PR exists (loop § 1 and § 5): a finding
+deferred or rejected with no source is one a CI reviewer raises again, and a `fix` whose
+body names no test is one nobody can tell was tested first.
 
 Use:  python3 grades.py <the PR body's file> [<base>]      (base: origin/main)
-Exit: 0 every (b) and (c) line carries its source
-      1 a (b) or (c) line lacks its source (each is printed)
-      2 the file, or the branch's diff against <base>, could not be read
+Exit: 0 every (b) and (c) line carries its source, and every test said seen red is named
+      1 a (b) or (c) line lacks its source, a `seen red` names no test, or a `feat` or
+        `fix` says nothing of its tests (each is printed)
+      2 the file, the branch, or its diff against <base>, could not be read
 
 A grade line is any line carrying (b) or (c). A (b) line carries the `#NNN` of the issue
 the finding was folded into or filed as, or `dropped` and, after a dash, why no issue
@@ -15,7 +18,15 @@ holds it. A (c) line carries, after a dash, what overrides
 the finding: a path, `#NNN`, an ADR, a figure or `owner`. A (c) whose every cited path is a
 file the branch changes (`git diff --name-only <base>...HEAD`) stands only when it says
 `measured`, cites `owner`, a `#NNN` or an ADR, or quotes a backticked phrase the cited file
-holds (loop § 5). Nothing here calls GitHub.
+holds (loop § 5).
+
+A list item or a paragraph that says `seen red` names, in backticks, a test that a file
+the branch changes holds: its name as the file writes it (a `file::name` counts by its
+name, a name cut short by `…` by its start), or that file's path. The base's name is no
+test, nor is a name under four characters. On a branch `feat/…` or `fix/…`
+(`git branch --show-current`) the body has at least one `seen red`, or `no test` and,
+after a dash, why none can prove the change (loop § 1). The script proves a named test
+is in the branch, not that it was red. Nothing here calls GitHub.
 """
 
 from __future__ import annotations
@@ -43,6 +54,17 @@ NO_ISSUE = "(b) with no #NNN, nor `dropped` and why after a dash"
 NO_CITATION = "(c) with no citation after a dash (a path, #NNN, an ADR, a figure or `owner`)"
 BRANCH_ONLY = ("(c) citing only files this branch changes (cite main or a file it leaves alone,"
                " say `measured`, cite `owner`, #NNN or an ADR, or quote the cited file's code)")
+# A test seen red: the words, then a backticked name looked for in the branch's files.
+SEEN_RED = re.compile(r"\bseen\s+red\b", re.IGNORECASE)
+NO_TEST = re.compile(r"\bno\s+test\b\s+[—–-]\s+\S", re.IGNORECASE)
+# A line that opens a list item, a heading or a table row; any other continues the one above.
+OPENS = re.compile(r"\s*(?:[-*+]\s|\d+[.)]\s|#|\|)")
+TESTED = ("feat", "fix")  # the kinds of branch whose body says something of its tests
+SHORTEST = 4  # the characters a test's name has at least
+
+NOT_NAMED = ("`seen red` with no test named in backticks that a file this branch changes holds"
+             " (its name as the file writes it, or the file's path)")
+NO_RED = "a `feat` or `fix` whose body has no `seen red`, nor `no test` and why after a dash"
 SHOWN = 100  # the characters of a refused line that are printed
 
 
@@ -81,6 +103,53 @@ def unsourced(body: str, changed: Iterable[str] = (),
     return found
 
 
+def items(body: str) -> list[tuple[int, str]]:
+    """(first line's number, text) of each list item or paragraph of the body."""
+    found: list[tuple[int, str]] = []
+    continues = False
+    for number, line in enumerate(body.splitlines(), 1):
+        if continues and line.strip() and not OPENS.match(line):
+            found[-1] = (found[-1][0], f"{found[-1][1]} {line.strip()}")
+        elif line.strip():
+            found.append((number, line.strip()))
+        continues = bool(line.strip())
+    return found
+
+
+def names_a_test(text: str, changed: tuple[str, ...], texts: list[str], read: Callable[[str], str | None], base: str) -> bool:
+    """True when a backticked phrase of `text` is a name one of `texts` holds, or the path
+    of a changed file that can be read."""
+    for quote in QUOTED.findall(text):
+        path = changed_file(quote, changed)
+        if path and read(path) is not None:
+            return True
+        name = quote.rsplit("::", 1)[-1].rstrip("….")
+        if len(name) >= SHORTEST and name not in (base, base.rsplit("/", 1)[-1]) and any(name in held for held in texts):
+            return True
+    return False
+
+
+def unproven(body: str, kind: str, changed: Iterable[str] = (),
+             read: Callable[[str], str | None] = lambda path: None, base: str = "origin/main") -> list[tuple[int, str, str]]:
+    """(line number, what it lacks, the line) for each item that says `seen red` and names
+    no test of the branch; and (0, …, "") for a body of a `feat` or `fix` branch (`kind`)
+    that says nothing of its tests."""
+    changed = tuple(changed)
+    listed = items(body)
+    red = [(number, text) for number, text in listed if SEEN_RED.search(text)]
+    texts = [text for text in map(read, changed) if text] if red else []
+    found = [(number, NOT_NAMED, text) for number, text in red if not names_a_test(text, changed, texts, read, base)]
+    if kind in TESTED and not red and not any(NO_TEST.search(text) for _, text in listed):
+        found.append((0, NO_RED, ""))
+    return found
+
+
+def branch_kind() -> str:
+    """What stands before the first `/` of the branch checked out: `fix` for `fix/124-sign`."""
+    branch = subprocess.run(["git", "branch", "--show-current"], check=True, capture_output=True, text=True).stdout.strip()
+    return branch.split("/", 1)[0]
+
+
 def branch_files(base: str) -> list[str]:
     """The files the branch changes since it left `base`."""
     return subprocess.run(["git", "diff", "--name-only", f"{base}...HEAD"],
@@ -105,18 +174,23 @@ def main(argv: list[str]) -> int:
         return UNREADABLE
     base = argv[1] if len(argv) == 2 else "origin/main"
     try:
+        kind = branch_kind()
+    except (subprocess.CalledProcessError, FileNotFoundError) as error:
+        print(f"grades: the branch checked out could not be read: {error}", file=sys.stderr)
+        return UNREADABLE
+    try:
         changed = branch_files(base)
     except (subprocess.CalledProcessError, FileNotFoundError) as error:
         print(f"grades: the branch's diff against {base} could not be read: {error}", file=sys.stderr)
         return UNREADABLE
-    found = unsourced(body, changed, read_file)
+    found = sorted(unsourced(body, changed, read_file) + unproven(body, kind, changed, read_file, base))
     if not found:
-        print(f"grades: every (b) and (c) line of {argv[0]} carries its source")
+        print(f"grades: {argv[0]} carries the source of every (b) and (c) line, and names every test it says was seen red")
         return SOURCED
-    print(f"grades: {len(found)} grade line(s) of {argv[0]} lack their source:")
+    print(f"grades: {argv[0]} is refused on {len(found)} point(s):")
     for number, lacks, line in found:
-        print(f"  line {number}: {lacks}: {line[:SHOWN]}")
-    print(f"Give each its source (loop § 5), then: python3 {Path(__file__).resolve()} {argv[0]}")
+        print(f"  line {number}: {lacks}: {line[:SHOWN]}" if number else f"  the body: {lacks}")
+    print(f"Give each what it lacks (loop § 1 and § 5), then: python3 {Path(__file__).resolve()} {argv[0]}")
     return UNSOURCED
 
 
