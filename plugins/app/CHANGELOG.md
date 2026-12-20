@@ -4,6 +4,17 @@ What a project must act on when it takes a new version of this plugin.
 
 ## Unreleased
 
+- A pull request's body names each test it says was seen red (#325). `grades.py`, which
+  `/app:run-entry` runs on the body before the pull request opens, now refuses:
+  - an item that says `seen red` and names, in backticks, no test of the branch: the
+    test's name as its file writes it, or the path of its test file. A test file is one
+    the branch changes whose path says so (`tests/`, `a_test.py`, `A.test.tsx`,
+    `a.spec.ts`) or whose text holds the word `test`;
+  - a body of a `feat/…` or `fix/…` branch with no `seen red`, nor `no test — <why>`.
+
+  Before, 25 of 53 merged `feat` and `fix` bodies of three projects did not say where a
+  test was seen red (counted 2026-12-19). The script proves the named test is in the
+  branch, not that it was red. To take it: nothing.
 - `/app:run-entry` runs the checks of the common rules before every push, not only
   before the first (#324). `push.py` runs `checks.py` itself and does not push a branch
   the checks refuse (exit 3, with what to fix). Before, a `fixup!` pushed after the first
