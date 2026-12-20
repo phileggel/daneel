@@ -19,7 +19,7 @@ would not. Used with `flow`.
 | `app:reviewer-infra` | Workflows, Tauri and package config, scripts, hooks, justfile, records, settings |
 | `/app:visual-proof` | Screenshots of every state of a changed component, light and dark; `visual-proof.vite_preview_port`, `.vite_preview_host`, `.global_css_import`, `.i18n_import`, optional `.rules` (default `docs/visual-proof-rules.md`), `.frontend_match`, `.frontend_exclude` |
 | `/app:dep-audit` | npm, Cargo and the versions CI workflows pin: outdated versions and CVEs, verified on the web; optional `dep-audit.licence_check`, `.terms_doc` |
-| `/app:run-entry` | One task end to end, branch to merge on green; a branch's first push waits while another pull request is open; optional `run-entry.recipes`, `.record_paths` |
+| `/app:run-entry` | One task end to end, branch to merge on green; every push runs `checks.py` first, and a branch's first push waits while another pull request is open; optional `run-entry.recipes`, `.record_paths` |
 | `/app:run-batch` | A whole batch: every Queued item through `run-entry`, its end (the batch sweep, then `batch-end.sh` and its `batch/<date>` tag, the `batch-audit` issue opened with the sweep's record, the audit and the page of its report), the list of what the sweep found, the audit's open questions and the yes for the task it proposes, the closing brief last, which says what release is due |
 | `/app:release` | A release, on the owner's word and never at a batch's end: the project's release check, `dep-audit`, then `release.py` to a draft the owner publishes; optional `release.release_check`, `.version_files`, `.changelog`, `.release_workflow` |
 | `/app:design-proposal` | Mocks of the target state, light and dark, beside the current one for an existing screen, opened in the browser for the owner to validate, what the proposal adds and removes outlined in red; a note, on the issue; optional `design-proposal.repo`, `.views` |
@@ -360,7 +360,7 @@ The scripts read these from the base branch, so a PR cannot loosen its own gate;
 change counts once merged.
 
 They run in two places, and a project keeps no copy of them: `/app:run-entry` runs
-`checks.py` after the harness recipe, and a job of the project's workflows calls the
+`checks.py` after the harness recipe and before every push, and a job of the project's workflows calls the
 `checks` action, at the same pinned commit as the review actions:
 
 ```yaml
