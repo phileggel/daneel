@@ -4,6 +4,12 @@ What a project must act on when it takes a new version of this plugin.
 
 ## Unreleased
 
+- `/app:run-batch` opens the batch's `batch-audit` issue itself, right after the tag,
+  with the sweep's record: each lane run, the files it read, and the exit of
+  `dead-code.py` (#295). That record went to the closing brief, written after the
+  audit, so no audit could say which lanes had run. `/flow:flow-audit` then posts on
+  that issue. The report page lists the merged pull requests the audit found not Done
+  on the Project. To take it: nothing.
 - `batch-end.sh` can be refused at a batch's end in auto mode, and the README now names
   the allow line that prevents it (#297). A skill's `allowed-tools` holds until the
   owner's next message, so at a batch's end auto mode's own check decides, and it can

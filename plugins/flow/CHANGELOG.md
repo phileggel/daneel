@@ -4,6 +4,19 @@ What a project must act on when it takes a new version of this plugin.
 
 ## Unreleased
 
+- A merged pull request that is on the Project goes to Done, and the audit reads what
+  the batch's end ran (#295).
+  - The checklist of what a project provides now names the Project's workflow that sets
+    Done on a merged pull request, beside the one for a closed issue. Where it is off, a
+    merged Dependabot pull request stays Queued.
+  - `flow-audit.py` names, in what is left at a batch's end, each merged pull request
+    that is on the Project and not Done (`leftovers.project.merged_not_done`).
+  - `/flow:flow-audit` reads this batch's own `batch-audit` issue when the batch's end
+    opened it: its body says what the batch-end checks ran. Five audits in a row could
+    not tell.
+
+  To take it: in the Project's settings, under Workflows, turn on "Pull request merged"
+  where it is off. No command does it.
 - An issue holds one problem (#335). The method let a finding join an open issue "in
   the same files", and the ceiling fold an issue that did not fit into "an open one that
   holds it": backlogs filled with catch-all issues, and real defects stayed buried in

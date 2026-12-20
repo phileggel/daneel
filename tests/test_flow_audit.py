@@ -876,8 +876,19 @@ class LeftoversTest(unittest.TestCase):
         self.assertEqual(found["pull_requests"], [30])
         self.assertEqual(found["branches"], ["design/7", "feat/9-x"])
         self.assertEqual(found["draft_releases"], ["v1.1.0"])
-        self.assertEqual(found["project"], {"in_flight": [5], "closed_not_done": [7],
+        self.assertEqual(found["project"], {"in_flight": [5], "closed_not_done": [7], "merged_not_done": [],
                                             "unsized": [6], "owner_inbox_unrefined": [8]})
+
+    def test_a_merged_pull_request_not_done_on_the_project_is_named(self):
+        """Daneel ticket #295: a Project whose workflow for a merged pull request is off
+        leaves it Queued. An open one, one Done and one the list does not show merged are not named."""
+        pull = lambda number, status: {"content": {"type": "PullRequest", "number": number}, "status": status, "labels": []}
+        found = self.run_leftovers(items=lambda: [pull(32, "Queued"), pull(30, "Queued"), pull(31, "In review"),
+                                                  pull(40, "Queued"), self.item(5, "Ready", ["size:S"])])
+        self.assertEqual(found["project"]["merged_not_done"], [32])
+        self.assertEqual(found["project"]["in_flight"], [])
+        done = self.run_leftovers(items=lambda: [pull(32, "Done")])
+        self.assertEqual(done["project"]["merged_not_done"], [])
 
     def test_a_check_that_cannot_run_says_so(self):
         def unreachable():

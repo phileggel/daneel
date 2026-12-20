@@ -39,7 +39,8 @@ The script has read them into `records` (read the document in parts):
   report.
 - `issues`: those filed, closed or discussed in the window, with their threads — the
   owner's answers are there.
-- `batch_audits`: the last two `batch-audit` issues, the audit before among them;
+- `batch_audits`: the last two `batch-audit` issues: the audit before, and this batch's
+  own if its end opened it, with what its checks ran;
   `open_flow`: the open issues labelled `flow`.
 
 Fetch from GitHub only what they lack: an item whose `cut` names a list GitHub gave in

@@ -798,8 +798,8 @@ def leftovers(
     `{"unknown": why}`: open PRs but Dependabot's; remote branches but `main`, a Dependabot
     one and a `design/<n>` whose issue `n` is open (a proposal kept there); draft releases
     but the batch's; on the Project, items In progress or In review, closed issues not
-    Done, open issues with no `size:` label — the owner's Inbox tickets apart, not yet
-    refined. `items` None is no Project set; it may raise SystemExit, as each reader may."""
+    Done, merged pull requests not Done (those `pull_requests` shows merged), open issues
+    with no `size:` label — the owner's Inbox tickets apart, not yet refined. `items` None is no Project set; it may raise SystemExit, as each reader may."""
     def kept(branch: str, still_open: set[int]) -> bool:
         design = re.fullmatch(r"design/(\d+)", branch)
         return (branch == "main" or branch.startswith("dependabot/")
@@ -809,8 +809,12 @@ def leftovers(
         if items is None:
             return {"unknown": "no Project set (`plan-batch.owner`, `.number`)"}
         open_issues = still_open()
-        listed = [item for item in items() if (item.get("content") or {}).get("type") == "Issue"]
+        kinds: dict[str, list[dict]] = {}
+        for item in items():
+            kinds.setdefault((item.get("content") or {}).get("type"), []).append(item)
+        listed = kinds.get("Issue", [])
         number = lambda item: item["content"]["number"]
+        merged = {pr["number"] for pr in pull_requests if pr.get("state") == "MERGED"}
         unsized = [item for item in listed if number(item) in open_issues
                    and not any(label.startswith("size:") for label in item.get("labels") or [])]
         owner_inbox = [item for item in unsized if item.get("status") in (None, "Inbox")
@@ -819,6 +823,8 @@ def leftovers(
             "in_flight": [number(i) for i in listed if i.get("status") in ("In progress", "In review")],
             "closed_not_done": [number(i) for i in listed
                                 if number(i) not in open_issues and i.get("status") != "Done"],
+            "merged_not_done": [number(i) for i in kinds.get("PullRequest", [])
+                                if number(i) in merged and i.get("status") != "Done"],
             "unsized": [number(i) for i in unsized if i not in owner_inbox],
             "owner_inbox_unrefined": [number(i) for i in owner_inbox],
         }
