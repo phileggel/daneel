@@ -4,6 +4,11 @@ What a project must act on when it takes a new version of this plugin.
 
 ## Unreleased
 
+- `/app:init` names the allow line of auto mode, as it names the deny lines (#297). It
+  reads `permissions.allow` in the owner's own settings (`~/.claude/settings.json`),
+  reports the line when it is absent, and gives it with this machine's own path to the
+  plugin, its version folder written `*`. Before, only the README's table carried it.
+  To take it: nothing.
 - `/app:run-batch` opens the batch's `batch-audit` issue itself, right after the tag,
   with the sweep's record: each lane run, the files it read, and the exit of
   `dead-code.py` (#295). That record went to the closing brief, written after the
