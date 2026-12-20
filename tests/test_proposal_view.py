@@ -1132,7 +1132,7 @@ FIGURES = {
     },
     "lanes": {"by_lane": {"frontend": {"reports": 5, "findings": 3, "a": 2, "b": 0, "c": 1, "ungraded": 0}}, "cut": []},
     "leftovers": {"pull_requests": [], "branches": [], "draft_releases": [],
-                  "project": {"in_flight": [], "closed_not_done": [], "unsized": [], "owner_inbox_unrefined": []}},
+                  "project": {"in_flight": [], "closed_not_done": [], "merged_not_done": [], "unsized": [], "owner_inbox_unrefined": []}},
     "repository": {"usage": {"first_line": "2026-10-04T08:00:00Z", "runs": {"harness": 12, "dev": 2}, "failed": {"harness": 3},
                              "no_outcome": {}, "never_run": ["generate-types"]},
                    "dangling_paths": {"dead": {}, "ignored": {}},

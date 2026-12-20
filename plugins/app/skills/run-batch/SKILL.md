@@ -77,13 +77,13 @@ findings listed. Then, on the final `main`:
 
     bash ${CLAUDE_SKILL_DIR}/scripts/batch-end.sh
 
-Then the sweep's record (loop § Batch sweep), `{record}` a scratchpad file, `<date>` the
-tag's:
+Then write the sweep's record (loop § Batch sweep) to `{record}`, a scratchpad file;
+`<date>` the tag's:
 
     gh issue create --label batch-audit --title "Batch <date>" --body-file {record}
 
 Then `/flow:flow-audit` and its page,
-`{page}` a file of the scratchpad (exit 1: say why; Step 5 unchanged):
+`{page}` a scratchpad file (exit 1: say why; Step 5 unchanged):
 
     python3 ${CLAUDE_PLUGIN_ROOT}/proposal-view/proposal-view.py report --out {page} --audit logs/flow-audit.md logs/flow-audit.json
 

@@ -204,13 +204,14 @@ Then the dead code:
 
 Exit 1: each line is a finding; a kept item is named in `dead-code.keep`, with why. Exit 2:
 it could not run; say why.
-The batch's `batch-audit` issue opens with the sweep's record: each lane run, its
-`## Files read`, and `dead-code.py`'s exit.
 What they find is listed for the owner, not fixed: each with evidence and a verdict
 (file, or drop and why), bugs first; no missing test or spec's wording. Except (method
 § 5): users at risk; a waived finding, filed at once. Items the owner adds after it get a
 second sweep before the batch ends, on what merged since (`<tag>` the commit the first
 read up to).
+
+The batch's `batch-audit` issue opens with the sweep's record: each lane run, its
+`## Files read`, and `dead-code.py`'s exit.
 
 ### Shell calls
 
