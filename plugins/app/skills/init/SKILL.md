@@ -24,7 +24,7 @@ decides, in order. This skill reports it and builds nothing of the project.
 Read:
 
 - `.claude/daneel.json`, `required-checks.json`,
-  `.claude/settings.json`'s `permissions.deny`, `CLAUDE.md`, `docs/`, `.github/workflows/`, `justfile`;
+  `.claude/settings.json`'s `permissions.deny`, `~/.claude/settings.json`'s `permissions.allow`, `CLAUDE.md`, `docs/`, `.github/workflows/`, `justfile`;
 - `gh repo view --json nameWithOwner,rebaseMergeAllowed,squashMergeAllowed`;
 - `gh api repos/{owner}/{repo}/rulesets`, then each one's bypass actors and required checks;
 - the check names on `main`: `gh api 'repos/{owner}/{repo}/commits/main/check-runs?per_page=100' --jq '[.check_runs[].name]'`;
@@ -54,7 +54,7 @@ Then, per role, the doc `CLAUDE.md` names, else the default:
 ## Step 2 — Ask
 
 One message: the table, a doc guessed per role or "none → default", and each
-harness item missing or divergent — a required check not reporting on `main`, a deny line
+harness item missing or divergent — a required check not reporting on `main`, a deny or allow line
 absent, a ruleset with a bypass actor or no PR rule, a merge method off, `gh`
 below 2.50.0, a review workflow without `app`'s two actions. A default beside each line; one reply; nothing is done before it. A blank
 role is a conscious default.
@@ -68,11 +68,13 @@ Only what is missing, replacing nothing:
 2. **`required-checks.json`**: when absent, the checks named in the reply, names CI reports.
 3. **Deny lines**, for the owner to add to `.claude/settings.json`, never edited by the agent: `"Bash(gh release create *)"`, `"Bash(gh release edit *)"`,
    `"Bash(gh api *releases*)"` under `permissions.deny`.
-4. **Ruleset**: `${CLAUDE_PLUGIN_ROOT}/ruleset.json` with its example check replaced by
+4. **Allow line**, where the agent runs in auto mode, for the owner's `~/.claude/settings.json` (`permissions.allow`):
+   `"Bash(bash ${CLAUDE_PLUGIN_ROOT}/skills/run-batch/scripts/batch-end.sh)"`, its version folder written `*`.
+5. **Ruleset**: `${CLAUDE_PLUGIN_ROOT}/ruleset.json` with its example check replaced by
    those of `required-checks.json`, written to a file; the owner runs
    `gh api repos/<owner>/<repo>/rulesets --method POST --input <file>` (none yet) or
    `gh api repos/<owner>/<repo>/rulesets/<id> --method PUT --input <file>` (the one Step 1 found).
-5. **Merge settings** off: named for the owner.
+6. **Merge settings** off: named for the owner.
 
 Then one PR, never from `main`: `git checkout -b chore/take-app`, `git add
 <path>` per file written, `git commit -m "chore: set up daneel's app"`, `git push -u
