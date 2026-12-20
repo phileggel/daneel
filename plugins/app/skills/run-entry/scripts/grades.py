@@ -22,8 +22,9 @@ holds (loop § 5).
 
 A list item or a paragraph that says `seen red` names, in backticks, a test of the
 branch. A test file is a file the branch changes whose path holds `test` or `tests` as a
-word, or `.spec.`, or whose text holds the word `test` (a Rust file with its tests
-inline). What counts is a test file's path, when its path says so, or a name a test file
+word (`tests/a.rs`, `a_test.py`, `A.test.tsx`, `ATest.kt`) or `spec` before its
+extension (`a.spec.ts`, `a_spec.rb`), or whose text holds the word `test` or `tests` (a
+Rust file with its tests inline). What counts is a test file's path, when its path says so, or a name a test file
 holds, as the file writes it: a `file::name` counts by its name, a name cut short by `…`
 by its start. The base's name is no test, nor is a name under four characters. A word
 that a test file holds and that is no test's name still passes. On a branch `feat/…` or `fix/…`
