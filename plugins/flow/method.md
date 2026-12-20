@@ -28,8 +28,9 @@ welcome and no gate.
 
 ## 2. Issues and the Project
 
-The backlog is the repository's GitHub issues and its Project, never files in git. In prose an issue is "ticket #123", a PR "PR #123"; a PR
-says `Closes #123`, so its merge closes the issue.
+The backlog is the repository's GitHub issues and its Project, never files in git. In
+prose an issue is "ticket #123", a PR "PR #123"; a PR says `Closes #123`, so its merge
+closes the issue.
 
 ### Filing an issue
 
@@ -38,9 +39,9 @@ says `Closes #123`, so its merge closes the issue.
   change to how the work moves: guides, scripts, recipes, hooks, workflows).
 - **From its form** (`.github/ISSUE_TEMPLATE/`), the CLI included: `gh issue create` with
   `--label <kind> --label size:<S|M|L|XL>` and the form's fields as `### <field>`
-  sections, a required box ticked (`- [x]`), then `gh project item-add`. Its title is one plain sentence stating the
-  observation, no kind prefix; it carries its evidence (what was seen, where, a figure or
-  a PR). Before the agent files one, `/flow:backlog`
+  sections, every required box ticked (`- [x]`), then `gh project item-add`. Its title
+  is one plain sentence stating the observation, no kind prefix; it carries its evidence
+  (what was seen, where, a figure or a PR). Before the agent files one, `/flow:backlog`
   checks it fits (§ 3), and the issue gets the coder's mark.
 - **Size** (the `size:` label), by facts, not effort — **S**: one PR, one
   layer, nothing from the owner; **M**: any other single PR — several layers,
