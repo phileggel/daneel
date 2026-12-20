@@ -112,7 +112,7 @@ Smallest change to green (loop § 4).
 
 `just {harness}` until green, `just {push_harness}` (when set) before the first push (the project's allow list covers both); a gate file is never loosened.
 
-Then `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/checks.py`. Exit 1: fix each line it prints as it says, never squeeze lines. Exit 2: it did not run; fix what it names.
+Then `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/checks.py`. Exit 1: fix each line as it says, never squeeze lines. Exit 2: it did not run; fix what it names.
 
 ## Step 6 — Reviewers
 
@@ -126,9 +126,9 @@ spec. `app:spec-checker` and `app:contract-reviewer` get the ticket's Spec rule 
 
 ## Step 8 — PR and checks
 
-- Every push: `python3 ${CLAUDE_SKILL_DIR}/scripts/push.py` (exit 1: a PR is open; 2: it could not push; do as it prints). The body (loop § 1, The PR):
+- Every push: `python3 ${CLAUDE_SKILL_DIR}/scripts/push.py` (exit 1: a PR is open; 2: it could not push; 3: `checks.py` failed; do as it prints). The body (loop § 1, The PR):
   `python3 ${CLAUDE_SKILL_DIR}/scripts/grades.py <file>` until exit 0; `gh pr create --body-file <file>`.
-- `python3 ${CLAUDE_SKILL_DIR}/scripts/watch-pr.py` in the background: exit 0 is green, 1 a
+- `python3 ${CLAUDE_SKILL_DIR}/scripts/watch-pr.py` in the background: exit 0 green, 1 a
   check failed, 2 GitHub unreachable, 3 timed out, 4 not open, 5 GitHub never reached the
   local commit, 6 only lanes the usage limit stopped.
 - Every lane's newest comment, red or green, is graded in a PR comment (loop § 5)

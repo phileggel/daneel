@@ -4,6 +4,12 @@ What a project must act on when it takes a new version of this plugin.
 
 ## Unreleased
 
+- `/app:run-entry` runs the checks of the common rules before every push, not only
+  before the first (#324). `push.py` runs `checks.py` itself and does not push a branch
+  the checks refuse (exit 3, with what to fix). Before, a `fixup!` pushed after the first
+  push reached CI unchecked, and a fault the checks find cost a round of CI. A push takes
+  about 2.5 seconds more on the largest project measured (2026-12-19). To take it:
+  nothing.
 - `/app:init` names the allow line of auto mode, as it names the deny lines (#297). It
   reads `permissions.allow` in the owner's own settings (`~/.claude/settings.json`),
   reports the line when it is absent, and gives it with this machine's own path to the

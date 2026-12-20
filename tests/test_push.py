@@ -7,6 +7,7 @@ import importlib.util
 import io
 import json
 import subprocess
+import sys
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -21,6 +22,7 @@ BRANCH = ["git", "branch", "--show-current"]
 ON_REMOTE = ["git", "ls-remote", "--exit-code", "origin", "refs/heads/feat/124-refund"]
 PULLS = ["gh", "pr", "list", "--state", "open", "--limit", "100", "--json", "number,title,headRefName,author"]
 PUSH = ["git", "push", "-u", "origin", "HEAD"]
+CHECKS = [sys.executable, str(Path(__file__).resolve().parents[1] / "plugins/app/scripts/checks.py")]
 AGAIN = f"python3 {SPEC.origin}"
 
 
@@ -35,6 +37,7 @@ class Push(unittest.TestCase):
             tuple(BRANCH): (0, branch + "\n", ""),
             tuple(["git", "ls-remote", "--exit-code", "origin", f"refs/heads/{branch}"]): (0 if on_remote else 2, "", ""),
             tuple(PULLS): (0, json.dumps(list(pulls)), ""),
+            tuple(CHECKS): (0, "size-check: 0 failure(s)\n", ""),
             tuple(PUSH): (0, "", "To origin\n * [new branch] HEAD -> feat/124-refund\n"),
             **(answers or {}),
         }
@@ -55,7 +58,7 @@ class Push(unittest.TestCase):
     def test_a_first_push_with_no_pull_request_open_is_made(self):
         code, said, ran = self.push()
         self.assertEqual(code, 0)
-        self.assertEqual(ran, [BRANCH, ON_REMOTE, PULLS, PUSH])
+        self.assertEqual(ran, [BRANCH, ON_REMOTE, PULLS, CHECKS, PUSH])
         self.assertIn("[new branch]", said)
 
     def test_a_first_push_beside_an_open_pull_request_is_held_and_says_what_to_do(self):
@@ -63,6 +66,7 @@ class Push(unittest.TestCase):
         code, said, ran = self.push(pulls=[pull(123)])
         self.assertEqual(code, 1)
         self.assertNotIn(PUSH, ran)
+        self.assertNotIn(CHECKS, ran)
         self.assertIn("`feat/124-refund` is not on the remote yet, and a pull request is open:", said)
         self.assertIn("  #123 feat: an invoice is paid in two parts (feat/123-two-parts)", said)
         self.assertIn(f"    git pull --rebase origin main\n    {AGAIN}\n", said)
@@ -86,7 +90,35 @@ class Push(unittest.TestCase):
     def test_a_later_push_is_made_without_a_look_at_the_pull_requests(self):
         code, _, ran = self.push(on_remote=True, pulls=[pull(123)])
         self.assertEqual(code, 0)
-        self.assertEqual(ran, [BRANCH, ON_REMOTE, PUSH])
+        self.assertEqual(ran, [BRANCH, ON_REMOTE, CHECKS, PUSH])
+
+    def test_a_branch_the_checks_refuse_is_not_pushed_on_a_first_push_nor_on_a_later_one(self):
+        """Daneel ticket #324: a `fixup!` pushed after the first push reached CI with a fault
+        the checks of the common rules find."""
+        refused = {tuple(CHECKS): (1, "FAIL  src/pay.rs: 412 lines, over its limit of 400\n", "")}
+        for on_remote in (False, True):
+            with self.subTest(on_remote=on_remote):
+                code, said, ran = self.push(on_remote=on_remote, answers=refused)
+                self.assertEqual(code, 3)
+                self.assertEqual(ran[-1], CHECKS)
+                self.assertNotIn(PUSH, ran)
+                self.assertIn("FAIL  src/pay.rs: 412 lines, over its limit of 400", said)
+                self.assertIn(f"push.py: not pushed: the checks refuse the branch. Fix each line above as it says, commit, then:\n    {AGAIN}\n", said)
+
+    def test_a_branch_is_not_pushed_when_the_checks_did_not_run(self):
+        answers = {tuple(CHECKS): (2, "", "size-check: no base to compare with\n")}
+        code, said, ran = self.push("--beside", "123", pulls=[pull(123)], answers=answers)
+        self.assertEqual(code, 3)
+        self.assertNotIn(PUSH, ran)
+        self.assertIn("no base to compare with", said)
+        self.assertIn(f"push.py: not pushed: the checks did not run. Fix what they name above, then:\n    {AGAIN} --beside 123\n", said)
+        code, said, ran = self.push(answers={tuple(CHECKS): push.Unread("`checks.py` did not run: no python")})
+        self.assertEqual(code, 2)
+        self.assertNotIn(PUSH, ran)
+
+    def test_the_checks_it_runs_are_the_plugin_s_own_script(self):
+        self.assertEqual(push.CHECKS, CHECKS)
+        self.assertTrue(Path(push.CHECKS[1]).is_file())
 
     def test_main_and_no_branch_are_never_pushed(self):
         for branch, named in (("main", "`main` is checked out"), ("", "no branch is checked out")):
