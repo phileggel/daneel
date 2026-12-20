@@ -2,7 +2,7 @@
 
 What a project must act on when it takes a new version of this plugin.
 
-## Unreleased
+## flow 0.15.0 — 2026-12-20
 
 - The method says every required box of an issue's form is ticked (`- [x]`) when the agent
   files the issue (#320). Before, it named the form's fields only, and issues were filed

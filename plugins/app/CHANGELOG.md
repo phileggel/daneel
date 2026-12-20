@@ -2,7 +2,7 @@
 
 What a project must act on when it takes a new version of this plugin.
 
-## Unreleased
+## app 0.29.0 — 2026-12-20
 
 - A pull request's body names each test it says was seen red (#325). `grades.py`, which
   `/app:run-entry` runs on the body before the pull request opens, now refuses:
