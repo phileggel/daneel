@@ -20,10 +20,13 @@ file the branch changes (`git diff --name-only <base>...HEAD`) stands only when 
 `measured`, cites `owner`, a `#NNN` or an ADR, or quotes a backticked phrase the cited file
 holds (loop § 5).
 
-A list item or a paragraph that says `seen red` names, in backticks, a test that a file
-the branch changes holds: its name as the file writes it (a `file::name` counts by its
-name, a name cut short by `…` by its start), or that file's path. The base's name is no
-test, nor is a name under four characters. On a branch `feat/…` or `fix/…`
+A list item or a paragraph that says `seen red` names, in backticks, a test of the
+branch. A test file is a file the branch changes whose path holds `test` or `tests` as a
+word, or `.spec.`, or whose text holds the word `test` (a Rust file with its tests
+inline). What counts is a test file's path, when its path says so, or a name a test file
+holds, as the file writes it: a `file::name` counts by its name, a name cut short by `…`
+by its start. The base's name is no test, nor is a name under four characters. A word
+that a test file holds and that is no test's name still passes. On a branch `feat/…` or `fix/…`
 (`git branch --show-current`) the body has at least one `seen red`, or `no test` and,
 after a dash, why none can prove the change (loop § 1). The script proves a named test
 is in the branch, not that it was red. Nothing here calls GitHub.
@@ -61,9 +64,12 @@ NO_TEST = re.compile(r"\bno\s+test\b\s+[—–-]\s+\S", re.IGNORECASE)
 OPENS = re.compile(r"\s*(?:[-*+]\s|\d+[.)]\s|#|\|)")
 TESTED = ("feat", "fix")  # the kinds of branch whose body says something of its tests
 SHORTEST = 4  # the characters a test's name has at least
+# A path that says it holds tests: `tests/a.rs`, `a_test.py`, `A.test.tsx`, `ATest.kt`, `a.spec.ts`.
+TEST_PATH = re.compile(r"(?<![A-Za-z])[Tt]ests?(?![a-z])|(?<=[a-z])Tests?(?![a-z])|[._-]spec\.")
+TEST_WORD = re.compile(r"\btests?\b")
 
-NOT_NAMED = ("`seen red` with no test named in backticks that a file this branch changes holds"
-             " (its name as the file writes it, or the file's path)")
+NOT_NAMED = ("`seen red` with no test named in backticks that a test file this branch changes holds"
+             " (its name as the file writes it, or the test file's path)")
 NO_RED = "a `feat` or `fix` whose body has no `seen red`, nor `no test` and why after a dash"
 SHOWN = 100  # the characters of a refused line that are printed
 
@@ -116,15 +122,16 @@ def items(body: str) -> list[tuple[int, str]]:
     return found
 
 
-def names_a_test(text: str, changed: tuple[str, ...], texts: list[str], read: Callable[[str], str | None], base: str) -> bool:
-    """True when a backticked phrase of `text` is a name one of `texts` holds, or the path
-    of a changed file that can be read."""
+def names_a_test(text: str, held: dict[str, str], base: str) -> bool:
+    """True when a backticked phrase of `text` is the path of a test file, or a name a test
+    file holds. `held` gives the text of each file the branch changes that can be read."""
+    tests = [body for path, body in held.items() if TEST_PATH.search(path) or TEST_WORD.search(body)]
     for quote in QUOTED.findall(text):
-        path = changed_file(quote, changed)
-        if path and read(path) is not None:
+        path = changed_file(quote, held)
+        if path and TEST_PATH.search(path):
             return True
         name = quote.rsplit("::", 1)[-1].rstrip("….")
-        if len(name) >= SHORTEST and name not in (base, base.rsplit("/", 1)[-1]) and any(name in held for held in texts):
+        if len(name) >= SHORTEST and name not in (base, base.rsplit("/", 1)[-1]) and any(name in body for body in tests):
             return True
     return False
 
@@ -134,11 +141,10 @@ def unproven(body: str, kind: str, changed: Iterable[str] = (),
     """(line number, what it lacks, the line) for each item that says `seen red` and names
     no test of the branch; and (0, …, "") for a body of a `feat` or `fix` branch (`kind`)
     that says nothing of its tests."""
-    changed = tuple(changed)
     listed = items(body)
     red = [(number, text) for number, text in listed if SEEN_RED.search(text)]
-    texts = [text for text in map(read, changed) if text] if red else []
-    found = [(number, NOT_NAMED, text) for number, text in red if not names_a_test(text, changed, texts, read, base)]
+    held = {path: text for path in changed if (text := read(path)) is not None} if red else {}
+    found = [(number, NOT_NAMED, text) for number, text in red if not names_a_test(text, held, base)]
     if kind in TESTED and not red and not any(NO_TEST.search(text) for _, text in listed):
         found.append((0, NO_RED, ""))
     return found

@@ -1,6 +1,7 @@
 """Tests for app's grades.py — every (b) and (c) grade of a PR body carries its source,
-and each test it says was seen red is named — run with `python3 -m unittest discover -s tests`. The script reads one local file and
-the branch's diff, which the tests stand in for."""
+and each test it says was seen red is named — run with
+`python3 -m unittest discover -s tests`. The script reads one local file and the
+branch's diff, which the tests stand in for."""
 
 import contextlib
 import importlib.util
@@ -106,9 +107,13 @@ class ATestSeenRed(unittest.TestCase):
     """Daneel ticket #325: the loop asks a pull request's body where each test was seen
     red, and 25 of 53 merged `feat` and `fix` bodies of three projects did not say it."""
 
-    CHANGED = ("src-tauri/src/invoice/split.rs", "src/features/invoice/Split.test.tsx", "docs/removed.md")
+    CHANGED = ("src-tauri/src/invoice/split.rs", "src/features/invoice/Split.test.tsx", "docs/removed.md",
+               "src-tauri/src/invoice/total.rs", "docs/invoice.md", "e2e/invoice.spec.ts", "tests/removed_test.rs")
     FILES = {"src-tauri/src/invoice/split.rs": "#[test]\nfn inv_031_a_refund_keeps_its_sign() {}\nfn main() {}",
-             "src/features/invoice/Split.test.tsx": 'it("refuses a part over the total (#124)", () => {})'}
+             "src/features/invoice/Split.test.tsx": 'it("refuses a part over the total (#124)", () => {})',
+             "src-tauri/src/invoice/total.rs": "pub fn total_of_the_parts() -> i64 { 0 }",
+             "docs/invoice.md": "A refund keeps its sign, as the latest invoices show.",
+             "e2e/invoice.spec.ts": 'it("pays in two parts", async () => {})'}
 
     def lacking(self, body, kind="fix", changed=None):
         found = grades.unproven(body, kind, self.CHANGED if changed is None else changed, self.FILES.get, "origin/main")
@@ -119,7 +124,8 @@ class ATestSeenRed(unittest.TestCase):
                      "- a part over the total is refused: `refuses a part over the total (#124)`. Seen red: accepted before.\n",
                      "- Seen red: `split.rs::inv_031_a_refund_keeps_its_sign` gave -3 for 3\n",
                      "- Seen red: without the guard, `inv_031_a_refund_…` keeps the minus\n",
-                     "Tests first: five seen red (`src/features/invoice/Split.test.tsx`).\n"):
+                     "Tests first: five seen red (`src/features/invoice/Split.test.tsx`).\n",
+                     "- the window pays in two parts: `invoice.spec.ts`, seen red\n"):
             self.assertEqual(self.lacking(line), [], line)
 
     def test_a_name_on_the_line_that_continues_the_item_passes(self):
@@ -133,8 +139,25 @@ class ATestSeenRed(unittest.TestCase):
                      "- seen red: `inv_099_no_such_test`\n",
                      "- seen red: `…`\n",
                      "- seen red: `fn`\n",
-                     "- seen red: `docs/removed.md`\n"):
+                     "- seen red: `docs/removed.md`\n",
+                     "- seen red: `tests/removed_test.rs`\n"):
             self.assertEqual(self.lacking(line), [(1, grades.NOT_NAMED)], line)
+
+    def test_what_a_file_with_no_test_holds_is_no_test(self):
+        """A path counts when it is a test file's; a name, when a file that holds tests holds it."""
+        for line in ("- seen red: `total_of_the_parts` gave 0\n",
+                     "- seen red: `keeps its sign`\n",
+                     "- seen red: `latest invoices`\n",
+                     "- seen red: `src-tauri/src/invoice/split.rs`\n",
+                     "- seen red: `docs/invoice.md`\n"):
+            self.assertEqual(self.lacking(line), [(1, grades.NOT_NAMED)], line)
+
+    def test_a_path_says_it_holds_tests_by_the_word_not_by_its_letters(self):
+        for path in ("tests/a.rs", "src/a_test.py", "test_pay.py", "src/pay_tests.rs", "Split.test.tsx", "e2e/pay.spec.ts",
+                     "InvoiceTest.kt", "TestHelper.java"):
+            self.assertTrue(grades.TEST_PATH.search(path), path)
+        for path in ("docs/latest.md", "docs/spec/invoice.md", "src/attestation.rs", "src/contest.rs", "docs/testing.md"):
+            self.assertFalse(grades.TEST_PATH.search(path), path)
 
     def test_the_test_is_looked_for_in_its_own_item_only(self):
         body = "- `inv_031_a_refund_keeps_its_sign` guards INV-031\n- the total: seen red\n\n`inv_031_a_refund_keeps_its_sign`\n"
