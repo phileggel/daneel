@@ -237,9 +237,9 @@ The checklist `/flow:init` sets up.
   Any other label (a roadmap stage, a priority, a design marker) is the project's own:
   the flow pieces never require nor remove it; `/flow:plan-batch` shows it, and reads a
   priority (§ 2).
-- **A GitHub Project** with the fields **Status** — single select `Inbox`, `Ready`,
+- **A GitHub Project** with fields **Status** — single select `Inbox`, `Ready`,
   `Queued`, `In progress`, `In review`, `Done`, its workflows setting In review on a
-  linked PR and Done on close — and **Batch**, holding the batch's date.
+  linked PR and Done on close or merge — and **Batch**, the batch's date.
 - **Issue forms** in `.github/ISSUE_TEMPLATE/`, each adding its kind's label and the
   Project, blank issues off, each with the fields of `/flow:init`'s template. A form may add the
   project's own field, such as a no-private-data checkbox.

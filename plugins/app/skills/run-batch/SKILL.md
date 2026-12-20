@@ -4,6 +4,7 @@ description: Runs a whole batch in chat — every Queued item of the Project thr
 allowed-tools:
   - Bash(python3 ${CLAUDE_PLUGIN_ROOT}/skills/release/scripts/release.py --preview)
   - Bash(bash ${CLAUDE_SKILL_DIR}/scripts/batch-end.sh)
+  - Bash(gh issue create --label batch-audit *)
   - Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/review-lanes.sh)
   - Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/review-lanes.sh *)
   - Bash(python3 ${CLAUDE_PLUGIN_ROOT}/scripts/dead-code.py)
@@ -75,6 +76,11 @@ the batch sweep (loop § Batch sweep) and the project's batch-end checks, their
 findings listed. Then, on the final `main`:
 
     bash ${CLAUDE_SKILL_DIR}/scripts/batch-end.sh
+
+Then the sweep's record (loop § Batch sweep), `{record}` a scratchpad file, `<date>` the
+tag's:
+
+    gh issue create --label batch-audit --title "Batch <date>" --body-file {record}
 
 Then `/flow:flow-audit` and its page,
 `{page}` a file of the scratchpad (exit 1: say why; Step 5 unchanged):
