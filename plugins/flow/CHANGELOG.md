@@ -4,6 +4,10 @@ What a project must act on when it takes a new version of this plugin.
 
 ## Unreleased
 
+- The method says a required box of an issue's form is ticked (`- [x]`) when the agent
+  files the issue (#320). Before, it named the form's fields only, and issues were filed
+  without the project's privacy statement. No script checks it: the project's form stays
+  the one source. To take it: nothing.
 - A merged pull request that is on the Project goes to Done, and the audit reads what
   the batch's end ran (#295).
   - The checklist of what a project provides now names the Project's workflow that sets
