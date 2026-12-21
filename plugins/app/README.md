@@ -347,7 +347,7 @@ A project sets in `.claude/daneel.json` only what differs:
 | --- | --- | --- |
 | `size-check.rust`, `.frontend` | the ceilings, in lines | 600, 300 |
 | `size-check.generated` | generated files, which have no ceiling; `*` allowed | `["src/bindings.ts"]` |
-| `size-check.exempt` | each production file that has no ceiling, with the reason: a list that grows with each feature and gains no logic, such as a command registry. Only the owner adds one | none |
+| `size-check.exempt` | each production file that has no ceiling, with the reason: a list that grows with each feature and gains no logic, such as a command registry. Only the owner adds one, in a pull request of its own merged before the change that needs it | none |
 | `arch-check.components` | the `ui/` components that take an `id` (FE-19, FE-20) | `Button`, `IconButton`, `FAB`, `TextField`, `DateField` |
 | `arch-check.exempt` | per rule, the paths it does not read; `*` allowed; a rule named here replaces its default | `{"FE-3": ["src/features/shell/*"]}` |
 | `dead-code.keep` | the items `dead-code.py` leaves out, each with the reason it stays: an item only an integration test uses, a command reached another way | none |
