@@ -13,7 +13,8 @@ What a project must act on when it takes a new version of this plugin.
   and one that names no production file of the checkout fails, so a rename cannot leave
   it behind. The report lists each exempt file with its lines and its reason, and
   `outline.py` marks it `exempt`. A failure now ends with the way out: the agent proposes
-  an exemption to the owner and never writes it. To take it: move to `exempt`, with its
+  an exemption to the owner, and writes it only on the owner's yes, in a pull request of
+  its own merged before the change. To take it: move to `exempt`, with its
   reason, each `generated` entry that names a file that is not generated.
 
 ## app 0.29.0 — 2026-12-20

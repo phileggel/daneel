@@ -16,8 +16,9 @@ ROOM_END = (
     "The rest of the split is a refactor ticket's.")
 EXEMPT = (
     " A list that grows with each feature and gains no logic (a registry, the wiring) may have no ceiling: "
-    "propose it to the owner with AskUserQuestion (the file, its lines, the reason); never write the exemption "
-    "(`size-check.exempt`) yourself.")
+    "propose it to the owner with AskUserQuestion (the file, its lines, the reason). Write the exemption "
+    "(`size-check.exempt`) only on the owner's yes, in a pull request of its own, merged before the change; "
+    "then rebase the branch on it.")
 RUST_ROOM = (
     "a file over its ceiling never grows. In an `api.rs` or an error enum, stop and ask the owner (BE-39). "
     "In any other file, make room before the change, in commits that only move code (BE-37): first the file's "
