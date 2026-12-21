@@ -324,7 +324,7 @@ reviewer has to. `scripts/checks.py` runs them all, in one command:
 
 | Script | Rules | Fails on |
 | --- | --- | --- |
-| `size-check.py` | BE-36, FE-27 | a production file over its ceiling (600 lines in Rust, 300 in the frontend) that is new, or longer than on the base branch |
+| `size-check.py` | BE-36, FE-27 | a production file over its ceiling (600 lines in Rust, 300 in the frontend) that is new, or longer than on the base branch; an exemption that names no production file |
 | `arch-check.py` | BE-2, BE-3, BE-8, BE-19, BE-33, FE-3, FE-6, FE-8, FE-10, FE-17, FE-19, FE-20, TE-8, TE-12, TE-14, TE-16 | a file that breaks a rule more often than on the base branch |
 
 Each script's header says what it reads, what it leaves out and what it cannot see.
@@ -347,6 +347,7 @@ A project sets in `.claude/daneel.json` only what differs:
 | --- | --- | --- |
 | `size-check.rust`, `.frontend` | the ceilings, in lines | 600, 300 |
 | `size-check.generated` | generated files, which have no ceiling; `*` allowed | `["src/bindings.ts"]` |
+| `size-check.exempt` | each production file that has no ceiling, with the reason: a list that grows with each feature and gains no logic, such as a command registry. Only the owner adds one | none |
 | `arch-check.components` | the `ui/` components that take an `id` (FE-19, FE-20) | `Button`, `IconButton`, `FAB`, `TextField`, `DateField` |
 | `arch-check.exempt` | per rule, the paths it does not read; `*` allowed; a rule named here replaces its default | `{"FE-3": ["src/features/shell/*"]}` |
 | `dead-code.keep` | the items `dead-code.py` leaves out, each with the reason it stays: an item only an integration test uses, a command reached another way | none |

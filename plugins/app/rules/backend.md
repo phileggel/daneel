@@ -149,9 +149,9 @@ that script or lint, the reviewer judges its rule too.
 
 ## Size
 
-- **BE-36** A production file has 600 lines at most, every line counted; a test file has
-  no ceiling. A file already over it is frozen: a change leaves it no longer than it
-  found it (size-check).
+- **BE-36** A production file has 600 lines at most, every line counted, except a test
+  file or one the owner exempts. Any other file over it is frozen: no change makes it
+  longer (size-check).
 - **BE-37** A change that would pass the ceiling splits the file first, in commits of
   their own. A commit that moves code changes no behaviour and rewrites no test, and an
   item that stays in its module keeps its public path through a re-export. Logic that

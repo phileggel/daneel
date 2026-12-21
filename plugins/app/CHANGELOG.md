@@ -2,6 +2,20 @@
 
 What a project must act on when it takes a new version of this plugin.
 
+## Unreleased
+
+- `size-check.py` takes exemptions (#348). The key `size-check.exempt` in
+  `.claude/daneel.json` maps a production file to the reason it has no ceiling: a list
+  that grows with each feature and gains no logic, such as a command registry. Before,
+  the only way out was `size-check.generated`, which covers frontend files only and keeps
+  no reason; a Rust file had none. The base's exemptions apply, so a branch cannot exempt
+  itself. The branch's own are checked: an exemption without its reason stops the check,
+  and one that names no production file of the checkout fails, so a rename cannot leave
+  it behind. The report lists each exempt file with its lines and its reason, and
+  `outline.py` marks it `exempt`. A failure now ends with the way out: the agent proposes
+  an exemption to the owner and never writes it. To take it: move to `exempt`, with its
+  reason, each `generated` entry that names a file that is not generated.
+
 ## app 0.29.0 — 2026-12-20
 
 - A pull request's body names each test it says was seen red (#325). `grades.py`, which
