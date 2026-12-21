@@ -14,13 +14,17 @@ ROOM_END = (
     ", the one your lines go in, whole, to a file named after it. Gain no line by squeezing code or removing "
     "comments. If no subject moves without changing a caller outside the file, stop and ask the owner. "
     "The rest of the split is a refactor ticket's.")
+EXEMPT = (
+    " A list that grows with each feature and gains no logic (a registry, the wiring) may have no ceiling: "
+    "propose it to the owner with AskUserQuestion (the file, its lines, the reason); never write the exemption "
+    "(`size-check.exempt`) yourself.")
 RUST_ROOM = (
     "a file over its ceiling never grows. In an `api.rs` or an error enum, stop and ask the owner (BE-39). "
     "In any other file, make room before the change, in commits that only move code (BE-37): first the file's "
-    "inline tests, to their sibling file (TE-8); if that is not enough, one subject only" + ROOM_END)
+    "inline tests, to their sibling file (TE-8); if that is not enough, one subject only" + ROOM_END + EXEMPT)
 FRONTEND_ROOM = (
     "a file over its ceiling never grows. Make room before the change, in commits that only move code (FE-28): "
-    "one subject only" + ROOM_END)
+    "one subject only" + ROOM_END + EXEMPT)
 APP = Path(__file__).resolve().parents[1] / "plugins/app"
 SCRIPT = APP / "scripts/size-check.py"
 SERVICE = "src-tauri/src/context/order/application/service.rs"
@@ -111,7 +115,7 @@ class SizeCheck(unittest.TestCase):
         self.commit("no final newline")
         self.assert_passes()
         self.write("src/features/order/shared/presenter.ts", of(300) + "// one more")
-        self.assert_fails("src/features/order/shared/presenter.ts: 301 lines, ceiling 300 (FE-27): split it before adding to it (FE-28)")
+        self.assert_fails(f"src/features/order/shared/presenter.ts: 301 lines, ceiling 300 (FE-27): split it before adding to it (FE-28).{EXEMPT}")
 
     # ------------------------------------------------------------- what fails
 
@@ -120,7 +124,7 @@ class SizeCheck(unittest.TestCase):
         self.commit("one more line")
         out = self.assert_fails(
             f"{SERVICE}: 901 lines, 900 on the base, ceiling 600 (BE-36): {RUST_ROOM}")
-        self.assertTrue(out.endswith("size-check: 1 of 2 production files fail.\n"))
+        self.assertTrue(out.endswith("size-check: 1 failure, 2 production files.\n"))
 
     def test_a_frontend_file_over_its_ceiling_that_grows_is_not_sent_to_its_tests(self):
         self.write(LIST, of(400))
@@ -135,19 +139,19 @@ class SizeCheck(unittest.TestCase):
         self.write("src/features/order/shared/presenter.ts", of(301))
         self.commit("two new files")
         self.assert_fails(
-            "src-tauri/src/context/order/domain/order.rs: 601 lines, ceiling 600 (BE-36): split it before adding to it (BE-37, BE-38)",
-            "src/features/order/shared/presenter.ts: 301 lines, ceiling 300 (FE-27): split it before adding to it (FE-28)")
+            f"src-tauri/src/context/order/domain/order.rs: 601 lines, ceiling 600 (BE-36): split it before adding to it (BE-37, BE-38).{EXEMPT}",
+            f"src/features/order/shared/presenter.ts: 301 lines, ceiling 300 (FE-27): split it before adding to it (FE-28).{EXEMPT}")
 
     def test_a_file_that_passes_its_ceiling_fails(self):
         self.write(LIST, of(301))
         self.commit("past the ceiling")
-        self.assert_fails(f"{LIST}: 301 lines, ceiling 300 (FE-27): split it before adding to it (FE-28)")
+        self.assert_fails(f"{LIST}: 301 lines, ceiling 300 (FE-27): split it before adding to it (FE-28).{EXEMPT}")
 
     def test_tests_still_inline_in_a_production_file_count(self):
         self.write("src-tauri/src/context/order/domain/order.rs", of(400) + "#[cfg(test)]\nmod tests {\n" + of(300) + "}\n")
         self.commit("inline tests")
         self.assert_fails(
-            "src-tauri/src/context/order/domain/order.rs: 703 lines, ceiling 600 (BE-36): split it before adding to it (BE-37, BE-38)")
+            f"src-tauri/src/context/order/domain/order.rs: 703 lines, ceiling 600 (BE-36): split it before adding to it (BE-37, BE-38).{EXEMPT}")
 
     def test_work_not_committed_yet_counts(self):
         self.write(SERVICE, of(950))
@@ -232,13 +236,13 @@ class SizeCheck(unittest.TestCase):
         self.write("src/gen/api.ts", of(5000))
         self.write("src/bindings.ts", of(101))   # no longer named as generated
         self.commit("generated")
-        self.assert_fails("src/bindings.ts: 101 lines, ceiling 100 (FE-27): split it before adding to it (FE-28)")
+        self.assert_fails(f"src/bindings.ts: 101 lines, ceiling 100 (FE-27): split it before adding to it (FE-28).{EXEMPT}")
 
     def test_a_branch_cannot_loosen_its_own_ceiling(self):
         self.settings(rust=5000, frontend=5000, generated=["src/*"])
         self.write(LIST, of(301))
         self.commit("loosen and grow")
-        self.assert_fails(f"{LIST}: 301 lines, ceiling 300 (FE-27): split it before adding to it (FE-28)")
+        self.assert_fails(f"{LIST}: 301 lines, ceiling 300 (FE-27): split it before adding to it (FE-28).{EXEMPT}")
 
     def test_a_setting_it_does_not_know_stops_the_check(self):
         for own, message in (
@@ -282,6 +286,90 @@ class SizeCheck(unittest.TestCase):
         self.commit("settings")
         git(self.repo, "checkout", "-q", "-B", "feat/1-orders", "main")
         self.assert_passes()
+
+    # ------------------------------------------------------ the exemptions
+
+    REGISTRY = "src-tauri/src/specta_builder.rs"
+    WHY = "the command registry: one line per command, no logic"
+
+    def exempt_on_main(self, **exempt):
+        git(self.repo, "checkout", "-q", "main")
+        self.write(self.REGISTRY, of(700))
+        self.settings(exempt=exempt)
+        self.commit("exempt the registry")
+        git(self.repo, "checkout", "-q", "-B", "feat/1-orders", "main")
+
+    def test_an_exempt_file_may_grow_and_is_listed_with_its_reason(self):
+        self.exempt_on_main(**{self.REGISTRY: self.WHY})
+        self.write(self.REGISTRY, of(720))
+        self.commit("one more command")
+        self.assertEqual(
+            self.assert_passes(),
+            f"exempt: {self.REGISTRY}, 720 lines: {self.WHY}\n"
+            "size-check: no failure. 3 production files, 1 over their ceiling and no longer than on the base, 1 exempt.\n")
+
+    def test_the_exempt_files_are_listed_beside_the_failures(self):
+        self.exempt_on_main(**{self.REGISTRY: self.WHY})
+        self.write(SERVICE, of(901))
+        self.commit("one more line")
+        self.assert_fails(
+            f"{SERVICE}: 901 lines, 900 on the base, ceiling 600 (BE-36): {RUST_ROOM}",
+            f"exempt: {self.REGISTRY}, 700 lines: {self.WHY}")
+
+    def test_a_branch_cannot_exempt_itself(self):
+        self.write(self.REGISTRY, of(700))
+        self.settings(exempt={self.REGISTRY: self.WHY})
+        self.commit("exempt and grow")
+        self.assert_fails(
+            f"{self.REGISTRY}: 700 lines, ceiling 600 (BE-36): split it before adding to it (BE-37, BE-38).{EXEMPT}")
+
+    def test_an_exemption_without_its_reason_stops_the_check(self):
+        message = "size-check.exempt in .claude/daneel.json is not an object of path to the reason it has no ceiling"
+        for exempt in ({self.REGISTRY: ""}, {self.REGISTRY: "  "}, {self.REGISTRY: None}, [self.REGISTRY]):
+            with self.subTest(exempt, on="the base"):
+                git(self.repo, "checkout", "-q", "main")
+                self.write(self.REGISTRY, of(10))
+                self.write(".claude/daneel.json", json.dumps({"size-check": {"exempt": exempt}}))
+                self.commit("settings")
+                git(self.repo, "checkout", "-q", "-B", "feat/1-orders", "main")
+                result = self.run_script()
+                self.assertEqual((result.returncode, result.stdout), (2, ""))
+                self.assertIn(message, result.stderr)
+        git(self.repo, "checkout", "-q", "main")
+        git(self.repo, "rm", "-q", ".claude/daneel.json")
+        self.commit("no settings")
+        git(self.repo, "checkout", "-q", "-B", "feat/1-orders", "main")
+        self.settings(exempt={self.REGISTRY: ""})
+        self.commit("an exemption without its reason")
+        result = self.run_script()
+        self.assertEqual((result.returncode, result.stdout), (2, ""))
+        self.assertIn(message, result.stderr)
+
+    def test_a_rename_that_leaves_the_exemption_behind_fails_on_its_own_branch(self):
+        self.exempt_on_main(**{self.REGISTRY: self.WHY})
+        git(self.repo, "mv", self.REGISTRY, "src-tauri/src/commands.rs")
+        self.commit("rename")
+        self.assert_fails(
+            f"size-check.exempt: {self.REGISTRY} is no production file of this checkout: name the file's new path, "
+            "or remove it")
+
+    def test_the_branch_that_mends_a_stale_exemption_passes(self):
+        """The base's exemption names a file gone: the branch that removes it is not held."""
+        self.exempt_on_main(**{self.REGISTRY: self.WHY, "src-tauri/src/gone.rs": "a file since removed"})
+        self.settings(exempt={self.REGISTRY: self.WHY})
+        self.commit("remove the stale exemption")
+        self.assert_passes()
+
+    def test_an_exemption_of_a_file_with_no_ceiling_fails(self):
+        self.write("src/bindings.ts", of(10))
+        self.write("src/features/order/order_list/OrderList.test.tsx", of(10))
+        self.settings(exempt={"src/bindings.ts": "generated", "src/features/order/order_list/OrderList.test.tsx": "a test"})
+        self.commit("exempt files with no ceiling")
+        self.assert_fails(
+            "size-check.exempt: src/bindings.ts is no production file of this checkout: name the file's new path, "
+            "or remove it",
+            "size-check.exempt: src/features/order/order_list/OrderList.test.tsx is no production file of this "
+            "checkout: name the file's new path, or remove it")
 
     # ------------------------------------------------- it reads, never writes
 

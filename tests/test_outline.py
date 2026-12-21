@@ -212,6 +212,16 @@ class Outline(unittest.TestCase):
         self.assertEqual(self.printed(f"{ORDER}/application")[1], "     42     33  30 over   service.rs")
         self.assertEqual(self.printed("src/bindings.ts"), ["src/bindings.ts: 900 lines, 900 outside tests, ceiling 300, over it"])
 
+    def test_an_exempt_file_has_no_ceiling_and_says_why(self):
+        why = "the command registry: one line per command, no logic"
+        self.write(".claude/daneel.json", json.dumps({"size-check": {"exempt": {f"{ORDER}/domain/order.rs": why}}}))
+        self.assertEqual(self.printed(ORDER)[:2], [
+            f"{ORDER}: 3 files, 835 lines, 0 over their ceiling",
+            "    753    700  exempt    domain/order.rs",
+        ])
+        self.assertEqual(self.printed(f"{ORDER}/domain/order.rs"),
+                         [f"{ORDER}/domain/order.rs: 753 lines, 700 outside tests, no ceiling, exempt: {why}"])
+
     def test_a_setting_it_does_not_know_stops_it(self):
         self.write(".claude/daneel.json", json.dumps({"size-check": {"rust": 600, "python": 100}}))
         self.assertEqual(self.stops(ORDER), "outline: unknown settings under size-check in .claude/daneel.json: python\n")

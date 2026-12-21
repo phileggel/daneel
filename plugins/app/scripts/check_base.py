@@ -126,6 +126,7 @@ SIZE_SETTINGS = {
     "rust": 600,
     "frontend": 300,
     "generated": ["src/bindings.ts"],
+    "exempt": {},
 }
 
 
@@ -137,6 +138,9 @@ def size_settings(settings: dict) -> dict:
     generated = settings["generated"]
     if not isinstance(generated, list) or not all(isinstance(path, str) for path in generated):
         raise Stop("size-check.generated in .claude/daneel.json is not a list of paths")
+    exempt = settings["exempt"]
+    if not isinstance(exempt, dict) or not all(isinstance(why, str) and why.strip() for why in exempt.values()):
+        raise Stop("size-check.exempt in .claude/daneel.json is not an object of path to the reason it has no ceiling")
     return settings
 
 

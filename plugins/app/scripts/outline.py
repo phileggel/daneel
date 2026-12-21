@@ -11,7 +11,7 @@
 
 A path is read from the working directory. Lines and ceilings are `size-check.py`'s:
 every line counted, the ceiling of a production file of `src-tauri/src/` (600) or of
-`src/` (300), none for a test file, a generated file or a file elsewhere. Outside tests:
+`src/` (300), none for a test file, a generated file, an exempt file or a file elsewhere. Outside tests:
 a Rust file without its `#[cfg(test)]` items, as `arch-check.py` hides them; a test file
 (`*_tests.rs`, `*.test.ts(x)`) has none; any other file, all of its lines.
 
@@ -28,7 +28,7 @@ a declaration that does not start its line as the formatter leaves it.
 It names no theme: grouping the names is the reader's.
 
 The ceilings are read from the working tree's `.claude/daneel.json`, key `size-check`
-(`rust`, `frontend`, `generated`): this is a report, no gate. It reads the files and git,
+(`rust`, `frontend`, `generated`, `exempt`): this is a report, no gate. It reads the files and git,
 and writes nothing. Python 3.10 or later. Exit codes: 0 printed; 2 usage error, a
 setting it does not know, or a path it cannot read: not there, outside the checkout, or
 a file that is neither Rust nor TypeScript.
@@ -68,7 +68,7 @@ def outside_tests(path: str, text: str) -> list[tuple[int, str]]:
 
 def ceiling_of(path: str, settings: dict) -> int | None:
     kind = kind_of(path, settings["generated"])
-    return settings[kind] if kind else None
+    return settings[kind] if kind and path not in settings["exempt"] else None
 
 
 def named(line: str) -> str:
@@ -100,7 +100,8 @@ def of_file(root: Path, path: str, settings: dict) -> list[str]:
     kept = outside_tests(path, data.decode(errors="replace"))
     ceiling = ceiling_of(path, settings)
     count = lines(data)
-    limit = "no ceiling" if ceiling is None else f"ceiling {ceiling}" + (", over it" if count > ceiling else "")
+    reason = settings["exempt"].get(path)
+    limit = f"no ceiling, exempt: {reason}" if reason else "no ceiling" if ceiling is None else f"ceiling {ceiling}" + (", over it" if count > ceiling else "")
     out = [f"{path}: {count} lines, {len(kept)} outside tests, {limit}"]
     for number, length, inside, name in items(path, kept):
         out.append(f"{number:>7} {length:>6}  {'    ' if inside else ''}{name}")
@@ -115,7 +116,7 @@ def of_folder(root: Path, folder: str, settings: dict) -> list[str]:
         data = (root / path).read_bytes()
         ceiling = ceiling_of(path, settings)
         count = lines(data)
-        mark = "test" if is_test(path) else "-" if ceiling is None else f"{ceiling} over" if count > ceiling else str(ceiling)
+        mark = "test" if is_test(path) else "exempt" if path in settings["exempt"] else "-" if ceiling is None else f"{ceiling} over" if count > ceiling else str(ceiling)
         rows.append((count, len(outside_tests(path, data.decode(errors="replace"))), mark, path[len(folder) + 1:] if folder else path))
     over = sum(1 for _, _, mark, _ in rows if mark.endswith("over"))
     out = [f"{folder or '.'}: {len(rows)} files, {sum(row[0] for row in rows)} lines, {over} over their ceiling"]

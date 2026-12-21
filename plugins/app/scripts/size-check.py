@@ -21,12 +21,18 @@ makes a file's new count its limit.
 
 What differs between projects is read from `.claude/daneel.json` as the base has it, key
 `size-check`: `rust` and `frontend` (the ceilings), `generated` (paths, `*` allowed;
-default `["src/bindings.ts"]`). Read from the base, a branch cannot loosen its own gate:
-a change to these settings counts once merged.
+default `["src/bindings.ts"]`), `exempt` (production file path to the reason it has no
+ceiling: a list that grows with each feature and gains no logic; default none). Read from
+the base, a branch cannot loosen its own gate: a change to these settings counts once
+merged. Each exempt file the base names is printed with its lines and its reason, the
+line starting `exempt:`. The branch's own `exempt` is checked too, so a rename that
+forgets it fails on its own branch: a path that is no production file of the checkout
+is a failure.
 
 It reads the files and git, and writes nothing. Python 3.10 or later. Exit codes: 0 no
-failure; 1 at least one failure, each printed; 2 usage error, a setting it does not know,
-or no base to compare with.
+failure; 1 at least one failure, each printed; 2 usage error, a setting it does not know
+or that has no shape it reads (an exemption without its reason), or no base to compare
+with.
 """
 
 import argparse
@@ -34,7 +40,7 @@ import sys
 from pathlib import Path
 
 from check_base import SIZE_SETTINGS as SETTINGS
-from check_base import Base, base_commit, guarded, kind_of, lines, load_settings, project_root, size_settings, tracked
+from check_base import Base, base_commit, guarded, kind_of, lines, load_settings, local_settings, project_root, size_settings, tracked
 
 # Per kind: the rule that sets the ceiling, then the rules that say how to split.
 RULES = {"rust": ("BE-36", "BE-37, BE-38"), "frontend": ("FE-27", "FE-28")}
@@ -53,15 +59,23 @@ ROOM_END = (
     "comments. If no subject moves without changing a caller outside the file, stop and ask the owner. "
     "The rest of the split is a refactor ticket's."
 )
+# Every failure of a file: the way out the owner alone opens.
+EXEMPT = (
+    " A list that grows with each feature and gains no logic (a registry, the wiring) may have no ceiling: "
+    "propose it to the owner with AskUserQuestion (the file, its lines, the reason); never write the exemption "
+    "(`size-check.exempt`) yourself."
+)
 
 
 def settings_of(root: Path, base: str) -> dict:
     return size_settings(load_settings(root, base, "size-check", SETTINGS))
 
 
-def check(root: Path, base: str, settings: dict) -> tuple[list[str], int, int]:
-    """The failures, the number of production files, and how many are over their ceiling."""
+def check(root: Path, base: str, settings: dict) -> tuple[list[str], list[str], int, int]:
+    """The failures, the exempt files with their reasons, the number of production files,
+    and how many are over their ceiling."""
     over = []
+    exempt = []
     files = 0
     for path in tracked(root, "src-tauri/src", "src"):
         kind = kind_of(path, settings["generated"])
@@ -69,7 +83,9 @@ def check(root: Path, base: str, settings: dict) -> tuple[list[str], int, int]:
             continue
         files += 1
         count = lines((root / path).read_bytes())
-        if count > settings[kind]:
+        if path in settings["exempt"]:
+            exempt.append(f"exempt: {path}, {count} lines: {settings['exempt'][path]}")
+        elif count > settings[kind]:
             over.append((path, kind, count))
     failures = []
     before_of = Base(root, base)
@@ -78,13 +94,23 @@ def check(root: Path, base: str, settings: dict) -> tuple[list[str], int, int]:
         rule, split = RULES[kind]
         before = before_of.read(path)
         if before is None or lines(before) <= ceiling:
-            failures.append(f"{path}: {count} lines, ceiling {ceiling} ({rule}): split it before adding to it ({split})")
+            failures.append(
+                f"{path}: {count} lines, ceiling {ceiling} ({rule}): split it before adding to it ({split}).{EXEMPT}")
         elif count > lines(before):
             failures.append(
                 f"{path}: {count} lines, {lines(before)} on the base, ceiling {ceiling} ({rule}): "
-                f"a file over its ceiling never grows. {ROOM[kind]}{ROOM_END}"
+                f"a file over its ceiling never grows. {ROOM[kind]}{ROOM_END}{EXEMPT}"
             )
-    return failures, files, len(over)
+    return failures, exempt, files, len(over)
+
+
+def stale(root: Path, branch: dict) -> list[str]:
+    """The branch's exemptions that name no production file of the checkout."""
+    return [
+        f"size-check.exempt: {path} is no production file of this checkout: name the file's new path, or remove it"
+        for path in sorted(branch["exempt"])
+        if not (root / path).is_file() or kind_of(path, branch["generated"]) is None
+    ]
 
 
 def main() -> int:
@@ -93,13 +119,15 @@ def main() -> int:
     args = parser.parse_args()
     root = project_root()
     base = base_commit(root, args.base)
-    failures, files, over = check(root, base, settings_of(root, base))
-    for failure in failures:
-        print(failure)
+    failures, exempt, files, over = check(root, base, settings_of(root, base))
+    failures += stale(root, size_settings(local_settings(root, "size-check", SETTINGS)))
+    for line in failures + exempt:
+        print(line)
     if failures:
-        print(f"size-check: {len(failures)} of {files} production files fail.")
+        print(f"size-check: {len(failures)} failure{'s' if len(failures) > 1 else ''}, {files} production files.")
         return 1
-    print(f"size-check: no failure. {files} production files, {over} over their ceiling and no longer than on the base.")
+    print(f"size-check: no failure. {files} production files, {over} over their ceiling and no longer than on the base"
+          f"{f', {len(exempt)} exempt' if exempt else ''}.")
     return 0
 
 

@@ -114,9 +114,9 @@ that script or lint, the reviewer judges its rule too.
 
 ## Size
 
-- **FE-27** A production file has 300 lines at most, every line counted; test files,
-  generated files and locale files have no ceiling. A file already over it is frozen: a
-  change leaves it no longer than it found it (size-check).
+- **FE-27** A production file has 300 lines at most, every line counted; test, generated
+  and locale files, and a file the owner exempts, have no ceiling. A file over it is
+  frozen: no change makes it longer (size-check).
 - **FE-28** A change that would pass the ceiling splits the file first, in commits of
   their own that only move code: a component extracts sub-components into its folder, a
   hook extracts hooks, a presenter is split by subject.
