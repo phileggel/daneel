@@ -11,9 +11,10 @@
 
 A path is read from the working directory. Lines and ceilings are `size-check.py`'s:
 every line counted, the ceiling of a production file of `src-tauri/src/` (600) or of
-`src/` (300), none for a test file, a generated file, an exempt file or a file elsewhere. Outside tests:
-a Rust file without its `#[cfg(test)]` items, as `arch-check.py` hides them; a test file
-(`*_tests.rs`, `*.test.ts(x)`) has none; any other file, all of its lines.
+`src/` (300), none for a test file, a generated file, an exempt file or a file
+elsewhere. Outside tests: a Rust file without its `#[cfg(test)]` items, as
+`arch-check.py` hides them; a test file (`*_tests.rs`, `*.test.ts(x)`) has none; any
+other file, all of its lines.
 
 An item is read by its line, with no parser:
   Rust        at the margin, a `fn`, `struct`, `enum`, `union`, `trait`, `impl`, `mod` or
@@ -28,10 +29,10 @@ a declaration that does not start its line as the formatter leaves it.
 It names no theme: grouping the names is the reader's.
 
 The ceilings are read from the working tree's `.claude/daneel.json`, key `size-check`
-(`rust`, `frontend`, `generated`, `exempt`): this is a report, no gate. It reads the files and git,
-and writes nothing. Python 3.10 or later. Exit codes: 0 printed; 2 usage error, a
-setting it does not know, or a path it cannot read: not there, outside the checkout, or
-a file that is neither Rust nor TypeScript.
+(`rust`, `frontend`, `generated`, `exempt`): this is a report, no gate. It reads the
+files and git, and writes nothing. Python 3.10 or later. Exit codes: 0 printed; 2 usage
+error, a setting it does not know, or a path it cannot read: not there, outside the
+checkout, or a file that is neither Rust nor TypeScript.
 """
 
 import argparse
