@@ -18,7 +18,8 @@ allowed-tools:
   - Bash(python3 ${CLAUDE_SKILL_DIR}/scripts/push.py *)
   - Bash(python3 ${CLAUDE_SKILL_DIR}/scripts/push.py)
   - Bash(git pull --rebase origin main)
-  - Bash(git -c sequence.editor=true -c core.editor=true rebase *)
+  - Bash(git -c sequence.editor=true -c core.editor=true rebase --interactive --autosquash --keep-base origin/main)
+  - Bash(git -c sequence.editor=true -c core.editor=true rebase --continue)
   - Bash(python3 ${CLAUDE_PLUGIN_ROOT}/scripts/checks.py)
   - Bash(python3 ${CLAUDE_PLUGIN_ROOT}/scripts/project.py next)
   - Bash(python3 ${CLAUDE_PLUGIN_ROOT}/scripts/pin-check.py)
@@ -58,9 +59,8 @@ Settings (`.claude/daneel.json`): the Project is `plan-batch.owner` and `.number
 
 - `git status --short` is empty, `git branch --show-current` is `main`, and `main` is
   fresh (`git pull --ff-only`). Otherwise stop and report.
-- Outside a batch, `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/pin-check.py`. Exit 1: the
-  installed plugins are not the version the project pins; stop and report its lines.
-  Exit 2: it could not check; say why and go on.
+- Outside a batch, `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/pin-check.py`. Exit 1: the installed plugins are not those the
+  project pins; stop and report. Exit 2: say why and go on.
 - **No argument**: `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/project.py next` names the item
   that resumes (In progress or In review, without `needs-owner`, with an open PR); else
   it lists the Queued items in row order: take the first ready. Exit 1, here
@@ -122,7 +122,7 @@ fix included.
 
 Launch, in one batch, exactly the lanes `bash ${CLAUDE_PLUGIN_ROOT}/scripts/branch.sh files | bash ${CLAUDE_PLUGIN_ROOT}/scripts/review-lanes.sh` prints
 (lane `x` is `app:reviewer-x`, except `spec`, `contract`, `adr`: `app:x-reviewer`), and `app:spec-checker` once when the branch touches or names a
-spec. `app:spec-checker` and `app:contract-reviewer` get the ticket's Spec rule IDs, if any. Grading and re-reviewing fixes: loop § 5.
+spec. `app:spec-checker` and `app:contract-reviewer` get the ticket's Spec IDs, if any. Grading and re-reviewing fixes: loop § 5.
 
 ## Step 7 — Commit
 
@@ -154,7 +154,7 @@ A closure commit is a `fixup!`.
 
 ## Step 10 — Merge
 
-Once the checks are green again, `python3 ${CLAUDE_SKILL_DIR}/scripts/merge.py`, then the closing brief.
+Once green again, `python3 ${CLAUDE_SKILL_DIR}/scripts/merge.py`, then the closing brief.
 
 ## Rules
 

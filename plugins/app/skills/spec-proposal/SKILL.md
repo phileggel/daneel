@@ -81,12 +81,11 @@ showing the change's shape.
 
 `app:spec-reviewer` on each drafted file, given its path in `{draft}`, the task, the IDs
 the change adds or changes, the validated mocks (found as
-`${CLAUDE_SKILL_DIR}/../visual-proof/SKILL.md` Step 2 says). Fix its 🔴, except a step or
-result no screen shows, asked in Step 5 (the screen changes, or it goes); merge each
-scenario it finds reading as a rule or told by another, drop each outside the task or
-replaying the mock, and run it again until no other is left. Then `python3
-${CLAUDE_PLUGIN_ROOT}/scripts/spec-check.py scenarios <each drafted file>`: a split it
-proposes is a question, like what the draft leaves open.
+`${CLAUDE_SKILL_DIR}/../visual-proof/SKILL.md` Step 2 says). Fix its 🔴, except a gap (a
+step or result no screen shows), asked in Step 5; merge each scenario it finds reading as
+a rule or told by another, drop each outside the task or replaying the mock, and run it
+again until no other is left. Then `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/spec-check.py
+scenarios <each drafted file>`: a split it proposes is an open question.
 
 ## Step 5 — Ask, then land
 
@@ -100,14 +99,14 @@ except in a batch: `/app:run-batch` opens all first.
 Say how many scenarios the first draft held and, with its reason, each one merged or
 dropped since. Ask which scenarios are wrong and which real situation is missing; it
 becomes a scenario. For each scenario changed or added, derive its rules and rerun Step 4;
-ask again only when another scenario changes. Then each open question alone; when a screen
-changes, `/app:design-proposal {id}`, then Step 4 with its mock; then the yes. On a no,
-write what the owner wants on the issue and stop. On a yes:
+ask again only when another scenario changes. Then each gap (the screen changes, or it
+goes) and each open question, alone; for a changed screen, `/app:design-proposal {id}`,
+then Step 4 with its mock; then the yes. On a no, write what the owner wants on the issue
+and stop. On a yes:
 
 - with `repo`: `bash ${CLAUDE_SKILL_DIR}/scripts/publish.sh {repo} {draft} {id}` commits
-  the change, pushes the spec repository's `main` and prints the sha (exit 1: refused;
-  say why and stop). Then `git -C {folder} pull --ff-only`, and the
-  ticket's body, otherwise unchanged, gets Spec `validated`, the rule IDs and the sha
+  the change, pushes the spec repository's `main` and prints the sha (exit 1: say why and stop). Then `git -C {folder} pull --ff-only`, and the
+  ticket's body, otherwise unchanged, gets Spec `validated`, the rule and scenario IDs, the sha
   (`gh issue edit {id} --body-file <file>`).
 - without: the change goes uncommitted into the task's commit.
 
@@ -115,6 +114,6 @@ write what the owner wants on the issue and stop. On a yes:
 
 A rule that contradicts a validated scenario or the mock, or lacks what one shows, is
 corrected to what it shows, with no question: Steps 3 and 4 on the rule alone (without
-`repo`, on the task's branch), the reviewer given its source,
-then it lands as on a yes; with `repo`, its ID and sha join the ticket's Spec. The PR names
-the rule and its source. Any other change waits for the owner's yes. With `repo`, only `{draft}` is edited.
+`repo`, on the task's branch), the reviewer given its source, then it lands as on a yes;
+with `repo`, its ID and sha join the ticket's Spec. The PR names the rule and its source.
+A gap, or any other change, waits for the owner's yes.

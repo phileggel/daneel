@@ -3,10 +3,12 @@ GitHub are stand-ins that answer from a table and record each command: no test t
 remote."""
 
 import contextlib
+import fnmatch
 import importlib.util
 import io
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -256,14 +258,13 @@ class FirstPushFolds(unittest.TestCase):
         self.commit("feat: a refund", "pay")
         self.commit("feat: its sign", "pay", "two\n")
         self.commit("fixup! feat: a refund", "pay", "three\n")
-        base = self.git("rev-parse", "origin/main")
         self.refused("could not be folded", "The branch is as it was.",
-                     f"    {REBASE} --interactive --autosquash {base}\n", f"    {REBASE} --continue\n")
+                     f"    {REBASE} --interactive --autosquash --keep-base origin/main\n", f"    {REBASE} --continue\n")
         # The commands it prints fold the branch, with no editor to answer.
         def rebase(*args):
             return subprocess.run([*REBASE.split(), *args], capture_output=True, text=True, stdin=subprocess.DEVNULL,
                                   env={k: v for k, v in os.environ.items() if k not in ("GIT_EDITOR", "GIT_SEQUENCE_EDITOR")} | {"EDITOR": "false", "VISUAL": "false"})
-        result = rebase("--interactive", "--autosquash", base)
+        result = rebase("--interactive", "--autosquash", "--keep-base", "origin/main")
         for text in ("three\n", "two\n"):
             self.assertNotEqual(result.returncode, 0)
             Path("pay").write_text(text, encoding="utf-8")
@@ -272,6 +273,19 @@ class FirstPushFolds(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(self.titles(), ["feat: a refund", "feat: its sign"])
         self.assertEqual(self.push()[0], 0)
+
+    def test_run_entry_may_run_the_two_rebases_it_prints_and_no_other(self):
+        """A wider right would let any rebase run with no question, `--onto` or `--exec` included."""
+        skill = (Path(SPEC.origin).parents[1] / "SKILL.md").read_text(encoding="utf-8")
+        patterns = [p for p in re.findall(r"^  - Bash\((.*)\)$", skill, re.MULTILINE) if "rebase" in p and p.startswith("git -c")]
+
+        def may(command):
+            return any(fnmatch.fnmatchcase(command, pattern) for pattern in patterns)
+
+        self.assertTrue(may(f"{push.REBASE} --interactive --autosquash --keep-base origin/main"))
+        self.assertTrue(may(f"{push.REBASE} --continue"))
+        for other in ("--interactive --autosquash --exec true main", "--interactive --autosquash --keep-base origin/main --exec true", "--onto main side", "--exec true main", "--skip", "main"):
+            self.assertFalse(may(f"{push.REBASE} {other}"), other)
 
     def test_a_change_only_a_merge_commit_holds_is_not_lost(self):
         self.commit("feat: a refund", "pay")

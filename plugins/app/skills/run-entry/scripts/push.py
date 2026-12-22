@@ -54,7 +54,8 @@ AGAIN = f"python3 {Path(__file__).resolve()}"
 NO_SUCH_BRANCH = 2
 # The todo list a rebase proposes is taken as it is: nobody edits it.
 ENV = {**os.environ, "GIT_SEQUENCE_EDITOR": "true"}
-# What the agent types when a fold conflicts: run-entry's `allowed-tools` holds this prefix.
+# What the agent types when a fold conflicts. Run-entry's `allowed-tools` holds the two
+# commands whole, so nothing in them varies.
 REBASE = "git -c sequence.editor=true -c core.editor=true rebase"
 FOLD_PREFIXES = ("fixup! ", "squash! ", "amend! ")
 
@@ -124,7 +125,7 @@ def fold_fixups() -> None:
         raise Unfolded("\n".join([f"the fixup! commits could not be folded: {error}",
                                   "The branch is as it was." if kept else f"The branch was at {before}: see `git status` first.",
                                   "Changes not committed: commit them, then run the last line. A conflict: fold by hand:",
-                                  f"    {REBASE} --interactive --autosquash {base}",
+                                  f"    {REBASE} --interactive --autosquash --keep-base origin/main",
                                   "At each conflict, resolve it, `git add` its files, and:",
                                   f"    {REBASE} --continue",
                                   "Then:"])) from error
