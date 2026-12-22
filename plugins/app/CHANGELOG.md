@@ -18,8 +18,8 @@ What a project must act on when it takes a new version of this plugin.
 - `push.py` folds the branch's `fixup!` commits on its first push, each into the commit it
   names (#351). Before, `merge.py` folded them at the landing, and CI ran again on a tree
   it had passed. The push is refused, and the branch left as it was, when a `fixup!` names
-  no commit, when the fold conflicts, or when it must fold with uncommitted changes. A
-  later push folds nothing.
+  no commit, when the fold conflicts or would change the files, or when it must fold with
+  uncommitted changes. A later push folds nothing.
 
   To take it: before the first push, a fix to any commit of the branch is
   `git commit --fixup <sha>`. Remove from the project's commit rules any line that asks

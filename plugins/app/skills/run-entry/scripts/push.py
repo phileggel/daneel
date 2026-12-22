@@ -54,6 +54,8 @@ AGAIN = f"python3 {Path(__file__).resolve()}"
 NO_SUCH_BRANCH = 2
 # The todo list a rebase proposes is taken as it is: nobody edits it.
 ENV = {**os.environ, "GIT_SEQUENCE_EDITOR": "true"}
+# What the agent types when a fold conflicts: run-entry's `allowed-tools` holds this prefix.
+REBASE = "git -c sequence.editor=true -c core.editor=true rebase"
 FOLD_PREFIXES = ("fixup! ", "squash! ", "amend! ")
 
 
@@ -121,10 +123,10 @@ def fold_fixups() -> None:
         kept = run(["git", "rev-parse", "HEAD"]).stdout.strip() == before
         raise Unfolded("\n".join([f"the fixup! commits could not be folded: {error}",
                                   "The branch is as it was." if kept else f"The branch was at {before}: see `git status` first.",
-                                  "Commit what is not, or fold them:",
-                                  f"    git -c sequence.editor=true rebase --interactive --autosquash {base}",
-                                  "resolve each conflict, `git add` its files, and:",
-                                  "    git rebase --continue",
+                                  "Changes not committed: commit them, then run the last line. A conflict: fold by hand:",
+                                  f"    {REBASE} --interactive --autosquash {base}",
+                                  "At each conflict, resolve it, `git add` its files, and:",
+                                  f"    {REBASE} --continue",
                                   "Then:"])) from error
     unfolded = to_fold(base)
     if unfolded:
@@ -132,6 +134,11 @@ def fold_fixups() -> None:
         raise Unfolded("\n".join(["these fixup! commits name no commit of the branch, which is as it was:",
                                   *(f"  {title}" for title in unfolded),
                                   "Give each the exact title of the commit it fixes (`git commit --fixup <sha>` does), then:"]))
+    # The rebase flattens a merge commit and drops what only it holds.
+    if read(["git", "rev-parse", "HEAD^{tree}"]).stdout != read(["git", "rev-parse", f"{before}^{{tree}}"]).stdout:
+        read(["git", "reset", "--quiet", "--hard", before])
+        raise Unfolded("the fold would change the files, so the branch is as it was: a merge commit of the branch holds"
+                       "\nchanges of its own. Make them a commit, then:")
     print(f"push.py: {len(titles)} fixup! commit(s) folded into the commits they name")
 
 

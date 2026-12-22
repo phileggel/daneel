@@ -26,6 +26,7 @@ PULLS = ["gh", "pr", "list", "--state", "open", "--limit", "100", "--json", "num
 PUSH = ["git", "push", "-u", "origin", "HEAD"]
 CHECKS = [sys.executable, str(Path(__file__).resolve().parents[1] / "plugins/app/scripts/checks.py")]
 AGAIN = f"python3 {SPEC.origin}"
+REBASE = "git -c sequence.editor=true -c core.editor=true rebase"
 BASE = ["git", "merge-base", "origin/main", "HEAD"]
 TITLES = ["git", "log", "--format=%s", "ba5e..HEAD"]
 
@@ -257,13 +258,39 @@ class FirstPushFolds(unittest.TestCase):
         self.commit("fixup! feat: a refund", "pay", "three\n")
         base = self.git("rev-parse", "origin/main")
         self.refused("could not be folded", "The branch is as it was.",
-                     f"    git -c sequence.editor=true rebase --interactive --autosquash {base}\n", "    git rebase --continue\n")
+                     f"    {REBASE} --interactive --autosquash {base}\n", f"    {REBASE} --continue\n")
+        # The commands it prints fold the branch, with no editor to answer.
+        def rebase(*args):
+            return subprocess.run([*REBASE.split(), *args], capture_output=True, text=True, stdin=subprocess.DEVNULL,
+                                  env={k: v for k, v in os.environ.items() if k not in ("GIT_EDITOR", "GIT_SEQUENCE_EDITOR")} | {"EDITOR": "false", "VISUAL": "false"})
+        result = rebase("--interactive", "--autosquash", base)
+        for text in ("three\n", "two\n"):
+            self.assertNotEqual(result.returncode, 0)
+            Path("pay").write_text(text, encoding="utf-8")
+            self.git("add", "pay")
+            result = rebase("--continue")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.titles(), ["feat: a refund", "feat: its sign"])
+        self.assertEqual(self.push()[0], 0)
+
+    def test_a_change_only_a_merge_commit_holds_is_not_lost(self):
+        self.commit("feat: a refund", "pay")
+        self.git("checkout", "-q", "-b", "side", "origin/main")
+        self.commit("feat: aside", "aside")
+        self.git("checkout", "-q", "feat/124-refund")
+        self.git("merge", "-q", "--no-ff", "--no-commit", "side")
+        Path("aside").write_text("edited in the merge\n", encoding="utf-8")
+        self.git("add", "aside")
+        self.git("commit", "-q", "-m", "chore: merge")
+        self.commit("fixup! feat: a refund", "pay", "two\n")
+        self.refused("the fold would change the files", f"    {AGAIN}\n")
+        self.assertEqual(Path("aside").read_text(encoding="utf-8"), "edited in the merge\n")
 
     def test_uncommitted_changes_are_kept(self):
         self.commit("feat: a refund", "pay")
         self.commit("fixup! feat: a refund", "pay", "two\n")
         Path("pay").write_text("not committed\n", encoding="utf-8")
-        self.refused("could not be folded", "Commit what is not")
+        self.refused("could not be folded", "Changes not committed: commit them")
         self.assertEqual(Path("pay").read_text(encoding="utf-8"), "not committed\n")
 
     def test_uncommitted_changes_are_kept_when_git_is_set_to_stash_them(self):
@@ -272,7 +299,7 @@ class FirstPushFolds(unittest.TestCase):
         self.commit("feat: a refund", "pay")
         self.commit("fixup! feat: another", "other")
         Path("pay").write_text("not committed\n", encoding="utf-8")
-        self.refused("could not be folded", "Commit what is not")
+        self.refused("could not be folded", "Changes not committed: commit them")
         self.assertEqual(Path("pay").read_text(encoding="utf-8"), "not committed\n")
 
 
