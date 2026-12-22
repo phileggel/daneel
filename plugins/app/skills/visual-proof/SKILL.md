@@ -32,10 +32,10 @@ Read the component; infer its states from its props and logic. Idle is always on
 what varies (timestamps, avatars, random ids). Called alone, ask which states and masks. A
 hover or an animation is a state of its own, rendered in it.
 
-In a task, add the states of the issue's validated mocks, `*-{light|dark}-{state}.png` in
-`{mocks}`: with `design-proposal.repo`, a scratchpad clone (`gh repo clone {repo} {clone}`, or
-`git -C {clone} pull --ff-only`), its `proposals/{id}`, else its `{id}`; without,
-`screenshots/design`.
+In a task, add the states of the issue's validated mocks, `*-{light|dark}-{state}.png`, no
+`-current` one. With `design-proposal.repo`, they are in `proposals/{id}`, else `{id}`, of a
+scratchpad clone (`gh repo clone {repo} {clone}`, or `git -C {clone} pull --ff-only`);
+without, they are `screenshots/design/{id}-*`.
 
 ## Step 3 — The preview
 
@@ -85,5 +85,5 @@ dependency. Report either with the script's error.
 
 ## Step 5 — Compare, in a task
 
-Read each capture beside its state's mock in `{mocks}`. A difference is fixed in the code
+Read each capture beside its state's mock. A difference is fixed in the code
 and captured again; one the code cannot remove is asked to the owner. No mock: the PR body says so.

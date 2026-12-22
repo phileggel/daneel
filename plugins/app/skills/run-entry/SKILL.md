@@ -114,8 +114,8 @@ Smallest change to green (loop § 4).
 
 Then `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/checks.py`. Exit 1: fix each line, never squeeze lines. Exit 2: it did not run; fix what it names.
 
-Then, when a `.tsx` or `.css` changed, `/app:visual-proof`; again after a later fix, a
-reviewer's or CI's.
+Then `/app:visual-proof`, after each change to a `.tsx` or `.css`, a reviewer's or CI's
+fix included.
 
 ## Step 6 — Reviewers
 

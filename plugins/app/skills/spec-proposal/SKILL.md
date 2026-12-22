@@ -81,7 +81,7 @@ the spec, showing the change's shape, not each rule.
 ## Step 4 — Review
 
 `app:spec-reviewer` on each drafted file, given its path in `{draft}`, the task, the IDs
-the change adds or changes. Fix its 🔴, merge each scenario it finds reading as a rule
+the change adds or changes, the validated mocks' paths. Fix its 🔴, merge each scenario it finds reading as a rule
 or told by another, drop each outside the task or replaying the mock, and run it again
 until none is left; note why each scenario was merged or dropped. Then
 `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/spec-check.py scenarios <each drafted file>`: a
@@ -114,6 +114,6 @@ the yes. On a no, write what the owner wants on the issue and stop. On a yes:
 
 A rule that contradicts a validated scenario or the mock, or lacks what one shows, is
 corrected to what it shows, with no question: Steps 3 and 4 on the rule alone (without
-`repo`, on the task's branch), the reviewer given its source (a mock: the image's path),
+`repo`, on the task's branch), the reviewer given its source,
 then it lands as on a yes; with `repo`, its ID and sha join the ticket's Spec. The PR names
 the rule and its source. Any other change waits for the owner's yes. With `repo`, only `{draft}` is edited.

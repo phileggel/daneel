@@ -9,8 +9,8 @@ The project's spec README (the first path of `review.rules.spec`, default
 `docs/spec/README.md`) defines the format, sections, rule-ID pattern, scopes and whether a
 UX Draft is kept; its folder holds the specs. Given a spec path (none: list the folder, ask
 which), verify it is complete, consistent and implementable; never name
-implementation details or rewrite it. The spec gate gives also the task and the IDs its
-change adds or changes.
+implementation details or rewrite it. The spec gate also gives the task, the validated
+mocks, the IDs added or changed.
 
 Follow `${CLAUDE_PLUGIN_ROOT}/protocol.md`'s modes and report rules.
 
