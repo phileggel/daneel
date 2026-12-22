@@ -7,7 +7,7 @@ What a project must act on when it takes a new version of this plugin.
 - The prompts are audited against Claude Opus 5.6 (2026-12-22, by reading: no eval was
   run), and what an agent could read two ways is settled:
   - `app:reviewer-sql` judges BE-27, a constraint that existing rows may break. Before,
-    `app:reviewer-backend` left the rule to it and its own prompt did not name it.
+    `app:reviewer-backend` sent the rule to that lane, whose prompt did not name it.
   - A document that differs from the code is settled in the task, never filed as a `task`
     for later (`loop.md` § 6): an ADR, the glossary or a validated scenario wins over
     the code, a contract is corrected, a rule returns to its gate, the architecture
