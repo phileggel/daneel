@@ -18,6 +18,7 @@ allowed-tools:
   - Bash(python3 ${CLAUDE_SKILL_DIR}/scripts/push.py *)
   - Bash(python3 ${CLAUDE_SKILL_DIR}/scripts/push.py)
   - Bash(git pull --rebase origin main)
+  - Bash(git -c sequence.editor=true -c core.editor=true rebase *)
   - Bash(python3 ${CLAUDE_PLUGIN_ROOT}/scripts/checks.py)
   - Bash(python3 ${CLAUDE_PLUGIN_ROOT}/scripts/project.py next)
   - Bash(python3 ${CLAUDE_PLUGIN_ROOT}/scripts/pin-check.py)
@@ -62,7 +63,7 @@ Settings (`.claude/daneel.json`): the Project is `plan-batch.owner` and `.number
   Exit 2: it could not check; say why and go on.
 - **No argument**: `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/project.py next` names the item
   that resumes (In progress or In review, without `needs-owner`, with an open PR); else
-  it lists the Queued items in row order: take the first that is ready. Exit 1, here
+  it lists the Queued items in row order: take the first ready. Exit 1, here
   as below: refused, the reason printed; stop and report.
 - **Named issue** (`#123`): `gh issue view 123 --json title,body,comments`; one with an
   open PR resumes.
@@ -137,9 +138,9 @@ One commit (the commit rules): `git add <path>`, `git commit -m <title>`.
 - Every lane's newest comment, red or green, is graded in a PR comment (loop § 5)
   before the push that applies it as `fixup!`s.
 - A lane with no verdict, its comment `no report` or stopped by the CI account's usage
-  limit (by exit code or comment): nothing to fix. Re-run it alone: `gh run view <run id> --json jobs`
+  limit (by exit code or comment): re-run it alone: `gh run view <run id> --json jobs`
   for its job id, `gh run rerun --job <job id>`, watch again. At the limit: a wake-up
-  at the reset time it names (outside Rule 2), or with none given, ask the owner.
+  at the reset time it names (outside Rule 2), or, none given, ask the owner.
 - Any other red: method § 4 (the log first). Fix with `git commit --fixup <sha>`, push, watch again.
 
 ## Step 9 — Closure
@@ -153,7 +154,7 @@ A closure commit is a `fixup!`.
 
 ## Step 10 — Merge
 
-Once the checks are green again, `python3 ${CLAUDE_SKILL_DIR}/scripts/merge.py` lands it; then the closing brief.
+Once the checks are green again, `python3 ${CLAUDE_SKILL_DIR}/scripts/merge.py`, then the closing brief.
 
 ## Rules
 

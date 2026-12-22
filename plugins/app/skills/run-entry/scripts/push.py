@@ -9,13 +9,19 @@ is behind `main` once that one lands. The agent may not force-push, so the landi
 rebases the branch and CI, with its reviewers, runs a second time. Held here, the branch
 is rebased locally once the other pull request has landed, and CI runs once.
 
+A first push folds the branch's `fixup!` commits into the commits they name, before the
+checks. Pushed as they are, they would be folded by the landing script, and CI would run
+again on a tree it has passed. The fold stays on the commit the branch left `origin/main`
+at, and rewrites only commits the remote does not hold. A later push folds nothing.
+
 Use:  python3 push.py                 push the current branch
       python3 push.py --beside 917    its first push, beside pull request 917
 Exit: 0 pushed
       1 not pushed: a pull request is open and the remote does not hold the branch yet
         (each one is printed, then what to do)
       2 not pushed: `main` or no branch is checked out, git or GitHub could not be read,
-        or git refused the push (the reason is printed)
+        a `fixup!` could not be folded (the branch is as it was), or git refused the push
+        (the reason is printed, then what to do)
       3 not pushed: `checks.py` failed: it refuses the branch, or did not run (what it
         printed, then what to do)
 
@@ -31,6 +37,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -45,15 +52,24 @@ CHECKS = [sys.executable, str(Path(__file__).resolve().parents[3] / "scripts" / 
 AGAIN = f"python3 {Path(__file__).resolve()}"
 # `git ls-remote --exit-code` answers 2 when the remote holds no such branch.
 NO_SUCH_BRANCH = 2
+# The todo list a rebase proposes is taken as it is: nobody edits it.
+ENV = {**os.environ, "GIT_SEQUENCE_EDITOR": "true"}
+# What the agent types when a fold conflicts: run-entry's `allowed-tools` holds this prefix.
+REBASE = "git -c sequence.editor=true -c core.editor=true rebase"
+FOLD_PREFIXES = ("fixup! ", "squash! ", "amend! ")
 
 
 class Unread(Exception):
     """Git or GitHub gave no answer to act on."""
 
 
+class Unfolded(Exception):
+    """A commit that asks to be folded was not; the message says what to do."""
+
+
 def run(command: list[str]) -> subprocess.CompletedProcess:
     try:
-        return subprocess.run(command, capture_output=True, text=True, timeout=120)
+        return subprocess.run(command, capture_output=True, text=True, timeout=120, env=ENV)
     except (OSError, subprocess.TimeoutExpired) as error:
         raise Unread(f"`{' '.join(command)}` did not run: {error}") from error
 
@@ -75,6 +91,55 @@ def open_beside(beside: list[int]) -> list[dict]:
                 if (pull.get("author") or {}).get("login") not in DEPENDABOT_LOGINS and pull["number"] not in beside]
     except (ValueError, TypeError, KeyError, AttributeError) as error:
         raise Unread(f"`gh pr list` gave no list of pull requests: {error}") from error
+
+
+def to_fold(base: str) -> list[str]:
+    """Titles of the branch's commits since `base` that ask to be folded into another."""
+    titles = read(["git", "log", "--format=%s", f"{base}..HEAD"]).stdout.splitlines()
+    return [title for title in titles if title.startswith(FOLD_PREFIXES)]
+
+
+def fold_fixups() -> None:
+    """Fold each `fixup!` commit into the commit it names, on the base the branch has. A
+    fold that does not succeed leaves the branch as it was, and raises Unfolded."""
+    base = read(["git", "merge-base", "origin/main", "HEAD"]).stdout.strip()
+    titles = to_fold(base)
+    if not titles:
+        return
+    # As the landing script does: the other two would push a message nobody has read.
+    unreadable = [title for title in titles if not title.startswith("fixup! ")]
+    if unreadable:
+        raise Unfolded("\n".join(["the branch carries squash! or amend! commits, and only fixup! commits are folded:",
+                                  *(f"  {title}" for title in unreadable),
+                                  "Carry each one's change as `git commit --fixup <sha>` instead, then:"]))
+    before = read(["git", "rev-parse", "HEAD"]).stdout.strip()
+    try:
+        # Without a stash, whatever the user's settings, git refuses to start on uncommitted
+        # changes, so the reset below loses none.
+        read(["git", "rebase", "--interactive", "--autosquash", "--no-autostash", base])
+    except Unread as error:
+        # Fails when no rebase started: then there is nothing to undo.
+        run(["git", "rebase", "--abort"])
+        kept = run(["git", "rev-parse", "HEAD"]).stdout.strip() == before
+        raise Unfolded("\n".join([f"the fixup! commits could not be folded: {error}",
+                                  "The branch is as it was." if kept else f"The branch was at {before}: see `git status` first.",
+                                  "Changes not committed: commit them, then run the last line. A conflict: fold by hand:",
+                                  f"    {REBASE} --interactive --autosquash {base}",
+                                  "At each conflict, resolve it, `git add` its files, and:",
+                                  f"    {REBASE} --continue",
+                                  "Then:"])) from error
+    unfolded = to_fold(base)
+    if unfolded:
+        read(["git", "reset", "--quiet", "--hard", before])
+        raise Unfolded("\n".join(["these fixup! commits name no commit of the branch, which is as it was:",
+                                  *(f"  {title}" for title in unfolded),
+                                  "Give each the exact title of the commit it fixes (`git commit --fixup <sha>` does), then:"]))
+    # The rebase flattens a merge commit and drops what only it holds.
+    if read(["git", "rev-parse", "HEAD^{tree}"]).stdout != read(["git", "rev-parse", f"{before}^{{tree}}"]).stdout:
+        read(["git", "reset", "--quiet", "--hard", before])
+        raise Unfolded("the fold would change the files, so the branch is as it was: a merge commit of the branch holds"
+                       "\nchanges of its own. Make them a commit, then:")
+    print(f"push.py: {len(titles)} fixup! commit(s) folded into the commits they name")
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -106,15 +171,20 @@ def main(argv: list[str] | None = None) -> int:
               " name it, and say so in this task's pull request body:")
         print(f"    {AGAIN} {numbers}")
         return HELD
+    again = " ".join([AGAIN, *(f"--beside {number}" for number in args.beside)])
     try:
+        if first:
+            fold_fixups()
         checked = run(CHECKS)
+    except Unfolded as error:
+        print(f"push.py: not pushed: {error}\n    {again}")
+        return NOT_PUSHED
     except Unread as error:
         print(f"push.py: not pushed: {error}", file=sys.stderr)
         return NOT_PUSHED
     sys.stdout.write(checked.stdout)
     sys.stderr.write(checked.stderr)
     if checked.returncode != 0:
-        again = " ".join([AGAIN, *(f"--beside {number}" for number in args.beside)])
         what = ("the checks refuse the branch. Fix each line above as it says, commit, then:" if checked.returncode == 1
                 else "the checks did not run. Fix what they name above, then:")
         print(f"push.py: not pushed: {what}")

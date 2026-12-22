@@ -107,7 +107,7 @@ code rules (`review.rules`), which win where they differ.
 The lanes (`/app:run-entry` Step 6) run before the PR, and again on every fix before its
 push, until no 🔴 remains: a file edited in answer to a finding goes back to its lane,
 except a spec, to its gate.
-Once pushed, a fix is a `fixup!` commit pushed as is. In CI a lane reviews a PR
+A fix is a `fixup!` commit: folded by the first push, pushed as is after it. In CI a lane reviews a PR
 once: its findings graded, the tests alone validate the fix. A local reviewer
 gets the branch, the spec and the vocabulary, never a description of the change.
 
@@ -163,7 +163,7 @@ Whatever its size.
 
 While a PR waits for its checks, the next task may be prepared on a local branch: its
 harness and reviewers run there, the reviewers on its last commit only. `push.py` holds
-its first push beside an open PR, and prints what to do; never a force-push.
+its first push beside an open PR; never a force-push.
 
 ## 8. Where the loop runs
 

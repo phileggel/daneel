@@ -15,6 +15,15 @@ What a project must act on when it takes a new version of this plugin.
 
   To take it: remove from the project's own workflow document any line that sends every
   feature to this gate.
+- `push.py` folds the branch's `fixup!` commits on its first push, each into the commit it
+  names (#351). Before, `merge.py` folded them at the landing, and CI ran again on a tree
+  it had passed. The push is refused, and the branch left as it was, when a `fixup!` names
+  no commit, when the fold conflicts or would change the files, or when it must fold with
+  uncommitted changes. A later push folds nothing.
+
+  To take it: before the first push, a fix to any commit of the branch is
+  `git commit --fixup <sha>`. Remove from the project's commit rules any line that asks
+  for `git commit --amend` there.
 - In a task, what the owner validated is the reference: the mock for what is seen, the
   scenario for the rules (decided by the owner on 2026-12-22).
   - `/app:run-entry` runs `/app:visual-proof` in its harness step: with no question, every
