@@ -1,6 +1,6 @@
 ---
 name: software-design
-description: The software design gate, required before a feature, a refactor that splits a file, or a task that changes a file over its ceiling — shows the owner where the code goes (the paths that receive it, their sizes and themes, what is created), with no code to read; what is settled is a comment on the issue. Invoked as `/app:software-design <id> [<id> ...]`. Nothing is built before.
+description: The software design gate, required before a task that creates a folder, splits a file or changes a file over its ceiling — shows the owner where the code goes (the paths that receive it, their sizes and themes, what is created), with no code to read; what is settled is a comment on the issue. Invoked as `/app:software-design <id> [<id> ...]`. Nothing is built before.
 argument-hint: "123 [124 ...]"
 allowed-tools:
   - Bash(gh issue view *)
@@ -22,16 +22,18 @@ comments hold a `## Software design` heading passed already: say so and leave it
 ## Step 2 — Place each ticket
 
 Find the paths the ticket will change or create: from its text, the project's
-architecture document, a search for the names it uses. Then, on each folder that
-receives code and on each file it marks `over`:
+architecture document, a search for the names it uses. A folder is created only when
+none holds the subject. Then, on each folder that receives code and on each file it marks
+`over`:
 
     python3 ${CLAUDE_PLUGIN_ROOT}/scripts/outline.py <path>
 
 Read a file `over` by its outline and by the lines a question needs, never whole.
 
-The gate concerns a ticket that is a `feature`, one that is a refactor splitting a
-file, and any other with a path to change that is `over`. Name every other ticket in one
-line as not concerned, and leave it.
+The gate concerns a ticket that creates a source folder, splits a file, changes a file
+`over`, or takes an `api.rs` or an error enum over its ceiling. Name every other ticket in
+one line as not concerned, and leave it: the agent places its code, and the PR body says
+where.
 
 ## Step 3 — Write its lines
 
@@ -41,16 +43,17 @@ Per ticket, only what applies:
 - **Creates** — each new file or folder, or `nothing`.
 - **Themes** — for a file `over`, its items grouped by subject, each theme with its
   lines. The grouping is a proposal, read from the outline's names.
+- **Must grow** — each `api.rs` or error enum that the change leaves longer and over its
+  ceiling: BE-39 forbids its split, so how to cut the context is asked now.
 - **Options** — where there is a choice (a new folder or one that exists, which theme
   leaves a file and for which path), each option with what it costs.
 
 ## Step 4 — Show, then ask
 
-One message for every ticket given: first those that create a folder or change a file
-`over`, their lines in full; then the others, one line each. No code and no diff.
+One message with the lines of every ticket concerned. No code and no diff.
 
-Then ask which tickets the owner wants to discuss. On each, one question at a time,
-until the owner settles its lines. The others stand as shown.
+Ask each **Must grow**, then which tickets the owner wants to discuss: one question at a
+time, until the owner settles the lines. The others stand as shown.
 
 ## Step 5 — Record
 
@@ -64,9 +67,3 @@ the pull request can be checked against it:
 
 A ticket the owner does not settle: write what the owner wants on its issue and stop.
 Nothing of it is built, and `/app:run-batch` sends it back to Ready.
-
-## Rules
-
-1. Paths, sizes and themes only: the owner reads no code.
-2. The agent proposes a place or a theme; the owner decides it.
-3. Nothing is written in the repository.

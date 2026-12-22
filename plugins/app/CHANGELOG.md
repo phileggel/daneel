@@ -4,6 +4,17 @@ What a project must act on when it takes a new version of this plugin.
 
 ## Unreleased
 
+- The software design gate asks only where there is something to decide (#352):
+  - `/app:software-design` concerns a task that creates a source folder, splits a file,
+    changes a file over its ceiling, or takes an `api.rs` or an error enum over its own.
+    Before, every feature passed it. Any other task's code is placed by the agent, and the
+    pull request says where. In a project with no file over its ceiling, only a new
+    folder, a split, or such an `api.rs` or error enum is shown.
+  - An `api.rs` or an error enum that must grow over its ceiling is asked at the gate
+    (BE-39). Before, `size-check.py` stopped the task on it once the code was written.
+
+  To take it: remove from the project's own workflow document any line that sends every
+  feature to this gate.
 - In a task, what the owner validated is the reference: the mock for what is seen, the
   scenario for the rules (decided by the owner on 2026-12-22).
   - `/app:run-entry` runs `/app:visual-proof` in its harness step: with no question, every

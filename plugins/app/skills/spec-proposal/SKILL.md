@@ -25,8 +25,8 @@ The loop's spec gate (`${CLAUDE_SKILL_DIR}/../../loop.md` § 2).
 `{scenarios}` is the heading its README gives the section of a spec's scenarios (default `Scenarios`).
 
 Setting, optional: `spec-proposal.repo`, a repository (`owner/name`) holding only the
-spec. With it, `{folder}` is a clone of it, which git ignores and the
-agent never edits; without, `{folder}` is the project's.
+spec. With it, `{folder}` is its clone, git-ignored, never edited by
+the agent; without, `{folder}` is the project's.
 
 ## Step 1 — With `repo`: the spec at hand, and protected
 
@@ -81,7 +81,8 @@ the spec, showing the change's shape, not each rule.
 ## Step 4 — Review
 
 `app:spec-reviewer` on each drafted file, given its path in `{draft}`, the task, the IDs
-the change adds or changes, the validated mocks' paths. Fix its 🔴, merge each scenario it finds reading as a rule
+the change adds or changes, the validated mocks (found as
+`${CLAUDE_SKILL_DIR}/../visual-proof/SKILL.md` Step 2 says). Fix its 🔴, merge each scenario it finds reading as a rule
 or told by another, drop each outside the task or replaying the mock, and run it again
 until none is left; note why each scenario was merged or dropped. Then
 `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/spec-check.py scenarios <each drafted file>`: a
@@ -99,7 +100,7 @@ except in a batch: `/app:run-batch` opens all first.
 
 Say how many scenarios the first draft held and, with its reason, each one merged or
 dropped since. Ask which scenarios are wrong and which real situation is missing; a
-missing one becomes a scenario. For each scenario changed or added, derive the rules again and run Step 4 again; ask again only when
+missing one becomes a scenario. For each scenario changed or added, derive its rules again and rerun Step 4; ask again only when
 another scenario changes. Then each open question alone, then
 the yes. On a no, write what the owner wants on the issue and stop. On a yes:
 
