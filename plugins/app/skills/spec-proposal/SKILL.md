@@ -68,31 +68,29 @@ the spec of the view that shows them, else in the core's, as
   rule; merge two only when they show the same thing. None:
   say why. Each request of the task, and each choice a user would see, is in one, never in a rule alone.
 - A rule is written only when it gives a test that its scenarios and the mock do not: a
-  complete list, a limit, a computation, an order, a refusal no scenario plays. A scenario that
-  says everything has an empty Rules cell.
+  complete list, a limit, a computation, an order, a refusal no scenario plays.
 
 Then `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/spec-check.py lint <file>` on each drafted
 file: fix each line it prints about a scenario.
 
 A change with steps between parts, states, or several modules gets a diagram, no other: a
 Mermaid file (`.mmd`) where the README says (default `diagrams/`), linked from the spec,
-showing the change's shape, not each rule.
+showing the change's shape.
 
 ## Step 4 — Review
 
 `app:spec-reviewer` on each drafted file, given its path in `{draft}`, the task, the IDs
 the change adds or changes, the validated mocks (found as
-`${CLAUDE_SKILL_DIR}/../visual-proof/SKILL.md` Step 2 says). Fix its 🔴, except a step no
-screen shows, asked in Step 5 (the screen changes, or the step goes); merge each scenario
-it finds reading as a rule or told by another, drop each outside the task or replaying the
-mock, and run it again until no other is left. Then `python3
+`${CLAUDE_SKILL_DIR}/../visual-proof/SKILL.md` Step 2 says). Fix its 🔴, except a step or
+result no screen shows, asked in Step 5 (the screen changes, or it goes); merge each
+scenario it finds reading as a rule or told by another, drop each outside the task or
+replaying the mock, and run it again until no other is left. Then `python3
 ${CLAUDE_PLUGIN_ROOT}/scripts/spec-check.py scenarios <each drafted file>`: a split it
 proposes is a question, like what the draft leaves open.
 
 ## Step 5 — Ask, then land
 
-With `repo`, `git -C {draft} diff` goes on the ticket, one comment
-(`gh issue comment {id} --body-file <file>`).
+With `repo`, `git -C {draft} diff` goes on the ticket (`gh issue comment {id} --body-file <file>`).
 
 Open the scenarios:
 `python3 ${CLAUDE_PLUGIN_ROOT}/proposal-view/proposal-view.py diff --first {scenarios} --for {id} --out {page} {draft}`,
@@ -102,8 +100,9 @@ except in a batch: `/app:run-batch` opens all first.
 Say how many scenarios the first draft held and, with its reason, each one merged or
 dropped since. Ask which scenarios are wrong and which real situation is missing; it
 becomes a scenario. For each scenario changed or added, derive its rules and rerun Step 4;
-ask again only when another scenario changes. Then each open question alone, then the yes.
-On a no, write what the owner wants on the issue and stop. On a yes:
+ask again only when another scenario changes. Then each open question alone; when a screen
+changes, `/app:design-proposal {id}`, then Step 4 with its mock; then the yes. On a no,
+write what the owner wants on the issue and stop. On a yes:
 
 - with `repo`: `bash ${CLAUDE_SKILL_DIR}/scripts/publish.sh {repo} {draft} {id}` commits
   the change, pushes the spec repository's `main` and prints the sha (exit 1: refused;

@@ -18,7 +18,8 @@ Follow `${CLAUDE_PLUGIN_ROOT}/protocol.md`'s modes and report rules.
 
 The spec in full: every rule with its scope, any UX Draft, the Open Questions. Then,
 for comparison: the README, the architecture document (default `ARCHITECTURE.md`), the
-code rules `review.rules` lists, every ADR (default `docs/adr/`), and the other specs.
+code rules `review.rules` lists, every ADR (default `docs/adr/`), the other specs,
+and the screens the scenarios play (default `src/features/`).
 
 ## Step 2 — Check
 
@@ -111,8 +112,7 @@ Given the task and the change's IDs:
   it is not written.
 
 **Not a finding**: a missing command name, return type or error variant name — those are
-the contract's, and the spec states failures as behaviour. A missing "wire shape rule":
-the entity section's table is the wire shape.
+the contract's. A missing "wire shape rule": the entity section's table is the wire shape.
 
 ## Output
 

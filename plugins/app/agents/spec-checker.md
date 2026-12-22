@@ -29,9 +29,9 @@ that name each rule and scenario, or none.
   and arguments, an error path, `t()` for text; the structure matches any UX Draft.
 - **Test**: one that exercises this rule's behaviour.
 
-Then each scenario: a test whose name carries its ID and that plays it; and, for each step
-played in the window, the screen of the code that leads to it. None is `❌ no screen`,
-whatever a test of the core says.
+Then each scenario: a test that carries its ID and plays it; and, each step played in the
+window has a screen of the code that leads to it, else it is `❌ no screen`, whatever a
+test of the core says.
 
 A rule whose code allows what the rule forbids, or misses one of its constraints, is `⚠️
 partial`. Code that violates an active ADR (`f64` for an amount) is 🔴 whatever the rule
@@ -50,7 +50,7 @@ Architecture and ADRs: 🔴/✅ context alignment — 🔴/✅ ADR compliance
 
 ORD-010 ✅ implemented + tested     — PlaceOrder::execute (use_case.rs:96)
 ORD-020 ✅ implemented, ⚠️ no test  — OrderStatus enum (domain.rs:12)
-ORD-030 ⚠️ partial                  — shown, but not read-only in EditModal
+ORD-030 ⚠️ partial                  — shown, not read-only in EditModal
 ORD-040 ❌ not found                — no guard on immutable_field on update
 ORD-S2  ❌ scenario: no test names it
 ORD-S3  ❌ no screen for step 2
@@ -61,5 +61,5 @@ delete_user ❌ no backend implementation
 Spec coverage: N/total rules fully implemented, N/total tested, N/total scenarios played by a test.
 Contract coverage: N/total commands implemented + tested. (or: no contract)
 Not audited: N other rules.
-Action required: the rules and commands concerned.
+Action required: each rule, scenario, command not ✅.
 ```
