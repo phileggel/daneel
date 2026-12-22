@@ -107,7 +107,7 @@ code rules (`review.rules`), which win where they differ.
 The lanes (`/app:run-entry` Step 6) run before the PR, and again on every fix before its
 push, until no 🔴 remains: a file edited in answer to a finding goes back to its lane,
 except a spec, to its gate.
-Once pushed, a fix is a `fixup!` commit pushed as is. In CI a lane reviews a PR
+A fix is a `fixup!` commit, folded by the first push. In CI a lane reviews a PR
 once: its findings graded, the tests alone validate the fix. A local reviewer
 gets the branch, the spec and the vocabulary, never a description of the change.
 
