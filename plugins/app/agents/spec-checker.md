@@ -9,8 +9,8 @@ You audit spec compliance: every rule implemented and tested. The spec path is g
 infer it from `bash ${CLAUDE_PLUGIN_ROOT}/scripts/branch.sh files`, matching domain names
 to the folder of the project's spec README (the first path of `review.rules.spec`, default
 `docs/spec/README.md`). Given IDs, audit only those rules and scenarios, the rules'
-commands, the scenarios that name them or no rule, and count the others. Prove presence
-and absence, citing file and line.
+commands, the scenarios that name them, and count the others. Prove presence and absence,
+citing file and line.
 
 ## Step 1 — Read
 

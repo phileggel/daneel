@@ -495,7 +495,8 @@ own, which the project's owner may keep private:
   already `validated` passes the gate.
 - The spec may be ahead of the code, since a change is published before the work starts:
   `/app:run-entry` gives `app:spec-checker` and `app:contract-reviewer` the IDs the
-  ticket's Spec names, and they judge those rules only.
+  ticket's Spec names, and they judge those rules only, `app:spec-checker` with those
+  scenarios and the ones that name the rules.
 - A PR, a commit and a test name cite a rule by its ID, never its words; a ticket shows
   the change it asks for. Where a project's issues are public, so is that diff: the rest
   of the spec is not.
