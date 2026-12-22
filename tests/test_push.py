@@ -283,7 +283,7 @@ class FirstPushFolds(unittest.TestCase):
         self.git("add", "aside")
         self.git("commit", "-q", "-m", "chore: merge")
         self.commit("fixup! feat: a refund", "pay", "two\n")
-        self.refused("the fold would change the files", f"    {AGAIN}\n")
+        self.refused("the fold would change the files", "Stop and report it to the owner.", f"    {AGAIN}\n")
         self.assertEqual(Path("aside").read_text(encoding="utf-8"), "edited in the merge\n")
 
     def test_uncommitted_changes_are_kept(self):

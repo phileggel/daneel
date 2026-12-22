@@ -138,7 +138,7 @@ def fold_fixups() -> None:
     if read(["git", "rev-parse", "HEAD^{tree}"]).stdout != read(["git", "rev-parse", f"{before}^{{tree}}"]).stdout:
         read(["git", "reset", "--quiet", "--hard", before])
         raise Unfolded("the fold would change the files, so the branch is as it was: a merge commit of the branch holds"
-                       "\nchanges of its own. Make them a commit, then:")
+                       "\nchanges of its own. Stop and report it to the owner. Once the branch holds no such commit:")
     print(f"push.py: {len(titles)} fixup! commit(s) folded into the commits they name")
 
 
