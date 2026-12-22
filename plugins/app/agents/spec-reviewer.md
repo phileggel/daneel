@@ -55,7 +55,6 @@ finding, reported as it is.
 - 🟡 An empty, loading, error or success state that no frontend rule, scenario or mock of
   the task covers.
 - 🟡 A prerequisite ("requires a customer to exist") not captured as a rule.
-- 🔵 No workflow diagram for a multi-step user action.
 
 **D — DDD and architecture**
 
@@ -80,7 +79,6 @@ finding, reported as it is.
   thresholds, deletion, dependencies, permissions): "could two competent developers build
   two different things from this?" One left two ways, with neither a rule, a scenario nor
   an open question, is named.
-- 🔵 No `## Open Questions` section while anything is ambiguous.
 
 **G — Contractability**
 
@@ -91,10 +89,11 @@ finding, reported as it is.
 
 **H — Scenarios**
 
-The owner reviews a change's scenarios (the README's section, default `## Scenarios`) in
-its rules' place.
+The owner reviews these (the README's section, default `## Scenarios`), not the rules.
 
 - 🔴 A scenario a rule contradicts, or not showing a rule its Rules cell names.
+- 🔴 A step played in the window, or a result seen there, that no screen of the code nor
+  validated mock shows.
 - 🔴 What the owner sees, not concrete ("an error is shown").
 - 🟡 A scenario that reads as a rule (one point, not a situation from start to end),
   holds two situations, tells another's again, or replays the mock (what the owner sees
