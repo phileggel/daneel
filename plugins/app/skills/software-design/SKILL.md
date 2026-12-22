@@ -1,6 +1,6 @@
 ---
 name: software-design
-description: The software design gate, required before a task that creates a folder, splits a file or changes a file over its ceiling — shows the owner where the code goes (the paths that receive it, their sizes and themes, what is created), with no code to read; what is settled is a comment on the issue. Invoked as `/app:software-design <id> [<id> ...]`. Nothing is built before.
+description: The software design gate, required before a task that creates a source folder, splits a file or changes a file over its ceiling — shows the owner where the code goes (the paths that receive it, their sizes and themes, what is created), with no code to read; what is settled is a comment on the issue. Invoked as `/app:software-design <id> [<id> ...]`. Nothing is built before.
 argument-hint: "123 [124 ...]"
 allowed-tools:
   - Bash(gh issue view *)
@@ -44,7 +44,7 @@ Per ticket, only what applies:
 - **Themes** — for a file `over`, its items grouped by subject, each theme with its
   lines. The grouping is a proposal, read from the outline's names.
 - **Must grow** — each `api.rs` or error enum that the change leaves longer and over its
-  ceiling: BE-39 forbids its split, so how to cut the context is asked now.
+  ceiling: BE-39 forbids its split, so cutting the context is asked now.
 - **Options** — where there is a choice (a new folder or one that exists, which theme
   leaves a file and for which path), each option with what it costs.
 
