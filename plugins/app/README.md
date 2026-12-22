@@ -489,12 +489,12 @@ own, which the project's owner may keep private:
   ticket's Spec field says `needed`, the change is drafted in another clone, in the
   scratchpad, and its diff is posted on the ticket. On the owner's yes, the skill's
   `publish.sh` commits it and pushes the spec repository's `main`, and the ticket's Spec
-  becomes `validated`, with the rule IDs and the sha. During the task, a rule corrected
+  becomes `validated`, with the rule and scenario IDs and the sha. During the task, a rule corrected
   to what a validated scenario or the mock shows is published the same way, with no
   question. The script refuses the project itself. A ticket that arrives with its Spec
   already `validated` passes the gate.
 - The spec may be ahead of the code, since a change is published before the work starts:
-  `/app:run-entry` gives `app:spec-checker` and `app:contract-reviewer` the rule IDs the
+  `/app:run-entry` gives `app:spec-checker` and `app:contract-reviewer` the IDs the
   ticket's Spec names, and they judge those rules only.
 - A PR, a commit and a test name cite a rule by its ID, never its words; a ticket shows
   the change it asks for. Where a project's issues are public, so is that diff: the rest

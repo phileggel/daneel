@@ -18,7 +18,7 @@ allowed-tools:
   - Bash(python3 ${CLAUDE_SKILL_DIR}/scripts/push.py *)
   - Bash(python3 ${CLAUDE_SKILL_DIR}/scripts/push.py)
   - Bash(git pull --rebase origin main)
-  - Bash(git -c sequence.editor=true -c core.editor=true rebase --interactive --autosquash *)
+  - Bash(git -c sequence.editor=true -c core.editor=true rebase --interactive --autosquash --keep-base origin/main)
   - Bash(git -c sequence.editor=true -c core.editor=true rebase --continue)
   - Bash(python3 ${CLAUDE_PLUGIN_ROOT}/scripts/checks.py)
   - Bash(python3 ${CLAUDE_PLUGIN_ROOT}/scripts/project.py next)
@@ -122,7 +122,7 @@ fix included.
 
 Launch, in one batch, exactly the lanes `bash ${CLAUDE_PLUGIN_ROOT}/scripts/branch.sh files | bash ${CLAUDE_PLUGIN_ROOT}/scripts/review-lanes.sh` prints
 (lane `x` is `app:reviewer-x`, except `spec`, `contract`, `adr`: `app:x-reviewer`), and `app:spec-checker` once when the branch touches or names a
-spec. `app:spec-checker` and `app:contract-reviewer` get the ticket's Spec rule IDs, if any. Grading and re-reviewing fixes: loop § 5.
+spec. `app:spec-checker` and `app:contract-reviewer` get the ticket's Spec IDs, if any. Grading and re-reviewing fixes: loop § 5.
 
 ## Step 7 — Commit
 

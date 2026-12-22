@@ -105,9 +105,8 @@ then Step 4 with its mock; then the yes. On a no, write what the owner wants on 
 and stop. On a yes:
 
 - with `repo`: `bash ${CLAUDE_SKILL_DIR}/scripts/publish.sh {repo} {draft} {id}` commits
-  the change, pushes the spec repository's `main` and prints the sha (exit 1: refused;
-  say why and stop). Then `git -C {folder} pull --ff-only`, and the
-  ticket's body, otherwise unchanged, gets Spec `validated`, the rule IDs and the sha
+  the change, pushes the spec repository's `main` and prints the sha (exit 1: say why and stop). Then `git -C {folder} pull --ff-only`, and the
+  ticket's body, otherwise unchanged, gets Spec `validated`, the rule and scenario IDs, the sha
   (`gh issue edit {id} --body-file <file>`).
 - without: the change goes uncommitted into the task's commit.
 
