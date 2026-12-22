@@ -33,8 +33,8 @@ does not state:
 - **Self-check:** the scoped recipes while working, then the harness (§ 3). A run is
   judged by its exit code, never by a line picked out of its output.
 - **The PR** is opened for the record, not for approval. Body:
-  `Closes #123`, the task, each Done-when clause with its test's name in backticks and
-  where it was `seen red` (or `no test — <why>`), findings that changed something, issues
+  `Closes #123`, the task, where its code went, each Done-when clause with its test's name
+  in backticks and where it was `seen red` (or `no test — <why>`), findings that changed something, issues
   filed, screenshots. The commit title is the changelog line.
 - **The closing brief** says what changed for the user, what the project gained, and
   the coverage measured beside each floor.
@@ -55,12 +55,12 @@ the rule over the code. With `spec-proposal.repo`, the ticket's Spec then `valid
 In the task, a rule changes only to say what a validated scenario or the mock shows
 (`/app:spec-proposal`), never to match the code; any other change returns to the gate.
 
-How the software is cut has its gate too, `/app:software-design`: for a feature, a
-refactor that splits a file, or a task that changes a file over its ceiling, the owner
-sees where the code goes (the paths that receive it, their sizes and themes, what is
-created) and reads no code. What is settled is a comment on the issue; the code is its
-only record. While coding, a file over its ceiling or a new folder that the comment does
-not name stops the task: the agent asks. A new file in a folder it names is the agent's.
+How the software is cut has its gate, `/app:software-design`: for a task that
+creates a source folder, splits a file or changes a file over its ceiling, the owner sees where
+the code goes (the paths that receive it, their sizes and themes, what is created) and
+reads no code. What is settled is a comment on the issue; the code is its only record.
+While coding, a file over its ceiling or a new source folder that the comment does not
+name is asked first. A new file in a folder it names is the agent's.
 
 ## 3. The harness
 
