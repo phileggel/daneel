@@ -52,8 +52,8 @@ owner accepts the change's scenarios: whole situations and what the user sees. A
 written only for what the scenarios and the mock leave open, and `app:spec-reviewer`
 answers for the rules. Where two disagree, the scenario and the mock win over the rule,
 the rule over the code. With `spec-proposal.repo`, the ticket's Spec then `validated`.
-In the task, a validated scenario never changes, and a rule changes only where one, or the
-mock, settles it (`/app:spec-proposal`), never to match the code; the rest returns to the gate.
+In the task, a rule changes only to say what a validated scenario or the mock shows
+(`/app:spec-proposal`), never to match the code; any other change returns to the gate.
 
 How the software is cut has its gate too, `/app:software-design`: for a feature, a
 refactor that splits a file, or a task that changes a file over its ceiling, the owner

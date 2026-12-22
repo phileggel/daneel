@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # publish.sh — publish a spec change to the spec's own repository: one the owner accepted,
-# or a rule corrected because a validated scenario settles it.
+# or a rule corrected in the task to what a validated scenario or the mock shows.
 #
 # Use, from the project's checkout:
 #   bash <skill>/scripts/publish.sh <owner/name> <clone> <id>

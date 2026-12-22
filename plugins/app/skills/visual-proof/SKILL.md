@@ -10,7 +10,7 @@ allowed-tools:
 
 The steps of the project's visual-proof rules (`visual-proof.rules`, default
 `docs/visual-proof-rules.md`), which own them. In a task
-(`/app:run-entry`) it asks nothing.
+(`/app:run-entry`) only Step 5 asks.
 
 ## Step 0 — The config
 
@@ -83,5 +83,5 @@ is reported with the script's error.
 ## Step 5 — Compare, in a task
 
 Read each capture beside the issue's validated mock of that state. A difference is fixed
-in the code and captured again, or asked when the code cannot remove it. No mock: the PR
-body says so.
+in the code and captured again; one the code cannot remove is asked to the owner. No mock:
+the PR body says so.

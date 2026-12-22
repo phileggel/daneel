@@ -113,7 +113,7 @@ ask for the yes. On a no, write what the owner wants on the issue and stop. On a
 
 ## In the task
 
-A rule that a validated scenario or the mock settles is corrected with no question:
-Steps 3 and 4 on the rule alone, then it lands as on a yes. The PR body names both; the
-code settles nothing. No scenario changes without the owner's yes: one
-that looks wrong, or a visible choice none shows, is asked.
+A rule that contradicts a validated scenario or the mock, or lacks what one shows, is
+corrected to what it shows, with no question: Steps 3 and 4 on the rule alone, then it
+lands as on a yes. The PR body names both. Any other change waits for the owner's
+yes, a scenario's always. With `repo`, only `{draft}` is edited.
