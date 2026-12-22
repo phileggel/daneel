@@ -9,8 +9,8 @@ The project's spec README (the first path of `review.rules.spec`, default
 `docs/spec/README.md`) defines the format, sections, rule-ID pattern, scopes and whether a
 UX Draft is kept; its folder holds the specs. Given a spec path (none: list the folder, ask
 which), verify it is complete, consistent and implementable; never name
-implementation details or rewrite it. The spec gate gives also the task and the IDs its
-change adds or changes.
+implementation details or rewrite it. The spec gate also gives the task, the validated
+mocks, the IDs added or changed.
 
 Follow `${CLAUDE_PLUGIN_ROOT}/protocol.md`'s modes and report rules.
 
@@ -37,7 +37,7 @@ finding, reported as it is.
 
 **B — Rule quality**
 
-- 🔴 A rule holding several behaviours, or not testable ("the UI should be nice").
+- 🔴 A rule holding several behaviours, or not testable.
 - 🔴 A scope the README does not allow (unsaid: `frontend`, `backend`,
   `frontend + backend`), missing unless it allows none, or inaccurate — `(backend)` on UI
   or navigation behaviour, `(frontend)` on server-side validation, persistence or
@@ -107,7 +107,7 @@ Given the task and the change's IDs:
 - 🔴 A Done-when clause or a request of the task in no scenario.
 - 🟡 An added scenario that shows nothing the task asks for or changes.
 - 🔴 An added or changed rule a user sees, or holding a choice (a limit, a fallback), that
-  no scenario names: the script's last line lists those to judge.
+  neither a scenario nor the validated mock shows: the script's last line lists those to judge.
 - 🟡 An added or changed rule that gives no test its scenarios and the mock do not give:
   it is not written.
 

@@ -4,13 +4,14 @@ description: Captures and stages visual proof screenshots for any `.tsx` / `.css
 allowed-tools:
   - Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/branch.sh *)
   - Bash(node ${CLAUDE_SKILL_DIR}/scripts/visual-proof-capture.mjs *)
+  - Bash(gh repo clone *)
+  - Bash(git -C * pull --ff-only)
 ---
 
 # Skill — `visual-proof`
 
-The steps of the project's visual-proof rules (`visual-proof.rules`, default
-`docs/visual-proof-rules.md`), which own them. In a task
-(`/app:run-entry`) only Step 5 asks.
+The project's rules (`visual-proof.rules`, default `docs/visual-proof-rules.md`) own these
+steps. In a task (`/app:run-entry`) only Step 5 asks.
 
 ## Step 0 — The config
 
@@ -21,30 +22,33 @@ The steps of the project's visual-proof rules (`visual-proof.rules`, default
 ## Step 1 — The component
 
 `bash ${CLAUDE_PLUGIN_ROOT}/scripts/branch.sh files --match {frontend_match}` (with
-`--exclude {frontend_exclude}` when set). In a task: each one it prints, or, for a `.css`
-alone, one it styles. Called alone: for several or none, ask which with `AskUserQuestion`. Its name is the file's (`LoginForm.tsx` → `LoginForm`).
+`--exclude {frontend_exclude}` when set). In a task: each component it prints (no test,
+entry point or deleted file), or, for a `.css` alone, one it styles. Called alone: for
+several or none, ask which with `AskUserQuestion`. Its name is the file's.
 
 ## Step 2 — The states
 
-Read the component; infer the states it exposes from its props and logic (loading flags,
-error props, empty data, conditional renders), and add the validated mock's. Idle is
-always one. Mask what varies (timestamps, avatars, random ids). Called alone, ask which
-states and masks. A hover or an animation is
-captured as its own state, rendered in it; the script takes stills only.
+Read the component; infer its states from its props and logic. Idle is always one. Mask
+what varies (timestamps, avatars, random ids). Called alone, ask which states and masks. A
+hover or an animation is a state of its own, rendered in it.
+
+In a task, add the states of the issue's validated mocks, `*-{light|dark}-{state}.png`, no
+`-current` one. With `design-proposal.repo`, they are in `proposals/{id}`, else `{id}`, of a
+scratchpad clone (`gh repo clone {repo} {clone}`, or `git -C {clone} pull --ff-only`);
+without, they are `screenshots/design/{id}-*`.
 
 ## Step 3 — The preview
 
 Read the component, the bindings (default `src/bindings.ts`) and, when one exists for its
-domain, its contract (default folder `docs/contracts/`), for realistic data shapes.
+domain, its contract (default folder `docs/contracts/`).
 
-The config's paths are from the repository root: `src/lib/i18n.ts` is `../lib/i18n` here.
+Config paths start at the repository root: `src/lib/i18n.ts` is `../lib/i18n` here.
 
-**`src/__preview__/main.tsx`**: the real component, the real `i18n_import` (imported for
-its side effect) and `global_css_import` — no stub. Each state is
+**`src/__preview__/main.tsx`**: the real component, the real `i18n_import` and `global_css_import` — no stub. Each state is
 rendered with hard-coded realistic data shaped by the contract and the bindings (no
 invented type, no `invoke()`; a store is mocked), inside `<div id="state-{name}"
-style={{ padding: 24 }}>`: the capture targets that id, never a label or a text. A component using router or context hooks is wrapped in its provider with mock values,
-else the capture is silently blank.
+style={{ padding: 24 }}>`: the capture targets that id. A component using router or context hooks is wrapped in its
+provider with mock values, else the capture is blank.
 
 ```tsx
 import React from "react";
@@ -68,20 +72,18 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
 
 ## Step 4 — Capture
 
-One call, with `--mask` (comma-separated) for the masks:
+One call, `--mask` (comma-separated) for the masks:
 
 ```bash
 node ${CLAUDE_SKILL_DIR}/scripts/visual-proof-capture.mjs --port {vite_preview_port} --host {vite_preview_host} --name {ComponentName} --states {state1,state2,...} --stage
 ```
 
 It captures each state in light and dark, removes `src/__preview__/`, stages the
-screenshots and prints the report, which is shown as it is.
-Exit 1: the capture failed (a state with no `#state-{name}` element, Vite never answered)
-and nothing is staged; exit 2: a usage error, or the dependencies are not installed. Either
-is reported with the script's error.
+screenshots and prints the report, shown as it is.
+Exit 1: the capture failed, nothing is staged; exit 2: a usage error or a missing
+dependency. Report either with the script's error.
 
 ## Step 5 — Compare, in a task
 
-Read each capture beside the issue's validated mock of that state. A difference is fixed
-in the code and captured again; one the code cannot remove is asked to the owner. No mock:
-the PR body says so.
+Read each capture beside its state's mock. A difference is fixed in the code
+and captured again; one the code cannot remove is asked to the owner. No mock: the PR body says so.

@@ -7,14 +7,16 @@ What a project must act on when it takes a new version of this plugin.
 - In a task, what the owner validated is the reference: the mock for what is seen, the
   scenario for the rules (decided by the owner on 2026-12-22).
   - `/app:run-entry` runs `/app:visual-proof` in its harness step: with no question, every
-    changed component, the states its code and the validated mock show. Each capture is
+    changed component, the states its code and the validated mock show, and again after a
+    later fix. Each capture is
     compared with the mock, and a difference is fixed in the code, or put to the owner when
     the code cannot remove it. Before, the skill
     asked which component and which states, in the middle of a batch. Called alone, it
     still asks.
   - A rule that contradicts a validated scenario or the mock, or lacks what one shows, is
     corrected in the task to what it shows, by `/app:spec-proposal`, with no question; the
-    pull request names both. Before, every
+    pull request names the rule and what shows it. With `spec-proposal.repo`, it is pushed
+    to the spec's repository at once, before the task's pull request merges. Before, every
     change to a rule waited for the owner. A validated scenario never changes in a task,
     and the code is never the reason of a change to a rule.
 

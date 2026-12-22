@@ -1,6 +1,6 @@
 ---
 name: spec-proposal
-description: The spec gate, required before a task adds or changes a business rule — drafts the spec change with its scenarios, has `app:spec-reviewer` read it and shows the owner the scenarios; nothing is built before the owner's yes. Invoked as `/app:spec-proposal <id>` (an issue number, or a slug for a chat request).
+description: The spec gate, required before a task adds or changes a business rule — drafts the spec change with its scenarios, has `app:spec-reviewer` read it and shows the owner the scenarios; nothing is built before the owner's yes. Invoked as `/app:spec-proposal <id>`.
 argument-hint: "[123 | slug]"
 allowed-tools:
   - Bash(gh issue view *)
@@ -21,8 +21,8 @@ allowed-tools:
 The loop's spec gate (`${CLAUDE_SKILL_DIR}/../../loop.md` § 2).
 
 `{folder}` is the spec folder: that of the first path of `review.rules.spec` in
-`.claude/daneel.json` (default `docs/spec`). Its README holds the conventions.
-`{scenarios}` is the heading it gives the section of a spec's scenarios (default `Scenarios`).
+`.claude/daneel.json` (default `docs/spec`).
+`{scenarios}` is the heading its README gives the section of a spec's scenarios (default `Scenarios`).
 
 Setting, optional: `spec-proposal.repo`, a repository (`owner/name`) holding only the
 spec. With it, `{folder}` is a clone of it, which git ignores and the
@@ -46,10 +46,10 @@ not those its `validated` Spec names. None: say so; the task goes on.
 ## Step 3 — Draft
 
 In `{draft}`, as the README says: with `repo`, a clone in the scratchpad
-(`gh repo clone {repo} {draft}`, or `git -C {draft} pull --ff-only` on an existing one);
+(`gh repo clone {repo} {draft}`, or `git -C {draft} pull --ff-only` once cloned);
 without, `{folder}`, on `main`, before any branch.
 
-Write the scenarios with the rules: the owner reviews the scenarios in the rules' place.
+Write the scenarios with the rules: the owner reviews the scenarios alone.
 They are rows `| ID | Scenario | What the owner sees | Rules |` under `## {scenarios}`, in
 the spec of the view that shows them, else in the core's, as
 
@@ -66,8 +66,7 @@ the spec of the view that shows them, else in the core's, as
 - Write every situation the owner judges (a loss of data first, the usual case, an
   ambiguity, a failure, a limit, a fallback), with no number in mind, never one per
   rule; merge two only when they show the same thing. None:
-  say why in a line. Each
-  request of the task, and each choice a user would see, is in one, never in a rule alone.
+  say why. Each request of the task, and each choice a user would see, is in one, never in a rule alone.
 - A rule is written only when it gives a test that its scenarios and the mock do not: a
   complete list, a limit, a computation, an order, a refusal no scenario plays. A scenario that
   says everything has an empty Rules cell.
@@ -82,9 +81,9 @@ the spec, showing the change's shape, not each rule.
 ## Step 4 — Review
 
 `app:spec-reviewer` on each drafted file, given its path in `{draft}`, the task, the IDs
-the change adds or changes. Fix its 🔴, merge each scenario it finds reading as a rule
+the change adds or changes, the validated mocks' paths. Fix its 🔴, merge each scenario it finds reading as a rule
 or told by another, drop each outside the task or replaying the mock, and run it again
-until none is left; note each scenario merged or dropped, and why. Then
+until none is left; note why each scenario was merged or dropped. Then
 `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/spec-check.py scenarios <each drafted file>`: a
 split it proposes is a question, like what the draft leaves open.
 
@@ -101,12 +100,12 @@ except in a batch: `/app:run-batch` opens all first.
 Say how many scenarios the first draft held and, with its reason, each one merged or
 dropped since. Ask which scenarios are wrong and which real situation is missing; a
 missing one becomes a scenario. For each scenario changed or added, derive the rules again and run Step 4 again; ask again only when
-another scenario changes. Then ask each open question alone, then
-ask for the yes. On a no, write what the owner wants on the issue and stop. On a yes:
+another scenario changes. Then each open question alone, then
+the yes. On a no, write what the owner wants on the issue and stop. On a yes:
 
 - with `repo`: `bash ${CLAUDE_SKILL_DIR}/scripts/publish.sh {repo} {draft} {id}` commits
-  the change, pushes the spec repository's `main` and prints the sha (exit 1: refused,
-  the reason printed; say it and stop). Then `git -C {folder} pull --ff-only`, and the
+  the change, pushes the spec repository's `main` and prints the sha (exit 1: refused;
+  say why and stop). Then `git -C {folder} pull --ff-only`, and the
   ticket's body, otherwise unchanged, gets Spec `validated`, the rule IDs and the sha
   (`gh issue edit {id} --body-file <file>`).
 - without: the change goes uncommitted into the task's commit.
@@ -114,6 +113,7 @@ ask for the yes. On a no, write what the owner wants on the issue and stop. On a
 ## In the task
 
 A rule that contradicts a validated scenario or the mock, or lacks what one shows, is
-corrected to what it shows, with no question: Steps 3 and 4 on the rule alone, then it
-lands as on a yes. The PR names the rule and its source. Any other change waits
-for the owner's yes. With `repo`, only `{draft}` is edited.
+corrected to what it shows, with no question: Steps 3 and 4 on the rule alone (without
+`repo`, on the task's branch), the reviewer given its source,
+then it lands as on a yes; with `repo`, its ID and sha join the ticket's Spec. The PR names
+the rule and its source. Any other change waits for the owner's yes. With `repo`, only `{draft}` is edited.
