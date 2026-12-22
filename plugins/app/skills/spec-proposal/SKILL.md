@@ -81,9 +81,9 @@ showing the change's shape.
 
 `app:spec-reviewer` on each drafted file, given its path in `{draft}`, the task, the IDs
 the change adds or changes, the validated mocks (found as
-`${CLAUDE_SKILL_DIR}/../visual-proof/SKILL.md` Step 2 says). Fix its 🔴, except a gap, a
-step or result no screen shows, asked in Step 5; merge each scenario it finds reading as a
-rule or told by another, drop each outside the task or replaying the mock, and run it
+`${CLAUDE_SKILL_DIR}/../visual-proof/SKILL.md` Step 2 says). Fix its 🔴, except a gap (a
+step or result no screen shows), asked in Step 5; merge each scenario it finds reading as
+a rule or told by another, drop each outside the task or replaying the mock, and run it
 again until no other is left. Then `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/spec-check.py
 scenarios <each drafted file>`: a split it proposes is an open question.
 

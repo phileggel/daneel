@@ -3,10 +3,12 @@ GitHub are stand-ins that answer from a table and record each command: no test t
 remote."""
 
 import contextlib
+import fnmatch
 import importlib.util
 import io
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -272,6 +274,19 @@ class FirstPushFolds(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(self.titles(), ["feat: a refund", "feat: its sign"])
         self.assertEqual(self.push()[0], 0)
+
+    def test_run_entry_may_run_the_two_rebases_it_prints_and_no_other(self):
+        """A wider right would let any rebase run with no question, `--onto` or `--exec` included."""
+        skill = (Path(SPEC.origin).parents[1] / "SKILL.md").read_text(encoding="utf-8")
+        patterns = [p for p in re.findall(r"^  - Bash\((.*)\)$", skill, re.MULTILINE) if "rebase" in p and p.startswith("git -c")]
+
+        def may(command):
+            return any(fnmatch.fnmatchcase(command, pattern) for pattern in patterns)
+
+        self.assertTrue(may(f"{push.REBASE} --interactive --autosquash ba5e"))
+        self.assertTrue(may(f"{push.REBASE} --continue"))
+        for other in ("--onto main side", "--exec true main", "--skip", "main"):
+            self.assertFalse(may(f"{push.REBASE} {other}"), other)
 
     def test_a_change_only_a_merge_commit_holds_is_not_lost(self):
         self.commit("feat: a refund", "pay")

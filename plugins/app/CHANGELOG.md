@@ -10,7 +10,8 @@ What a project must act on when it takes a new version of this plugin.
     code nor validated mock shows, and `/app:spec-proposal` puts it to the owner: the
     screen changes, or the step goes.
   - `app:spec-checker` reports a step that no screen of the code leads to (`❌ no screen`).
-    Given rule IDs, it reads the scenarios that name them and those that name no rule.
+    Given rule IDs, it reads the scenarios that name them or no rule, and those the
+    task changes.
   - `app:spec-reviewer` no longer suggests a workflow diagram or an open questions
     section: `/app:spec-proposal` decides the first, and the ambiguity itself is reported.
 
