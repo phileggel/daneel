@@ -115,5 +115,5 @@ ask for the yes. On a no, write what the owner wants on the issue and stop. On a
 
 A rule that contradicts a validated scenario or the mock, or lacks what one shows, is
 corrected to what it shows, with no question: Steps 3 and 4 on the rule alone, then it
-lands as on a yes. The PR body names both. Any other change waits for the owner's
-yes, a scenario's always. With `repo`, only `{draft}` is edited.
+lands as on a yes. The PR names the rule and its source. Any other change waits
+for the owner's yes. With `repo`, only `{draft}` is edited.
