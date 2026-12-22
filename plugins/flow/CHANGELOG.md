@@ -2,7 +2,7 @@
 
 What a project must act on when it takes a new version of this plugin.
 
-## Unreleased
+## flow 0.15.1 — 2026-12-22
 
 - The method's exception for a push to `main` names a repository that holds only specs,
   beside mocks and notes (§ 4): a spec gate may land the change there on the owner's yes.

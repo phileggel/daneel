@@ -2,7 +2,7 @@
 
 What a project must act on when it takes a new version of this plugin.
 
-## Unreleased
+## app 0.30.0 — 2026-12-22
 
 - A scenario that the window cannot play is found at the spec gate (#347). Before, its
   rule was right and its test in the core was green, and no screen led to it.
@@ -10,7 +10,7 @@ What a project must act on when it takes a new version of this plugin.
     code nor validated mock shows, and `/app:spec-proposal` puts it to the owner: the
     screen changes, or the step goes.
   - `app:spec-checker` reports a step that no screen of the code leads to (`❌ no screen`).
-    Given IDs, it reads those scenarios, and those that name the rules or no rule. With
+    Given IDs, it reads those scenarios, and those that name the rules. With
     `spec-proposal.repo`, the ticket's Spec holds the scenarios' IDs beside the rules'.
   - `app:spec-reviewer` no longer suggests a workflow diagram or an open questions
     section: `/app:spec-proposal` decides the first, and the ambiguity itself is reported.
