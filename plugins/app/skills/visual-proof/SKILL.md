@@ -10,9 +10,8 @@ allowed-tools:
 
 # Skill — `visual-proof`
 
-The steps of the project's visual-proof rules (`visual-proof.rules`, default
-`docs/visual-proof-rules.md`), which own them. In a task
-(`/app:run-entry`) only Step 5 asks.
+The project's rules (`visual-proof.rules`, default `docs/visual-proof-rules.md`) own these
+steps. In a task (`/app:run-entry`) only Step 5 asks.
 
 ## Step 0 — The config
 
@@ -29,24 +28,27 @@ several or none, ask which with `AskUserQuestion`. Its name is the file's.
 
 ## Step 2 — The states
 
-Read the component; infer the states it exposes from its props and logic, and add the
-validated mock's. Idle is always one. Mask what varies (timestamps, avatars, random ids).
-Called alone, ask which states and masks. A hover or an animation is a state of its own,
-rendered in it.
+Read the component; infer its states from its props and logic. Idle is always one. Mask
+what varies (timestamps, avatars, random ids). Called alone, ask which states and masks. A
+hover or an animation is a state of its own, rendered in it.
+
+In a task, add the states of the issue's validated mocks, `*-{light|dark}-{state}.png` in
+`{mocks}`: with `design-proposal.repo`, a scratchpad clone (`gh repo clone {repo} {clone}`, or
+`git -C {clone} pull --ff-only`), its `proposals/{id}`, else its `{id}`; without,
+`screenshots/design`.
 
 ## Step 3 — The preview
 
 Read the component, the bindings (default `src/bindings.ts`) and, when one exists for its
 domain, its contract (default folder `docs/contracts/`).
 
-The config's paths are from the repository root: `src/lib/i18n.ts` is `../lib/i18n` here.
+Config paths start at the repository root: `src/lib/i18n.ts` is `../lib/i18n` here.
 
-**`src/__preview__/main.tsx`**: the real component, the real `i18n_import` (imported for
-its side effect) and `global_css_import` — no stub. Each state is
+**`src/__preview__/main.tsx`**: the real component, the real `i18n_import` and `global_css_import` — no stub. Each state is
 rendered with hard-coded realistic data shaped by the contract and the bindings (no
 invented type, no `invoke()`; a store is mocked), inside `<div id="state-{name}"
-style={{ padding: 24 }}>`: the capture targets that id, never a label or a text. A component using router or context hooks is wrapped in its provider with mock values,
-else the capture is silently blank.
+style={{ padding: 24 }}>`: the capture targets that id. A component using router or context hooks is wrapped in its
+provider with mock values, else the capture is blank.
 
 ```tsx
 import React from "react";
@@ -70,7 +72,7 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
 
 ## Step 4 — Capture
 
-One call, with `--mask` (comma-separated) for the masks:
+One call, `--mask` (comma-separated) for the masks:
 
 ```bash
 node ${CLAUDE_SKILL_DIR}/scripts/visual-proof-capture.mjs --port {vite_preview_port} --host {vite_preview_host} --name {ComponentName} --states {state1,state2,...} --stage
@@ -83,7 +85,5 @@ dependency. Report either with the script's error.
 
 ## Step 5 — Compare, in a task
 
-The issue's validated mocks are in `/app:design-proposal` Step 3's `{out}`, its repository
-cloned or pulled as that step says. Read each capture beside the mock of its state. A
-difference is fixed in the code and captured again; one the code cannot remove is asked to
-the owner. No mock: the PR body says so.
+Read each capture beside its state's mock in `{mocks}`. A difference is fixed in the code
+and captured again; one the code cannot remove is asked to the owner. No mock: the PR body says so.
