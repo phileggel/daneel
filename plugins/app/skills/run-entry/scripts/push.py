@@ -112,16 +112,19 @@ def fold_fixups() -> None:
                                   "Carry each one's change as `git commit --fixup <sha>` instead, then:"]))
     before = read(["git", "rev-parse", "HEAD"]).stdout.strip()
     try:
-        # Git refuses to start on uncommitted changes, so the reset below loses none.
-        read(["git", "rebase", "--interactive", "--autosquash", base])
+        # Without a stash, whatever the user's settings, git refuses to start on uncommitted
+        # changes, so the reset below loses none.
+        read(["git", "rebase", "--interactive", "--autosquash", "--no-autostash", base])
     except Unread as error:
         # Fails when no rebase started: then there is nothing to undo.
         run(["git", "rebase", "--abort"])
         kept = run(["git", "rev-parse", "HEAD"]).stdout.strip() == before
         raise Unfolded("\n".join([f"the fixup! commits could not be folded: {error}",
                                   "The branch is as it was." if kept else f"The branch was at {before}: see `git status` first.",
-                                  "Commit what is not, or fold them and resolve each conflict:",
-                                  f"    git rebase --autosquash {base}",
+                                  "Commit what is not, or fold them:",
+                                  f"    git -c sequence.editor=true rebase --interactive --autosquash {base}",
+                                  "resolve each conflict, `git add` its files, and:",
+                                  "    git rebase --continue",
                                   "Then:"])) from error
     unfolded = to_fold(base)
     if unfolded:

@@ -255,11 +255,22 @@ class FirstPushFolds(unittest.TestCase):
         self.commit("feat: a refund", "pay")
         self.commit("feat: its sign", "pay", "two\n")
         self.commit("fixup! feat: a refund", "pay", "three\n")
-        self.refused("could not be folded", "The branch is as it was.", "    git rebase --autosquash ")
+        base = self.git("rev-parse", "origin/main")
+        self.refused("could not be folded", "The branch is as it was.",
+                     f"    git -c sequence.editor=true rebase --interactive --autosquash {base}\n", "    git rebase --continue\n")
 
     def test_uncommitted_changes_are_kept(self):
         self.commit("feat: a refund", "pay")
         self.commit("fixup! feat: a refund", "pay", "two\n")
+        Path("pay").write_text("not committed\n", encoding="utf-8")
+        self.refused("could not be folded", "Commit what is not")
+        self.assertEqual(Path("pay").read_text(encoding="utf-8"), "not committed\n")
+
+    def test_uncommitted_changes_are_kept_when_git_is_set_to_stash_them(self):
+        """With `rebase.autoStash` git would start, and the reset after a refused fold lose them."""
+        self.git("config", "rebase.autoStash", "true")
+        self.commit("feat: a refund", "pay")
+        self.commit("fixup! feat: another", "other")
         Path("pay").write_text("not committed\n", encoding="utf-8")
         self.refused("could not be folded", "Commit what is not")
         self.assertEqual(Path("pay").read_text(encoding="utf-8"), "not committed\n")
