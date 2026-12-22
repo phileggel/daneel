@@ -4,6 +4,8 @@ description: Captures and stages visual proof screenshots for any `.tsx` / `.css
 allowed-tools:
   - Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/branch.sh *)
   - Bash(node ${CLAUDE_SKILL_DIR}/scripts/visual-proof-capture.mjs *)
+  - Bash(gh repo clone *)
+  - Bash(git -C * pull --ff-only)
 ---
 
 # Skill — `visual-proof`
@@ -21,21 +23,21 @@ The steps of the project's visual-proof rules (`visual-proof.rules`, default
 ## Step 1 — The component
 
 `bash ${CLAUDE_PLUGIN_ROOT}/scripts/branch.sh files --match {frontend_match}` (with
-`--exclude {frontend_exclude}` when set). In a task: each one it prints, or, for a `.css`
-alone, one it styles. Called alone: for several or none, ask which with `AskUserQuestion`. Its name is the file's (`LoginForm.tsx` → `LoginForm`).
+`--exclude {frontend_exclude}` when set). In a task: each component it prints (no test,
+entry point or deleted file), or, for a `.css` alone, one it styles. Called alone: for
+several or none, ask which with `AskUserQuestion`. Its name is the file's.
 
 ## Step 2 — The states
 
-Read the component; infer the states it exposes from its props and logic (loading flags,
-error props, empty data, conditional renders), and add the validated mock's. Idle is
-always one. Mask what varies (timestamps, avatars, random ids). Called alone, ask which
-states and masks. A hover or an animation is
-captured as its own state, rendered in it; the script takes stills only.
+Read the component; infer the states it exposes from its props and logic, and add the
+validated mock's. Idle is always one. Mask what varies (timestamps, avatars, random ids).
+Called alone, ask which states and masks. A hover or an animation is a state of its own,
+rendered in it.
 
 ## Step 3 — The preview
 
 Read the component, the bindings (default `src/bindings.ts`) and, when one exists for its
-domain, its contract (default folder `docs/contracts/`), for realistic data shapes.
+domain, its contract (default folder `docs/contracts/`).
 
 The config's paths are from the repository root: `src/lib/i18n.ts` is `../lib/i18n` here.
 
@@ -75,13 +77,13 @@ node ${CLAUDE_SKILL_DIR}/scripts/visual-proof-capture.mjs --port {vite_preview_p
 ```
 
 It captures each state in light and dark, removes `src/__preview__/`, stages the
-screenshots and prints the report, which is shown as it is.
-Exit 1: the capture failed (a state with no `#state-{name}` element, Vite never answered)
-and nothing is staged; exit 2: a usage error, or the dependencies are not installed. Either
-is reported with the script's error.
+screenshots and prints the report, shown as it is.
+Exit 1: the capture failed, nothing is staged; exit 2: a usage error or a missing
+dependency. Report either with the script's error.
 
 ## Step 5 — Compare, in a task
 
-Read each capture beside the issue's validated mock of that state. A difference is fixed
-in the code and captured again; one the code cannot remove is asked to the owner. No mock:
-the PR body says so.
+The issue's validated mocks are in `/app:design-proposal` Step 3's `{out}`, its repository
+cloned or pulled as that step says. Read each capture beside the mock of its state. A
+difference is fixed in the code and captured again; one the code cannot remove is asked to
+the owner. No mock: the PR body says so.

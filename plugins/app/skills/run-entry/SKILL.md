@@ -90,7 +90,7 @@ Under `/app:run-batch` they ran at its start. On a no, stop.
 
 ## Step 2 — Opening brief, branch, task list
 
-- Opening brief, the first message: **Task** — one line · **Scope** — commit type, layers · **Design** — none / validated
+- Opening brief: **Task** — one line · **Scope** — commit type, layers · **Design** — none / validated
   / needed · **Touching** — the paths.
 - `git checkout -b <type>/123-<slug>` (`<type>/<slug>` for a plain request); the item's Status becomes In progress
   (`python3 ${CLAUDE_PLUGIN_ROOT}/scripts/project.py start 123`).
@@ -110,11 +110,12 @@ Smallest change to green (loop § 4).
 
 ## Step 5 — Harness
 
-`just {harness}` until green, `just {push_harness}` (when set) before the first push (the project's allow list covers both); a gate file is never loosened.
+`just {harness}` until green, `just {push_harness}` before the first push (the project's allow list covers both); a gate file is never loosened.
 
-Then `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/checks.py`. Exit 1: fix each line as it says, never squeeze lines. Exit 2: it did not run; fix what it names.
+Then `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/checks.py`. Exit 1: fix each line, never squeeze lines. Exit 2: it did not run; fix what it names.
 
-After any `.tsx` or `.css` change, Step 6's included: `/app:visual-proof`.
+Then, when a `.tsx` or `.css` changed, `/app:visual-proof`; again after a later fix, a
+reviewer's or CI's.
 
 ## Step 6 — Reviewers
 
