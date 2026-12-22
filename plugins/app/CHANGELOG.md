@@ -4,6 +4,21 @@ What a project must act on when it takes a new version of this plugin.
 
 ## Unreleased
 
+- In a task, what the owner validated is the reference: the mock for what is seen, the
+  scenario for the rules (decided by the owner on 2026-12-22).
+  - `/app:run-entry` runs `/app:visual-proof` in its harness step, with no question: every
+    changed component, the states its code and the validated mock show. Each capture is
+    compared with the mock, and a difference is fixed in the code. Before, the skill
+    asked which component and which states, in the middle of a batch. Called alone, it
+    still asks.
+  - A rule that a validated scenario or the mock settles is corrected in the task by
+    `/app:spec-proposal`, with no question; the pull request names both. Before, every
+    change to a rule waited for the owner. A validated scenario never changes in a task,
+    and the code is never the reason of a change to a rule.
+
+  To take it: remove from the project's visual-proof rules any line that has the agent
+  ask which states to capture, and from its spec README any line that sends every change
+  of a rule to the owner.
 - The prompts are audited against Claude Opus 5.6 (2026-12-22, by reading: no eval was
   run), and what an agent could read two ways is settled:
   - `app:reviewer-sql` judges BE-27, a constraint that existing rows may break. Before,

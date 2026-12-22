@@ -51,9 +51,9 @@ A change to a spec has the same gate, `/app:spec-proposal`, before any branch ex
 owner accepts the change's scenarios: whole situations and what the user sees. A rule is
 written only for what the scenarios and the mock leave open, and `app:spec-reviewer`
 answers for the rules. Where two disagree, the scenario and the mock win over the rule,
-the rule over the code: what is wrong is changed at the gate first, never aligned on the
-code. With `spec-proposal.repo`, the ticket's Spec then `validated`. Nothing else changes
-a spec: a missing rule or scenario returns to the gate.
+the rule over the code. With `spec-proposal.repo`, the ticket's Spec then `validated`.
+In the task, a validated scenario never changes, and a rule changes only where one, or the
+mock, settles it (`/app:spec-proposal`), never to match the code; the rest returns to the gate.
 
 How the software is cut has its gate too, `/app:software-design`: for a feature, a
 refactor that splits a file, or a task that changes a file over its ceiling, the owner
@@ -153,9 +153,9 @@ Otherwise the touched code keeps its current standard; a mixed codebase is fine,
 half-migrated file is not. The deciding test is **two stories**: if a reviewer would read
 the PR as the task plus a migration, the migration is a separate issue.
 
-A document that differs from the code is settled in the task, never filed for later: an
+A document that differs from the code is settled in the task, never filed: an
 ADR, the glossary or a validated scenario wins; a contract is corrected; a
-rule returns to its gate (§ 2); the architecture document follows the code.
+rule follows § 2; the architecture document follows the code.
 
 ## 7. One story per PR
 

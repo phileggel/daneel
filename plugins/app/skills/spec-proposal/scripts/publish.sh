@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
-# publish.sh — publish an accepted spec change to the spec's own repository.
+# publish.sh — publish a spec change to the spec's own repository: one the owner accepted,
+# or a rule corrected because a validated scenario settles it.
 #
 # Use, from the project's checkout:
 #   bash <skill>/scripts/publish.sh <owner/name> <clone> <id>
 #     <owner/name>  the spec repository (`spec-proposal.repo`)
-#     <clone>       a clone of it, on `main`, holding the accepted change uncommitted
+#     <clone>       a clone of it, on `main`, holding the change uncommitted
 #     <id>          the issue number, or the slug of a chat request
 # Commits every change of <clone> as `spec: <project>#<id>` (`spec: <id>` for a slug),
 # <project> the project's own `owner/name`, pushes the clone's `main`, prints the sha.
@@ -12,7 +13,7 @@
 #
 # It refuses a clone of another repository, the project itself (a project's `main` takes
 # no push), a clone that is not on `main`, and a clone with nothing to publish. Nothing
-# checks the owner's yes: the skill runs this only after it.
+# checks the owner's yes or the scenario: the skill does, before it runs this.
 set -euo pipefail
 
 usage() { echo "usage: publish.sh <owner/name> <clone> <id>" >&2; exit 2; }

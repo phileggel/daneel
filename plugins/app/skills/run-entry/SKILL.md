@@ -114,15 +114,17 @@ Smallest change to green (loop § 4).
 
 Then `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/checks.py`. Exit 1: fix each line as it says, never squeeze lines. Exit 2: it did not run; fix what it names.
 
+For a changed `.tsx` / `.css`, `/app:visual-proof`, again after a fix.
+
 ## Step 6 — Reviewers
 
 Launch, in one batch, exactly the lanes `bash ${CLAUDE_PLUGIN_ROOT}/scripts/branch.sh files | bash ${CLAUDE_PLUGIN_ROOT}/scripts/review-lanes.sh` prints
 (lane `x` is `app:reviewer-x`, except `spec`, `contract`, `adr`: `app:x-reviewer`), and `app:spec-checker` once when the branch touches or names a
 spec. `app:spec-checker` and `app:contract-reviewer` get the ticket's Spec rule IDs, if any. Grading and re-reviewing fixes: loop § 5.
 
-## Step 7 — Evidence and commit
+## Step 7 — Commit
 
-`/app:visual-proof` for every changed `.tsx` / `.css`. One commit (the commit rules): `git add <path>`, `git commit -m <title>`.
+One commit (the commit rules): `git add <path>`, `git commit -m <title>`.
 
 ## Step 8 — PR and checks
 
@@ -141,7 +143,7 @@ spec. `app:spec-checker` and `app:contract-reviewer` get the ticket's Spec rule 
 
 ## Step 9 — Closure
 
-- **The source docs still match the code** (spec, contract, ADR, architecture doc), a spec changed at Step 1 only; the PR body says which, or "docs: none needed".
+- **The source docs still match the code** (spec, contract, ADR, architecture doc), a spec by `/app:spec-proposal` only; the PR body says which, or "docs: none needed".
 - What the task met and did not fix is folded, filed or dropped (loop § 5); a task issue the work resolved is `Closes #NN` too.
 - A slice split off the item, once its issue is filed, is Queued right after it (method § 2):
   `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/project.py slice <the slice's number> 123`.
