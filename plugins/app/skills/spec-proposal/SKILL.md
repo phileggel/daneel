@@ -40,7 +40,7 @@ agent never edits; without, `{folder}` is the project's.
 ## Step 2 — Read the task
 
 `gh issue view <id> --json title,body,comments`, or the chat request. List what it asks
-for (its Done-when clauses, its requests) and the rules and scenarios it adds or changes; with `repo`,
+for and the rules and scenarios it adds or changes; with `repo`,
 not those its `validated` Spec names. None: say so; the task goes on.
 
 ## Step 3 — Draft
@@ -65,13 +65,12 @@ the spec of the view that shows them, else in the core's, as
   helps. Two results to judge are two scenarios.
 - Write every situation the owner judges (a loss of data first, the usual case, an
   ambiguity, a failure, a limit, a fallback), with no number in mind, never one per
-  rule; merge two only when they show the same thing, never to reduce the count. None:
-  say why in a line (nothing changes for a user, or `ORD-S2` already shows it). Each
+  rule; merge two only when they show the same thing. None:
+  say why in a line. Each
   request of the task, and each choice a user would see, is in one, never in a rule alone.
 - A rule is written only when it gives a test that its scenarios and the mock do not: a
   complete list, a limit, a computation, an order, a refusal no scenario plays. A scenario that
   says everything has an empty Rules cell.
-- The scenarios lead: a rule contradicting one is fixed, never the scenario.
 
 Then `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/spec-check.py lint <file>` on each drafted
 file: fix each line it prints about a scenario.
@@ -112,8 +111,9 @@ ask for the yes. On a no, write what the owner wants on the issue and stop. On a
   (`gh issue edit {id} --body-file <file>`).
 - without: the change goes uncommitted into the task's commit.
 
-## Rules
+## In the task
 
-1. No spec changes without the owner's yes to its change's scenarios (loop § 2).
-2. With `repo`, the agent edits `{draft}` only: no spec file reaches the project's
-   repository.
+A rule that contradicts a validated scenario or the mock, or lacks what one shows, is
+corrected to what it shows, with no question: Steps 3 and 4 on the rule alone, then it
+lands as on a yes. The PR names the rule and its source. Any other change waits
+for the owner's yes. With `repo`, only `{draft}` is edited.

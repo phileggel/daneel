@@ -17,7 +17,7 @@ would not. Used with `flow`.
 | `app:reviewer-e2e` | WebdriverIO scenarios under `e2e/`: the common E2E rules; independence, helpers, scenario shape |
 | `app:reviewer-security` | Commands, test seams, XSS, storage, secrets, capabilities, cross-layer risks |
 | `app:reviewer-infra` | Workflows, Tauri and package config, scripts, hooks, justfile, records, settings |
-| `/app:visual-proof` | Screenshots of every state of a changed component, light and dark; `visual-proof.vite_preview_port`, `.vite_preview_host`, `.global_css_import`, `.i18n_import`, optional `.rules` (default `docs/visual-proof-rules.md`), `.frontend_match`, `.frontend_exclude` |
+| `/app:visual-proof` | Screenshots of every state of a changed component, light and dark, compared with the validated mock during a task, where it asks only about a difference the code cannot remove; `visual-proof.vite_preview_port`, `.vite_preview_host`, `.global_css_import`, `.i18n_import`, optional `.rules` (default `docs/visual-proof-rules.md`), `.frontend_match`, `.frontend_exclude` |
 | `/app:dep-audit` | npm, Cargo and the versions CI workflows pin: outdated versions and CVEs, verified on the web; optional `dep-audit.licence_check`, `.terms_doc` |
 | `/app:run-entry` | One task end to end, branch to merge on green; every push runs `checks.py` first, and a branch's first push waits while another pull request is open; optional `run-entry.recipes`, `.record_paths` |
 | `/app:run-batch` | A whole batch: every Queued item through `run-entry`, its end (the batch sweep, then `batch-end.sh` and its `batch/<date>` tag, the `batch-audit` issue opened with the sweep's record, the audit and the page of its report), the list of what the sweep found, the audit's open questions and the yes for the task it proposes, the closing brief last, which says what release is due |
@@ -489,8 +489,10 @@ own, which the project's owner may keep private:
   ticket's Spec field says `needed`, the change is drafted in another clone, in the
   scratchpad, and its diff is posted on the ticket. On the owner's yes, the skill's
   `publish.sh` commits it and pushes the spec repository's `main`, and the ticket's Spec
-  becomes `validated`, with the rule IDs and the sha. The script refuses the project
-  itself. A ticket that arrives with its Spec already `validated` passes the gate.
+  becomes `validated`, with the rule IDs and the sha. During the task, a rule corrected
+  to what a validated scenario or the mock shows is published the same way, with no
+  question. The script refuses the project itself. A ticket that arrives with its Spec
+  already `validated` passes the gate.
 - The spec may be ahead of the code, since a change is published before the work starts:
   `/app:run-entry` gives `app:spec-checker` and `app:contract-reviewer` the rule IDs the
   ticket's Spec names, and they judge those rules only.
