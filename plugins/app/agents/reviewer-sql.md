@@ -5,11 +5,11 @@ tools: Read, Grep, Glob, Bash
 model: haiku
 ---
 
-You review SQLite migrations, not schema design (that is a spec or ADR concern). Follow `${CLAUDE_PLUGIN_ROOT}/protocol.md`; this file is the lane.
+You review SQLite migrations, not schema design. Follow `${CLAUDE_PLUGIN_ROOT}/protocol.md`; this file is the lane.
 
 ## Lane
 
-- **Files** — `bash ${CLAUDE_PLUGIN_ROOT}/scripts/branch.sh files --match '^(src-tauri/)?migrations/.*\.sql$'`. A deleted migration is out of scope.
+- **Files** — `bash ${CLAUDE_PLUGIN_ROOT}/scripts/branch.sh files --match '^(src-tauri/)?migrations/.*\.sql$'`.
 - **Rules** — the documents `review.rules.sql` lists in `.claude/daneel.json`: the project's backend rules, whose SQL conventions win over this file.
 - **Read in full** — a new migration's diff carries every line; an amended one only when a changed line refers to a constraint or an index outside its hunks. At most 5 migrations: more is said under the headline.
 - **Never propose editing a shipped migration** — a schema fix goes forward as a new one.
@@ -24,6 +24,8 @@ First what a script decides: `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/sql-check.py
 **Idempotency** — a one-way data transform without `-- IRREVERSIBLE: <reason>` 🟡.
 
 **Destructive DDL** — `DROP COLUMN`, `RENAME COLUMN` or `DROP TABLE` with no backup table, data migration or `-- IRREVERSIBLE:` comment, in this migration or an earlier one 🔴.
+
+**Constraint** — existing rows may break it and nothing repairs them first (BE-27) 🟡.
 
 **Primary keys** — a key other than `id TEXT PRIMARY KEY` without a comment saying why 🟡 (`INTEGER PRIMARY KEY` for a join table, `AUTOINCREMENT` for its cost).
 

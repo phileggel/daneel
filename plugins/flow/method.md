@@ -165,7 +165,7 @@ marks every issue it files (`agent-filed`, or `backlog.coder_mark`).
   - edit `.claude/settings.json`: the owner edits it; the agent commits that edit
     through a PR.
 
-  A repository that holds only mocks and notes, with no code and nothing shipped from it,
+  A repository that holds only specs, mocks or notes, no code and nothing shipped from it,
   is not the project's: its `main` takes a push.
 
 ## 5. How a batch ends
