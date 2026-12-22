@@ -32,7 +32,7 @@ does not state:
   needs from it and how little.
 - **Self-check:** the scoped recipes while working, then the harness (§ 3). A run is
   judged by its exit code, never by a line picked out of its output.
-- **The PR** is opened for the record, not for approval. Body under 20 lines:
+- **The PR** is opened for the record, not for approval. Body:
   `Closes #123`, the task, each Done-when clause with its test's name in backticks and
   where it was `seen red` (or `no test — <why>`), findings that changed something, issues
   filed, screenshots. The commit title is the changelog line.
@@ -67,8 +67,8 @@ not name stops the task: the agent asks. A new file in a folder it names is the 
 The harness recipe (`just {harness}`, `run-entry.recipes.harness`) runs it locally,
 scoped to the layers the branch touched. The same checks are required on every PR
 (`required-checks.json` at the root) and CI runs on every push to `main`. The
-git hooks run only fast checks for the same scope; nothing is run by hand before a commit
-or a push. Every app's harness holds at least:
+git hooks run only fast checks for the same scope: before a commit or a push, run by hand
+only what `/app:run-entry` names. Every app's harness holds at least:
 
 - lint, format, types and build;
 - architecture rules, today's debt frozen in `arch-allowlist.json`, which only shrinks;
@@ -90,8 +90,7 @@ touches, in `${CLAUDE_PLUGIN_ROOT}/rules/`: `backend.md` and `tests.md` for Rust
 `frontend.md` and `tests.md` for `src/`, `e2e.md` for an E2E test. Then the project's
 code rules (`review.rules`), which win where they differ.
 
-- **Logic in Rust, the frontend renders** (FE-5). Logic that lands in the frontend is a
-  harness failure, not a style remark.
+- **Logic in Rust, the frontend renders** (FE-5).
 - **Gold layouts** for new code (the code rules' gold rules); bit by bit for existing code (§ 6).
 - **Ubiquitous language** in every identifier (`review.glossary`).
 - **No private data** in logs, commits, fixtures or PR text.
@@ -126,7 +125,7 @@ A CI 🔴 or 🟡's line quotes its opening words; `merge.py` refuses without it
   owner's decision. A measurement may be made on the branch; its code may still show a
   finding factually wrong, quoting the line.
 - **(c) one-off** false positive → inline comment `<reviewer> FP: <reason> — see PR #NN`.
-- **A lane that reviewed never reviews again:** graded, its check passes on the next
+- **In CI, a lane that reviewed never reviews again:** graded, its check passes on the next
   push or a re-run of its job. A false 🔴, security aside, takes that comment, or goes to
   the owner.
 - **(c) pattern** → a "not a finding" rule in the lane's rules document (`review.rules`;
@@ -152,8 +151,11 @@ hold:
 
 Otherwise the touched code keeps its current standard; a mixed codebase is fine, a
 half-migrated file is not. The deciding test is **two stories**: if a reviewer would read
-the PR as the task plus a migration, the migration is a separate issue. A spec, contract,
-glossary, ADR or architecture document drifting from right code is a `task`.
+the PR as the task plus a migration, the migration is a separate issue.
+
+A document that differs from the code is settled in the task, never filed for later: an
+ADR, the glossary or a validated scenario wins; a contract is corrected; a
+rule returns to its gate (§ 2); the architecture document follows the code.
 
 ## 7. One story per PR
 
@@ -226,6 +228,5 @@ chat and a reviewer's session in CI does not refuse it:
   line;
 - calls that depend on each other run one after another, never in one parallel batch:
   the first failure cancels the rest;
-- an empty result is read as a result, not probed again with `echo` or `pwd`;
 - a command the deny list refuses is never respelled to get past it;
 - a command the list lacks is named to the owner, who adds it; the agent does not.

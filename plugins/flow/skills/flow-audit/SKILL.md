@@ -83,7 +83,7 @@ cost — and never softened because the same agent family did the work.
 - The audit, written to `logs/flow-audit.md` and posted from it (`--body-file`) on the
   batch's `batch-audit` issue (`gh issue create --label
   batch-audit --title "Batch <dates>"` first if it has none): `## Measured`, each figure
-  beside the previous one (`35, was 19`), a "Reading" paragraph of three sentences — what
+  beside the previous one (`35, was 19`), a "Reading" paragraph — what
   the figures say, not what was done — then `## Not in the records`, then `## Left at the
   end`: each of `leftovers` one line, ✅ or what it found, one it could not read said so;
   the owner's Inbox tickets not yet refined apart, no defect. The Project is the one

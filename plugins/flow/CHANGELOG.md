@@ -2,6 +2,13 @@
 
 What a project must act on when it takes a new version of this plugin.
 
+## Unreleased
+
+- The method's exception for a push to `main` names a repository that holds only specs,
+  beside mocks and notes (§ 4): a spec gate may land the change there on the owner's yes.
+  To take it: nothing.
+- The "Reading" paragraph of `/flow:flow-audit` has no set length. To take it: nothing.
+
 ## flow 0.15.0 — 2026-12-20
 
 - The method says every required box of an issue's form is ticked (`- [x]`) when the agent

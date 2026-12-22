@@ -59,7 +59,7 @@ You review the repository's tooling. Follow `${CLAUDE_PLUGIN_ROOT}/protocol.md`;
 - Capabilities: `"permissions": ["*"]` or `allow-*` 🔴; `"windows": ["*"]` with more than one window 🔴; a plugin permission wider than the paths or scopes the app needs 🟡; a capability without `description` 🔵.
 - A build-only package in `dependencies`, a runtime one in `devDependencies`, or a test-only crate in `[dependencies]` 🔴; two packages in one role 🟡; a wildcard `*` version 🟡; a `required-features` not declared in `[features]` 🟡.
 
-**Batch sweep only** — end with `## CI improvement opportunities`: two to five proposals (build time, cost, observability, release, dependency hygiene, DX), each what, why and how.
+**Batch sweep only** — end with `## CI improvement opportunities`: the proposals worth doing (build time, cost, observability, release, dependency hygiene, DX), each what, why and how.
 
 ## Not a finding
 

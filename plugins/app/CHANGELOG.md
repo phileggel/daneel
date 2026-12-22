@@ -4,6 +4,23 @@ What a project must act on when it takes a new version of this plugin.
 
 ## Unreleased
 
+- The prompts are audited against Claude Opus 5.6 (2026-12-22, by reading: no eval was
+  run), and what an agent could read two ways is settled:
+  - `app:reviewer-sql` judges BE-27, a constraint that existing rows may break. Before,
+    `app:reviewer-backend` left the rule to it and its own prompt did not name it.
+  - A document that differs from the code is settled in the task, never filed as a `task`
+    for later (`loop.md` § 6): an ADR, the glossary or a validated scenario wins over
+    the code, a contract is corrected, a rule returns to its gate, the architecture
+    document follows the code.
+  - Before a commit or a push, only what `/app:run-entry` names is run by hand. Before,
+    `loop.md` § 3 said nothing was, against that skill's Step 5.
+  - "A lane that reviewed never reviews again" is said of CI alone: before the PR, a lane
+    runs again on each fix.
+  - The body of a pull request and the CI proposals of `app:reviewer-infra` have no set
+    length.
+
+  To take it: remove from the project's own workflow document any rule that files a
+  document's drift for later.
 - `size-check.py` takes exemptions (#348). The key `size-check.exempt` in
   `.claude/daneel.json` maps a production file to the reason it has no ceiling: a list
   that grows with each feature and gains no logic, such as a command registry. Before,
