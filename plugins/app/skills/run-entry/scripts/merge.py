@@ -473,16 +473,22 @@ def severe_findings(body: str) -> list[str]:
     return found
 
 
-def own_lines(findings: list[str], grades: list[str]) -> list[str | None]:
-    """The grade line each finding takes, None where none is left for it. A line answers
-    one finding: two findings of the same opening words need two lines that hold them.
-    The longest words choose first, so a short finding does not take the line of a longer
-    one that happens to hold its words."""
-    left, taken = list(grades), {}
-    for index in sorted(range(len(findings)), key=lambda i: -len(findings[i])):
-        taken[index] = next((line for line in left if findings[index] in line), None)
-        if taken[index] is not None:
-            left.remove(taken[index])
+def own_lines(findings: list[tuple[str, str, str]], grades: list[tuple[str, str]]) -> list[str | None]:
+    """The grade line each finding takes, None where none is left for it. A finding is its
+    lane, its opening words and when its report was written; a grade line is when it was
+    written and its words. A line answers one finding, of whatever lane: two findings of
+    the same opening words need two lines that hold them, each newer than its finding's
+    report. The longest words choose first, so a short finding does not take the line of a
+    longer one that happens to hold its words; a line that names the finding's lane is
+    taken before another."""
+    left, taken = list(range(len(grades))), {}
+    for index in sorted(range(len(findings)), key=lambda i: -len(findings[i][1])):
+        lane, words, since = findings[index]
+        fit = [g for g in left if grades[g][0] > since and words in grades[g][1]]
+        chosen = next((g for g in fit if lane in grades[g][1]), fit[0] if fit else None)
+        taken[index] = None if chosen is None else grades[chosen][1]
+        if chosen is not None:
+            left.remove(chosen)
     return [taken[index] for index in range(len(findings))]
 
 
@@ -501,18 +507,12 @@ def ungraded_findings(comments: list[dict]) -> list[tuple[str, str]]:
         lane = LANE_COMMENT.match(comment["body"])
         if lane:
             newest[lane["lane"]] = comment
-    ungraded = []
-    for lane, report in newest.items():
-        grades = [
-            _words(line)
-            for comment in comments
-            if when(comment) > when(report) and not LANE_COMMENT.match(comment["body"])
-            for line in comment["body"].splitlines()
-            if GRADE.search(line)
-        ]
-        findings = severe_findings(report["body"])
-        ungraded += [(lane, words) for words, line in zip(findings, own_lines(findings, grades)) if line is None]
-    return ungraded
+    grades = [(when(comment), _words(line))
+              for comment in comments if not LANE_COMMENT.match(comment["body"])
+              for line in comment["body"].splitlines() if GRADE.search(line)]
+    findings = [(lane, words, when(report)) for lane, report in newest.items()
+                for words in severe_findings(report["body"])]
+    return [(lane, words) for (lane, words, _), line in zip(findings, own_lines(findings, grades)) if line is None]
 
 
 def ensure_findings_graded(number: int) -> None:

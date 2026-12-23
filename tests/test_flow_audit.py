@@ -224,6 +224,22 @@ class MeasureLanesTest(unittest.TestCase):
         self.assertEqual(flow_audit.measure_lanes([pr])["by_lane"]["backend"],
                          {"reports": 1, "findings": 2, "a": 1, "b": 0, "c": 1, "ungraded": 0})
 
+    def test_two_lanes_with_the_same_finding_are_each_counted_by_the_line_that_names_them(self):
+        finding = "### 🟡 Warning (should fix)\n- `src/order/service.rs:40` the total is computed twice\n"
+        pr = {"number": 10, "cut": [], "comments": [
+            lane_comment("arch", "2026-10-04T10:00:00Z", finding),
+            lane_comment("backend", "2026-10-04T10:00:00Z", finding),
+            grading("2026-10-04T11:00:00Z",
+                    "- (a) reviewer-backend `src/order/service.rs:40` the total is computed twice — computed once\n"
+                    "- (c) reviewer-arch `src/order/service.rs:40` the total is computed twice — not a layer's matter"),
+        ]}
+        lanes = flow_audit.measure_lanes([pr])["by_lane"]
+        self.assertEqual(lanes["arch"], {"reports": 1, "findings": 1, "a": 0, "b": 0, "c": 1, "ungraded": 0})
+        self.assertEqual(lanes["backend"], {"reports": 1, "findings": 1, "a": 1, "b": 0, "c": 0, "ungraded": 0})
+        pr["comments"][2] = grading("2026-10-04T11:00:00Z", "- (a) `src/order/service.rs:40` the total is computed twice — computed once")
+        lanes = flow_audit.measure_lanes([pr])["by_lane"]
+        self.assertEqual((lanes["arch"]["a"], lanes["backend"]["ungraded"]), (1, 1))
+
     def test_a_grade_older_than_the_report_and_an_older_report_do_not_count(self):
         pr = {"number": 8, "cut": ["comments"], "comments": [
             grading("2026-10-04T09:00:00Z", "- (b) Line 42: unwrap() on the session token — #12"),

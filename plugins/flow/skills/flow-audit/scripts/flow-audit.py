@@ -729,16 +729,21 @@ def severe_findings(report: str) -> list[str]:
     return found
 
 
-def own_lines(findings: list[str], grades: list[str]) -> list[str | None]:
-    """The grade line each finding takes, None where none is left for it. A line answers
-    one finding, as in `app`'s merge guard: two findings of the same opening words need
-    two lines. The longest words choose first, so a short finding does not take the line
-    of a longer one that happens to hold its words."""
-    left, taken = list(grades), {}
-    for index in sorted(range(len(findings)), key=lambda i: -len(findings[i])):
-        taken[index] = next((line for line in left if findings[index] in line), None)
-        if taken[index] is not None:
-            left.remove(taken[index])
+def own_lines(findings: list[tuple[str, str, str]], grades: list[tuple[str, str]]) -> list[str | None]:
+    """The grade line each finding takes, None where none is left for it, as in `app`'s
+    merge guard. A finding is its lane, its opening words and when its report was written;
+    a grade line is when it was written and its words. A line answers one finding, of
+    whatever lane, and is newer than that finding's report. The longest words choose
+    first, so a short finding does not take the line of a longer one that happens to hold
+    its words; a line that names the finding's lane is taken before another."""
+    left, taken = list(range(len(grades))), {}
+    for index in sorted(range(len(findings)), key=lambda i: -len(findings[i][1])):
+        lane, words, since = findings[index]
+        fit = [g for g in left if grades[g][0] > since and words in grades[g][1]]
+        chosen = next((g for g in fit if lane in grades[g][1]), fit[0] if fit else None)
+        taken[index] = None if chosen is None else grades[chosen][1]
+        if chosen is not None:
+            left.remove(chosen)
     return [taken[index] for index in range(len(findings))]
 
 
@@ -746,8 +751,8 @@ def measure_lanes(pull_requests: list[dict]) -> dict:
     """Per reviewer lane, over the window's merged pull requests: the reports it posted, its
     🔴 and 🟡 findings, and how each was graded — (a) fixed, (b) folded, filed or dropped, (c)
     rejected — or `ungraded`. A lane's newest report on a pull request counts; its grades are
-    the lines of the newer comments, one line for one finding. `cut` lists the pull requests whose comments GitHub gave
-    in part, so their figures may be short."""
+    the lines of the newer comments, one line for one finding (`own_lines`). `cut` lists the
+    pull requests whose comments GitHub gave in part, so their figures may be short."""
     lanes: dict[str, dict] = {}
     for pr in pull_requests:
         comments = sorted(pr.get("comments", []), key=lambda comment: comment.get("at") or "")
@@ -756,23 +761,20 @@ def measure_lanes(pull_requests: list[dict]) -> dict:
             lane = LANE_REPORT.match(comment["body"])
             if lane:
                 newest[lane["lane"]] = comment
-        for lane, report in newest.items():
-            grades = [
-                _spaced(line)
-                for comment in comments
-                if (comment.get("at") or "") > (report.get("at") or "")
-                and not LANE_REPORT.match(comment["body"])
-                for line in comment["body"].splitlines()
-                if GRADE_LETTER.search(line)
-            ]
-            figures = lanes.setdefault(
+        grades = [
+            (comment.get("at") or "", _spaced(line))
+            for comment in comments if not LANE_REPORT.match(comment["body"])
+            for line in comment["body"].splitlines() if GRADE_LETTER.search(line)
+        ]
+        findings = [(lane, words, report.get("at") or "") for lane, report in newest.items()
+                    for words in severe_findings(report["body"])]
+        for lane in newest:
+            lanes.setdefault(
                 lane, {"reports": 0, "findings": 0, "a": 0, "b": 0, "c": 0, "ungraded": 0}
-            )
-            figures["reports"] += 1
-            findings = severe_findings(report["body"])
-            for line in own_lines(findings, grades):
-                figures["findings"] += 1
-                figures[GRADE_LETTER.search(line)[1] if line else "ungraded"] += 1
+            )["reports"] += 1
+        for (lane, _, _), line in zip(findings, own_lines(findings, grades)):
+            lanes[lane]["findings"] += 1
+            lanes[lane][GRADE_LETTER.search(line)[1] if line else "ungraded"] += 1
     return {
         "by_lane": dict(sorted(lanes.items())),
         "cut": [pr["number"] for pr in pull_requests if "comments" in pr.get("cut", [])],

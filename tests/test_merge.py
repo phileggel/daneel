@@ -698,6 +698,21 @@ class GradedFindings(unittest.TestCase):
         self.assertEqual(merge.ungraded_findings([report, comment(one, "2026-11-22T08:20:00Z")]), [("backend", opening)])
         self.assertEqual(merge.ungraded_findings([report, comment(two, "2026-11-22T08:20:00Z")]), [])
 
+    def test_one_line_does_not_grade_the_same_words_in_two_lanes(self):
+        """Two lanes report the same file: each finding needs its line, and a line older
+        than a lane's report grades nothing of that lane."""
+        backend = comment("<!-- review:backend -->\n### 🟡 Warning (should fix)\n- `src/order/service.rs:40` the total is computed twice\n",
+                          "2026-11-22T08:00:00Z")
+        arch = comment("<!-- review:arch -->\n### 🟡 Warning (should fix)\n- `src/order/service.rs:40` the total is computed twice\n",
+                       "2026-11-22T08:30:00Z")
+        words = "`src/order/service.rs:40` the total is c"
+        one = "- (a) reviewer-backend `src/order/service.rs:40` the total is computed twice — computed once"
+        both = one + "\n- (c) reviewer-arch `src/order/service.rs:40` the total is computed twice — not a layer's matter"
+        self.assertEqual(merge.ungraded_findings([backend, arch, comment(one, "2026-11-22T08:40:00Z")]), [("arch", words)])
+        self.assertEqual(merge.ungraded_findings([backend, arch, comment(both, "2026-11-22T08:40:00Z")]), [])
+        # Written between the two reports, the two lines can grade the older report only.
+        self.assertEqual(merge.ungraded_findings([backend, arch, comment(both, "2026-11-22T08:10:00Z")]), [("arch", words)])
+
     def test_a_short_finding_does_not_take_the_line_of_a_longer_one(self):
         report = comment("<!-- review:backend -->\n### 🟡 Warning (should fix)\n- no test\n- no test of the refund\n",
                          "2026-11-22T08:00:00Z")
