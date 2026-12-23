@@ -239,6 +239,17 @@ class MeasureLanesTest(unittest.TestCase):
         pr["comments"][2] = grading("2026-10-04T11:00:00Z", "- (a) `src/order/service.rs:40` the total is computed twice — computed once")
         lanes = flow_audit.measure_lanes([pr])["by_lane"]
         self.assertEqual((lanes["arch"]["a"], lanes["backend"]["ungraded"]), (1, 1))
+        # A line that names the lane read second, and a line that names none.
+        pr["comments"][2] = grading("2026-10-04T11:00:00Z",
+                                    "- (c) reviewer-backend `src/order/service.rs:40` the total is computed twice — ADR-004\n"
+                                    "- (a) `src/order/service.rs:40` the total is computed twice — computed once")
+        lanes = flow_audit.measure_lanes([pr])["by_lane"]
+        self.assertEqual((lanes["arch"]["a"], lanes["backend"]["c"]), (1, 1))
+        # A lone line that names the lane read second leaves the first ungraded.
+        pr["comments"][2] = grading("2026-10-04T11:00:00Z",
+                                    "- (c) reviewer-backend `src/order/service.rs:40` the total is computed twice — ADR-004")
+        lanes = flow_audit.measure_lanes([pr])["by_lane"]
+        self.assertEqual((lanes["arch"]["ungraded"], lanes["backend"]["c"]), (1, 1))
 
     def test_a_grade_older_than_the_report_and_an_older_report_do_not_count(self):
         pr = {"number": 8, "cut": ["comments"], "comments": [

@@ -729,19 +729,23 @@ def severe_findings(report: str) -> list[str]:
     return found
 
 
+NAMED_LANE = re.compile(r"reviewer-([\w-]+)")  # a grade line that says whose finding it answers
+
+
 def own_lines(findings: list[tuple[str, str, str]], grades: list[tuple[str, str]]) -> list[str | None]:
     """The grade line each finding takes, None where none is left for it, as in `app`'s
     merge guard. A finding is its lane, its opening words and when its report was written;
-    a grade line is when it was written and its words. A line answers one finding, of
-    whatever lane, and is newer than that finding's report. The longest words choose
-    first, so a short finding does not take the line of a longer one that happens to hold
-    its words; a line that names the finding's lane is taken before another."""
+    a grade line is when it was written and its words. A line answers one finding, and is
+    newer than that finding's report. A line that names lanes (`reviewer-<lane>`) answers a
+    finding of those lanes only, and a finding takes a line that names its lane before one
+    that names none. The longest words choose first, so a short finding does not take the
+    line of a longer one that happens to hold its words."""
+    named = [set(NAMED_LANE.findall(line)) for _, line in grades]
     left, taken = list(range(len(grades))), {}
     for index in sorted(range(len(findings)), key=lambda i: -len(findings[i][1])):
         lane, words, since = findings[index]
-        fit = [g for g in left if grades[g][0] > since and words in grades[g][1]]
-        named = re.compile(rf"\b{re.escape(lane)}\b")  # `arch`, not the one in `search`
-        chosen = next((g for g in fit if named.search(grades[g][1])), fit[0] if fit else None)
+        fit = [g for g in left if grades[g][0] > since and words in grades[g][1] and (not named[g] or lane in named[g])]
+        chosen = next((g for g in fit if named[g]), fit[0] if fit else None)
         taken[index] = None if chosen is None else grades[chosen][1]
         if chosen is not None:
             left.remove(chosen)
