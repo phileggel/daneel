@@ -32,6 +32,10 @@ What a project must act on when it takes a new version of this plugin.
   the branch is pushed as it is and `merge.py` folds it at the landing. A branch of one
   commit keeps its `fixup!` commits, which GitHub's squash takes. To take it: a guide of the project that
   says `push.py` never force-pushes says instead that the agent never does.
+- The comment `/app:design-proposal` posts on the issue stacks the two images of an
+  existing screen's state: per theme, the current one above the proposed one, each at the
+  comment's full width (#370). Before, they sat side by side in a table, each at half the
+  comment's width, too small to read for a wide screen. To take it: nothing.
 
 ## app 0.30.0 — 2026-12-22
 
