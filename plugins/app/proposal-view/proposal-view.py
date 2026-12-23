@@ -1163,7 +1163,7 @@ def render_report(found: dict) -> tuple[str, str]:
             [f"#{esc(str(pr.get('number')))}", esc(str(pr.get("title") or "")), esc(str(pr.get("mergedAt") or "")[:16].replace("T", " "))]
             for pr in pulls if isinstance(pr, dict)], numeric=9))
 
-    out.append("<h3>Reviewers</h3>")
+    out.append("<h3>Reviewers in CI</h3>")
     lanes = at(document, "lanes", "by_lane")
     if not isinstance(lanes, dict):
         out.append(f"<p>{MISSING}</p>")

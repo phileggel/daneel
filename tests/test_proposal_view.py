@@ -1246,6 +1246,7 @@ class TheReportPage(View):
 
     def test_a_lane_shows_its_reports_its_findings_and_how_each_was_graded(self):
         page = self.report()
+        self.assertIn("<h3>Reviewers in CI</h3>", page)   # the reviews made before the push are not counted here
         self.assertEqual(self.row(page, "frontend"), ["5", "3", "2", "0", "1", "0"])
         cut = json.loads(json.dumps(FIGURES))
         cut["lanes"]["cut"] = [50]

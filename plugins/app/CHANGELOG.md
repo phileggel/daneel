@@ -10,6 +10,9 @@ What a project must act on when it takes a new version of this plugin.
   whose work a release already holds: before, it refused.
   To take it: a guide of the project that copies the sweep's `git describe` command takes
   the new one.
+- The audit page's table of reviewers is titled "Reviewers in CI" (#364): it counts the
+  reports posted on pull requests, not the reviews made before the push. To take it:
+  nothing.
 
 ## app 0.30.0 — 2026-12-22
 
