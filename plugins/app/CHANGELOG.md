@@ -4,6 +4,12 @@ What a project must act on when it takes a new version of this plugin.
 
 ## Unreleased
 
+- The last batch end is the last `batch/<date>` tag, a release only where the project has
+  no such tag (#363). The batch sweep (`loop.md`) now reads what merged since that tag:
+  before, it left out a fix made between it and a release. `batch-end.sh` tags a batch
+  whose work a release already holds: before, it refused.
+  To take it: a guide of the project that copies the sweep's `git describe` command takes
+  the new one.
 - The audit page's table of reviewers is titled "Reviewers in CI" (#364): it counts the
   reports posted on pull requests, not the reviews made before the push. To take it:
   nothing.
