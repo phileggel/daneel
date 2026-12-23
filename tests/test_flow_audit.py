@@ -209,6 +209,21 @@ class MeasureLanesTest(unittest.TestCase):
                          {"reports": 1, "findings": 3, "a": 1, "b": 0, "c": 1, "ungraded": 1})
         self.assertEqual(lanes["cut"], [])
 
+    def test_two_findings_of_the_same_opening_words_are_counted_by_their_own_lines(self):
+        """Two findings in one deep folder open with the same 40 characters: each takes a
+        grade line of its own, so a rejected one is not counted as fixed."""
+        pr = {"number": 9, "cut": [], "comments": [
+            lane_comment("backend", "2026-10-04T10:00:00Z",
+                         "### 🟡 Warning (should fix)\n"
+                         "- `src-tauri/src/context/order/application/scope.rs:36` — inline tests\n"
+                         "- `src-tauri/src/context/order/application/service.rs` — no service test\n"),
+            grading("2026-10-04T11:00:00Z",
+                    "- (a) `src-tauri/src/context/order/application/scope.rs:36` — moved to `scope_tests.rs`\n"
+                    "- (c) `src-tauri/src/context/order/application/service.rs` — the use case holds none"),
+        ]}
+        self.assertEqual(flow_audit.measure_lanes([pr])["by_lane"]["backend"],
+                         {"reports": 1, "findings": 2, "a": 1, "b": 0, "c": 1, "ungraded": 0})
+
     def test_a_grade_older_than_the_report_and_an_older_report_do_not_count(self):
         pr = {"number": 8, "cut": ["comments"], "comments": [
             grading("2026-10-04T09:00:00Z", "- (b) Line 42: unwrap() on the session token — #12"),

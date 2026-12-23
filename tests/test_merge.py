@@ -684,6 +684,26 @@ class GradedFindings(unittest.TestCase):
             comment(grades, "2026-11-07T08:20:00Z"),
         ]), [])
 
+    def test_two_findings_of_the_same_opening_words_each_need_a_line(self):
+        """Two findings in one deep folder open with the same 40 characters: the line that
+        grades one does not grade the other."""
+        report = comment("<!-- review:backend -->\n### 🟡 Warning (should fix)\n"
+                         "- `src-tauri/src/context/order/application/scope.rs:36` — inline tests\n"
+                         "- `src-tauri/src/context/order/application/service.rs` — no service test\n",
+                         "2026-11-22T08:00:00Z")
+        opening = "`src-tauri/src/context/order/application"
+        self.assertEqual(merge.severe_findings(report["body"]), [opening, opening])
+        one = "- (a) `src-tauri/src/context/order/application/scope.rs:36` — moved to `scope_tests.rs`"
+        two = one + "\n- (c) `src-tauri/src/context/order/application/service.rs` — the use case holds none"
+        self.assertEqual(merge.ungraded_findings([report, comment(one, "2026-11-22T08:20:00Z")]), [("backend", opening)])
+        self.assertEqual(merge.ungraded_findings([report, comment(two, "2026-11-22T08:20:00Z")]), [])
+
+    def test_a_short_finding_does_not_take_the_line_of_a_longer_one(self):
+        report = comment("<!-- review:backend -->\n### 🟡 Warning (should fix)\n- no test\n- no test of the refund\n",
+                         "2026-11-22T08:00:00Z")
+        grades = "- (a) no test of the refund: written\n- (c) no test — the rule asks for none"
+        self.assertEqual(merge.ungraded_findings([report, comment(grades, "2026-11-22T08:20:00Z")]), [])
+
     def test_a_line_without_a_grade_or_older_than_the_report_does_not_count(self):
         quoted = 'ORD-401 — "becomes a live order again" us and ORD-401 — "real" is overloaded in one sen'
         for grades in (comment(quoted, "2026-11-07T08:20:00Z"),            # no (a), (b) or (c)

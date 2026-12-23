@@ -729,11 +729,24 @@ def severe_findings(report: str) -> list[str]:
     return found
 
 
+def own_lines(findings: list[str], grades: list[str]) -> list[str | None]:
+    """The grade line each finding takes, None where none is left for it. A line answers
+    one finding, as in `app`'s merge guard: two findings of the same opening words need
+    two lines. The longest words choose first, so a short finding does not take the line
+    of a longer one that happens to hold its words."""
+    left, taken = list(grades), {}
+    for index in sorted(range(len(findings)), key=lambda i: -len(findings[i])):
+        taken[index] = next((line for line in left if findings[index] in line), None)
+        if taken[index] is not None:
+            left.remove(taken[index])
+    return [taken[index] for index in range(len(findings))]
+
+
 def measure_lanes(pull_requests: list[dict]) -> dict:
     """Per reviewer lane, over the window's merged pull requests: the reports it posted, its
     🔴 and 🟡 findings, and how each was graded — (a) fixed, (b) folded, filed or dropped, (c)
     rejected — or `ungraded`. A lane's newest report on a pull request counts; its grades are
-    the lines of the newer comments. `cut` lists the pull requests whose comments GitHub gave
+    the lines of the newer comments, one line for one finding. `cut` lists the pull requests whose comments GitHub gave
     in part, so their figures may be short."""
     lanes: dict[str, dict] = {}
     for pr in pull_requests:
@@ -756,9 +769,9 @@ def measure_lanes(pull_requests: list[dict]) -> dict:
                 lane, {"reports": 0, "findings": 0, "a": 0, "b": 0, "c": 0, "ungraded": 0}
             )
             figures["reports"] += 1
-            for words in severe_findings(report["body"]):
+            findings = severe_findings(report["body"])
+            for line in own_lines(findings, grades):
                 figures["findings"] += 1
-                line = next((grade for grade in grades if words in grade), None)
                 figures[GRADE_LETTER.search(line)[1] if line else "ungraded"] += 1
     return {
         "by_lane": dict(sorted(lanes.items())),
