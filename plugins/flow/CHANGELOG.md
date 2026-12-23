@@ -11,6 +11,10 @@ What a project must act on when it takes a new version of this plugin.
   where no batch tag is older. A fix released between two batches is counted in the next
   batch, and leaves the backlog's ceiling where the last batch set it.
   To take it: nothing.
+- `/flow:flow-audit` counts each reviewer finding by a grade line of its own (#371).
+  Before, two findings whose first 40 characters were the same were both counted under
+  the first line's letter, so a rejected finding could be counted as fixed. To take it:
+  nothing.
 
 ## flow 0.15.1 — 2026-12-22
 

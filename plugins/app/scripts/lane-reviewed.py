@@ -13,8 +13,8 @@ Exit: 0 reviewed, and every 🔴 and 🟡 of its report is graded: the job passe
 
 "Reviewed" is the lane's newest comment (`<!-- review:<lane> -->`) being a report. One
 headed `## reviewer-<lane> — no report` or `— did not run …` is none, so the lane runs
-again. "Graded" is what `merge.py` asks before a merge: a newer comment line carrying
-(a), (b) or (c) and the finding's opening words. A report or a grade counts only from the
+again. "Graded" is what `merge.py` asks before a merge: a newer comment line of its own
+carrying (a), (b) or (c) and the finding's opening words. A report or a grade counts only from the
 repository's own workflow (`github-actions[bot]`) or an account whose permission on the
 repository is `admin` or `write`, asked of GitHub once per account: any other account's
 comment is ignored, and one whose permission GitHub did not give is named. Nothing here

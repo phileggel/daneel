@@ -18,6 +18,12 @@ What a project must act on when it takes a new version of this plugin.
   `/app:software-design` (#366). `loop.md`, the skill's description and the README listed
   three cases of the four. To take it: a guide of the project that lists the cases points
   to the skill instead.
+- A grade line answers one reviewer finding only (#371). Before, two findings whose first
+  40 characters were the same, as on two files of one deep folder, were both passed by the
+  line that graded one: `merge.py` and the review action's `lane-reviewed.py` could let the
+  other merge ungraded. A comment that grades two findings on one line now leaves one
+  ungraded, whether the two are of one lane or of two. To take it: nothing; loop § 5
+  already asks one line per finding.
 
 ## app 0.30.0 — 2026-12-22
 

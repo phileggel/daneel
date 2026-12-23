@@ -8,8 +8,8 @@ The merge guard: the branch must be the head of an open pull request whose every
 run is green, and every check named in `required-checks.json` (at the checkout's root)
 must be among them. Every 🔴 and 🟡 of each reviewer lane's newest comment (headed
 `<!-- review:<lane> -->`), an item under a 🔴 or 🟡 heading or any line whose first severity
-sign is one, must be graded in a newer comment: a line with (a), (b) or (c) and the
-finding's opening words, the 40 characters a refusal prints. A report or a grade counts only from the repository's
+sign is one, must be graded in a newer comment: a line of its own with (a), (b) or (c) and
+the finding's opening words, the 40 characters a refusal prints. A report or a grade counts only from the repository's
 own workflow (`github-actions[bot]`) or an account whose permission on the repository is
 `admin` or `write`, asked of GitHub once per account; any other account's comment is ignored,
 and so is one whose permission GitHub did not give. When the rebase moved the tested tree (the target advanced), the
@@ -473,9 +473,28 @@ def severe_findings(body: str) -> list[str]:
     return found
 
 
+def own_lines(findings: list[tuple[str, str]], grades: list[tuple[str, str]]) -> list[str | None]:
+    """The grade line each finding takes, None where none is left for it. A finding is its
+    opening words and when its report was written; a grade line is when it was written
+    and its words. A line answers one finding: two findings of the same opening words, of
+    one lane or of two, need two lines that hold them, each newer than its finding's
+    report. Which of the two takes which line is not told: the words are the same. The
+    longest words choose first, so a short finding does not take the line of a longer one
+    that happens to hold its words."""
+    left, taken = list(range(len(grades))), {}
+    for index in sorted(range(len(findings)), key=lambda i: -len(findings[i][0])):
+        words, since = findings[index]
+        chosen = next((g for g in left if grades[g][0] > since and words in grades[g][1]), None)
+        taken[index] = None if chosen is None else grades[chosen][1]
+        if chosen is not None:
+            left.remove(chosen)
+    return [taken[index] for index in range(len(findings))]
+
+
 def ungraded_findings(comments: list[dict]) -> list[tuple[str, str]]:
     """(lane, opening words) of each 🔴 or 🟡 in a lane's newest comment that no newer
-    comment grades: a line carrying (a), (b) or (c) and the finding's opening words.
+    comment grades: a line carrying (a), (b) or (c) and the finding's opening words. A
+    line grades one finding (`own_lines`).
     `comments` are the pull request's, with `body`, `login`, `permission` and
     `updated_at` (a sticky comment is edited in place), else `created_at`. One that is not
     `trusted` is neither a report nor a grade."""
@@ -487,18 +506,13 @@ def ungraded_findings(comments: list[dict]) -> list[tuple[str, str]]:
         lane = LANE_COMMENT.match(comment["body"])
         if lane:
             newest[lane["lane"]] = comment
-    ungraded = []
-    for lane, report in newest.items():
-        grades = [
-            _words(line)
-            for comment in comments
-            if when(comment) > when(report) and not LANE_COMMENT.match(comment["body"])
-            for line in comment["body"].splitlines()
-            if GRADE.search(line)
-        ]
-        ungraded += [(lane, words) for words in severe_findings(report["body"])
-                     if not any(words in grade for grade in grades)]
-    return ungraded
+    grades = [(when(comment), _words(line))
+              for comment in comments if not LANE_COMMENT.match(comment["body"])
+              for line in comment["body"].splitlines() if GRADE.search(line)]
+    findings = [(lane, words, when(report)) for lane, report in newest.items()
+                for words in severe_findings(report["body"])]
+    lines = own_lines([(words, since) for _, words, since in findings], grades)
+    return [(lane, words) for (lane, words, _), line in zip(findings, lines) if line is None]
 
 
 def ensure_findings_graded(number: int) -> None:
