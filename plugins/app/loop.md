@@ -55,10 +55,10 @@ the rule over the code. With `spec-proposal.repo`, the ticket's Spec then `valid
 In the task, a rule changes only to say what a validated scenario or the mock shows
 (`/app:spec-proposal`), never to match the code; any other change returns to the gate.
 
-How the software is cut has its gate, `/app:software-design`: for a task that
-creates a source folder, splits a file or changes a file over its ceiling, the owner sees where
-the code goes (the paths that receive it, their sizes and themes, what is created) and
-reads no code. What is settled is a comment on the issue; the code is its only record.
+How the software is cut has its gate, `/app:software-design`: for a task that its
+Step 2 names, the owner sees where the code goes (the paths that receive it, their sizes
+and themes, what is created) and reads no code. What is settled is a comment on the
+issue; the code is its only record.
 While coding, a file over its ceiling or a new source folder that the comment does not
 name is asked first. A new file in a folder it names is the agent's.
 
