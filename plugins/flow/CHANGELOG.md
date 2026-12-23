@@ -2,6 +2,16 @@
 
 What a project must act on when it takes a new version of this plugin.
 
+## Unreleased
+
+- A release is no longer taken as a batch end once the project has a `batch/<date>` tag
+  (#363). Before, a small fix between a batch's tag and the release made the release a
+  batch of its own, and `/flow:flow-audit` compared the next batch with it.
+  `batch-ends.sh` and `backlog.py` now read the `batch/<date>` tags, and the releases only
+  where no batch tag is older. A fix released between two batches is counted in the next
+  batch, and leaves the backlog's ceiling where the last batch set it.
+  To take it: nothing.
+
 ## flow 0.15.1 — 2026-12-22
 
 - The method's exception for a push to `main` names a repository that holds only specs,

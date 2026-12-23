@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # batch-end.sh — end a batch: tag the fresh `main` of the project in
 # the working directory `batch/<UTC date>` (`batch/<UTC date>.2` for a second batch that
-# day) and push the tag. Nothing is published.
+# day) and push the tag. Nothing is published. Refused where a batch ended already: at a
+# `batch/*` tag, at a release cut on one, and at any release of a project with no
+# `batch/*` tag (`flow`'s `batch-ends.sh` counts these the same way).
 #
 # Use, from the project's checkout:   bash <skill>/scripts/batch-end.sh
 set -euo pipefail
@@ -11,7 +13,14 @@ if [ "$(git rev-parse --abbrev-ref HEAD)" != main ] || [ "$head" != "$(git rev-p
     echo "batch-end: check out a fresh main first" >&2
     exit 1
 fi
-ended=$(git tag --points-at "$head" --list 'v*' 'batch/*' | head -n 1)
+ended=$(git tag --points-at "$head" --list 'batch/*' | head -n 1)
+release=$(git tag --points-at "$head" --list 'v*' | head -n 1)
+if [ -z "$ended" ] && [ -n "$release" ]; then
+    before=$(git rev-parse -q --verify "$head^" || true)
+    if [ -z "$(git tag --list 'batch/*')" ] || { [ -n "$before" ] && [ -n "$(git tag --points-at "$before" --list 'batch/*')" ]; }; then
+        ended=$release
+    fi
+fi
 if [ -n "$ended" ]; then
     echo "batch-end: $ended already ends a batch at this commit" >&2
     exit 1

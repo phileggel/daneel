@@ -193,8 +193,8 @@ Before a batch ends, run in `batch-sweep` mode the lanes this prints:
 
     git diff --name-only <tag>...HEAD | bash ${CLAUDE_PLUGIN_ROOT}/scripts/review-lanes.sh
 
-`<tag>` the last batch end (`git describe --tags --abbrev=0 --match 'v*' --match 'batch/*'`), plus
-`reviewer-security`, which reads the whole command surface. With no batch end yet, the
+`<tag>` the last batch end (`git describe --tags --abbrev=0 --match 'batch/*'`, else `--match 'v*'`), plus
+`reviewer-security`, which reads the whole command surface. With neither, the
 first batch's sweep reads the whole repository, each lane told `first batch`
 (`protocol.md` § Modes):
 

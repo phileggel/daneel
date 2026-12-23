@@ -574,6 +574,32 @@ class BatchEnd(Bare):
         self.assertEqual(len(tags), 2)
         self.assertTrue(tags[1].endswith(".2"))
 
+    def release(self, subject, tag):
+        """A commit on `main`, pushed, with a release's tag on it."""
+        self.git(self.work, "commit", "-q", "--allow-empty", "-m", subject)
+        self.git(self.work, "tag", "-a", tag, "-m", tag)
+        self.git(self.work, "push", "-q", "origin", "main", f"refs/tags/{tag}")
+
+    def test_a_release_made_before_the_batch_s_tag_does_not_stop_it(self):
+        """Such a release is no batch end (#363): refused, the batch would have none."""
+        self.assertEqual(self.batch_end().returncode, 0)
+        self.git(self.work, "commit", "-q", "--allow-empty", "-m", "feat: the next batch's work")
+        self.release("chore: release v1.1.0", "v1.1.0")
+        self.assertEqual(self.batch_end().returncode, 0)
+        self.assertEqual(len(self.git(self.origin, "tag", "--list", "batch/*").stdout.split()), 2)
+
+    def test_a_release_cut_on_a_batch_s_end_gets_no_batch_tag(self):
+        self.assertEqual(self.batch_end().returncode, 0)
+        self.release("chore: release v1.1.0", "v1.1.0")
+        again = self.batch_end()
+        self.assertEqual(again.returncode, 1)
+        self.assertIn("v1.1.0 already ends a batch", again.stderr)
+
+    def test_with_no_batch_tag_a_release_ends_the_batch(self):
+        self.release("chore: release v1.0.0", "v1.0.0")
+        self.assertEqual(self.batch_end().returncode, 1)
+        self.assertEqual(self.git(self.origin, "tag", "--list", "batch/*").stdout, "")
+
     def test_a_main_ahead_of_origin_is_not_tagged(self):
         self.git(self.work, "commit", "-q", "--allow-empty", "-m", "chore: local")
         self.assertEqual(self.batch_end().returncode, 1)
@@ -605,11 +631,18 @@ class BatchEnds(Bare):
         self.assertEqual(self.batch_ends(5), ["batch/2026-03-04", "batch/2026-03-02", "v1.0.0"])
         self.assertEqual(self.batch_ends(1), ["batch/2026-03-04"])
 
-    def test_a_release_that_closes_work_no_batch_tag_closes_is_a_batch_end(self):
+    def test_a_release_after_a_small_fix_is_no_batch_end(self):
+        """Daneel ticket #363: the audit took such a release as the batch before."""
         self.end("batch/2026-03-02", 2)
-        self.git(self.work, "commit", "-q", "--allow-empty", "-m", "fix: a hotfix")
-        self.end("v1.0.1", 3)                 # the hotfix, then the release's commit
-        self.assertEqual(self.batch_ends(3), ["v1.0.1", "batch/2026-03-02"])
+        self.git(self.work, "commit", "-q", "--allow-empty", "-m", "docs: a small fix")
+        self.end("v1.0.1", 3)                 # the fix, then the release's commit
+        self.end("batch/2026-03-04", 4)
+        self.assertEqual(self.batch_ends(3), ["batch/2026-03-04", "batch/2026-03-02"])
+
+    def test_without_a_batch_tag_every_release_is_a_batch_end(self):
+        self.end("v1.0.0", 1)
+        self.end("v1.0.1", 2)
+        self.assertEqual(self.batch_ends(3), ["v1.0.1", "v1.0.0"])
 
     def test_the_first_commit_tagged_as_a_release_is_listed(self):
         self.end("v0.1.0", 1, commit=False)   # no commit before it
