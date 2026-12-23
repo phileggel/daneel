@@ -24,6 +24,13 @@ What a project must act on when it takes a new version of this plugin.
   other merge ungraded. A comment that grades two findings on one line now leaves one
   ungraded, whether the two are of one lane or of two. To take it: nothing; loop § 5
   already asks one line per finding.
+- On a branch that holds several commits beside its `fixup!` commits, `push.py` now folds
+  them on a later push too, and pushes the branch with a lease on the head the remote
+  held (#372). Before, `merge.py` folded them at the landing, and CI ran again on a tree it
+  had passed. The fold is made only when the local branch holds the remote's head, and a
+  push that is not made leaves the branch as it was. A branch of one commit keeps its
+  `fixup!` commits, which GitHub's squash takes. To take it: a guide of the project that
+  says `push.py` never force-pushes says instead that the agent never does.
 
 ## app 0.30.0 — 2026-12-22
 

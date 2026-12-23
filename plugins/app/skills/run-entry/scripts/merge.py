@@ -22,6 +22,8 @@ rewrites commits and leaves the tree as CI tested it, so the checks stand. A bra
 several commits (a file split in a commit of its own, then the change) keeps them: once
 its fixups are folded, GitHub cannot squash it into one, so the folded branch is pushed,
 the merge stops until CI has run on it, and the next run lands its commits as they are.
+`push.py` folds such a branch at each push, so this is met only where a `fixup!` reached
+the remote unfolded.
 
 GitHub merges the pull request's tested head; nothing here pushes the target. Squashed
 under the folded commit's message when the branch carried `fixup!` commits (with its
