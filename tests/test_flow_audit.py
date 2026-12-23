@@ -230,7 +230,7 @@ class MeasureLanesTest(unittest.TestCase):
             lane_comment("arch", "2026-10-04T10:00:00Z", finding),
             lane_comment("backend", "2026-10-04T10:00:00Z", finding),
             grading("2026-10-04T11:00:00Z",
-                    "- (a) reviewer-backend `src/order/service.rs:40` the total is computed twice — computed once\n"
+                    "- (a) reviewer-backend `src/order/service.rs:40` the total is computed twice — found by a search, computed once\n"
                     "- (c) reviewer-arch `src/order/service.rs:40` the total is computed twice — not a layer's matter"),
         ]}
         lanes = flow_audit.measure_lanes([pr])["by_lane"]

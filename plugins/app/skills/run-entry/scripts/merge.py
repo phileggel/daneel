@@ -485,7 +485,8 @@ def own_lines(findings: list[tuple[str, str, str]], grades: list[tuple[str, str]
     for index in sorted(range(len(findings)), key=lambda i: -len(findings[i][1])):
         lane, words, since = findings[index]
         fit = [g for g in left if grades[g][0] > since and words in grades[g][1]]
-        chosen = next((g for g in fit if lane in grades[g][1]), fit[0] if fit else None)
+        named = re.compile(rf"\b{re.escape(lane)}\b")  # `arch`, not the one in `search`
+        chosen = next((g for g in fit if named.search(grades[g][1])), fit[0] if fit else None)
         taken[index] = None if chosen is None else grades[chosen][1]
         if chosen is not None:
             left.remove(chosen)
