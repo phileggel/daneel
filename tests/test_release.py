@@ -605,11 +605,18 @@ class BatchEnds(Bare):
         self.assertEqual(self.batch_ends(5), ["batch/2026-03-04", "batch/2026-03-02", "v1.0.0"])
         self.assertEqual(self.batch_ends(1), ["batch/2026-03-04"])
 
-    def test_a_release_that_closes_work_no_batch_tag_closes_is_a_batch_end(self):
+    def test_a_release_after_a_small_fix_is_no_batch_end(self):
+        """Daneel ticket #363: the audit took such a release as the batch before."""
         self.end("batch/2026-03-02", 2)
-        self.git(self.work, "commit", "-q", "--allow-empty", "-m", "fix: a hotfix")
-        self.end("v1.0.1", 3)                 # the hotfix, then the release's commit
-        self.assertEqual(self.batch_ends(3), ["v1.0.1", "batch/2026-03-02"])
+        self.git(self.work, "commit", "-q", "--allow-empty", "-m", "docs: a small fix")
+        self.end("v1.0.1", 3)                 # the fix, then the release's commit
+        self.end("batch/2026-03-04", 4)
+        self.assertEqual(self.batch_ends(3), ["batch/2026-03-04", "batch/2026-03-02"])
+
+    def test_without_a_batch_tag_every_release_is_a_batch_end(self):
+        self.end("v1.0.0", 1)
+        self.end("v1.0.1", 2)
+        self.assertEqual(self.batch_ends(3), ["v1.0.1", "v1.0.0"])
 
     def test_the_first_commit_tagged_as_a_release_is_listed(self):
         self.end("v0.1.0", 1, commit=False)   # no commit before it
