@@ -73,7 +73,7 @@ With `repo`, `bash ${CLAUDE_SKILL_DIR}/scripts/publish.sh repo {repo} {clone} {i
 and pushes, never the console-errors file, and prints the sha; images are at
 `https://github.com/{repo}/blob/<sha>/<proposals/{id} by view, else {id}>/<file>?raw=true`.
 For an issue, the comment is a scratchpad file (the note, then each image; an existing
-screen's state is a table row per theme, Current left, Proposed right), posted with
+screen's state is, per theme, Current above Proposed, each at full width), posted with
 `gh issue comment {id} --body-file <file>`.
 
 Open the mocks:
