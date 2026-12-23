@@ -2,6 +2,12 @@
 
 What a project must act on when it takes a new version of this plugin.
 
+## Unreleased
+
+- The audit page's table of reviewers is titled "Reviewers in CI" (#364): it counts the
+  reports posted on pull requests, not the reviews made before the push. To take it:
+  nothing.
+
 ## app 0.30.0 — 2026-12-22
 
 - A scenario that the window cannot play is found at the spec gate (#347). Before, its
