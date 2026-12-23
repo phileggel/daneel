@@ -710,13 +710,6 @@ class GradedFindings(unittest.TestCase):
         both = one + "\n- (c) reviewer-arch `src/order/service.rs:40` the total is computed twice — not a layer's matter"
         self.assertEqual(merge.ungraded_findings([backend, arch, comment(one, "2026-11-22T08:40:00Z")]), [("arch", words)])
         self.assertEqual(merge.ungraded_findings([backend, arch, comment(both, "2026-11-22T08:40:00Z")]), [])
-        # A lone line that names the second lane grades that one, though the first chooses first.
-        other = comment(both.splitlines()[1], "2026-11-22T08:40:00Z")
-        self.assertEqual(merge.ungraded_findings([backend, arch, other]), [("backend", words)])
-        # A lane's name in a path or in prose names no lane: the line may grade either finding.
-        loose = comment("- (a) `src/order/service.rs:40` the total is computed twice — see docs/arch/order.md",
-                        "2026-11-22T08:40:00Z")
-        self.assertEqual(merge.ungraded_findings([backend, arch, loose]), [("arch", words)])
         # Written between the two reports, the two lines can grade the older report only.
         self.assertEqual(merge.ungraded_findings([backend, arch, comment(both, "2026-11-22T08:10:00Z")]), [("arch", words)])
 

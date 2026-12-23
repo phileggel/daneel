@@ -729,23 +729,18 @@ def severe_findings(report: str) -> list[str]:
     return found
 
 
-NAMED_LANE = re.compile(r"reviewer-([\w-]+)")  # a grade line that says whose finding it answers
-
-
-def own_lines(findings: list[tuple[str, str, str]], grades: list[tuple[str, str]]) -> list[str | None]:
+def own_lines(findings: list[tuple[str, str]], grades: list[tuple[str, str]]) -> list[str | None]:
     """The grade line each finding takes, None where none is left for it, as in `app`'s
-    merge guard. A finding is its lane, its opening words and when its report was written;
-    a grade line is when it was written and its words. A line answers one finding, and is
-    newer than that finding's report. A line that names lanes (`reviewer-<lane>`) answers a
-    finding of those lanes only, and a finding takes a line that names its lane before one
-    that names none. The longest words choose first, so a short finding does not take the
-    line of a longer one that happens to hold its words."""
-    named = [set(NAMED_LANE.findall(line)) for _, line in grades]
+    merge guard. A finding is its opening words and when its report was written; a grade
+    line is when it was written and its words. A line answers one finding, and is newer
+    than that finding's report. Of two findings of the same opening words, which takes
+    which line is not told: across two lanes their letters may be exchanged. The longest
+    words choose first, so a short finding does not take the line of a longer one that
+    happens to hold its words."""
     left, taken = list(range(len(grades))), {}
-    for index in sorted(range(len(findings)), key=lambda i: -len(findings[i][1])):
-        lane, words, since = findings[index]
-        fit = [g for g in left if grades[g][0] > since and words in grades[g][1] and (not named[g] or lane in named[g])]
-        chosen = next((g for g in fit if named[g]), fit[0] if fit else None)
+    for index in sorted(range(len(findings)), key=lambda i: -len(findings[i][0])):
+        words, since = findings[index]
+        chosen = next((g for g in left if grades[g][0] > since and words in grades[g][1]), None)
         taken[index] = None if chosen is None else grades[chosen][1]
         if chosen is not None:
             left.remove(chosen)
@@ -777,7 +772,7 @@ def measure_lanes(pull_requests: list[dict]) -> dict:
             lanes.setdefault(
                 lane, {"reports": 0, "findings": 0, "a": 0, "b": 0, "c": 0, "ungraded": 0}
             )["reports"] += 1
-        for (lane, _, _), line in zip(findings, own_lines(findings, grades)):
+        for (lane, _, _), line in zip(findings, own_lines([(words, since) for _, words, since in findings], grades)):
             lanes[lane]["findings"] += 1
             lanes[lane][GRADE_LETTER.search(line)[1] if line else "ungraded"] += 1
     return {

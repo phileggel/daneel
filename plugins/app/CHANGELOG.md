@@ -22,8 +22,8 @@ What a project must act on when it takes a new version of this plugin.
   40 characters were the same, as on two files of one deep folder, were both passed by the
   line that graded one: `merge.py` and the review action's `lane-reviewed.py` could let the
   other merge ungraded. A comment that grades two findings on one line now leaves one
-  ungraded, and a line that names a lane (`reviewer-<lane>`) grades a finding of that lane
-  only. To take it: nothing; loop § 5 already asks one line per finding.
+  ungraded, whether the two are of one lane or of two. To take it: nothing; loop § 5
+  already asks one line per finding.
 
 ## app 0.30.0 — 2026-12-22
 
