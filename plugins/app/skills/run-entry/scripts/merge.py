@@ -22,14 +22,16 @@ rewrites commits and leaves the tree as CI tested it, so the checks stand. A bra
 several commits (a file split in a commit of its own, then the change) keeps them: once
 its fixups are folded, GitHub cannot squash it into one, so the folded branch is pushed,
 the merge stops until CI has run on it, and the next run lands its commits as they are.
+`push.py` folds such a branch at each push, so this is met only where a `fixup!` reached
+the remote unfolded.
 
 GitHub merges the pull request's tested head; nothing here pushes the target. Squashed
 under the folded commit's message when the branch carried `fixup!` commits (with its
 author's address, left out for a bot's commit, which GitHub refuses), rebased
 otherwise: the target has a ruleset that accepts only a commit whose checks passed, and
 the repository allows rebase and squash merges. The only push is of the task's own
-branch, with lease, once its fixups are folded or it is rebased (the method's one
-exception to never force-pushing). A rebase that conflicts is aborted and left to the
+branch, with lease, once its fixups are folded or it is rebased (the method's exception
+to never force-pushing, which `push.py` shares). A rebase that conflicts is aborted and left to the
 agent, who resolves it and re-runs: origin then still holds the commits as they were, which
 the local branch once pointed at, so the push replaces them. A commit origin holds that
 the local branch never held refuses the merge.

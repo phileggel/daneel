@@ -149,5 +149,5 @@
 <text x="710.0" y="626" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#57606a" text-anchor="middle">The task the audit proposes enters the backlog on the owner's yes</text>
 <rect x="10" y="654" width="1400" height="50" rx="8" fill="#ffebe9" stroke="#ff8182"/>
 <text x="26" y="675" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="700" fill="#a40e26" text-anchor="start">The agent never</text>
-<text x="26" y="693" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#1f2328" text-anchor="start">pushes a project's main  ·  force-pushes, except the landing script pushing the task's own branch with lease  ·  publishes a release  ·  bypasses a hook  ·  edits .claude/settings.json</text>
+<text x="26" y="693" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#1f2328" text-anchor="start">pushes a project's main  ·  force-pushes, except the push and landing scripts on the task's own branch with lease  ·  publishes a release  ·  bypasses a hook  ·  edits .claude/settings.json</text>
 </svg>

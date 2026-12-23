@@ -15,6 +15,11 @@ What a project must act on when it takes a new version of this plugin.
   Before, two findings whose first 40 characters were the same were both counted under
   the first line's letter, so a rejected finding could be counted as fixed. To take it:
   nothing.
+- `method.md` § 4 and the guard's refusal name the push script beside the landing script
+  as what pushes the task's own branch with lease (#372): `app`'s `push.py` now folds and
+  pushes so. The agent still never force-pushes. To take it: a project that runs `flow`
+  without `app` has nothing to do; one whose guide repeats the exception names both
+  scripts.
 
 ## flow 0.15.1 — 2026-12-22
 

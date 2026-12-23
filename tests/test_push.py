@@ -158,10 +158,9 @@ class Push(unittest.TestCase):
         self.assertIn("push.py: not pushed: git refused the push", said)
 
 
-class FirstPushFolds(unittest.TestCase):
-    """Daneel ticket #351: fixups pushed on a first push were folded at the landing, and CI
-    ran again on a tree it had passed. Real git, in a temporary repository with no remote:
-    `origin/main` is a local ref, and what would reach a remote is a stand-in."""
+class Folds(unittest.TestCase):
+    """Real git, in a temporary repository with no remote: `origin/main` is a local ref, and
+    what would reach a remote is a stand-in."""
 
     def setUp(self):
         folder = tempfile.TemporaryDirectory()
@@ -186,25 +185,33 @@ class FirstPushFolds(unittest.TestCase):
     def titles(self):
         return self.git("log", "--reverse", "--format=%s", "origin/main..HEAD").splitlines()
 
-    def push(self, *args, on_remote=False):
+    def push(self, *args, on_remote=False, checks=0, pushed=0):
+        """`on_remote` is the head the remote holds, True for one that is not said, False for no branch."""
         real, ran = push.run, []
 
         def run(command):
             ran.append(command)
             if command == ON_REMOTE:
-                return subprocess.CompletedProcess(command, 0 if on_remote else 2, "", "")
+                held = f"{on_remote}\trefs/heads/feat/124-refund\n" if isinstance(on_remote, str) else ""
+                return subprocess.CompletedProcess(command, 0 if on_remote else 2, held, "")
             if command == PULLS:
                 return subprocess.CompletedProcess(command, 0, "[]", "")
-            if command in (CHECKS, PUSH):
-                return subprocess.CompletedProcess(command, 0, "", "")
+            if command == CHECKS:
+                return subprocess.CompletedProcess(command, checks, "", "")
+            if command[:2] == ["git", "push"]:
+                return subprocess.CompletedProcess(command, pushed, "", "")
             self.assertEqual(command[0], "git")
-            self.assertNotIn("push", command)
             return real(command)
 
         out = io.StringIO()
         with mock.patch.object(push, "run", run), contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
             code = push.main(list(args))
         return code, out.getvalue(), ran
+
+
+class FirstPushFolds(Folds):
+    """Daneel ticket #351: fixups pushed on a first push were folded at the landing, and CI
+    ran again on a tree it had passed."""
 
     def test_each_fixup_goes_into_the_commit_it_names_and_the_tree_stays(self):
         self.commit("refactor: move the refund", "refund")
@@ -315,6 +322,100 @@ class FirstPushFolds(unittest.TestCase):
         Path("pay").write_text("not committed\n", encoding="utf-8")
         self.refused("could not be folded", "Changes not committed: commit them")
         self.assertEqual(Path("pay").read_text(encoding="utf-8"), "not committed\n")
+
+
+class LaterPushFolds(Folds):
+    """Daneel ticket #372: on a branch of several commits, a fix pushed after the first
+    push was folded at the landing, and CI ran again on a tree it had passed."""
+
+    def split_then_fixed(self):
+        """A branch of two commits, pushed, then a fix of each; returns the head the remote holds."""
+        self.commit("refactor: move the refund", "refund")
+        self.commit("feat: a refund", "pay")
+        pushed = self.git("rev-parse", "HEAD")
+        self.commit("fixup! refactor: move the refund", "refund", "two\n")
+        self.commit("fixup! feat: a refund", "pay", "two\n")
+        return pushed
+
+    def lease(self, head):
+        return ["git", "push", f"--force-with-lease=feat/124-refund:{head}", "origin", "feat/124-refund"]
+
+    def test_a_branch_of_several_commits_is_folded_and_pushed_with_a_lease_on_the_remote_s_head(self):
+        pushed = self.split_then_fixed()
+        tree = self.git("rev-parse", "HEAD^{tree}")
+        code, said, ran = self.push(on_remote=pushed)
+        self.assertEqual(code, 0, said)
+        self.assertEqual(self.titles(), ["refactor: move the refund", "feat: a refund"])
+        self.assertEqual(self.git("rev-parse", "HEAD^{tree}"), tree)
+        self.assertEqual(ran[-2:], [CHECKS, self.lease(pushed)])
+        self.assertEqual([command for command in ran if command[:2] == ["git", "push"]], [self.lease(pushed)])
+
+    def test_a_branch_of_one_commit_keeps_its_fixups(self):
+        self.commit("feat: a refund", "pay")
+        pushed = self.git("rev-parse", "HEAD")
+        self.commit("fixup! feat: a refund", "pay", "two\n")
+        head = self.git("rev-parse", "HEAD")
+        code, _, ran = self.push(on_remote=pushed)
+        self.assertEqual((code, self.git("rev-parse", "HEAD"), ran[-1]), (0, head, PUSH))
+
+    def test_a_branch_with_nothing_to_fold_is_pushed_as_before(self):
+        self.commit("refactor: move the refund", "refund")
+        pushed = self.git("rev-parse", "HEAD")
+        self.commit("feat: a refund", "pay")
+        code, _, ran = self.push(on_remote=pushed)
+        self.assertEqual((code, ran[-1]), (0, PUSH))
+        self.assertFalse([command for command in ran if "rebase" in command])
+
+    def test_nothing_is_folded_when_the_branch_does_not_hold_the_remote_s_head(self):
+        """Folded then, the push would drop the commits only the remote holds."""
+        self.split_then_fixed()
+        head = self.git("rev-parse", "HEAD")
+        elsewhere = self.git("commit-tree", "-p", "origin/main", "-m", "feat: pushed by another", "origin/main^{tree}")
+        for remote_head in (elsewhere, "0" * 40):
+            code, _, ran = self.push(on_remote=remote_head)
+            self.assertEqual((code, self.git("rev-parse", "HEAD"), ran[-1]), (0, head, PUSH), remote_head)
+
+    def test_a_fold_that_fails_stops_nothing_and_the_branch_is_pushed_as_it_is(self):
+        """Folded by hand, the branch would no longer hold the remote's head, and only a
+        forced push would take it: the landing script folds instead."""
+        self.commit("feat: a refund", "pay")
+        self.commit("feat: its sign", "pay", "two\n")
+        pushed = self.git("rev-parse", "HEAD")
+        self.commit("fixup! feat: a refund", "pay", "three\n")  # conflicts with the second commit
+        head = self.git("rev-parse", "HEAD")
+        code, said, ran = self.push(on_remote=pushed)
+        self.assertEqual((code, self.git("rev-parse", "HEAD"), ran[-2:]), (0, head, [CHECKS, PUSH]), said)
+        self.assertIn("push.py: not folded, so `merge.py` folds at the landing: the fixup! commits could not be folded", said)
+        self.assertNotIn("--keep-base", said)
+        # A `squash!` commit and a fixup that names no commit are pushed as they are too.
+        for title in ("squash! feat: a refund", "fixup! feat: another"):
+            self.git("reset", "-q", "--hard", pushed)
+            self.commit(title, "other")
+            code, said, ran = self.push(on_remote=pushed)
+            self.assertEqual((code, ran[-1]), (0, PUSH), said)
+            self.assertIn("push.py: not folded", said)
+
+    def test_a_branch_of_one_commit_that_merged_main_keeps_its_fixups(self):
+        self.commit("feat: a refund", "pay")
+        base = self.git("rev-parse", "origin/main")
+        self.git("update-ref", "refs/remotes/origin/main", self.git("commit-tree", "-p", base, "-m", "chore: later", f"{base}^{{tree}}"))
+        self.git("merge", "-q", "--no-ff", "-m", "chore: merge main", "origin/main")
+        pushed = self.git("rev-parse", "HEAD")
+        self.commit("fixup! feat: a refund", "pay", "two\n")
+        head = self.git("rev-parse", "HEAD")
+        code, said, ran = self.push(on_remote=pushed)
+        self.assertEqual((code, self.git("rev-parse", "HEAD"), ran[-1]), (0, head, PUSH), said)
+        self.assertFalse([command for command in ran if "rebase" in command])
+
+    def test_a_later_push_that_is_not_made_leaves_the_branch_as_it_was(self):
+        pushed = self.split_then_fixed()
+        head = self.git("rev-parse", "HEAD")
+        for answers, code in (({"checks": 1}, 3), ({"checks": 2}, 3), ({"pushed": 1}, 2)):
+            got, said, ran = self.push(on_remote=pushed, **answers)
+            self.assertEqual((got, self.git("rev-parse", "HEAD")), (code, head), said)
+            self.assertEqual(self.git("status", "--porcelain"), "")
+            if "checks" in answers:
+                self.assertFalse([command for command in ran if command[:2] == ["git", "push"]])
 
 
 if __name__ == "__main__":

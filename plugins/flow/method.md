@@ -159,8 +159,8 @@ marks every issue it files (`agent-filed`, or `backlog.coder_mark`).
   - do what the project's core rules forbid;
   - change the batch without the owner's yes, except by a slice (§ 2);
   - push to the project's `main`;
-  - force-push, except the landing script pushing the task's own branch, with lease,
-    once it folded its fixups or rebased it;
+  - force-push, except the push or landing script, on the task's own branch, with lease,
+    after a fold or rebase;
   - publish a release (cutting it is the agent's);
   - edit `.claude/settings.json`: the owner edits it; the agent commits that edit
     through a PR.

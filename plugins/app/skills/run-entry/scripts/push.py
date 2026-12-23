@@ -12,7 +12,13 @@ is rebased locally once the other pull request has landed, and CI runs once.
 A first push folds the branch's `fixup!` commits into the commits they name, before the
 checks. Pushed as they are, they would be folded by the landing script, and CI would run
 again on a tree it has passed. The fold stays on the commit the branch left `origin/main`
-at, and rewrites only commits the remote does not hold. A later push folds nothing.
+at. A later push folds them too when the branch holds several commits beside them, since
+GitHub cannot squash such a branch: the folded branch is pushed with a lease on the head
+the remote was read at, and only when the local branch holds that head, so no commit of
+the remote is lost. A later push that is not made leaves the branch as it was. A fold
+that fails on a later push stops nothing: the branch is pushed as it is, and the landing
+script folds it. A later push of a branch of one commit folds nothing: GitHub's squash
+takes its `fixup!` commits.
 
 Use:  python3 push.py                 push the current branch
       python3 push.py --beside 917    its first push, beside pull request 917
@@ -30,7 +36,8 @@ push is made without a look at the pull requests. Dependabot's pull requests hol
 nothing. `--beside`, which may be given several times, names an open pull request that
 is not this session's to land: the owner's, another session's, one that waits on the
 owner. It holds nothing either, and the task's pull request says so in its body. A push
-that is held runs no check. The only push is `git push -u origin HEAD`.
+that is held runs no check. The pushes are `git push -u origin HEAD` and, after a later
+push's fold, `git push --force-with-lease=<branch>:<the remote's head> origin <branch>`.
 """
 
 from __future__ import annotations
@@ -100,13 +107,18 @@ def to_fold(base: str) -> list[str]:
     return [title for title in titles if title.startswith(FOLD_PREFIXES)]
 
 
-def fold_fixups() -> None:
-    """Fold each `fixup!` commit into the commit it names, on the base the branch has. A
-    fold that does not succeed leaves the branch as it was, and raises Unfolded."""
+def fold_fixups(several: bool = False) -> str | None:
+    """Fold each `fixup!` commit into the commit it names, on the base the branch has, and
+    return the head the branch had; None when nothing was folded. With `several`, only a
+    branch that holds several commits beside them is folded. A fold that does not succeed
+    leaves the branch as it was, and raises Unfolded."""
     base = read(["git", "merge-base", "origin/main", "HEAD"]).stdout.strip()
     titles = to_fold(base)
     if not titles:
-        return
+        return None
+    # A merge commit is no commit of the entry: a branch of one commit that merged `main` stays one.
+    if several and len(read(["git", "rev-list", "--no-merges", f"{base}..HEAD"]).stdout.split()) - len(titles) < 2:
+        return None
     # As the landing script does: the other two would push a message nobody has read.
     unreadable = [title for title in titles if not title.startswith("fixup! ")]
     if unreadable:
@@ -141,6 +153,15 @@ def fold_fixups() -> None:
         raise Unfolded("the fold would change the files, so the branch is as it was: a merge commit of the branch holds"
                        "\nchanges of its own. Stop and report it to the owner. Once the branch holds no such commit:")
     print(f"push.py: {len(titles)} fixup! commit(s) folded into the commits they name")
+    return before
+
+
+def as_it_was(unfolded: str | None) -> None:
+    """Undo a later push's fold when the push is not made: the remote still holds the
+    commits as they were, and the next run must find them in the branch. The fold started
+    with nothing uncommitted and left the files unchanged, so the reset loses nothing."""
+    if unfolded:
+        run(["git", "reset", "--quiet", "--hard", unfolded])
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -155,7 +176,9 @@ def main(argv: list[str] | None = None) -> int:
                   file=sys.stderr)
             return NOT_PUSHED
         # The full ref: a bare name is a pattern, which `other/<branch>` would match too.
-        first = read(["git", "ls-remote", "--exit-code", "origin", f"refs/heads/{branch}"], NO_SUCH_BRANCH).returncode == NO_SUCH_BRANCH
+        on_remote = read(["git", "ls-remote", "--exit-code", "origin", f"refs/heads/{branch}"], NO_SUCH_BRANCH)
+        first = on_remote.returncode == NO_SUCH_BRANCH
+        remote_head = "" if first else (on_remote.stdout.split() or [""])[0]
         held_by = open_beside(args.beside) if first else []
     except Unread as error:
         print(f"push.py: not pushed: {error}", file=sys.stderr)
@@ -173,32 +196,47 @@ def main(argv: list[str] | None = None) -> int:
         print(f"    {AGAIN} {numbers}")
         return HELD
     again = " ".join([AGAIN, *(f"--beside {number}" for number in args.beside)])
+    unfolded = None  # the head a later push's fold rewrote: the branch returns to it unless pushed
     try:
         if first:
             fold_fixups()
+        elif remote_head and run(["git", "merge-base", "--is-ancestor", remote_head, "HEAD"]).returncode == 0:
+            head = read(["git", "rev-parse", "HEAD"]).stdout
+            try:
+                unfolded = fold_fixups(several=True)
+            except Unfolded as error:
+                # The remote holds these commits: once folded by hand, only a forced push
+                # would take the branch. Pushed as it is, the landing script folds it.
+                if read(["git", "rev-parse", "HEAD"]).stdout != head:
+                    raise
+                print(f"push.py: not folded, so `merge.py` folds at the landing: {str(error).splitlines()[0]}")
         checked = run(CHECKS)
     except Unfolded as error:
         print(f"push.py: not pushed: {error}\n    {again}")
         return NOT_PUSHED
     except Unread as error:
+        as_it_was(unfolded)
         print(f"push.py: not pushed: {error}", file=sys.stderr)
         return NOT_PUSHED
     sys.stdout.write(checked.stdout)
     sys.stderr.write(checked.stderr)
     if checked.returncode != 0:
+        as_it_was(unfolded)
         what = ("the checks refuse the branch. Fix each line above as it says, commit, then:" if checked.returncode == 1
                 else "the checks did not run. Fix what they name above, then:")
         print(f"push.py: not pushed: {what}")
         print(f"    {again}")
         return REFUSED
     try:
-        pushed = run(PUSH)
+        pushed = run(["git", "push", f"--force-with-lease={branch}:{remote_head}", "origin", branch] if unfolded else PUSH)
     except Unread as error:
+        as_it_was(unfolded)
         print(f"push.py: not pushed: {error}", file=sys.stderr)
         return NOT_PUSHED
     sys.stdout.write(pushed.stdout)
     sys.stderr.write(pushed.stderr)
     if pushed.returncode != 0:
+        as_it_was(unfolded)
         print("push.py: not pushed: git refused the push", file=sys.stderr)
         return NOT_PUSHED
     return PUSHED
