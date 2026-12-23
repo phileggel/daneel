@@ -53,7 +53,7 @@ simple and portable. `README.md` says what it holds.
 
 ## What the agent never does, and nothing here makes it do
 
-Push a project's `main`; force-push, except the landing script pushing the task's own
+Push a project's `main`; force-push, except `push.py` and `merge.py` pushing the task's own
 branch with lease after folding or rebasing it; publish a release (it cuts the tag and
 the draft); bypass a hook (`--no-verify`).
 

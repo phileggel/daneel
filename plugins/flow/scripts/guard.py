@@ -8,9 +8,9 @@ enables `flow` (`hooks/hooks.json`), the call on stdin as JSON. It refuses:
   git commit or git push with --no-verify   (git commit -n too), and git -c core.hooksPath
   git push to main                          a refspec naming main, --all, --mirror, or
                                             no refspec or HEAD while main is checked out
-  git push --force, -f, --force-with-lease  and a refspec starting with +; the landing
-                                            script pushes with lease from its own
-                                            process, which this hook does not see
+  git push --force, -f, --force-with-lease  and a refspec starting with +; the push and
+                                            landing scripts push with lease from their
+                                            own process, which this hook does not see
   gh release create without --draft         and gh release edit --draft=false
   Edit or Write on .claude/settings.json    the owner edits it
 
@@ -138,9 +138,9 @@ def push_refusal(args: list[str], folder: Path) -> str | None:
             skip = True
             continue
         if arg in ("--force", "--force-if-includes") or arg.startswith("--force-with-lease"):
-            return "the agent never force-pushes: the landing script alone pushes with lease"
+            return "the agent never force-pushes: the push and landing scripts alone push with lease"
         if arg.startswith("-") and not arg.startswith("--") and "f" in arg[1:]:
-            return "the agent never force-pushes: the landing script alone pushes with lease"
+            return "the agent never force-pushes: the push and landing scripts alone push with lease"
         if arg in ("--all", "--mirror"):
             return f"the agent never pushes `{MAIN}`: `{arg}` pushes it too"
         if not arg.startswith("-"):

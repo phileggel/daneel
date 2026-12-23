@@ -28,8 +28,9 @@ What a project must act on when it takes a new version of this plugin.
   them on a later push too, and pushes the branch with a lease on the head the remote
   held (#372). Before, `merge.py` folded them at the landing, and CI ran again on a tree it
   had passed. The fold is made only when the local branch holds the remote's head, and a
-  push that is not made leaves the branch as it was. A branch of one commit keeps its
-  `fixup!` commits, which GitHub's squash takes. To take it: a guide of the project that
+  push that is not made leaves the branch as it was. A fold that fails stops nothing:
+  the branch is pushed as it is and `merge.py` folds it at the landing. A branch of one
+  commit keeps its `fixup!` commits, which GitHub's squash takes. To take it: a guide of the project that
   says `push.py` never force-pushes says instead that the agent never does.
 
 ## app 0.30.0 — 2026-12-22

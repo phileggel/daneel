@@ -15,8 +15,10 @@ again on a tree it has passed. The fold stays on the commit the branch left `ori
 at. A later push folds them too when the branch holds several commits beside them, since
 GitHub cannot squash such a branch: the folded branch is pushed with a lease on the head
 the remote was read at, and only when the local branch holds that head, so no commit of
-the remote is lost. A later push that is not made leaves the branch as it was. A later
-push of a branch of one commit folds nothing: GitHub's squash takes its `fixup!` commits.
+the remote is lost. A later push that is not made leaves the branch as it was. A fold
+that fails on a later push stops nothing: the branch is pushed as it is, and the landing
+script folds it. A later push of a branch of one commit folds nothing: GitHub's squash
+takes its `fixup!` commits.
 
 Use:  python3 push.py                 push the current branch
       python3 push.py --beside 917    its first push, beside pull request 917
@@ -114,7 +116,8 @@ def fold_fixups(several: bool = False) -> str | None:
     titles = to_fold(base)
     if not titles:
         return None
-    if several and len(read(["git", "rev-list", f"{base}..HEAD"]).stdout.split()) - len(titles) < 2:
+    # A merge commit is no commit of the entry: a branch of one commit that merged `main` stays one.
+    if several and len(read(["git", "rev-list", "--no-merges", f"{base}..HEAD"]).stdout.split()) - len(titles) < 2:
         return None
     # As the landing script does: the other two would push a message nobody has read.
     unreadable = [title for title in titles if not title.startswith("fixup! ")]
@@ -198,7 +201,15 @@ def main(argv: list[str] | None = None) -> int:
         if first:
             fold_fixups()
         elif remote_head and run(["git", "merge-base", "--is-ancestor", remote_head, "HEAD"]).returncode == 0:
-            unfolded = fold_fixups(several=True)
+            head = read(["git", "rev-parse", "HEAD"]).stdout
+            try:
+                unfolded = fold_fixups(several=True)
+            except Unfolded as error:
+                # The remote holds these commits: once folded by hand, only a forced push
+                # would take the branch. Pushed as it is, the landing script folds it.
+                if read(["git", "rev-parse", "HEAD"]).stdout != head:
+                    raise
+                print(f"push.py: not folded, so `merge.py` folds at the landing: {str(error).splitlines()[0]}")
         checked = run(CHECKS)
     except Unfolded as error:
         print(f"push.py: not pushed: {error}\n    {again}")

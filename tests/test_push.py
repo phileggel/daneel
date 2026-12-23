@@ -375,6 +375,38 @@ class LaterPushFolds(Folds):
             code, _, ran = self.push(on_remote=remote_head)
             self.assertEqual((code, self.git("rev-parse", "HEAD"), ran[-1]), (0, head, PUSH), remote_head)
 
+    def test_a_fold_that_fails_stops_nothing_and_the_branch_is_pushed_as_it_is(self):
+        """Folded by hand, the branch would no longer hold the remote's head, and only a
+        forced push would take it: the landing script folds instead."""
+        self.commit("feat: a refund", "pay")
+        self.commit("feat: its sign", "pay", "two\n")
+        pushed = self.git("rev-parse", "HEAD")
+        self.commit("fixup! feat: a refund", "pay", "three\n")  # conflicts with the second commit
+        head = self.git("rev-parse", "HEAD")
+        code, said, ran = self.push(on_remote=pushed)
+        self.assertEqual((code, self.git("rev-parse", "HEAD"), ran[-2:]), (0, head, [CHECKS, PUSH]), said)
+        self.assertIn("push.py: not folded, so `merge.py` folds at the landing: the fixup! commits could not be folded", said)
+        self.assertNotIn("--keep-base", said)
+        # A `squash!` commit and a fixup that names no commit are pushed as they are too.
+        for title in ("squash! feat: a refund", "fixup! feat: another"):
+            self.git("reset", "-q", "--hard", pushed)
+            self.commit(title, "other")
+            code, said, ran = self.push(on_remote=pushed)
+            self.assertEqual((code, ran[-1]), (0, PUSH), said)
+            self.assertIn("push.py: not folded", said)
+
+    def test_a_branch_of_one_commit_that_merged_main_keeps_its_fixups(self):
+        self.commit("feat: a refund", "pay")
+        base = self.git("rev-parse", "origin/main")
+        self.git("update-ref", "refs/remotes/origin/main", self.git("commit-tree", "-p", base, "-m", "chore: later", f"{base}^{{tree}}"))
+        self.git("merge", "-q", "--no-ff", "-m", "chore: merge main", "origin/main")
+        pushed = self.git("rev-parse", "HEAD")
+        self.commit("fixup! feat: a refund", "pay", "two\n")
+        head = self.git("rev-parse", "HEAD")
+        code, said, ran = self.push(on_remote=pushed)
+        self.assertEqual((code, self.git("rev-parse", "HEAD"), ran[-1]), (0, head, PUSH), said)
+        self.assertFalse([command for command in ran if "rebase" in command])
+
     def test_a_later_push_that_is_not_made_leaves_the_branch_as_it_was(self):
         pushed = self.split_then_fixed()
         head = self.git("rev-parse", "HEAD")
