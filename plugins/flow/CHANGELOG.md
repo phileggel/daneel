@@ -36,12 +36,14 @@ What a project must act on when it takes a new version of this plugin.
   turn on the built-in workflow "Item added to project" with the Status `Inbox` where it
   is off. Without it, an item the agent adds has no Status.
 - `project.py set` refuses a Batch that names an ended batch (#382): one a `batch/<batch>`
-  tag holds, or one a Done item holds while no item of the list holds it and none that
-  holds it is Queued, In progress or In review.
-  Before, a second batch planned on the day of the first took the first's name, and its
-  items joined the first batch on the board. A batch under way is still planned again
-  under its name. `project.py batch --name` prints the batch's name alone. To take it:
-  nothing; the refusal names the fix, a name no batch holds, as `2026-01-31.2`.
+  tag holds, or one a Done item holds while none that holds it is Queued, In progress or
+  In review. Before, a second batch planned on the day of the first took the first's
+  name, and its items joined the first batch on the board. A batch under way is still
+  planned again under its name. `project.py batch --name` prints the batch's name alone.
+  With no item Queued, `project.py batch` takes the Batch of the first row that holds
+  one, where it took the Batch that sorts last: a name given a day ahead no longer hides
+  the batch set after it. To take it: nothing; the refusal names the fix, a name no batch
+  holds, as `2026-01-31.2`.
 
 ## flow 0.15.1 — 2026-12-22
 

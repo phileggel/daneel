@@ -158,6 +158,16 @@ class ReviewLanesTest(unittest.TestCase):
         self.assertEqual(self.lanes("e2e/a/a.test.ts"), ["e2e"])
         self.assertEqual(self.lanes("vite.config.ts"), [])
 
+    def test_an_e2e_helper_changed_alone_fires_the_e2e_lane(self):
+        """Every scenario rests on the helpers: a change to one alone is read too (#391)."""
+        self.assertEqual(self.lanes("e2e/helpers/seed.ts"), ["e2e"])
+        self.assertEqual(self.lanes("e2e/README.md", "e2e/tsconfig.json"), [])
+
+    def test_the_e2e_reviewer_lists_the_files_its_lane_fires_on(self):
+        """One pattern in both: a file the lane fires on and the agent leaves out is read by no one."""
+        pattern = re.search(r"^e2e=\$\(fires e2e '([^']+)'\)$", (SCRIPTS / "review-lanes.sh").read_text(encoding="utf-8"), re.M).group(1)
+        self.assertIn(f"branch.sh files --match '{pattern}'`", (SCRIPTS.parent / "agents/reviewer-e2e.md").read_text(encoding="utf-8"))
+
     def test_the_ipc_boundary_is_security(self):
         self.assertEqual(self.lanes("src-tauri/src/context/a/api.rs"), ["backend", "arch", "security"])
         self.assertEqual(self.lanes("src-tauri/capabilities/default.json"), ["infra", "security"])

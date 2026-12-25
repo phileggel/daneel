@@ -3,15 +3,15 @@
 # and push the tag. Nothing is published.
 #
 # The tag is `batch/<the batch's Batch on the Project>`, read with `project.py batch
-# --name`, so a batch has one name on the board and in its tag. Where the Project names no
-# batch that is still to end — the project sets no Project, no item holds a Batch, or a tag
-# already holds that Batch — the tag is `batch/<UTC date>` (`batch/<UTC date>.2` for a
-# second one that day); in the last case a line says the tag is not the Project's Batch.
+# --name`, so a batch has one name on the board and in its tag. Where the project sets no
+# Project, or no item holds a Batch, the tag is `batch/<UTC date>` (`batch/<UTC date>.2`
+# for a second one that day).
 #
 # Refused (exit 1, the reason printed, nothing tagged): `main` is not checked out and even
 # with `origin/main`; a batch ended already at this commit (a `batch/*` tag, a release cut
 # on one, any release of a project with no `batch/*` tag: `flow`'s `batch-ends.sh` counts
-# these the same way); the Project is set and cannot be read; its Batch is no tag name.
+# these the same way); the Project is set and cannot be read; a tag already holds its
+# Batch, or its Batch is no tag name.
 #
 # Use, from the project's checkout:   bash <skill>/scripts/batch-end.sh
 set -euo pipefail
@@ -39,10 +39,7 @@ if ! board=$(python3 "$here/../../../scripts/project.py" batch --name); then
     exit 1
 fi
 tag="batch/$board"
-if [ -z "$board" ] || git rev-parse -q --verify "refs/tags/$tag" >/dev/null; then
-    if [ -n "$board" ]; then
-        echo "batch-end: $tag already ends a batch; this one is named by the day, not by the Project's Batch" >&2
-    fi
+if [ -z "$board" ]; then
     day="batch/$(date -u +%F)"
     tag=$day
     n=2
@@ -50,6 +47,9 @@ if [ -z "$board" ] || git rev-parse -q --verify "refs/tags/$tag" >/dev/null; the
         tag="$day.$n"
         n=$((n + 1))
     done
+elif git rev-parse -q --verify "refs/tags/$tag" >/dev/null; then
+    echo "batch-end: $tag already ends a batch, and the Project names no batch after it; nothing is tagged" >&2
+    exit 1
 elif ! git check-ref-format "refs/tags/$tag"; then
     echo "batch-end: the Project's Batch \"$board\" is no tag name; nothing is tagged" >&2
     exit 1

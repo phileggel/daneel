@@ -19,7 +19,7 @@
 #                                                           reviewer-infra
 #   security  the IPC boundary: api.rs, capabilities, the command registry
 #             (specta_builder.rs)                           reviewer-security
-#   e2e       e2e/**/*.test.ts                              reviewer-e2e
+#   e2e       e2e/**/*.ts, the tests and their helpers      reviewer-e2e
 #   spec      docs/spec/*.md but README.md                  spec-reviewer
 #   contract  docs/contracts/*.md but README.md             contract-reviewer
 #   adr       docs/adr/*.md                                 adr-reviewer
@@ -99,7 +99,7 @@ if [[ "$backend" == true || "$frontend" == true ]]; then arch=true; fi
 sql=$(fires sql '^(src-tauri/)?migrations/.*\.sql$')
 infra=$(fires infra '^(\.github/workflows/[^/]*\.ya?ml|\.githooks/.*|scripts/[^/]*\.(sh|bat|py|mjs)|justfile|package\.json|required-checks\.json|arch-allowlist\.json|coverage-gates\.json|\.claude/settings\.json|src-tauri/Cargo\.toml|src-tauri/tauri\.conf\.json|src-tauri/capabilities/.*\.json)$')
 security=$(fires security '^src-tauri/(src/.*/api\.rs|src/(.*/)?specta_builder\.rs|capabilities/.*\.json)$')
-e2e=$(fires e2e '^e2e/.*\.test\.ts$')
+e2e=$(fires e2e '^e2e/.*\.ts$')
 # A folder's README.md is its conventions, not a spec or a contract.
 readmes=$(grep '^readme ' <<<"$extras" | cut -d' ' -f2 | paste -sd'|')
 not_readme=$(grep -Ev "$readmes" <<<"$files" || true)

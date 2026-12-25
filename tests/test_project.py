@@ -278,7 +278,7 @@ class SetBatch(Board):
 
     def test_a_name_only_done_items_outside_the_list_hold_is_an_ended_batch_s(self):
         self.assertEqual(self.refused("set", "2026-01-10", "22"),
-                         "project: Batch 2026-01-10 names a batch that has ended: #10 holds it, Done, and no item given or still to run does. "
+                         "project: Batch 2026-01-10 names a batch that has ended: #10 holds it, Done, and no item that holds it is still to run. "
                          "Give this batch a name no batch holds, as `2026-01-31.2` for a second batch that day\n")
         self.assertEqual(self.gh.writes, [])
 
@@ -295,6 +295,11 @@ class SetBatch(Board):
                                if entry["id"] in ("I_19", "I_21", "I_30", "I_31")]))
             self.done("set", "2026-01-17", "30", "31")  # 21 still holds the name and is not Done: the batch has not ended
             self.assertEqual(self.gh.writes[0], batch("I_30", "2026-01-17"), left)
+
+    def test_an_item_sent_back_to_ready_does_not_keep_its_batch_under_way(self):
+        self.use(Gh(items=[item("I_19", 19, "Done", "2026-01-17"), item("I_21", 21, "Ready", "2026-01-17")]))
+        self.assertIn("names a batch that has ended: #19 holds it, Done", self.refused("set", "2026-01-17", "21"))
+        self.assertEqual(self.gh.writes, [])
 
     def test_a_write_that_fails_stops_there_and_what_was_done_is_printed(self):
         self.use(Gh(fail=lambda args: args[:2] == ("api", "graphql") and "i=I_22" in args))
@@ -328,9 +333,13 @@ class TheBatch(Board):
                                              "In review  #20  Title of 20\nQueued     #21  Title of 21\n"
                                              "Queued     PR #45  bump the actions group\nQueued     #22  Title of 22\n")
 
-    def test_with_none_queued_it_is_the_latest_batch_and_with_no_batch_it_says_so(self):
-        self.use(Gh(items=[entry | {"status": "Done"} for entry in ITEMS]))
-        self.assertTrue(self.done("batch").startswith("Batch 2026-01-17: 4 items"))
+    def test_with_none_queued_it_is_the_batch_of_the_first_row_that_holds_one_and_with_no_batch_it_says_so(self):
+        """`set` puts a batch in the first rows. A name does not say which batch is the
+        latest: one given a day ahead sorts above the batch set after it (#382)."""
+        self.use(Gh(items=[item("I_31", 31, "Inbox"), item("I_22", 22, "Done", "2026-01-17.5"), item("I_21", 21, "In review", "2026-01-17.5"),
+                           item("I_10", 10, "Done", "2026-01-18")]))
+        self.assertTrue(self.done("batch").startswith("Batch 2026-01-17.5: 2 items"))
+        self.assertEqual(self.done("batch", "--name"), "2026-01-17.5\n")
         self.use(Gh(items=[item("I_31", 31, "Inbox")]))
         self.assertEqual(self.done("batch"), "No batch: no item holds a Batch.\n")
 

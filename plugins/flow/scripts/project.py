@@ -10,10 +10,11 @@ builds those commands, or looks up their ids, by hand.
       `unknown`, never none.
   project.py batch [--name]
       the batch, for `/app:run-batch`: every item that holds the Batch of the Queued
-      items (the latest, when they hold several; with none Queued, the latest Batch of
-      all), in row order, each with its Status. With `--name`, that Batch alone, for
-      the script that tags the batch's end: nothing when no item holds a Batch, or when
-      the project sets no Project.
+      items (the latest, when they hold several; with none Queued, the Batch of the
+      first row that holds one, since `set` puts a batch in the first rows), in row
+      order, each with its Status. With `--name`, that Batch alone, for the script that
+      tags the batch's end: nothing when no item holds a Batch, or when the project
+      sets no Project.
   project.py next
       what `/app:run-entry` takes with no argument: the first In progress or In review
       issue without `needs-owner` that has an open PR on its branch (`<type>/<number>-…`),
@@ -35,9 +36,8 @@ builds those commands, or looks up their ids, by hand.
       request's (`pr:45`); one that is not on the Project is added. Every other Queued
       item goes back to Ready. Nothing is written until every item is found. A Batch
       that names an ended batch is refused: one a `batch/<batch>` tag holds, or one a
-      Done item holds while no item of the list holds it and none that holds it is
-      Queued, In progress or In review. A batch's tag takes its Batch, so one name is
-      one batch.
+      Done item holds while none that holds it is Queued, In progress or In review. A
+      batch's tag takes its Batch, so one name is one batch.
 
 The Project is the project's: `.claude/daneel.json`, key `plan-batch`, gives its `owner`
 and `number` (and `workflow`, which `/flow:plan-batch` reads). Its fields are the
@@ -260,9 +260,11 @@ def line(item: dict, labels: bool = False) -> str:
 
 
 def batch_of(items: list[dict]) -> str | None:
-    """The batch's date: the Batch of the Queued items, else the latest Batch of all."""
+    """The batch's name: the Batch of the Queued items, else of the first row that holds
+    one. `set` puts a batch in the first rows, and a name does not say which batch is the
+    latest: `2026-01-18` given a day ahead sorts above the `2026-01-17.5` set after it."""
     queued = [item["batch"] for item in items if item.get("status") == "Queued" and item.get("batch")]
-    return max(queued or [item["batch"] for item in items if item.get("batch")], default=None)
+    return max(queued) if queued else next((item["batch"] for item in items if item.get("batch")), None)
 
 
 def show_batch(project: Project) -> list[str]:
@@ -274,19 +276,16 @@ def show_batch(project: Project) -> list[str]:
     return [f"Batch {batch}: {len(rows)} items, in row order", *(f"{item.get('status') or '':<{width}}  {line(item)}" for item in rows)]
 
 
-def ended(project: Project, batch: str, found: list[dict | None]) -> str | None:
+def ended(project: Project, batch: str) -> str | None:
     """Why `batch` names a batch that has ended, or None. Its tag says so. Where no tag
-    holds it, so do its items when they are Done and none is in the new list: a batch with
-    an item still Queued, In progress or In review is under way, whatever the list."""
+    holds it, so do its items when one is Done and none is Queued, In progress or In review."""
     tags = read("api", f"repos/{project.repository}/git/matching-refs/tags/batch/{batch}") or []
     if any(tag.get("ref") == f"refs/tags/batch/{batch}" for tag in tags):
         return f"the tag batch/{batch} holds it"
     holders = [item for item in project.items if item.get("batch") == batch]
-    listed = {item["id"] for item in found if item}
     done = [item for item in holders if item.get("status") == "Done"]
-    under_way = any(item["id"] in listed or item.get("status") in ("Queued", "In progress", "In review") for item in holders)
-    if done and not under_way:
-        return f"{name(done[0])} holds it, Done, and no item given or still to run does"
+    if done and not any(item.get("status") in ("Queued", "In progress", "In review") for item in holders):
+        return f"{name(done[0])} holds it, Done, and no item that holds it is still to run"
     return None
 
 
@@ -432,7 +431,7 @@ def set_batch(project: Project, batch: str, refs: list[str]) -> list[str]:
         raise Refused(f"named twice: {', '.join(twice)}")
     project.field("Batch"), project.option("Queued"), project.option("Ready")  # refused before anything is written
     found = [project.find(kind, number) for kind, number in wanted]
-    why = ended(project, batch, found)
+    why = ended(project, batch)
     if why:
         raise Refused(f"Batch {batch} names a batch that has ended: {why}. Give this batch a name no batch holds, "
                       "as `2026-01-31.2` for a second batch that day")

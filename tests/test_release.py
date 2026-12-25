@@ -626,7 +626,7 @@ class BatchEnd(Bare):
 
     def test_the_tag_takes_the_batch_s_name_on_the_project(self):
         """One name for a batch, on the board and in its tag (#382), whatever the day it ends."""
-        self.board(("Done", "2026-01-10"), ("Done", "2026-01-17b"), ("In review", "2026-01-17b"))
+        self.board(("Done", "2026-01-17b"), ("In review", "2026-01-17b"), ("Done", "2026-01-18"))  # the batch of the first rows, not the name that sorts last
         ended = self.batch_end()
         self.assertEqual((ended.returncode, ended.stdout), (0, "batch-end: batch/2026-01-17b pushed\n"))
         self.assertEqual(self.git(self.origin, "tag").stdout, "batch/2026-01-17b\n")
@@ -634,20 +634,17 @@ class BatchEnd(Bare):
                          self.git(self.work, "rev-parse", "HEAD").stdout)
         self.assertEqual(self.calls.read_text(encoding="utf-8"), "api graphql\n")  # the Project is read once, and not written
 
-    def test_a_name_a_tag_holds_is_not_taken_again_and_the_tag_is_named_by_the_day(self):
+    def test_a_name_a_tag_holds_is_refused_and_no_tag_moves(self):
         self.board(("Done", "2026-01-17"))
         self.assertEqual(self.batch_end().returncode, 0)
         first = self.git(self.origin, "rev-parse", "batch/2026-01-17").stdout
         self.git(self.work, "commit", "-q", "--allow-empty", "-m", "chore: next")
         self.git(self.work, "push", "-q", "origin", "main")
         again = self.batch_end()
-        self.assertEqual(again.returncode, 0)
-        self.assertEqual(again.stderr, "batch-end: batch/2026-01-17 already ends a batch; this one is named by the day, not by the Project's Batch\n")
-        tags = self.git(self.origin, "tag").stdout.split()
-        self.assertEqual(len(tags), 2)
-        self.assertEqual(self.git(self.origin, "rev-parse", "batch/2026-01-17").stdout, first)  # the first tag did not move
-        other = next(tag for tag in tags if tag != "batch/2026-01-17")
-        self.assertRegex(other, r"^batch/\d{4}-\d{2}-\d{2}$")
+        self.assertEqual((again.returncode, again.stdout), (1, ""))
+        self.assertEqual(again.stderr, "batch-end: batch/2026-01-17 already ends a batch, and the Project names no batch after it; nothing is tagged\n")
+        self.assertEqual(self.git(self.origin, "tag").stdout, "batch/2026-01-17\n")
+        self.assertEqual(self.git(self.origin, "rev-parse", "batch/2026-01-17").stdout, first)
 
     def test_a_project_with_no_batch_is_tagged_by_the_day(self):
         self.board(("Inbox", None))

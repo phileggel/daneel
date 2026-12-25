@@ -42,13 +42,18 @@ What a project must act on when it takes a new version of this plugin.
   must grow, or when no subject moves. The loop now follows the script, whose text does
   not change. A new source folder the comment does not name is still asked first. To
   take it: a guide of the project that repeats the loop's sentence takes the new one.
+- The `e2e` lane takes every TypeScript file under `e2e/`, the helpers with the tests
+  (#391). `review-lanes.sh` fired it on `e2e/**/*.test.ts` alone, and `app:reviewer-e2e`
+  listed its files by the same pattern: a pull request that changed only a helper was
+  read by no lane, in CI or in the batch sweep. Both now take `e2e/**/*.ts`. To take it:
+  nothing; a project that added its helpers' folder under `review.lanes.e2e` may remove
+  that pattern.
 - A batch's tag takes the batch's name on the Project (#382). `batch-end.sh` named the tag
   from the UTC date of the batch's end: a batch planned one day and ended the next, or a
   second batch of a day, had one name on the board and another in its tag and its audit.
   The script now reads the name with `project.py batch --name` and tags `batch/<that
-  name>`. It names the tag from the UTC date, as before, where the project sets no Project,
-  where no item holds a Batch, and where a tag already holds that name: there it says the
-  tag is not the Project's Batch. It tags nothing
+  name>`. It names the tag from the UTC date, as before, where the project sets no Project
+  or no item holds a Batch. It tags nothing where a tag already holds that name, or
   where the Project is set and cannot be read. To take it: nothing; a batch under way ends
   under the name its items hold.
 
