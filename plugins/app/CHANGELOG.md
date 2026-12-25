@@ -56,7 +56,10 @@ What a project must act on when it takes a new version of this plugin.
   no longer asks for a contract before the code. `app:spec-checker` Step 3 now reads each
   command of the domain from the code: a rule asks for it, each refusal a rule states
   has its own error, each error returned answers a rule, and the command is called and
-  tested. Its report says "Command coverage" where it said "Contract coverage".
+  tested. Given IDs, it also audits the commands the branch adds or changes.
+  `/app:run-entry` Step 6 launches it when the branch adds or changes a
+  `#[tauri::command]` too, not only when it touches or names a spec. Its report says
+  "Command coverage" where it said "Contract coverage".
   `app:spec-reviewer` ends on "Ready for the code", and its category G is
   "Implementability".
   To take it: remove `review.rules.contract` from `.claude/daneel.json`, and

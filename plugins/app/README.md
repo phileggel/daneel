@@ -535,8 +535,8 @@ without a word by the next checkout of a `main` that still tracks the folder, wh
 ignores by then; and the deny line refuses to remove it.
 
 Measured on 2026-11-22, on throwaway projects, with `claude -p --setting-sources project`:
-the deny line refused the Write tool in the folder and allowed it beside it; and the
-session of a lane that checks against the spec, prepared and prompted by the three scripts with the key set and
+the deny line refused the Write tool in the folder and allowed it beside it; and a
+session of the contract lane (since removed), prepared and prompted by the three scripts with the key set and
 no spec folder, wrote its report in 6 turns, said under the headline that the spec was
 absent and which checks it could not run, and raised nothing on that absence. The gate
 itself was not run end to end: it waits for an owner's yes. The path where CI reads the

@@ -9,7 +9,8 @@ You audit spec compliance: every rule implemented and tested. The spec path is g
 infer it from `bash ${CLAUDE_PLUGIN_ROOT}/scripts/branch.sh files`, matching domain names
 to the folder of the project's spec README (the first path of `review.rules.spec`, default
 `docs/spec/README.md`). Given IDs, audit only those rules and scenarios, the rules'
-commands, the scenarios that name them, and count the others. Prove presence and absence,
+commands and those the branch adds or changes, the scenarios that name them, and count
+the others. Prove presence and absence,
 citing file and line.
 
 ## Step 1 — Read
@@ -41,9 +42,9 @@ says; code in another context's folder is 🔴.
 
 For each `#[tauri::command]` of the domain, from the code:
 
-- a rule asks for it;
-- each refusal a rule states has its own error, and each error returned answers a rule; a
-  catch-all (`DbError`, `Unknown`) is neither;
+- a rule asks for it, whatever the IDs given;
+- each refusal a rule states has its own error, a catch-all (`DbError`, `Unknown`) not
+  counting; each error returned answers a rule, a catch-all aside;
 - a call in the feature's `gateway.ts`, and a backend and a frontend test that name or
   exercise it.
 
