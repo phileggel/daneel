@@ -80,6 +80,9 @@ What a project must act on when it takes a new version of this plugin.
   items hold. Where a tag of an earlier batch holds that name, which the tags named from
   the date allowed, the script refuses: on the Project, the owner gives the batch's items a
   Batch no tag holds, and asks for the script again; the batch's audit follows its tag.
+- The batch's report page shows the open issues whose slices are all closed (#383), a
+  row of "Left at the end" that `flow` now measures. With an older `flow`, the row reads
+  "not in the figures". To take it: nothing.
 - `spec-check.py lint` lists the rules a spec change leaves alone that cite a rule it
   adds, changes or removes, in every spec of the folder (#385): `To read: rules the
   change leaves alone, each citing a rule it changes: ORD-040 (ORD-010).` Before, no step

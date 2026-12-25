@@ -52,6 +52,12 @@ What a project must act on when it takes a new version of this plugin.
   the batch set after it. To take it: nothing, except for a batch under way whose name a
   tag of an earlier batch holds: give its items another Batch on the Project. The refusal
   of `set` names the fix: a name no batch holds, as `2026-01-31.2`.
+- The flow audit lists the open issues whose slices are all closed (#383):
+  `leftovers.parents_all_slices_closed` in `flow-audit.py`'s report, and so a line of the
+  audit's "Left at the end". A parent weighs nothing in the backlog while a slice is open
+  and its full size once the last one closes; nothing at the batch's end showed a
+  programme that was finished and still open. To take it: nothing; each issue listed is
+  closed, or what is left of it is written as a slice.
 
 ## flow 0.15.1 — 2026-12-22
 
