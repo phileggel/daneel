@@ -829,6 +829,106 @@ class GradedFindings(unittest.TestCase):
             merge.ensure_findings_graded(7)
 
 
+class RulesValidated(unittest.TestCase):
+    """A rule or an ADR the branch creates or removes lands only when the pull request's
+    body says the owner validated it (loop § 2)."""
+
+    BODY = "Closes #12.\n\n- B45 and `013-use-cases-take-services.md`: validated by the owner, #12\n- Not a finding (1 line): Validated, #12\n"
+
+    def guard(self, keys: str, body: str = "", listing: int = 0, read: int = 0):
+        listed = subprocess.CompletedProcess([], listing, stdout=keys, stderr="settings unreadable" if listing else "")
+        answer = subprocess.CompletedProcess([], read, stdout=body, stderr="HTTP 502" if read else "")
+        err = io.StringIO()
+        with (
+            unittest.mock.patch.object(merge.subprocess, "run", return_value=listed) as run,
+            unittest.mock.patch.object(merge, "gh", return_value=answer) as gh,
+            contextlib.redirect_stderr(err),
+        ):
+            try:
+                merge.ensure_rules_validated(7, "main")
+                refused = False
+            except SystemExit:
+                refused = True
+        return refused, err.getvalue(), run, gh
+
+    def test_a_branch_that_creates_and_removes_nothing_is_not_asked_and_github_is_not_read(self):
+        refused, _, run, gh = self.guard("")
+        self.assertFalse(refused)
+        self.assertEqual(run.call_args.args[0][1:], [str(merge.VIEW), "rules", "--since", "main", "--keys"])
+        self.assertEqual(merge.VIEW, Path(merge.__file__).resolve().parents[3] / "proposal-view/proposal-view.py")
+        self.assertTrue(merge.VIEW.is_file())
+        gh.assert_not_called()
+
+    def test_each_key_has_a_line_of_the_body_with_validated_and_an_issue(self):
+        refused, said, _, gh = self.guard("B45\n013-use-cases-take-services.md\nnot a finding\n", self.BODY)
+        self.assertFalse(refused, said)
+        gh.assert_called_once_with("pr", "view", "7", "--json", "body", "--jq", ".body")
+        self.assertIn("the owner validated B45, 013-use-cases-take-services.md, not a finding", said)
+
+    def test_a_key_the_body_does_not_validate_refuses_the_merge_and_is_named(self):
+        refused, said, _, _ = self.guard("B45\nF12\nnot a finding\n", "Closes #12.\n\n- B45: validated, #12\n- F12 is removed (#12)\n")
+        self.assertTrue(refused)
+        self.assertIn("PR #7 creates or removes a rule or an ADR its body does not say the owner validated: F12, not a finding.", said)
+        self.assertIn(f"python3 {merge.VIEW} rules --since main --out <page>", said)
+        self.assertIn("gh pr edit 7 --body-file <the body's file>", said)
+
+    def test_a_line_counts_only_with_the_whole_key_the_word_and_a_number(self):
+        keys = ["B4", "F12", "not a finding"]
+        self.assertEqual(merge.unvalidated(keys, "B45: validated, #12"), keys)                    # B4 is not B45
+        self.assertEqual(merge.unvalidated(keys, "B4 validated by the owner"), keys)              # no issue
+        self.assertEqual(merge.unvalidated(keys, "B4, F12: see #12"), keys)                       # no `validated`
+        self.assertEqual(merge.unvalidated(keys, "B4, F12, not a finding: not validated yet, see #12"), keys)
+        self.assertEqual(merge.unvalidated(keys, "B4: validated, #12\nF12: isn't validated, #12\nnot a finding: never validated (#12)"), ["F12", "not a finding"])
+        self.assertEqual(merge.unvalidated(keys, "b4 validated #12"), ["B4", "F12", "not a finding"])  # an ID keeps its case
+        self.assertEqual(merge.unvalidated(keys, "B4, F12 and one Not a finding line: validated (#12)"), [])
+        self.assertEqual(merge.unvalidated(keys, "B4: validated #12\nF12: Validated, #3"), ["not a finding"])
+
+    def test_a_not_a_finding_line_added_after_the_yes_has_its_own_key_and_is_refused(self):
+        body = "B45: validated, #12\nnot a finding 3ae446: validated, #12\n"
+        self.assertEqual(merge.unvalidated(["B45", "not a finding 3ae446"], body), [])
+        self.assertEqual(merge.unvalidated(["B45", "not a finding 3ae446", "not a finding 2c6cd2"], body), ["not a finding 2c6cd2"])
+        self.assertEqual(merge.unvalidated(["not a finding 3ae446", "not a finding 2c6cd2"], "Not a finding 3ae446 and 2c6cd2: validated, #12"),
+                         ["not a finding 2c6cd2"])  # each key whole
+
+    def test_a_key_s_own_words_neither_deny_nor_validate(self):
+        keys = ["014-no-orm.md", "012-input-is-validated.md", "015-never-without-a-test.md"]
+        self.assertEqual(merge.unvalidated(keys, "`014-no-orm.md`: validated, #12\n012-input-is-validated.md, see #12\n"
+                                                 "- 015-never-without-a-test.md: validated by the owner (#12)"), ["012-input-is-validated.md"])
+        self.assertEqual(merge.unvalidated(keys, "014-no-orm.md and 012-input-is-validated.md: validated, #12\n015-never-without-a-test.md: not validated, #12"),
+                         ["015-never-without-a-test.md"])
+
+    def test_on_the_merge_path_a_key_not_validated_stops_before_github_merges(self):
+        listed = subprocess.CompletedProcess([], 0, stdout="B45\n", stderr="")
+        body = subprocess.CompletedProcess([], 0, stdout="Closes #12.\n", stderr="")
+        with (
+            unittest.mock.patch.object(merge, "ensure_checks_green", return_value=(7, "abc1234")) as green,
+            unittest.mock.patch.object(merge, "ensure_findings_graded") as graded,
+            unittest.mock.patch.object(merge.subprocess, "run", return_value=listed),
+            unittest.mock.patch.object(merge, "gh", return_value=body) as gh,
+            unittest.mock.patch.object(merge, "merge_method", return_value=["--rebase"]),
+            contextlib.redirect_stderr(io.StringIO()),
+        ):
+            with self.assertRaises(SystemExit):
+                merge.land_guarded("work", "main", "def5678", "abc1234", {})
+            green.assert_called_once_with("work", "main", "def5678", "abc1234", {})
+            graded.assert_called_once_with(7)
+            self.assertEqual([call.args[:2] for call in gh.call_args_list], [("pr", "view")])  # no `gh pr merge`
+            gh.reset_mock()
+            gh.return_value = subprocess.CompletedProcess([], 0, stdout="Closes #12.\n\nB45: validated, #12\n", stderr="")
+            self.assertEqual(merge.land_guarded("work", "main", "def5678", "abc1234", {}), 7)
+            self.assertEqual([call.args for call in gh.call_args_list],
+                             [("pr", "view", "7", "--json", "body", "--jq", ".body"), ("pr", "merge", "7", "--rebase", "--match-head-commit", "abc1234")])
+
+    def test_what_cannot_be_read_refuses(self):
+        refused, said, _, gh = self.guard("", listing=1)
+        self.assertTrue(refused)
+        self.assertIn("settings unreadable", said)
+        gh.assert_not_called()
+        refused, said, _, _ = self.guard("B45\n", read=1)
+        self.assertTrue(refused)
+        self.assertIn("Could not read the body of PR #7", said)
+
+
 class Settings(unittest.TestCase):
     def setUp(self):
         self.folder = tempfile.TemporaryDirectory()

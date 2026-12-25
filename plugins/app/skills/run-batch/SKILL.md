@@ -87,7 +87,7 @@ Then write the sweep's record to `{record}`, a scratchpad file;
 Then `/flow:flow-audit` and its page,
 `{page}` a scratchpad file (exit 1: say why; Step 5 unchanged):
 
-    python3 ${CLAUDE_PLUGIN_ROOT}/proposal-view/proposal-view.py report --out {page} --audit logs/flow-audit.md logs/flow-audit.json
+    python3 ${CLAUDE_PLUGIN_ROOT}/proposal-view/proposal-view.py report --out {page} --rules --audit logs/flow-audit.md logs/flow-audit.json
 
 Then the release due:
 
@@ -110,7 +110,9 @@ Clean is: nothing uncommitted or untracked, `main` checked out and even with
 
 Show the checks' list and ask once which lines to file (method § 5). Then the audit's
 open questions and the yes for its proposed task, one at a time; that yes creates it,
-labelled `flow` and `owner-asked` (method § 2).
+labelled `flow` and `owner-asked` (method § 2). Then the page's part 4, the rules and
+ADRs the batch changed: each change the owner refuses is filed, `owner-asked`, to put
+the text back.
 
 The run says last: what shipped (each issue with
 its PR), what a user notices (the `feat` and `fix` titles, or "nothing"), what

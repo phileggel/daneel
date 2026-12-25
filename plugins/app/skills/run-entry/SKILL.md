@@ -39,6 +39,7 @@ allowed-tools:
   - Bash(python3 ${CLAUDE_PLUGIN_ROOT}/scripts/*-check.py *)
   - Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/review-lanes.sh)
   - Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/review-lanes.sh *)
+  - Bash(python3 ${CLAUDE_PLUGIN_ROOT}/proposal-view/proposal-view.py rules *)
 ---
 
 # Skill — `run-entry`
@@ -147,6 +148,11 @@ One commit (the commit rules): `git add <path>`, `git commit -m <title>`.
 - What the task met and did not fix is folded, filed or dropped (loop § 5); a task issue the work resolved is `Closes #NN` too.
 - A slice split off the item, once its issue is filed, is Queued right after it (method § 2):
   `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/project.py slice <the slice's number> 123`.
+- **A rule or an ADR created or removed** (loop § 2):
+  `python3 ${CLAUDE_PLUGIN_ROOT}/proposal-view/proposal-view.py rules --since origin/main --out {page}`,
+  `{page}` a scratchpad file, shows it and lists what waits; ask the owner. Yes: a
+  comment on the issue (a plain request: the PR), then a PR body line per key listed:
+  the key, `validated`, that `#NN`. No: out of the branch. `merge.py` refuses otherwise.
 
 A closure commit is a `fixup!`.
 

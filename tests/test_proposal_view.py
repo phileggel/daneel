@@ -5,6 +5,7 @@ stand-in browser only: no test opens a real browser."""
 import base64
 import contextlib
 import importlib.util
+import hashlib
 import io
 import json
 import os
@@ -14,6 +15,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from unittest import mock
 
@@ -752,6 +754,284 @@ EXAMPLES = RULES + """
 """
 
 
+BACKEND_RULES = """# Backend rules
+
+## Layers
+
+**B1** — A service never calls another context's repository.
+
+**B2** — An amount is an integer of cents (ADR-001).
+
+## Not a finding
+
+- A `clone()` on a value of three fields.
+"""
+FRONTEND_RULES = """# Frontend rules
+
+- **F1** A component holds no business rule.
+- **F2** Every text goes through `t()`:
+  the key is the component's name.
+- A note that is no rule.
+
+Not a finding for the frontend lane: a missing label on a decorative icon.
+"""
+ADR = "# ADR-001 Integer amounts\n\nCents, never floats.\n"
+SETTINGS = {"review": {"rules": {"backend": ["docs/backend-rules.md"], "frontend": ["docs/frontend-rules.md", "docs/backend-rules.md"],
+                                 "spec": ["docs/spec/README.md"], "adr": ["docs/decisions/README.md"]}}}
+
+
+def entry(path, text):
+    """The line of a "not a finding" line that waits: its key is the words and six characters of its own."""
+    return f"  created not a finding {hashlib.sha1(text.encode('utf-8')).hexdigest()[:6]}, {path}: {text}"
+
+
+class TheRulesGate(View):
+    """`rules`: the project's rules documents and ADRs, by rule, and what of their change
+    waits for the owner's yes."""
+
+    WAITS = "Waits for the owner's yes (loop § 2):"
+    NOTHING = "Nothing waits for the owner's yes: no rule and no ADR is created or removed."
+
+    def project(self, settings=SETTINGS, **files):
+        return self.checkout("acme", {
+            ".claude/daneel.json": json.dumps(settings), "docs/backend-rules.md": BACKEND_RULES, "docs/frontend-rules.md": FRONTEND_RULES,
+            "docs/spec/README.md": "# Spec\n\n**ORD-010 — Order**\n\nAn order has a line.\n",
+            "docs/decisions/README.md": "# ADRs\n", "docs/decisions/001-integer-amounts.md": ADR, **files})
+
+    def said(self, repo, *args):
+        result = self.view("rules", *args, cwd=repo)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        return result.stdout.splitlines()
+
+    def labels(self, page: str) -> list[tuple[str, str]]:
+        return re.findall(r'<tr class="(\w+)" id="s\d+"><th>([^<]+)<span>', page)
+
+    def test_a_branch_that_leaves_the_rules_alone_has_nothing_that_waits(self):
+        repo = self.project()
+        self.assertEqual(self.said(repo), [self.NOTHING])
+        self.assertEqual(self.said(repo, "--keys"), [])
+        result = self.view("rules", "--out", str(self.page), cwd=repo)
+        self.assertEqual((result.returncode, result.stderr.strip()),
+                         (1, "proposal-view: no rules document and no ADR changed: there is nothing to show"))
+        self.assertFalse(self.page.exists())
+
+    def test_a_rule_created_or_removed_waits_by_its_id_and_a_changed_one_does_not(self):
+        repo = self.project()
+        self.edit(repo, "integer of cents (ADR-001).", "integer of cents, never a float (ADR-001).\n\n**B3** — A use case takes its services.",
+                  path="docs/backend-rules.md")
+        self.edit(repo, "- **F1** A component holds no business rule.\n", "", path="docs/frontend-rules.md")
+        self.edit(repo, "the key is the component's name.", "the key is the feature's name.", path="docs/frontend-rules.md")
+        self.assertEqual(self.said(repo), [self.WAITS, "  created B3, docs/backend-rules.md", "  removed F1, docs/frontend-rules.md"])
+        self.assertEqual(self.said(repo, "--keys"), ["B3", "F1"])
+
+    def test_a_rule_moved_to_another_rules_document_was_neither_created_nor_removed(self):
+        repo = self.project()
+        self.edit(repo, "- **F1** A component holds no business rule.\n", "", path="docs/frontend-rules.md")
+        self.edit(repo, "## Not a finding", "- **F1** A component holds no business rule.\n\n## Not a finding", path="docs/backend-rules.md")
+        self.assertEqual(self.said(repo), [self.NOTHING])
+
+    def test_a_line_added_to_what_is_not_a_finding_waits_under_its_heading_or_as_its_own_paragraph(self):
+        repo = self.project()
+        self.edit(repo, "- A `clone()` on a value of three fields.", "- A `clone()` on a value of\n  three fields.\n- An `unwrap()` in a test.",
+                  path="docs/backend-rules.md")
+        self.edit(repo, "a missing label on a decorative icon.", "a missing label on a decorative icon.\n\nNot a finding: a `div` that wraps one child.",
+                  path="docs/frontend-rules.md")
+        self.assertEqual(self.said(repo), [
+            self.WAITS, entry("docs/backend-rules.md", "An `unwrap()` in a test."),
+            entry("docs/frontend-rules.md", "Not a finding: a `div` that wraps one child.")])
+        keys = ["not a finding " + hashlib.sha1(line.encode("utf-8")).hexdigest()[:6]
+                for line in ("An `unwrap()` in a test.", "Not a finding: a `div` that wraps one child.")]
+        self.assertEqual(self.said(repo, "--keys"), keys)  # a key per line: one added after the owner's yes is not validated by it
+        self.assertEqual(len(set(keys)), 2)
+
+    def test_a_paragraph_that_says_what_is_not_a_finding_waits_even_right_after_a_rule(self):
+        """A paragraph after a rule is read as the rule's: this one is not, or it would pass as a changed rule."""
+        repo = self.project()
+        self.edit(repo, "integer of cents (ADR-001).", "integer of cents (ADR-001).\n\nNot a finding: a float in a test's fixture.",
+                  path="docs/backend-rules.md")
+        self.edit(repo, "- A note that is no rule.\n", "", path="docs/frontend-rules.md")
+        self.edit(repo, "  the key is the component's name.", "  the key is the component's name.\n\n*Not a finding*: a key shared by two components.",
+                  path="docs/frontend-rules.md")
+        self.assertEqual(self.said(repo), [
+            self.WAITS, entry("docs/backend-rules.md", "Not a finding: a float in a test's fixture."),
+            entry("docs/frontend-rules.md", "*Not a finding*: a key shared by two components.")])
+
+    def test_what_is_not_a_finding_is_read_at_any_depth_under_its_heading_whatever_its_words_and_in_a_table(self):
+        document = ("# Rules\n\n## What is not a finding\n\n- A `clone()`.\n\n### SQL\n\n- A query built by `format!` in a test.\n\n"
+                    "| Case | Why |\n| --- | --- |\n| A wide `SELECT` | read once |\n\n## Layers\n\nNothing here.\n")
+        repo = self.project(**{"docs/backend-rules.md": document})
+        self.edit(repo, "- A query built by `format!` in a test.", "- A query built by `format!` in a test.\n- A `LIMIT` with no order.", path="docs/backend-rules.md")
+        self.edit(repo, "| A wide `SELECT` | read once |", "| A wide `SELECT` | read once |\n| A missing index | a table of ten rows |", path="docs/backend-rules.md")
+        self.edit(repo, "Nothing here.", "Nothing here, nor there.", path="docs/backend-rules.md")  # another section: not read
+        self.assertEqual(self.said(repo), [
+            self.WAITS, entry("docs/backend-rules.md", "A `LIMIT` with no order."),
+            entry("docs/backend-rules.md", "| A missing index | a table of ten rows |")])
+
+    def test_a_list_that_a_not_a_finding_paragraph_introduces_is_read_with_it(self):
+        document = "# Rules\n\n**B1** — A rule.\n\nNot a finding for the backend lane:\n\n- A `clone()`.\n\nAnother paragraph.\n\n- An item of another list.\n"
+        repo = self.project(**{"docs/backend-rules.md": document})
+        self.edit(repo, "- A `clone()`.", "- A `clone()`.\n- An `unwrap()` in a test.", path="docs/backend-rules.md")
+        self.edit(repo, "- An item of another list.", "- An item of another list.\n- One more.", path="docs/backend-rules.md")
+        self.assertEqual(self.said(repo), [self.WAITS, entry("docs/backend-rules.md", "An `unwrap()` in a test.")])
+
+    def test_a_list_right_under_its_not_a_finding_paragraph_is_read_item_by_item(self):
+        """No blank line between the two: one block. An item removed or added is one line, not the whole list again."""
+        document = "# Rules\n\nNot a finding for the backend lane:\n- A `clone()`.\n- A `todo!()` in a draft.\n"
+        repo = self.project(**{"docs/backend-rules.md": document})
+        self.edit(repo, "- A `todo!()` in a draft.\n", "", path="docs/backend-rules.md")
+        self.assertEqual(self.said(repo), [self.NOTHING])  # an exemption narrowed waits for nothing
+        self.edit(repo, "- A `clone()`.", "- A `clone()`.\n- An `unwrap()` in a test.", path="docs/backend-rules.md")
+        self.assertEqual(self.said(repo), [self.WAITS, entry("docs/backend-rules.md", "An `unwrap()` in a test.")])
+
+    def test_the_adr_folder_s_readme_is_a_rules_document_when_its_lane_names_it(self):
+        repo = self.project()
+        self.edit(repo, "# ADRs\n", "# ADRs\n\n**A1** — An ADR names what it replaces.\n\nNot a finding: an ADR with no date.\n", path="docs/decisions/README.md")
+        self.assertEqual(self.said(repo), [self.WAITS, "  created A1, docs/decisions/README.md",
+                                           entry("docs/decisions/README.md", "Not a finding: an ADR with no date.")])
+        self.edit(repo, "Cents, never floats.", "**A2** — Cents, never floats.", path="docs/decisions/001-integer-amounts.md")  # an ADR is no rules document
+        self.assertEqual(len(self.said(repo)), 3)
+
+    def test_a_loose_list_that_a_not_a_finding_paragraph_introduces_is_read_to_its_last_item(self):
+        document = "# Rules\n\nNot a finding:\n\n- A `clone()`.\n\n- A `todo!()` in a draft.\n\nAnother paragraph.\n\n- An item of another list.\n"
+        repo = self.project(**{"docs/backend-rules.md": document})
+        self.edit(repo, "- A `todo!()` in a draft.", "- A `todo!()` in a draft.\n\n- An `unwrap()` in a test.", path="docs/backend-rules.md")
+        self.edit(repo, "- An item of another list.", "- An item of another list.\n\n- One more.", path="docs/backend-rules.md")
+        self.assertEqual(self.said(repo), [self.WAITS, entry("docs/backend-rules.md", "An `unwrap()` in a test.")])
+
+    def test_an_item_that_begins_with_not_a_finding_waits_in_any_list_and_in_a_rule_s(self):
+        document = "# Rules\n\n**B1** — A use case owns its transaction:\n\n- It opens it.\n\nNotes.\n\n- A note.\n"
+        repo = self.project(**{"docs/backend-rules.md": document})
+        self.edit(repo, "- It opens it.", "- It opens it.\n- Not a finding: a read with no transaction.", path="docs/backend-rules.md")
+        self.edit(repo, "- A note.", "- A note.\n- **Not a finding**: a `clone()`.", path="docs/backend-rules.md")
+        self.assertEqual(self.said(repo), [
+            self.WAITS, entry("docs/backend-rules.md", "**Not a finding**: a `clone()`."),
+            entry("docs/backend-rules.md", "Not a finding: a read with no transaction.")])
+
+    def test_a_rule_that_is_an_item_inside_a_list_s_item_is_read_as_a_rule(self):
+        document = "# Rules\n\n- Layers:\n  - **B1** — A use case owns its transaction.\n  - **B2** — An amount is an integer of cents.\n- A note.\n"
+        repo = self.project(**{"docs/backend-rules.md": document})
+        self.edit(repo, "  - **B2** — An amount is an integer of cents.", "  - **B3** — A use case takes its services.", path="docs/backend-rules.md")
+        self.assertEqual(self.said(repo), [self.WAITS, "  created B3, docs/backend-rules.md", "  removed B2, docs/backend-rules.md"])
+
+    def test_a_not_a_finding_line_copied_to_another_document_waits_and_one_moved_does_not(self):
+        repo = self.project()
+        line = "- A `clone()` on a value of three fields."
+        self.edit(repo, "Not a finding for the frontend lane", f"## Not a finding\n\n{line}\n\nNot a finding for the frontend lane", path="docs/frontend-rules.md")
+        self.assertEqual(self.said(repo), [self.WAITS, entry("docs/frontend-rules.md", "A `clone()` on a value of three fields.")])
+        self.edit(repo, line, "- Nothing yet.", path="docs/backend-rules.md")
+        self.assertEqual(self.said(repo), [self.WAITS, entry("docs/backend-rules.md", "Nothing yet.")])  # the moved line waits for nothing
+
+    def test_a_bold_term_that_is_no_rule_s_id_is_not_read_as_one(self):
+        repo = self.project()
+        self.edit(repo, "**B2** — An amount", "**E2E** tests live in `e2e/`.\n\n**B2** — An amount", path="docs/backend-rules.md")
+        self.edit(repo, "- A note that is no rule.", "- A note that is no rule.\n- **E2E** is the last layer.", path="docs/frontend-rules.md")
+        self.assertEqual(self.said(repo), [self.NOTHING])
+
+    def test_for_the_merge_an_adr_git_does_not_track_is_no_part_of_the_pull_request(self):
+        repo = self.project()
+        (repo / "docs/decisions/002-a-draft.md").write_text("# ADR-002\n", encoding="utf-8")
+        self.assertEqual(self.said(repo, "--since", "main"), [self.WAITS, "  created 002-a-draft.md, docs/decisions/002-a-draft.md"])
+        self.assertEqual(self.said(repo, "--since", "main", "--keys"), [])
+        git(repo, "add", "docs/decisions/002-a-draft.md")
+        self.assertEqual(self.said(repo, "--since", "main", "--keys"), ["002-a-draft.md"])
+
+    def test_a_document_the_branch_stops_naming_loses_its_rules_and_one_it_renames_keeps_them(self):
+        repo = self.project()
+        renamed = json.loads(json.dumps(SETTINGS))
+        renamed["review"]["rules"]["backend"] = ["docs/core-rules.md"]
+        renamed["review"]["rules"]["frontend"] = ["docs/frontend-rules.md", "docs/core-rules.md"]
+        git(repo, "mv", "docs/backend-rules.md", "docs/core-rules.md")
+        (repo / ".claude/daneel.json").write_text(json.dumps(renamed), encoding="utf-8")
+        self.assertEqual(self.said(repo), [self.NOTHING])
+        dropped = json.loads(json.dumps(SETTINGS))
+        dropped["review"]["rules"] = {"frontend": ["docs/frontend-rules.md"], "adr": ["docs/decisions/README.md"]}
+        (repo / ".claude/daneel.json").write_text(json.dumps(dropped), encoding="utf-8")
+        self.assertEqual(self.said(repo), [self.WAITS, "  removed B1, docs/backend-rules.md", "  removed B2, docs/backend-rules.md"])
+
+    def test_an_adr_file_added_waits_by_its_name_and_its_readme_or_a_changed_adr_does_not(self):
+        repo = self.project()
+        (repo / "docs/decisions/002-use-cases-take-services.md").write_text("# ADR-002\n\nA use case takes its services.\n", encoding="utf-8")
+        self.edit(repo, "Cents, never floats.", "Cents, never a float.", path="docs/decisions/001-integer-amounts.md")
+        self.edit(repo, "# ADRs\n", "# ADRs\n\nThe owner confirms before one is written.\n", path="docs/decisions/README.md")
+        (repo / "docs/decisions/drafts").mkdir()
+        (repo / "docs/decisions/drafts/003-a-draft.md").write_text("# A draft\n", encoding="utf-8")  # not a file of the folder itself
+        self.assertEqual(self.said(repo), [self.WAITS, "  created 002-use-cases-take-services.md, docs/decisions/002-use-cases-take-services.md"])
+
+    def test_an_adr_file_removed_waits_and_one_moved_with_its_folder_does_not(self):
+        repo = self.project()
+        git(repo, "rm", "-q", "docs/decisions/001-integer-amounts.md")
+        self.assertEqual(self.said(repo), [self.WAITS, "  removed 001-integer-amounts.md, docs/decisions/001-integer-amounts.md"])
+        self.assertEqual(self.said(repo, "--since", "main", "--keys"), ["001-integer-amounts.md"])
+        git(repo, "reset", "-q", "--hard")
+        moved = json.loads(json.dumps(SETTINGS))
+        moved["review"]["rules"]["adr"] = ["docs/adr/README.md"]
+        git(repo, "mv", "docs/decisions", "docs/adr")
+        (repo / ".claude/daneel.json").write_text(json.dumps(moved), encoding="utf-8")
+        self.assertEqual(self.said(repo), [self.NOTHING])
+
+    def test_the_same_id_in_two_documents_is_two_rules(self):
+        repo = self.project()
+        self.edit(repo, "- A note that is no rule.", "- A note that is no rule.\n- **B2** A component reads no amount as a float.", path="docs/frontend-rules.md")
+        self.assertEqual(self.said(repo), [self.WAITS, "  created B2, docs/frontend-rules.md"])
+        git(repo, "commit", "-q", "-am", "the same ID twice")
+        self.edit(repo, "- **B2** A component reads no amount as a float.\n", "", path="docs/frontend-rules.md")
+        self.assertEqual(self.said(repo), [self.WAITS, "  removed B2, docs/frontend-rules.md"])
+
+    def test_the_spec_has_its_own_gate_and_a_document_no_lane_names_is_not_read(self):
+        repo = self.project(**{"docs/notes.md": "# Notes\n\n**N1** — A note.\n"})
+        self.edit(repo, "An order has a line.", "An order has a line.\n\n**ORD-020 — Line**\n\nA line has a quantity.", path="docs/spec/README.md")
+        self.edit(repo, "A note.", "A note.\n\n**N2** — Another.", path="docs/notes.md")
+        self.assertEqual(self.said(repo), [self.NOTHING])
+
+    def test_a_project_with_no_settings_has_its_adrs_under_docs_adr(self):
+        repo = self.checkout("bare", {"docs/adr/001-integer-amounts.md": ADR})
+        (repo / "docs/adr/002-another.md").write_text("# ADR-002\n", encoding="utf-8")
+        self.assertEqual(self.said(repo), [self.WAITS, "  created 002-another.md, docs/adr/002-another.md"])
+
+    def test_since_a_ref_what_the_branch_committed_counts_and_what_the_ref_gained_since_does_not(self):
+        repo = self.project()
+        git(repo, "switch", "-q", "-c", "feat/12-services")
+        self.edit(repo, "integer of cents (ADR-001).", "integer of cents (ADR-001).\n\n**B3** — A use case takes its services.", path="docs/backend-rules.md")
+        git(repo, "commit", "-q", "-am", "a rule")
+        self.assertEqual(self.said(repo), [self.NOTHING])  # against HEAD: nothing is uncommitted
+        git(repo, "switch", "-q", "main")
+        self.edit(repo, "- **F2**", "- **F9** A rule another branch landed.\n- **F2**", path="docs/frontend-rules.md")
+        git(repo, "commit", "-q", "-am", "main moves on")
+        git(repo, "switch", "-q", "feat/12-services")
+        self.assertEqual(self.said(repo, "--since", "main"), [self.WAITS, "  created B3, docs/backend-rules.md"])
+        result = self.view("rules", "--since", "no-such-ref", cwd=repo)
+        self.assertEqual((result.returncode, result.stderr.strip()), (1, "proposal-view: no-such-ref is no commit this branch shares: fetch it first"))
+
+    def test_the_page_shows_each_rule_before_and_after_and_says_first_what_waits(self):
+        repo = self.project()
+        self.edit(repo, "integer of cents (ADR-001).", "integer of cents, never a float (ADR-001).\n\n**B3** — A use case takes its services.",
+                  path="docs/backend-rules.md")
+        self.edit(repo, "- **F1** A component holds no business rule.\n", "", path="docs/frontend-rules.md")
+        self.edit(repo, "the key is the component's name.", "the key is the feature's name.", path="docs/frontend-rules.md")
+        (repo / "docs/decisions/002-use-cases-take-services.md").write_text("# ADR-002\n\nA use case takes its services.\n", encoding="utf-8")
+        result = self.view("rules", "--out", str(self.page), "--for", "12", cwd=repo)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        waits = [self.WAITS, "  created B3, docs/backend-rules.md",
+                 "  created 002-use-cases-take-services.md, docs/decisions/002-use-cases-take-services.md",
+                 "  removed F1, docs/frontend-rules.md"]  # by file
+        self.assertEqual(result.stdout.splitlines(), [str(self.page), ASKED, *waits])
+        page = self.page.read_text(encoding="utf-8")
+        self.assertIn("<title>acme · Rules 12</title>", page)
+        self.assertEqual(self.labels(page), [("changed", "B2"), ("new", "B3"), ("removed", "F1"), ("changed", "F2")])
+        opening = text_of(page.split('<section class="keys">')[1].split("</section>")[0]).replace("&#x27;", "'")
+        self.assertEqual(opening.split("\n")[1:], ["Waits for the owner's yes (loop § 2)", *(line.strip() for line in waits[1:])])
+        self.assertIn("A use case takes its services.", page)  # the new ADR, whole
+        self.assertIn('<div class="title"><strong>B3</strong></div><div class="blank"></div><div class="text">A use case takes its services.</div>', page)
+        self.assertIn("the key is the <del>component</del>&#x27;s name.", page)
+        self.assertIn("the key is the <ins>feature</ins>&#x27;s name.", page)
+
+    def test_settings_that_are_not_lists_of_documents_per_lane_are_refused(self):
+        repo = self.project(settings={"review": {"rules": {"backend": "docs/backend-rules.md"}}})
+        result = self.view("rules", cwd=repo)
+        self.assertEqual((result.returncode, result.stderr.strip()),
+                         (1, "proposal-view: `review.rules` in .claude/daneel.json is not a list of documents per lane"))
+
+
 class TheExamplesPage(View):
     """`--first`: the owner reviews the examples; the rules are folded, not to review."""
 
@@ -1185,6 +1465,41 @@ class TheReportPage(View):
             if cells and cells[0] == name:
                 return cells[1:]
         self.fail(f"no row {name!r}")
+
+    def test_with_rules_the_page_ends_with_every_rule_and_adr_changed_since_the_batch_end_before(self):
+        """The batch end before is found from the figures' `current.since`: no ref is given."""
+        repo = self.checkout("acme", {".claude/daneel.json": json.dumps(SETTINGS), "docs/backend-rules.md": BACKEND_RULES,
+                                      "docs/frontend-rules.md": FRONTEND_RULES, "docs/decisions/001-integer-amounts.md": ADR})
+        ended = datetime.now(timezone.utc).replace(microsecond=0) + timedelta(minutes=5)
+        figures = self.top / "flow-audit.json"
+        figures.write_text(json.dumps({**FIGURES, "current": {**FIGURES["current"], "since": ended.isoformat()}}), encoding="utf-8")
+        ask = ("report", "--out", str(self.page), "--rules", str(figures))
+        self.assertIn('<h2>4. Rules and ADRs changed in the batch</h2><p class="none">No rules document and no ADR changed.</p>',
+                      self.written(*ask, cwd=repo))
+        self.edit(repo, "integer of cents (ADR-001).", "integer of cents, never a float (ADR-001).", path="docs/backend-rules.md")
+        (repo / "docs/decisions/002-use-cases-take-services.md").write_text("# ADR-002\n\nA use case takes its services.\n", encoding="utf-8")
+        git(repo, "add", "-A")
+        later = (ended + timedelta(hours=1)).isoformat()
+        subprocess.run(["git", "commit", "-q", "-m", "the batch's work"], cwd=repo, check=True, capture_output=True,
+                       env={**os.environ, "GIT_COMMITTER_DATE": later, "GIT_AUTHOR_DATE": later})
+        report, last = self.written(*ask, cwd=repo).split("<h2>4. Rules and ADRs changed in the batch</h2>")
+        self.assertIn("<h2>3. Tickets</h2>", report)
+        self.assertEqual(re.findall(r'<tr class="(\w+)" id="s\d+"><th>([^<]+)<span>', last), [("changed", "B2")])
+        self.assertIn("An amount is an integer of cents<ins>, never a float</ins> (ADR-001).", last)
+        self.assertIn("<code>docs/decisions/002-use-cases-take-services.md</code>, added", last)
+        self.assertNotIn("4. Rules and ADRs", self.report())  # not asked: the page ends as before
+
+    def test_with_rules_a_batch_end_before_this_checkout_s_first_commit_is_said_and_the_page_is_written(self):
+        repo = self.checkout("acme", {".claude/daneel.json": json.dumps(SETTINGS), "docs/backend-rules.md": BACKEND_RULES})
+        figures = self.top / "flow-audit.json"
+        figures.write_text(json.dumps({**FIGURES, "current": {**FIGURES["current"], "since": "2001-02-03T04:05:06+00:00"}}), encoding="utf-8")
+        page = self.written("report", "--out", str(self.page), "--rules", str(figures), cwd=repo)
+        self.assertIn("<h2>1. Report</h2>", page)
+        self.assertIn('<h2>4. Rules and ADRs changed in the batch</h2><p class="none">This checkout holds no commit from before 2001-02-03, '
+                      "the batch end before: the rules are not compared.</p>", page)
+        figures.write_text(json.dumps({**FIGURES, "current": {**FIGURES["current"], "since": None}}), encoding="utf-8")
+        self.assertIn("The figures give no moment for the batch end before: the rules are not compared.",
+                      self.written("report", "--out", str(self.page), "--rules", str(figures), cwd=repo))
 
     def without(self, *keys):
         """The figures, one key deep in them taken away."""

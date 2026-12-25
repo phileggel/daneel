@@ -30,7 +30,10 @@ would not. Used with `flow`.
 current image with the proposed one, or its spec changes, the diagrams drawn, then the
 scenarios, each with its status, the rules folded, the key points first. At a batch's
 end it shows the report: the figures of the audit's measure, then the audit's open
-questions and its tickets (`proposal-view/README.md`). `proposal-view.folder` is where
+questions and its tickets, then every rule and ADR the batch changed. It is also the
+page of a third gate: a rule of a rules document or an ADR that a task creates or
+removes waits for the owner's yes on it, and `merge.py` refuses the pull request until
+its body says so (`proposal-view/README.md`). `proposal-view.folder` is where
 its pages are written, for a machine whose browser cannot read the scratchpad.
 
 `protocol.md` is what every reviewer shares: modes, steps, output, the CI report.
