@@ -119,7 +119,7 @@ closes the issue.
   a third of it goes to tasks. A programme enters as its first slice.
 - **The order**: first what the owner asked for next; then by kind: dependency updates
   and the tasks that change how the work moves, which serve the rest of the batch; bugs,
-  shipped even when the batch is cut; other tasks; features. Inside a kind: an item with
+  so a cut finds them already shipped; other tasks; features. Inside a kind: an item with
   an open PR first; a dependency before what depends on it; items that touch the same
   files side by side, one prepared on the other; small fixes a user notices early.
 - **Nothing open is passed over**: every open issue and every open Dependabot PR
