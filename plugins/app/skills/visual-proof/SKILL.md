@@ -39,13 +39,12 @@ without, they are `screenshots/design/{id}-*`.
 
 ## Step 3 — The preview
 
-Read the component, the bindings (default `src/bindings.ts`) and, when one exists for its
-domain, its contract (default folder `docs/contracts/`).
+Read the component and the bindings (default `src/bindings.ts`).
 
 Config paths start at the repository root: `src/lib/i18n.ts` is `../lib/i18n` here.
 
 **`src/__preview__/main.tsx`**: the real component, the real `i18n_import` and `global_css_import` — no stub. Each state is
-rendered with hard-coded realistic data shaped by the contract and the bindings (no
+rendered with hard-coded realistic data shaped by the bindings (no
 invented type, no `invoke()`; a store is mocked), inside `<div id="state-{name}"
 style={{ padding: 24 }}>`: the capture targets that id. A component using router or context hooks is wrapped in its
 provider with mock values, else the capture is blank.

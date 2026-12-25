@@ -3,7 +3,7 @@
 # working directory.
 #
 # Reads changed paths on stdin (one per line) and prints one lane per line, in this order:
-# backend, frontend, arch, sql, infra, security, e2e, spec, contract, adr, guides. Nothing
+# backend, frontend, arch, sql, infra, security, e2e, spec, adr, guides. Nothing
 # for a change no reviewer reads. `--json` prints {"backend":true,...} for CI.
 #
 # A lane fires only on files its reviewer takes (its `branch.sh files` filter, or the files
@@ -21,10 +21,9 @@
 #             (specta_builder.rs)                           reviewer-security
 #   e2e       e2e/**/*.ts, the tests and their helpers      reviewer-e2e
 #   spec      docs/spec/*.md but README.md                  spec-reviewer
-#   contract  docs/contracts/*.md but README.md             contract-reviewer
 #   adr       docs/adr/*.md                                 adr-reviewer
-#             (these three folders follow the first path of `review.rules.spec`,
-#             `.contract` and `.adr` when a project sets them)
+#             (these two folders follow the first path of `review.rules.spec`
+#             and `.adr` when a project sets them)
 #   guides    the `flow-audit.guides` globs (reviewer-guides reads the same list)
 #
 # The project adds its own paths per lane in `.claude/daneel.json`, under `review.lanes`:
@@ -38,7 +37,7 @@
 # own reviewers off.
 set -euo pipefail
 
-LANES=(backend frontend arch sql infra security e2e spec contract adr guides)
+LANES=(backend frontend arch sql infra security e2e spec adr guides)
 
 ROOT=$(git rev-parse --show-toplevel 2>/dev/null || pwd)
 
@@ -62,11 +61,11 @@ if unknown:
 for lane, patterns in own.items():
     for pattern in patterns:
         print(lane, pattern)
-# The spec, contract and ADR lanes watch the folder of the README of their kind, the first
-# path of `review.rules.<kind>`; a spec or contract README holds conventions, never a document
+# The spec and ADR lanes watch the folder of the README of their kind, the first
+# path of `review.rules.<kind>`; a spec README holds conventions, never a document
 # to review, while the ADR README is the index the adr lane reads, so it does fire.
 rules = review.get("rules", {})
-for kind, default in (("spec", "docs/spec"), ("contract", "docs/contracts"), ("adr", "docs/adr")):
+for kind, default in (("spec", "docs/spec"), ("adr", "docs/adr")):
     first = (rules.get(kind) or [None])[0]
     folder = first.rsplit("/", 1)[0] if first and "/" in first else default
     if folder != default:
@@ -100,11 +99,10 @@ sql=$(fires sql '^(src-tauri/)?migrations/.*\.sql$')
 infra=$(fires infra '^(\.github/workflows/[^/]*\.ya?ml|\.githooks/.*|scripts/[^/]*\.(sh|bat|py|mjs)|justfile|package\.json|required-checks\.json|arch-allowlist\.json|coverage-gates\.json|\.claude/settings\.json|src-tauri/Cargo\.toml|src-tauri/tauri\.conf\.json|src-tauri/capabilities/.*\.json)$')
 security=$(fires security '^src-tauri/(src/.*/api\.rs|src/(.*/)?specta_builder\.rs|capabilities/.*\.json)$')
 e2e=$(fires e2e '^e2e/.*\.ts$')
-# A folder's README.md is its conventions, not a spec or a contract.
+# The spec folder's README.md is its conventions, not a spec.
 readmes=$(grep '^readme ' <<<"$extras" | cut -d' ' -f2 | paste -sd'|')
 not_readme=$(grep -Ev "$readmes" <<<"$files" || true)
 spec=$(fires spec '^docs/spec/.*\.md$' "$not_readme")
-contract=$(fires contract '^docs/contracts/.*\.md$' "$not_readme")
 adr=$(fires adr '^docs/adr/[^/]*\.md$')
 guides=$(fires guides "$NEVER")
 

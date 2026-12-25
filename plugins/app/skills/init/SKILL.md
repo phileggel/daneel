@@ -37,7 +37,6 @@ Then, per role, the doc `CLAUDE.md` names, else the default:
 | Role | Key | The default |
 | --- | --- | --- |
 | spec README | `review.rules.spec` first path | `docs/spec/README.md` |
-| contract README | `review.rules.contract` first path | `docs/contracts/README.md` |
 | ADR README | `review.rules.adr` first path | `docs/adr/README.md` |
 | code and test rules | `review.rules.<lane>` | the lane's own checks |
 | glossary | `review.glossary` | none |

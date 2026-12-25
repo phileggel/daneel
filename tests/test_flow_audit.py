@@ -641,7 +641,7 @@ class DanglingPathsTest(unittest.TestCase):
         self.assertEqual(self.dangling(text)["dead"], {"docs/a.md": ["docs/todo.md", "scripts/gone.py"]})
 
     def test_a_pattern_a_placeholder_or_an_unrooted_name_is_not_a_path(self):
-        text = "`docs/spec/*.md`, `docs/work/todo/TODO-NNN.md`, `src/{a,b}.ts`, `workflow.md`, `docs/<domain>-contract.md`"
+        text = "`docs/spec/*.md`, `docs/work/todo/TODO-NNN.md`, `src/{a,b}.ts`, `workflow.md`, `docs/<domain>-notes.md`"
         self.assertEqual(self.dangling(text), {"dead": {}, "ignored": {}})
 
     def test_a_document_with_nothing_gone_is_left_out(self):

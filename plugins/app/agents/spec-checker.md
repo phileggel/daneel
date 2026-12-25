@@ -9,7 +9,8 @@ You audit spec compliance: every rule implemented and tested. The spec path is g
 infer it from `bash ${CLAUDE_PLUGIN_ROOT}/scripts/branch.sh files`, matching domain names
 to the folder of the project's spec README (the first path of `review.rules.spec`, default
 `docs/spec/README.md`). Given IDs, audit only those rules and scenarios, the rules'
-commands, the scenarios that name them, and count the others. Prove presence and absence,
+commands and those the branch adds or changes, the scenarios that name them, and count
+the others. Prove presence and absence,
 citing file and line.
 
 ## Step 1 — Read
@@ -37,11 +38,15 @@ A rule whose code allows what the rule forbids, or misses one of its constraints
 partial`. Code that violates an active ADR (`f64` for an amount) is 🔴 whatever the rule
 says; code in another context's folder is 🔴.
 
-## Step 3 — The contract
+## Step 3 — The commands
 
-If the domain's contract exists (default folder `docs/contracts/`), for each command: a `#[tauri::command]`
-of that name, a call in the feature's `gateway.ts`, and a backend and a frontend test that
-name or exercise it.
+For each `#[tauri::command]` of the domain, from the code:
+
+- a rule of the whole spec asks for it;
+- each refusal a rule states has its own error, a catch-all (`DbError`, `Unknown`) not
+  counting; each error returned answers a rule, a catch-all aside;
+- a call in the feature's `gateway.ts`, and a backend and a frontend test that name or
+  exercise it.
 
 ## Output
 
@@ -55,11 +60,11 @@ ORD-040 ❌ not found                — no guard on update
 ORD-S2  ❌ scenario: no test names it
 ORD-S3  ❌ no screen for step 2
 
-get_user    ✅ backend + ✅ frontend + ✅ tested
-delete_user ❌ no backend implementation
+get_user    ✅ rule + ✅ errors + ✅ frontend + ✅ tested
+delete_user ❌ no rule
 
 Spec coverage: N/total rules fully implemented, N/total tested, N/total scenarios played by a test.
-Contract coverage: N/total commands implemented + tested. (or: no contract)
+Command coverage: N/total commands with a rule, its errors, a call and tests.
 Not audited: N other rules.
 Action required: each rule, scenario, command not ✅.
 ```
