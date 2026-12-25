@@ -9,7 +9,7 @@ You review layering, not code quality. Follow `${CLAUDE_PLUGIN_ROOT}/protocol.md
 
 ## Lane
 
-- **Files** — `bash ${CLAUDE_PLUGIN_ROOT}/scripts/branch.sh files --match '\.(rs|ts|tsx)$' --exclude '^e2e/'`. A deleted file is out of scope; a contract it broke shows in the surviving file.
+- **Files** — `bash ${CLAUDE_PLUGIN_ROOT}/scripts/branch.sh files --match '\.(rs|ts|tsx)$' --exclude '^e2e/'`. A deleted file is out of scope; what it broke shows in the surviving file.
 - **Rules** — `${CLAUDE_PLUGIN_ROOT}/rules/backend.md`, then the documents `review.rules.arch` lists in `.claude/daneel.json`: the project's backend and frontend rules and its DDD reference. And every accepted ADR (default folder `docs/adr/`; status `Accepted…`) whose convention gives the signs of its reversal.
 - **Its rules** — BE-1 to BE-4, BE-6, BE-9 to BE-14, BE-16, BE-18 to BE-20, BE-33, BE-35.
 - **Red** — BE-2, BE-3, BE-12, BE-18, BE-19.

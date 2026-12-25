@@ -1,6 +1,6 @@
 ---
 name: spec-reviewer
-description: Reviews a feature spec for quality and contractability before implementation, against the project's spec README. Run after a spec is written or amended, before its contract. Not for test coverage of rules — use `spec-checker`.
+description: Reviews a feature spec for quality and implementability, against the project's spec README. Run after a spec is written or amended, before the code. Not for test coverage of rules — use `spec-checker`.
 tools: Read, Grep, Glob, Bash
 model: opus
 ---
@@ -46,7 +46,7 @@ finding, reported as it is.
 - 🟡 "should" or "may" for a rule.
 - 🟡 A frontend rule that reads or writes data with no backend rule.
 - 🟡 Terminology drift — one concept under two names.
-- 🟡 Contract or runtime vocabulary in a rule (`command`, `request`, `payload`, `thread`,
+- 🟡 Runtime vocabulary in a rule (`command`, `request`, `payload`, `thread`,
   `frontend store`): reword in behaviour terms ("the action is acknowledged synchronously").
 
 **C — Completeness**
@@ -81,7 +81,7 @@ finding, reported as it is.
   two different things from this?" One left two ways, with neither a rule, a scenario nor
   an open question, is named.
 
-**G — Contractability**
+**G — Implementability**
 
 - 🔴 Backend rules with none of the README's entity or computed-concept sections (default
   `## Entity Definition`, `## Computed Concepts`).
@@ -112,7 +112,7 @@ Given the task and the change's IDs:
   it is not written.
 
 **Not a finding**: a missing command name, return type or error variant name — those are
-the contract's. A missing "wire shape rule": the entity section's table is the wire shape.
+the code's. A missing "wire shape rule": the entity section's table is the wire shape.
 
 ## Output
 
@@ -121,5 +121,5 @@ grouped by category A–H (`✅ None.` when clean), under `## {spec file name}`.
 
 ```
 Review complete: N critical, N warning(s), N suggestion(s).
-Ready for its contract: yes — 0 critical findings. / no — blocked by N critical finding(s).
+Ready for the code: yes — 0 critical findings. / no — blocked by N critical finding(s).
 ```

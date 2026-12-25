@@ -5,8 +5,7 @@ would not. Used with `flow`.
 
 | Piece | What it does |
 | ----- | ------------ |
-| `app:spec-reviewer` | A spec, before its contract: complete, consistent, implementable, its scenarios agreeing with its rules and with the task |
-| `app:contract-reviewer` | A contract against its spec: coverage, errors, types |
+| `app:spec-reviewer` | A spec, before the code: complete, consistent, implementable, its scenarios agreeing with its rules and with the task |
 | `app:adr-reviewer` | ADRs: structure, the gate, status and index |
 | `app:spec-checker` | Every rule of a spec implemented and tested, every scenario played by a test named by its ID |
 | `app:reviewer-guides` | The guides lane: what an agent does after reading them |
@@ -56,8 +55,8 @@ differs; 2 it could not check, and the run goes on);
 `scripts/review-lanes.sh` reads changed paths on
 stdin and prints the lanes they need (`--json` for CI), for `run-entry` and the project's
 review workflow. The reviewers read the project's own conventions from the docs
-`.claude/daneel.json` names: the first path of `review.rules.spec`, `.contract` and `.adr`
-is that kind's README (defaults `docs/spec/README.md`, `docs/contracts/README.md`,
+`.claude/daneel.json` names: the first path of `review.rules.spec` and `.adr`
+is that kind's README (defaults `docs/spec/README.md`,
 `docs/adr/README.md`), whose folder holds the documents and whose text defines their
 sections, ID pattern and scopes, and for a spec the heading of its scenarios section
 (default `Scenarios`) and the folder of its diagrams (default `diagrams/`, beside the
@@ -68,7 +67,7 @@ specs); the stack lanes read `review.rules.<lane>`;
 The seven stack lanes hold the checks both apps share; what one project alone checks (its
 domain, its own scripts and records, an owner's decision) lives in its rules documents,
 which each lane reads from `review.rules`: one list of paths per lane, keyed `arch`,
-`backend`, `frontend`, `sql`, `e2e`, `security`, `infra`, and `spec`, `contract`, `adr`,
+`backend`, `frontend`, `sql`, `e2e`, `security`, `infra`, and `spec`, `adr`,
 whose first path is that kind's README and whose folder its lane watches
 (`"backend": ["docs/backend-rules.md", "docs/error-model.md", "docs/test-rules.md"]`). A check
 such a document states for the lane is one of the lane's; a lane the key does not list
@@ -97,7 +96,7 @@ each line's state: done, added, to do by the project, or the owner's to check or
 | # | Line | Whose | Done when |
 | - | ---- | ----- | --------- |
 | 1 | The plugins | the owner | `flow@daneel` and `app@daneel` are enabled in `.claude/settings.json` (daneel's `README.md` § Use in a project), and the machine that runs the agent has `gh` 2.50.0 or newer |
-| 2 | The roles | `/app:init` | `.claude/daneel.json` names the doc of each role the reviewers read: `review.rules.<lane>`, `review.rules.spec`, `.contract`, `.adr`, `review.glossary`, `flow-audit.guides`, `visual-proof.rules`. A role left blank is a default the owner chose |
+| 2 | The roles | `/app:init` | `.claude/daneel.json` names the doc of each role the reviewers read: `review.rules.<lane>`, `review.rules.spec`, `.adr`, `review.glossary`, `flow-audit.guides`, `visual-proof.rules`. A role left blank is a default the owner chose |
 | 3 | The harness recipe | the project | `just harness`, or the recipe `run-entry.recipes.harness` names, runs the project's checks (`loop.md` § 3 lists what an app's harness holds) |
 | 4 | The visual proofs | the project | `visual-proof.vite_preview_port`, `.vite_preview_host`, `.global_css_import` and `.i18n_import` are set |
 | 5 | The review workflow | the project | its own workflow runs one job per lane a PR touches, each named `reviewer-<lane>` with `timeout-minutes: 15`, and calls the `lanes` and `review` actions at one pinned commit of a release (§ A reviewer's session in CI, § One review per PR), with the secret its sessions use |
@@ -179,7 +178,7 @@ refused; one that is takes a line of the same shape.
 Tauri + React app (the script's header lists them): `backend` any `.rs`; `frontend`
 `src/**/*.ts(x)`; `arch` either; `sql` migrations; `infra` the files `reviewer-infra`
 names; `security` `api.rs`, capabilities and `specta_builder.rs`; `e2e`
-`e2e/**/*.ts`; `spec`, `contract`, `adr` their `docs/` folder; `guides` the
+`e2e/**/*.ts`; `spec`, `adr` their `docs/` folder; `guides` the
 `flow-audit.guides` globs. A project adds its own paths per lane under `review.lanes`
 of `.claude/daneel.json`: extended regular expressions on the path from the repository
 root, which only add to the defaults (a lane name it does not know is an error):
@@ -271,7 +270,7 @@ under review, and its header says the rest:
 | --- | --- | --- |
 | `review-prepare.sh <base> <tree>` | The checkout made ready: `main` at `<base>` for `branch.sh`; the plugin's folder out of the changed files; the commit under review in `<tree>`, a folder outside the checkout, without its skills and agents; `.review/`; and from `<base>`, `CLAUDE.md`, `.claude/` and every document `review.rules`, `review.glossary`, `review.owners` and `review.setup` name, with the README of each kind `review.rules` leaves out. One that `<base>` does not have is removed. With `spec-proposal.repo`, the spec folder the workflow checked out is left as it is and copied into `<tree>`, its `.git` removed. | 0 prepared · 1 refused, nothing changed · 2 usage |
 | `review-tools.sh <lane>` | One line for `--allowedTools`: `Read`, `Grep`, `Glob`; the report's folder, granted from the session's folder and from the filesystem root, so a session that changed folder still writes it; the two helpers under both spellings, each as a program and after `bash`; the reading subcommands of `git`, without `git diff`, `git log` and `git show`, which write a file through `--output` and which `branch.sh diff`, `log` and `show` replace; `grep`, `ls`, `wc`, `head`, `tail`; for `infra`, the tags of an action on github.com; for `spec`, `spec-check.py lint`; for `sql`, `sql-check.py`; for `adr`, `adr-check.py`. | 0 printed · 2 usage or unknown lane |
-| `review-prompt.sh <lane> <tree>` | The instruction: which agent file and on what, what `${CLAUDE_PLUGIN_ROOT}` stands for, what on disk is the base branch's, where the files under review are, where the report goes and how it begins; with `spec-proposal.repo`, the spec, contract and ADR lanes are told how to read a spec that is ahead of the code, or that it is not in the checkout. | 0 printed · 2 usage, unknown lane, unreadable settings or an unknown `spec-proposal` key |
+| `review-prompt.sh <lane> <tree>` | The instruction: which agent file and on what, what `${CLAUDE_PLUGIN_ROOT}` stands for, what on disk is the base branch's, where the files under review are, where the report goes and how it begins; with `spec-proposal.repo`, the spec and ADR lanes are told how to read a spec that is ahead of the code, or that it is not in the checkout. | 0 printed · 2 usage, unknown lane, unreadable settings or an unknown `spec-proposal` key |
 | `review-report.py <PR> <lane> <run url> [<session log> [<copy>]]` | The lane's newest report under `.review/`, scrubbed of token shapes and of the value of every `SCRUB_…` variable, posted as a new comment that begins with `<!-- review:<lane> -->`; with no report, a comment headed `no report`, `did not run (usage limit)`, or `did not run (commands refused)` when the session's log counts permission denials, saying how the session ended and what it said last. The session's log is copied, scrubbed, to `<copy>`. | 0 posted, no critical · 1 posted, a critical or no report · 2 usage, or the comment could not be posted |
 
 `review-prepare.sh` replaces files: it is for a CI checkout, and refuses one with
@@ -494,8 +493,8 @@ own, which the project's owner may keep private:
   question. The script refuses the project itself. A ticket that arrives with its Spec
   already `validated` passes the gate.
 - The spec may be ahead of the code, since a change is published before the work starts:
-  `/app:run-entry` gives `app:spec-checker` and `app:contract-reviewer` the IDs the
-  ticket's Spec names, and they judge those rules only, `app:spec-checker` with those
+  `/app:run-entry` gives `app:spec-checker` the IDs the
+  ticket's Spec names, and it judges those rules only, with those
   scenarios and the ones that name the rules.
 - A PR, a commit and a test name cite a rule by its ID, never its words; a ticket shows
   the change it asks for. Where a project's issues are public, so is that diff: the rest
@@ -513,10 +512,10 @@ own, which the project's owner may keep private:
   ```
 
   `review-prepare.sh` copies the folder beside the files under review and removes its
-  `.git` from both. The contract and ADR lanes then check against the spec, told that it
+  `.git` from both. The ADR lane then checks against the spec, told that it
   is ahead of the code and that a report quotes at most a sentence of it
-  (`review-prompt.sh`). A PR that gets no secret (a fork, Dependabot) has no spec: those
-  lanes say so and check the rest. The `spec` lane does not fire in the project, since no
+  (`review-prompt.sh`). A PR that gets no secret (a fork, Dependabot) has no spec: that
+  lane says so and checks the rest. The `spec` lane does not fire in the project, since no
   PR of it changes a spec file, and `app:spec-checker` runs locally.
 - What the project's history already published stays there.
 
@@ -537,7 +536,7 @@ ignores by then; and the deny line refuses to remove it.
 
 Measured on 2026-11-22, on throwaway projects, with `claude -p --setting-sources project`:
 the deny line refused the Write tool in the folder and allowed it beside it; and a
-contract lane's session, prepared and prompted by the three scripts with the key set and
+session of the contract lane (since removed), prepared and prompted by the three scripts with the key set and
 no spec folder, wrote its report in 6 turns, said under the headline that the spec was
 absent and which checks it could not run, and raised nothing on that absence. The gate
 itself was not run end to end: it waits for an owner's yes. The path where CI reads the

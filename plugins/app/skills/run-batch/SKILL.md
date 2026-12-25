@@ -77,7 +77,7 @@ findings listed. Then, on the final `main`:
 
     bash ${CLAUDE_SKILL_DIR}/scripts/batch-end.sh
 
-Exit 1: no tag; say why; skip to the release.
+Exit 1: say why; `main` untagged: skip to the release.
 
 Then write the sweep's record to `{record}`, a scratchpad file;
 `<date>` the tag's:
