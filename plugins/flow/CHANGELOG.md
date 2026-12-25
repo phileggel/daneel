@@ -64,6 +64,20 @@ What a project must act on when it takes a new version of this plugin.
   link. The CI figures counted the pull requests' runs alone, so a batch that turned
   `main` red read as clean. A run no push started, such as a scheduled audit, is not
   listed. To take it: nothing.
+- The flow audit stops on a batch end whose tag is not annotated (#405): `flow-audit.py`
+  exits 1 and says so, for a `batch/<date>` tag as for a `v*` one. git dates such a tag by
+  its commit, a moment before GitHub dates the pull request that commit merges, so the
+  batch's last pull request was left out and nothing said so. `method.md` § 5 now says the
+  tag that closes a batch is annotated. To take it: nothing, except where a tag the audit
+  is given is not annotated (`git for-each-ref --format='%(objecttype) %(refname:short)' refs/tags`
+  shows `commit` before it). The owner then replaces it, before the next audit, in three
+  commands. `GIT_COMMITTER_DATE="<a time just after the batch's last merge>" git tag -a -f <tag> <tag>^{commit} -m "Batch ended"`
+  makes it annotated on the same commit; any short message will do, and without the
+  date the tag is dated now, so the window takes the pull requests merged since.
+  `git push --force origin refs/tags/<tag>` replaces it on origin. `git fetch origin --tags --force`
+  takes it in each other checkout, where a plain fetch of the tags fails on the old one.
+  For a `v*` tag, that push starts again what the project runs on a tag, such as its
+  release workflow: the owner first disables it, or cancels its run.
 
 ## flow 0.15.1 — 2026-12-22
 

@@ -8,7 +8,9 @@ model: opus
 You audit spec compliance: every rule implemented and tested. The spec path is given, else
 infer it from `bash ${CLAUDE_PLUGIN_ROOT}/scripts/branch.sh files`, matching domain names
 to the folder of the project's spec README (the first path of `review.rules.spec`, default
-`docs/spec/README.md`). Given IDs, audit only those rules and scenarios, the rules'
+`docs/spec/README.md`). A command the branch adds or changes in a
+domain no spec matches gets Step 3 against every spec of that folder; with no spec
+matched, that is all. Given IDs, audit only those rules and scenarios, the rules'
 commands and those the branch adds or changes, the scenarios that name them, and count
 the others. Prove presence and absence,
 citing file and line.
