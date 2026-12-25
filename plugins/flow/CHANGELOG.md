@@ -35,6 +35,13 @@ What a project must act on when it takes a new version of this plugin.
   workflows: an added item gets the Status Inbox. To take it: in the Project's settings,
   turn on the built-in workflow "Item added to project" with the Status `Inbox` where it
   is off. Without it, an item the agent adds has no Status.
+- `/flow:flow-audit` closes the earlier `batch-audit` issues (#397). Nothing closed a
+  batch's audit issue, so they stayed among the open issues until someone closed them by
+  hand. In its Step 5, once the batch's audit is posted, the skill closes every other
+  open `batch-audit` issue. The batch's own stays open: the owner's answers are written
+  on it. `method.md` § 6 says so. Nothing read them as open: `project.py` and
+  `flow-audit.py` find the last audits whatever their state, and `backlog.py` leaves
+  them out by their label. To take it: nothing; the next audit closes those that are open.
 
 ## flow 0.15.1 — 2026-12-22
 
