@@ -83,6 +83,15 @@ What a project must act on when it takes a new version of this plugin.
 - The batch's report page shows the open issues whose slices are all closed (#383), a
   row of "Left at the end" that `flow` now measures. With an older `flow`, the row reads
   "not in the figures". To take it: nothing.
+- `spec-check.py lint` lists the rules a spec change leaves alone that cite a rule it
+  adds, changes or removes, in every spec of the folder (#385): `To read: rules the
+  change leaves alone, each citing a rule it changes: ORD-040 (ORD-010).` Before, no step
+  looked for them, and a rule that still said what the changed rule said before stayed
+  in a validated spec. `/app:spec-proposal` Step 3 reads each rule of that line, then
+  changes it or leaves it, and gives the lint the spec README (`--readme`), so a spec in
+  a subfolder is read against the whole folder. `app:spec-reviewer` reads the rules of
+  that line too, under its category E, at each review: a rule changed after Step 3 is
+  covered. To take it: nothing.
 - The batch's report page shows the runs that failed on `main` (#390), a
   row of its figures that `flow` now measures, each run by its workflow and its commit.
   With an older `flow`, the row reads "not in the figures". To take it: nothing.
