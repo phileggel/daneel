@@ -883,6 +883,13 @@ class RulesValidated(unittest.TestCase):
         self.assertEqual(merge.unvalidated(keys, "B4, F12 and one Not a finding line: validated (#12)"), [])
         self.assertEqual(merge.unvalidated(keys, "B4: validated #12\nF12: Validated, #3"), ["not a finding"])
 
+    def test_a_key_s_own_words_neither_deny_nor_validate(self):
+        keys = ["014-no-orm.md", "012-input-is-validated.md", "015-never-without-a-test.md"]
+        self.assertEqual(merge.unvalidated(keys, "`014-no-orm.md`: validated, #12\n012-input-is-validated.md, see #12\n"
+                                                 "- 015-never-without-a-test.md: validated by the owner (#12)"), ["012-input-is-validated.md"])
+        self.assertEqual(merge.unvalidated(keys, "014-no-orm.md and 012-input-is-validated.md: validated, #12\n015-never-without-a-test.md: not validated, #12"),
+                         ["015-never-without-a-test.md"])
+
     def test_on_the_merge_path_a_key_not_validated_stops_before_github_merges(self):
         listed = subprocess.CompletedProcess([], 0, stdout="B45\n", stderr="")
         body = subprocess.CompletedProcess([], 0, stdout="Closes #12.\n", stderr="")

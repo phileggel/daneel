@@ -22,7 +22,7 @@ change, or another one can take its place, without a skill changing.
     python3 proposal-view.py mocks --out <page> <folder>...
     python3 proposal-view.py diff --out <page> [--first <heading>] [--for <tickets>] <folder>...
     python3 proposal-view.py rules [--out <page>] [--since <ref>] [--for <tickets>] [--keys]
-    python3 proposal-view.py report --out <page> [--audit <text>] [--rules <ref>] <figures>
+    python3 proposal-view.py report --out <page> [--audit <text>] [--rules] <figures>
 
 - **`mocks`**: each `<folder>` is what `/app:design-proposal` leaves: the images
   `<name>-<light|dark>-<state>.png`, a state's current image as `<state>-current`, the
@@ -189,7 +189,8 @@ first document (`docs/adr` when the key is not set).
   to another rules document waits for nothing, and neither does a rule whose text
   changed: the batch's end shows it. What is not a finding is what stands under a
   heading that holds those words, at any depth and in a table too, any paragraph that
-  begins with them, and the list such a paragraph introduces when it ends with a colon.
+  begins with them, the list such a paragraph introduces when it ends with a colon, and
+  any item of a list that begins with them.
   Such a line moved to another rules document waits for nothing; one copied there does.
 - Each side is read with its own settings: a document the branch stops naming in
   `review.rules` loses its rules, which wait as removed, and one it renames keeps them.
@@ -220,9 +221,12 @@ end:
 3. **Tickets**: its `## Filed elsewhere` section, then its `## Proposed` section: the
    one task the audit may propose, which only the owner's yes creates.
 
-With `--rules <ref>`, `<ref>` being the batch end before, a fourth part ends the page:
-**Rules and ADRs changed in the batch**, what `rules --since <ref>` shows. A changed
-rule stops no pull request, so this is where the owner reads it, before and after.
+With `--rules`, a fourth part ends the page: **Rules and ADRs changed in the batch**,
+every rule and ADR changed since the commit `HEAD` was at when the batch before ended.
+The script finds that commit from the moment the figures give as `current.since`; where
+the checkout holds no commit that old, the part says so and the rest of the page is
+written. A changed rule stops no pull request, so this is where the owner reads it,
+before and after.
 
 The audit's other sections are folded under them. Every figure is read from the
 document: no agent writes one. A figure the document does not hold shows as "not in the

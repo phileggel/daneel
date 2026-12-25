@@ -27,7 +27,7 @@
       `merge.py`: the ID, `not a finding`, the ADR's file name; an ADR git does not
       track is then left out, being no part of the pull request. Without `--out` no page
       is written.
-  proposal-view.py report --out <page> [--audit <text>] [--rules <ref>] <figures>
+  proposal-view.py report --out <page> [--audit <text>] [--rules] <figures>
       a batch's end, for `/app:run-batch`. <figures> is the JSON document the batch-end
       audit's measure writes; <text> is the audit's Markdown, as posted. The page holds
       three parts in this order. 1, the report: the batch's figures beside the batch
@@ -36,8 +36,9 @@
       guides' lengths, what is left at the end. 2, the audit's `## Open questions`. 3, its
       `## Filed elsewhere` and `## Proposed`. The audit's other sections are folded under
       them. Every figure is read from <figures>; one the document does not hold says so.
-      With `--rules`, a fourth part ends the page: what `rules --since <ref>` shows,
-      every rule and ADR the batch changed, <ref> being the batch end before.
+      With `--rules`, a fourth part ends the page: every rule and ADR changed since the
+      commit `HEAD` was at when the batch before ended, the moment <figures> gives as
+      `current.since`. Where the checkout holds no such commit, the part says so.
       The page is read and answered in chat; it is no record: the audit's issue is.
 
 A rule is known by its ID: capital letters, a hyphen, digits (`ORD-120`), or one to four
@@ -297,23 +298,25 @@ def rules_documents(settings: str | None) -> tuple[set[str], str]:
 def entries(lines: list[str]) -> set[str]:
     """What a rules document says is not a finding, one text per line shown: what stands
     under a heading that says so, at any depth, a table's rows included; any paragraph
-    that begins with the words; and the list such a paragraph introduces when it ends
-    with a colon."""
-    def shown(block: dict) -> set[str]:
-        return {" ".join(ITEM.sub("", text, count=1).split()) for _, text in block["shows"]
-                if text.strip() and not SEPARATOR.fullmatch(text.strip())}
+    that begins with the words, and the list it introduces when it ends with a colon; any
+    item of a list that begins with them, a rule's list included."""
+    def bare(text: str) -> str:
+        return " ".join(ITEM.sub("", text, count=1).split())
 
     found, introduced = set(), False
     for block in blocks(lines):
         if block["label"] == "heading":
             introduced = False
             continue
-        begins = block["label"] == "text" and NOT_A_FINDING_FIRST.match(block["text"])
-        a_list = block["label"] == "text" and block["shows"] and block["shows"][0][0] == "item"
+        first = block["shows"][0][0] if block["shows"] else None
+        a_list = block["label"] == "text" and first == "item"
+        begins = block["label"] == "text" and first == "text" and NOT_A_FINDING_FIRST.match(block["text"])
         if NOT_A_FINDING.search(block["heading"]) or (introduced and a_list):
-            found |= shown(block)
+            found |= {bare(text) for _, text in block["shows"] if text.strip() and not SEPARATOR.fullmatch(text.strip())}
         elif begins:
             found.add(" ".join(block["text"].split()))
+        else:
+            found |= {bare(text) for kind, text in block["shows"] if kind == "item" and NOT_A_FINDING_FIRST.match(bare(text))}
         introduced = (introduced and a_list) or (bool(begins) and block["text"].rstrip().endswith(":"))  # a loose list is a block per item
     return found
 
@@ -373,6 +376,19 @@ def gather_rules(since: str | None, tracked: bool = False) -> tuple[list[dict], 
     waits += [("created", ident, path, "") for ident, path in ids.items() if ident not in old_ids]
     waits += [("removed", ident, path, "") for ident, path in old_ids.items() if ident not in ids]
     return [{"id": "Rules and ADRs", "files": files}], sorted(waits, key=lambda wait: (wait[2], wait[0], wait[1], wait[3]))
+
+
+def render_batch_rules(since: object) -> str:
+    """Part 4 of a batch's page: every rule and ADR changed since the commit HEAD was at
+    when the batch before ended, at the moment `since`; or why that cannot be shown."""
+    if not moment(since):
+        return '<p class="none">The figures give no moment for the batch end before: the rules are not compared.</p>'
+    held = git(Path.cwd(), "rev-list", "-1", f"--before={since}", "HEAD")
+    start = os.fsdecode(held.stdout).strip()
+    if held.returncode != 0 or not start:
+        return f'<p class="none">This checkout holds no commit from before {esc(day(since))}, the batch end before: the rules are not compared.</p>'
+    changes, _ = gather_rules(start)
+    return render_diff(changes) if changes[0]["files"] else '<p class="none">No rules document and no ADR changed.</p>'
 
 
 def waiting(waits: list[tuple[str, str, str, str]]) -> list[str]:
@@ -1482,7 +1498,7 @@ def main(argv: list[str] | None = None) -> int:
     report = kinds.add_parser("report", help="a batch's end: its figures, then the audit's open questions and tickets")
     report.add_argument("--out", required=True, type=Path, metavar="<page>")
     report.add_argument("--audit", type=Path, metavar="<text>", help="the audit's Markdown, for its open questions and its tickets")
-    report.add_argument("--rules", metavar="<ref>", help="the batch end before: the page ends with every rule and ADR changed since")
+    report.add_argument("--rules", action="store_true", help="the page ends with every rule and ADR changed since the batch before ended")
     report.add_argument("figures", type=Path, metavar="<figures>", help="the JSON document the audit's measure writes")
     args = parser.parse_args(argv)
     said = []
@@ -1505,11 +1521,10 @@ def main(argv: list[str] | None = None) -> int:
             proposals = gather_mocks(args.folders)
             title, body = "Mocks " + ", ".join(entry["id"] for entry in proposals), render_mocks(proposals)
         elif args.kind == "report":
-            title, body = render_report(gather_report(args.figures, args.audit))
+            found = gather_report(args.figures, args.audit)
+            title, body = render_report(found)
             if args.rules:
-                changes, _ = gather_rules(args.rules)
-                body += ("<h2>4. Rules and ADRs changed in the batch</h2>"
-                         + (render_diff(changes) if changes[0]["files"] else '<p class="none">No rules document and no ADR changed.</p>'))
+                body += "<h2>4. Rules and ADRs changed in the batch</h2>" + render_batch_rules(found["figures"]["current"].get("since"))
         elif args.kind == "rules":
             if not changes[0]["files"]:
                 raise Refused("no rules document and no ADR changed: there is nothing to show")

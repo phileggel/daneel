@@ -84,10 +84,10 @@ Then write the sweep's record to `{record}`, a scratchpad file;
 
     gh issue create --label batch-audit --title "Batch <date>" --body-file {record}
 
-Then `/flow:flow-audit` and its page, `{page}` a scratchpad file, `<start>` the
-audit's (exit 1: say why; Step 5 unchanged):
+Then `/flow:flow-audit` and its page,
+`{page}` a scratchpad file (exit 1: say why; Step 5 unchanged):
 
-    python3 ${CLAUDE_PLUGIN_ROOT}/proposal-view/proposal-view.py report --out {page} --rules <start> --audit logs/flow-audit.md logs/flow-audit.json
+    python3 ${CLAUDE_PLUGIN_ROOT}/proposal-view/proposal-view.py report --out {page} --rules --audit logs/flow-audit.md logs/flow-audit.json
 
 Then the release due:
 

@@ -549,16 +549,20 @@ def ensure_findings_graded(number: int) -> None:
 
 def unvalidated(keys: list[str], body: str) -> list[str]:
     """The keys no line of the pull request's body validates: a line counts when it holds
-    the key, the word `validated` and a `#NNN`, and denies nothing (`not validated yet`
-    does not count). A key of several words (`not a finding`) is read whatever its case."""
+    the key and, the keys left aside, the word `validated`, a `#NNN` and no word that
+    denies (`not validated yet` does not count). A key of several words (`not a finding`)
+    is read whatever its case."""
+    names = {key: re.compile(rf"(?<![\w-]){re.escape(key)}(?![\w-])", re.IGNORECASE if " " in key else 0) for key in keys}
+
     def says_yes(line: str) -> bool:
-        said = re.sub(r"not a finding", "", line, flags=re.IGNORECASE)
+        said = re.sub(r"not a finding", " ", line, flags=re.IGNORECASE)
+        for key in sorted(names, key=len, reverse=True):  # a key's own words say nothing: `014-no-orm.md`, `012-input-is-validated.md`
+            said = names[key].sub(" ", said)
         return bool(re.search(r"\bvalidated\b", said, re.IGNORECASE) and re.search(r"#\d+", said)
                     and not re.search(r"\b(?:not|never|no|nor|without)\b|n't\b", said, re.IGNORECASE))
 
     lines = [line for line in body.splitlines() if says_yes(line)]
-    return [key for key in keys
-            if not any(re.search(rf"(?<![\w-]){re.escape(key)}(?![\w-])", line, re.IGNORECASE if " " in key else 0) for line in lines)]
+    return [key for key in keys if not any(names[key].search(line) for line in lines)]
 
 
 def ensure_rules_validated(number: int, target: str) -> None:

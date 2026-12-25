@@ -14,6 +14,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from unittest import mock
 
@@ -871,6 +872,15 @@ class TheRulesGate(View):
         self.edit(repo, "- An item of another list.", "- An item of another list.\n\n- One more.", path="docs/backend-rules.md")
         self.assertEqual(self.said(repo), [self.WAITS, "  created not a finding, docs/backend-rules.md: An `unwrap()` in a test."])
 
+    def test_an_item_that_begins_with_not_a_finding_waits_in_any_list_and_in_a_rule_s(self):
+        document = "# Rules\n\n**B1** — A use case owns its transaction:\n\n- It opens it.\n\nNotes.\n\n- A note.\n"
+        repo = self.project(**{"docs/backend-rules.md": document})
+        self.edit(repo, "- It opens it.", "- It opens it.\n- Not a finding: a read with no transaction.", path="docs/backend-rules.md")
+        self.edit(repo, "- A note.", "- A note.\n- **Not a finding**: a `clone()`.", path="docs/backend-rules.md")
+        self.assertEqual(self.said(repo), [
+            self.WAITS, "  created not a finding, docs/backend-rules.md: **Not a finding**: a `clone()`.",
+            "  created not a finding, docs/backend-rules.md: Not a finding: a read with no transaction."])
+
     def test_a_rule_that_is_an_item_inside_a_list_s_item_is_read_as_a_rule(self):
         document = "# Rules\n\n- Layers:\n  - **B1** — A use case owns its transaction.\n  - **B2** — An amount is an integer of cents.\n- A note.\n"
         repo = self.project(**{"docs/backend-rules.md": document})
@@ -1411,24 +1421,39 @@ class TheReportPage(View):
         self.fail(f"no row {name!r}")
 
     def test_with_rules_the_page_ends_with_every_rule_and_adr_changed_since_the_batch_end_before(self):
+        """The batch end before is found from the figures' `current.since`: no ref is given."""
         repo = self.checkout("acme", {".claude/daneel.json": json.dumps(SETTINGS), "docs/backend-rules.md": BACKEND_RULES,
                                       "docs/frontend-rules.md": FRONTEND_RULES, "docs/decisions/001-integer-amounts.md": ADR})
-        git(repo, "tag", "-a", "batch/2026-10-03", "-m", "Batch ended")
+        ended = datetime.now(timezone.utc).replace(microsecond=0) + timedelta(minutes=5)
         figures = self.top / "flow-audit.json"
-        figures.write_text(json.dumps(FIGURES), encoding="utf-8")
-        ask = ("report", "--out", str(self.page), "--rules", "batch/2026-10-03", str(figures))
+        figures.write_text(json.dumps({**FIGURES, "current": {**FIGURES["current"], "since": ended.isoformat()}}), encoding="utf-8")
+        ask = ("report", "--out", str(self.page), "--rules", str(figures))
         self.assertIn('<h2>4. Rules and ADRs changed in the batch</h2><p class="none">No rules document and no ADR changed.</p>',
                       self.written(*ask, cwd=repo))
         self.edit(repo, "integer of cents (ADR-001).", "integer of cents, never a float (ADR-001).", path="docs/backend-rules.md")
         (repo / "docs/decisions/002-use-cases-take-services.md").write_text("# ADR-002\n\nA use case takes its services.\n", encoding="utf-8")
         git(repo, "add", "-A")
-        git(repo, "commit", "-q", "-m", "the batch's work")
+        later = (ended + timedelta(hours=1)).isoformat()
+        subprocess.run(["git", "commit", "-q", "-m", "the batch's work"], cwd=repo, check=True, capture_output=True,
+                       env={**os.environ, "GIT_COMMITTER_DATE": later, "GIT_AUTHOR_DATE": later})
         report, last = self.written(*ask, cwd=repo).split("<h2>4. Rules and ADRs changed in the batch</h2>")
         self.assertIn("<h2>3. Tickets</h2>", report)
         self.assertEqual(re.findall(r'<tr class="(\w+)" id="s\d+"><th>([^<]+)<span>', last), [("changed", "B2")])
         self.assertIn("An amount is an integer of cents<ins>, never a float</ins> (ADR-001).", last)
         self.assertIn("<code>docs/decisions/002-use-cases-take-services.md</code>, added", last)
         self.assertNotIn("4. Rules and ADRs", self.report())  # not asked: the page ends as before
+
+    def test_with_rules_a_batch_end_before_this_checkout_s_first_commit_is_said_and_the_page_is_written(self):
+        repo = self.checkout("acme", {".claude/daneel.json": json.dumps(SETTINGS), "docs/backend-rules.md": BACKEND_RULES})
+        figures = self.top / "flow-audit.json"
+        figures.write_text(json.dumps({**FIGURES, "current": {**FIGURES["current"], "since": "2001-02-03T04:05:06+00:00"}}), encoding="utf-8")
+        page = self.written("report", "--out", str(self.page), "--rules", str(figures), cwd=repo)
+        self.assertIn("<h2>1. Report</h2>", page)
+        self.assertIn('<h2>4. Rules and ADRs changed in the batch</h2><p class="none">This checkout holds no commit from before 2001-02-03, '
+                      "the batch end before: the rules are not compared.</p>", page)
+        figures.write_text(json.dumps({**FIGURES, "current": {**FIGURES["current"], "since": None}}), encoding="utf-8")
+        self.assertIn("The figures give no moment for the batch end before: the rules are not compared.",
+                      self.written("report", "--out", str(self.page), "--rules", str(figures), cwd=repo))
 
     def without(self, *keys):
         """The figures, one key deep in them taken away."""
