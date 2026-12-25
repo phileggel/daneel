@@ -70,8 +70,8 @@ the spec of the view that shows them, else in the core's, as
 - A rule is written only when it gives a test that its scenarios and the mock do not: a
   complete list, a limit, a computation, an order, a refusal no scenario plays.
 
-Then `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/spec-check.py lint <file> --readme <README>` on
-each drafted file: fix each line it prints about a scenario; its `To read` line: read
+Then `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/spec-check.py lint <file> --readme <the draft's README>`
+on each drafted file: fix its lines about a scenario; its `To read` line: read
 each rule, change or leave it.
 
 A change with steps between parts, states, or several modules gets a diagram, no other: a
