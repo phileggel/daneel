@@ -42,7 +42,7 @@ says; code in another context's folder is 🔴.
 
 For each `#[tauri::command]` of the domain, from the code:
 
-- a rule asks for it, whatever the IDs given;
+- a rule of the whole spec asks for it;
 - each refusal a rule states has its own error, a catch-all (`DbError`, `Unknown`) not
   counting; each error returned answers a rule, a catch-all aside;
 - a call in the feature's `gateway.ts`, and a backend and a frontend test that name or
