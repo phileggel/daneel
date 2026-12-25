@@ -180,16 +180,23 @@ first document (`docs/adr` when the key is not set).
   it is read against the commit the branch left `<ref>` at, so what the branch
   committed counts and what `<ref>` gained since does not.
 - A rule of a rules document is known by its ID, with or without a hyphen (`BE-39`,
-  `B44`), in bold at the start of a paragraph or of a list's item.
+  `B44`), in bold at the start of a paragraph or of a list's item. Without a hyphen it
+  is one to four capital letters then digits, and nothing after: `E2E` is no ID, but a
+  bold `H1` or `MD5` that begins a paragraph is read as one.
 - The script prints what waits for the owner's yes, one line each: a rule's ID that
   appears or goes, a line added to what is not a finding, an ADR file added. A rule moved
   to another rules document waits for nothing, and neither does a rule whose text
   changed: the batch's end shows it. What is not a finding is what stands under a
-  heading that says so, and any paragraph that begins with those words.
+  heading that holds those words, at any depth and in a table too, any paragraph that
+  begins with them, and the list such a paragraph introduces when it ends with a colon.
+  Such a line moved to another rules document waits for nothing; one copied there does.
+- Each side is read with its own settings: a document the branch stops naming in
+  `review.rules` loses its rules, which wait as removed, and one it renames keeps them.
 - The page opens on those lines, then shows each changed, new or removed rule before
   and after, and a new ADR whole.
 - Without `--out` no page is written. With `--keys` the script prints each waiting
-  one's key and nothing else: the ID, `not a finding`, the ADR's file name.
+  one's key and nothing else: the ID, `not a finding`, the ADR's file name; an ADR
+  file git does not track is then left out, since no pull request lands it.
   `run-entry`'s `merge.py` reads them, and refuses a pull request whose body does not
   say, for each key, on a line: the key, `validated`, and the `#NNN` of the issue or pull
   request whose comment records the owner's yes.

@@ -24,7 +24,8 @@
       a finding, an ADR file added. Each side is read with its own settings: a document
       the branch stops naming loses its rules, one it renames keeps them. A changed
       rule's text waits for nothing: the batch's end shows it. With `--keys` it prints nothing else than each one's key, for
-      `merge.py`: the ID, `not a finding`, the ADR's file name. Without `--out` no page
+      `merge.py`: the ID, `not a finding`, the ADR's file name; an ADR git does not
+      track is then left out, being no part of the pull request. Without `--out` no page
       is written.
   proposal-view.py report --out <page> [--audit <text>] [--rules <ref>] <figures>
       a batch's end, for `/app:run-batch`. <figures> is the JSON document the batch-end
@@ -40,7 +41,7 @@
       The page is read and answered in chat; it is no record: the audit's issue is.
 
 A rule is known by its ID: capital letters, a hyphen, digits (`ORD-120`), or one to four
-capital letters and digits (`B44`), in the bold
+capital letters then digits and nothing after (`B44`, not `E2E`), in the bold
 title that begins a paragraph (`**ORD-120 — Title**`) or a list's item (`- **BE-39** …`),
 or in the first cell of a table row.
 A rule's ID may end in a letter (`ORD-120A`). A scenario's ID is a trigram, `-S` and a
@@ -148,7 +149,7 @@ NO_HEADING = "(before the first heading)"
 CONTEXT = 3
 ALIKE = 0.5  # two lines sharing at least this part of their words have the changed ones marked
 # A rule's (`ORD-120`, `ORD-120A`), a former example's (`ORD-120-E1`), a scenario's (`ORD-S1`); a rules document's without a hyphen (`B44`).
-RULE_ID = r"(?:[A-Z][A-Z0-9]*-(?:\d+[A-Za-z]?(?:-E\d+)?|S\d+)|[A-Z]{1,4}\d+[A-Za-z]?)"
+RULE_ID = r"(?:[A-Z][A-Z0-9]*-(?:\d+[A-Za-z]?(?:-E\d+)?|S\d+)|[A-Z]{1,4}\d+)"
 RULE = re.compile(rf"\*\*({RULE_ID})\b")  # a rule's bold title, at the start of a paragraph
 ROW = re.compile(rf"\|\s*\**({RULE_ID})\**\s*\|")  # a rule's row in a table: its first cell
 TITLE = re.compile(rf"(\*\*{RULE_ID}\b.*?\*\*)\s*[:.—–-]?\s+(?=\S)")  # `**ORD-120 — Title**: text`, `**B44** — text`
@@ -295,27 +296,36 @@ def rules_documents(settings: str | None) -> tuple[set[str], str]:
 
 def entries(lines: list[str]) -> set[str]:
     """What a rules document says is not a finding, one text per line shown: what stands
-    under a heading that says so, at any depth, a table's rows included, and any paragraph
-    that begins with the words."""
-    found = set()
+    under a heading that says so, at any depth, a table's rows included; any paragraph
+    that begins with the words; and the list such a paragraph introduces when it ends
+    with a colon."""
+    def shown(block: dict) -> set[str]:
+        return {" ".join(ITEM.sub("", text, count=1).split()) for _, text in block["shows"]
+                if text.strip() and not SEPARATOR.fullmatch(text.strip())}
+
+    found, introduced = set(), False
     for block in blocks(lines):
         if block["label"] == "heading":
+            introduced = False
             continue
-        if NOT_A_FINDING.search(block["heading"]):
-            found |= {" ".join(ITEM.sub("", text, count=1).split()) for _, text in block["shows"]
-                      if text.strip() and not SEPARATOR.fullmatch(text.strip())}
-        elif block["label"] == "text" and NOT_A_FINDING_FIRST.match(block["text"]):
+        begins = block["label"] == "text" and NOT_A_FINDING_FIRST.match(block["text"])
+        a_list = block["label"] == "text" and block["shows"] and block["shows"][0][0] == "item"
+        if NOT_A_FINDING.search(block["heading"]) or (introduced and a_list):
+            found |= shown(block)
+        elif begins:
             found.add(" ".join(block["text"].split()))
+        introduced = bool(begins) and block["text"].rstrip().endswith(":")
     return found
 
 
-def gather_rules(since: str | None) -> tuple[list[dict], list[tuple[str, str, str, str]]]:
+def gather_rules(since: str | None, tracked: bool = False) -> tuple[list[dict], list[tuple[str, str, str, str]]]:
     """The change of the project's rules documents and ADRs against the commit the branch
     left `since` at (None: HEAD), as `gather_diff` gives a folder's; and what of it waits
     for the owner's yes, each (what happened, its key, its file, its text or "").
 
     Each side is read with its own settings: a document the branch stops naming loses its
-    rules, and one it renames keeps them."""
+    rules, and one it renames keeps them. With `tracked`, an ADR git does not track is not
+    read: it is no part of what a pull request lands."""
     top = git(Path.cwd(), "rev-parse", "--show-toplevel")
     if top.returncode != 0:
         raise Refused("the working directory is not under git")
@@ -343,23 +353,23 @@ def gather_rules(since: str | None) -> tuple[list[dict], list[tuple[str, str, st
     listed = git(root, "ls-tree", "--name-only", "-z", base, "--", old_folder + "/")
     old_records = {path for path in os.fsdecode(listed.stdout).split("\0") if path.endswith(".md")}
     records = {f"{folder}/{file.name}" for file in (root / folder).glob("*.md") if file.is_file()}
+    if tracked:
+        records &= {path for path in os.fsdecode(git(root, "ls-files", "-z", "--", folder + "/").stdout).split("\0")}
     files = [changed_file(path, before(path), now(path))
              for path in sorted(old_documents | documents | old_records | records) if before(path) != now(path)]
     known = {Path(path).name for path in old_records}
     waits = [("created", Path(path).name, path, "") for path in records if Path(path).name not in known and Path(path).name.lower() != "readme.md"]
-    old_ids, ids, old_entries = {}, {}, set()
-    for path in sorted(old_documents - old_records):
-        text = lines(before(path))
-        old_entries |= entries(text)
-        for block in blocks(text):
-            if block["id"]:
-                old_ids.setdefault(block["id"], path)
-    for path in sorted(documents - records):
-        text = lines(now(path))
-        waits += [("created", "not a finding", path, said) for said in entries(text) - old_entries]
-        for block in blocks(text):
-            if block["id"]:
-                ids.setdefault(block["id"], path)
+    old_ids, ids, old_entries, new_entries = {}, {}, {}, {}
+    for held, said, paths, read in ((old_ids, old_entries, old_documents - old_records, before), (ids, new_entries, documents - records, now)):
+        for path in sorted(paths):
+            text = lines(read(path))
+            said[path] = entries(text)
+            for block in blocks(text):
+                if block["id"]:
+                    held.setdefault(block["id"], path)
+    # A line that left a document and stands in another one was moved, not created; one copied to another document was.
+    left = set().union(*(said - new_entries.get(path, set()) for path, said in old_entries.items()))
+    waits += [("created", "not a finding", path, said) for path, held in new_entries.items() for said in held - old_entries.get(path, set()) - left]
     waits += [("created", ident, path, "") for ident, path in ids.items() if ident not in old_ids]
     waits += [("removed", ident, path, "") for ident, path in old_ids.items() if ident not in ids]
     return [{"id": "Rules and ADRs", "files": files}], sorted(waits, key=lambda wait: (wait[2], wait[0], wait[1], wait[3]))
@@ -1477,7 +1487,7 @@ def main(argv: list[str] | None = None) -> int:
     said = []
     try:
         if args.kind == "rules":
-            changes, waits = gather_rules(args.since)
+            changes, waits = gather_rules(args.since, tracked=args.keys)
             if args.keys:
                 print("\n".join(dict.fromkeys(key for _, key, _, _ in waits)), end="\n" if waits else "")
                 return 0

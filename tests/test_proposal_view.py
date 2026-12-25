@@ -857,6 +857,35 @@ class TheRulesGate(View):
             self.WAITS, "  created not a finding, docs/backend-rules.md: A `LIMIT` with no order.",
             "  created not a finding, docs/backend-rules.md: | A missing index | a table of ten rows |"])
 
+    def test_a_list_that_a_not_a_finding_paragraph_introduces_is_read_with_it(self):
+        document = "# Rules\n\n**B1** — A rule.\n\nNot a finding for the backend lane:\n\n- A `clone()`.\n\nAnother paragraph.\n\n- An item of another list.\n"
+        repo = self.project(**{"docs/backend-rules.md": document})
+        self.edit(repo, "- A `clone()`.", "- A `clone()`.\n- An `unwrap()` in a test.", path="docs/backend-rules.md")
+        self.edit(repo, "- An item of another list.", "- An item of another list.\n- One more.", path="docs/backend-rules.md")
+        self.assertEqual(self.said(repo), [self.WAITS, "  created not a finding, docs/backend-rules.md: An `unwrap()` in a test."])
+
+    def test_a_not_a_finding_line_copied_to_another_document_waits_and_one_moved_does_not(self):
+        repo = self.project()
+        line = "- A `clone()` on a value of three fields."
+        self.edit(repo, "Not a finding for the frontend lane", f"## Not a finding\n\n{line}\n\nNot a finding for the frontend lane", path="docs/frontend-rules.md")
+        self.assertEqual(self.said(repo), [self.WAITS, "  created not a finding, docs/frontend-rules.md: A `clone()` on a value of three fields."])
+        self.edit(repo, line, "- Nothing yet.", path="docs/backend-rules.md")
+        self.assertEqual(self.said(repo), [self.WAITS, "  created not a finding, docs/backend-rules.md: Nothing yet."])  # the moved line waits for nothing
+
+    def test_a_bold_term_that_is_no_rule_s_id_is_not_read_as_one(self):
+        repo = self.project()
+        self.edit(repo, "**B2** — An amount", "**E2E** tests live in `e2e/`.\n\n**B2** — An amount", path="docs/backend-rules.md")
+        self.edit(repo, "- A note that is no rule.", "- A note that is no rule.\n- **E2E** is the last layer.", path="docs/frontend-rules.md")
+        self.assertEqual(self.said(repo), [self.NOTHING])
+
+    def test_for_the_merge_an_adr_git_does_not_track_is_no_part_of_the_pull_request(self):
+        repo = self.project()
+        (repo / "docs/decisions/002-a-draft.md").write_text("# ADR-002\n", encoding="utf-8")
+        self.assertEqual(self.said(repo, "--since", "main"), [self.WAITS, "  created 002-a-draft.md, docs/decisions/002-a-draft.md"])
+        self.assertEqual(self.said(repo, "--since", "main", "--keys"), [])
+        git(repo, "add", "docs/decisions/002-a-draft.md")
+        self.assertEqual(self.said(repo, "--since", "main", "--keys"), ["002-a-draft.md"])
+
     def test_a_document_the_branch_stops_naming_loses_its_rules_and_one_it_renames_keeps_them(self):
         repo = self.project()
         renamed = json.loads(json.dumps(SETTINGS))
