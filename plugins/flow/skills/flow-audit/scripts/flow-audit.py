@@ -979,8 +979,9 @@ def batch_end_moment(tag: str) -> datetime:
     if kind == "commit":
         raise SystemExit(
             f"flow-audit: the tag {tag} is not annotated: its date is its commit's, not the batch end's, so the batch's "
-            "last pull request falls outside the window. Nothing is measured. The owner makes the tag again, annotated "
-            "(`git tag -a`) and dated at the batch's end."
+            "last pull request falls outside the window. Nothing is measured. The owner replaces it, here and on origin, "
+            "by an annotated tag on the same commit, dated just after the batch's last merge (`GIT_COMMITTER_DATE`, "
+            "`git tag -a -f`). The agent does not: that rewrites a pushed tag."
         )
     if not made:
         try:

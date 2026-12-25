@@ -790,7 +790,7 @@ class RangeEndTest(unittest.TestCase):
             with self.subTest(tag=tag), mock.patch.object(
                 flow_audit, "_git", return_value="commit 2026-10-20T18:00:00+02:00\n"
             ) as git:
-                with self.assertRaisesRegex(SystemExit, f"the tag {tag} is not annotated.*Nothing is measured.*git tag -a"):
+                with self.assertRaisesRegex(SystemExit, f"the tag {tag} is not annotated.*Nothing is measured.*The owner replaces it.*GIT_COMMITTER_DATE.*The agent does not"):
                     flow_audit.batch_end_moment(tag)
                 git.assert_called_once()  # not read as a commit either
 

@@ -70,8 +70,12 @@ What a project must act on when it takes a new version of this plugin.
   batch's last pull request was left out and nothing said so. `method.md` § 5 now says the
   tag that closes a batch is annotated. To take it: nothing, except where a tag the audit
   is given is not annotated (`git for-each-ref --format='%(objecttype) %(refname:short)' refs/tags`
-  shows `commit` before it): the owner makes it again with `git tag -a`, dated at the
-  batch's end, before the next audit.
+  shows `commit` before it). The owner then replaces it, before the next audit, in three
+  commands. `GIT_COMMITTER_DATE="<a time just after the batch's last merge>" git tag -a -f <tag> <tag>^{commit} -m "Batch ended"`
+  makes it annotated on the same commit; without the date, the tag is dated now and the
+  window takes the pull requests merged since. `git push --force origin refs/tags/<tag>`
+  replaces it on origin. `git fetch origin --tags --force` takes it in each other
+  checkout, where a plain fetch of the tags fails on the old one.
 
 ## flow 0.15.1 — 2026-12-22
 
