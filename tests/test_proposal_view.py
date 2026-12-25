@@ -1098,6 +1098,7 @@ FIGURES = {
                           "minutes_first_opened_to_last_merged": 900.0, "by_type": {"feat": 4, "fix": 11}},
         "ci": {"rounds": 28, "branches": 18, "rounds_beyond_the_first": 10, "failures_by_workflow": {"Quality": 3},
                "cancelled_by_workflow": {}, "reruns": [{"workflow": "Review", "branch": "fix/50-total", "failed_attempts": 2}],
+               "failed_on_main": [{"workflow": "Quality", "commit": "1a2b3c4d5e6f", "url": "https://example.test/runs/7"}],
                "median_minutes_by_workflow": {"Quality": 3.0},
                "later_rounds": {"after_a_failed_check": 0, "rebase_after_a_failed_check": 2, "rebase": 3, "fix": 5, "unreadable": 0}},
         "open": {"issues": {"at_start": 17, "at_end": 30}, "dependabot_pull_requests": {"at_start": 0, "at_end": 1}},
@@ -1207,6 +1208,8 @@ class TheReportPage(View):
         self.assertEqual(self.row(page, "Closed without merging"), ["#44", "none"])
         self.assertEqual(self.row(page, "Failed checks, by workflow"), ["Quality 3", "—"])
         self.assertEqual(self.row(page, "Checks run again after a failure"), ["Review on fix/50-total ×2", "—"])
+        # The batch before was measured by a `flow` that had no such figure.
+        self.assertEqual(self.row(page, "Round workflow's runs failed on main"), ["Quality at 1a2b3c4", "not in the figures"])
 
     def test_the_causes_of_the_later_rounds_are_those_that_happened_and_the_batch_s_alone(self):
         self.assertEqual(self.row(self.report(), "What caused them"),
