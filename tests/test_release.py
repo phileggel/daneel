@@ -642,7 +642,8 @@ class BatchEnd(Bare):
         self.git(self.work, "push", "-q", "origin", "main")
         again = self.batch_end()
         self.assertEqual((again.returncode, again.stdout), (1, ""))
-        self.assertEqual(again.stderr, "batch-end: batch/2026-01-17 already ends a batch, and the Project names no batch after it; nothing is tagged\n")
+        self.assertEqual(again.stderr, "batch-end: batch/2026-01-17 already ends a batch; nothing is tagged\n"
+                                       "batch-end: on the Project, give the items of the batch that ends now a Batch no tag holds, then run this again\n")
         self.assertEqual(self.git(self.origin, "tag").stdout, "batch/2026-01-17\n")
         self.assertEqual(self.git(self.origin, "rev-parse", "batch/2026-01-17").stdout, first)
 

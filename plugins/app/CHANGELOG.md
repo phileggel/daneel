@@ -54,8 +54,11 @@ What a project must act on when it takes a new version of this plugin.
   The script now reads the name with `project.py batch --name` and tags `batch/<that
   name>`. It names the tag from the UTC date, as before, where the project sets no Project
   or no item holds a Batch. It tags nothing where a tag already holds that name, or
-  where the Project is set and cannot be read. To take it: nothing; a batch under way ends
-  under the name its items hold.
+  where the Project is set and cannot be read; `/app:run-batch` Step 4 then says why and
+  opens no `batch-audit` issue. To take it: a batch under way ends under the name its
+  items hold. Where a tag of an earlier batch holds that name, which the tags named from
+  the date allowed, the script refuses: on the Project, give the batch's items a Batch no
+  tag holds, then run it again.
 
 ## app 0.30.0 — 2026-12-22
 

@@ -11,7 +11,8 @@
 # with `origin/main`; a batch ended already at this commit (a `batch/*` tag, a release cut
 # on one, any release of a project with no `batch/*` tag: `flow`'s `batch-ends.sh` counts
 # these the same way); the Project is set and cannot be read; a tag already holds its
-# Batch, or its Batch is no tag name.
+# Batch (the fix is printed: another Batch for the items of the batch that ends), or its
+# Batch is no tag name.
 #
 # Use, from the project's checkout:   bash <skill>/scripts/batch-end.sh
 set -euo pipefail
@@ -48,7 +49,8 @@ if [ -z "$board" ]; then
         n=$((n + 1))
     done
 elif git rev-parse -q --verify "refs/tags/$tag" >/dev/null; then
-    echo "batch-end: $tag already ends a batch, and the Project names no batch after it; nothing is tagged" >&2
+    echo "batch-end: $tag already ends a batch; nothing is tagged" >&2
+    echo "batch-end: on the Project, give the items of the batch that ends now a Batch no tag holds, then run this again" >&2
     exit 1
 elif ! git check-ref-format "refs/tags/$tag"; then
     echo "batch-end: the Project's Batch \"$board\" is no tag name; nothing is tagged" >&2

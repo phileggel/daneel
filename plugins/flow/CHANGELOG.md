@@ -43,7 +43,8 @@ What a project must act on when it takes a new version of this plugin.
   With no item Queued, `project.py batch` takes the Batch of the first row that holds
   one, where it took the Batch that sorts last: a name given a day ahead no longer hides
   the batch set after it. To take it: nothing; the refusal names the fix, a name no batch
-  holds, as `2026-01-31.2`.
+  holds, as `2026-01-31.2`. It also meets a batch under way whose name a tag of an earlier
+  batch holds: its items take another Batch on the Project.
 
 ## flow 0.15.1 — 2026-12-22
 
