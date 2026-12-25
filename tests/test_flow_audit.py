@@ -887,6 +887,20 @@ class LeftoversTest(unittest.TestCase):
     def item(self, number, status, labels=()):
         return {"content": {"type": "Issue", "number": number}, "status": status, "labels": list(labels)}
 
+    def test_an_open_issue_whose_slices_are_all_closed_is_left(self):
+        """Its last slice closed, a parent weighs its full size in the backlog and nothing
+        showed it (#383): it is closed, or what is left of it is written as a slice."""
+        closed, still_open = {"closedAt": "2026-01-10T10:00:00Z"}, {"closedAt": None}
+        issues = [{"number": 371, "closedAt": None, "subIssues": [closed, still_open]},
+                  {"number": 370, "closedAt": None, "subIssues": [closed, closed]},
+                  {"number": 372, "closedAt": None, "subIssues": []},                       # no slice: no parent
+                  {"number": 373, "closedAt": "2026-01-12T10:00:00Z", "subIssues": [closed]}]  # closed with its slices
+        self.assertEqual(flow_audit.parents_all_slices_closed(issues), [370])
+        with mock.patch.object(flow_audit, "leftovers", return_value={"pull_requests": []}), \
+                mock.patch.object(flow_audit, "project_settings", return_value=None):
+            self.assertEqual(flow_audit.collect_leftovers([], None, issues),
+                             {"parents_all_slices_closed": [370], "pull_requests": []})
+
     def run_leftovers(self, items=None, branches=None, releases=None):
         pull_requests = [{"number": 30, "state": "OPEN", "author": {"login": "acme-owner"}},
                          {"number": 31, "state": "OPEN", "author": {"login": "app/dependabot"}},
