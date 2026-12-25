@@ -1654,7 +1654,7 @@ class TheReportPage(View):
         ends = {"batch/3": "2026-10-10T09:00:00+00:00", "batch/2": "2026-10-03T22:00:00+00:00", "batch/1": "2026-09-26T22:00:00+00:00"}
         nothing = {"collect": ([], []), "_gh_json": [], "_gh_json_lines": [], "collect_reruns": [], "search_issues": [],
                    "collect_pull_request_records": [], "collect_release": None, "guide_lengths": {}, "_git": "",
-                   "project_settings": None}
+                   "project_settings": None, "_comes_before": True}
         out = io.StringIO()
         with contextlib.ExitStack() as stack:
             for name, answer in nothing.items():

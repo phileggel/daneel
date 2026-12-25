@@ -84,6 +84,13 @@ What a project must act on when it takes a new version of this plugin.
   starts no run for a pull request that conflicts with its base, so one that sat in
   conflict was in no figure. A pull request that had no round is left out. To take it:
   nothing.
+- The flow audit stops when two batch ends it is given are not in the same order by date
+  as by commit (#416): `flow-audit.py` exits 1 and says so. A tag made again is dated
+  when it was made again, so it sorted after the batch ends made since: the batch before
+  was measured over a window no batch had, with no pull request merged, and nothing
+  said so. To take it: nothing, except where a batch end's tag was made again without
+  the date of its batch. The owner then replaces it as an entry above says for a tag
+  that is not annotated, dated just after its batch's last merge.
 
 ## flow 0.15.1 — 2026-12-22
 

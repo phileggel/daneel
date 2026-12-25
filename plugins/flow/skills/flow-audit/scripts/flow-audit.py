@@ -25,7 +25,9 @@ Usage, from the project's checkout:
 
 A release is named by its tag, dated by the tag, published or not. A batch
 that ended without a release is named by its `batch/<date>` tag, dated by the tag. A tag
-that is not annotated has no date of its own: the script stops on it (exit 1). The skill
+that is not annotated has no date of its own: the script stops on it (exit 1). It stops
+too (exit 1) when two batch ends it is given are not in the same order by date as by
+commit, as after a tag was made again with the date of that day. The skill
 posts the figures on the batch's `batch-audit` issue. This script has
 no judgment — only counting.
 
@@ -1025,6 +1027,37 @@ def batch_end_moment(tag: str) -> datetime:
     return parse_moment(made)
 
 
+def _comes_before(older: str, newer: str) -> bool:
+    """Whether the commit of `older` is the commit of `newer` or one before it in its history."""
+    result = subprocess.run(
+        ["git", "merge-base", "--is-ancestor", f"{older}^{{commit}}", f"{newer}^{{commit}}"],
+        capture_output=True, text=True, cwd=ROOT, check=False,
+    )
+    if result.returncode not in (0, 1):
+        raise SystemExit(f"flow-audit: git merge-base {older} {newer} failed: {result.stderr.strip()}")
+    return result.returncode == 0
+
+
+def ensure_ends_in_order(ends: list[tuple[str, datetime]]) -> None:
+    """Stop the audit when two batch ends that follow each other, oldest first, are not in
+    that order by date and by commit. A tag made again is dated when it was made again:
+    its window would be empty, or end before it starts, and read as a batch where nothing
+    was merged."""
+    for (older, was), (newer, then) in zip(ends, ends[1:]):
+        by_commit = _comes_before(older, newer)
+        if was <= then and by_commit:
+            continue
+        raise SystemExit(
+            f"flow-audit: the batch ends {older} and {newer} are not in the same order by date as by commit: {older} is dated "
+            f"{was.isoformat()} and {newer} {then.isoformat()}, and the commit of {older} "
+            f"{'comes before' if by_commit else 'does not come before'} the commit of {newer}. Nothing is measured. "
+            "Give the ends in the order of their commits (`<start> [<end>] --previous <the end before>`). If they are, "
+            "one of the two tags was made again and is dated when it was made again: the owner replaces it, here and on "
+            "origin, by an annotated tag on the same commit, dated just after its batch's last merge (`GIT_COMMITTER_DATE`, "
+            "`git tag -a -f`). The agent does not: that rewrites a pushed tag."
+        )
+
+
 def collect() -> tuple[list[dict], list[dict]]:
     """The repository's pull requests and workflow runs, as GitHub lists them."""
     pull_requests = _gh_json(
@@ -1078,6 +1111,10 @@ def main(argv: list[str] | None = None) -> int:
 
     since = batch_end_moment(args.since)
     until = batch_end_moment(args.until) if args.until else datetime.now(timezone.utc)
+    earliest = batch_end_moment(args.previous) if args.previous else since
+    ensure_ends_in_order(
+        ([(args.previous, earliest)] if args.previous else []) + [(args.since, since)] + ([(args.until, until)] if args.until else [])
+    )
     pull_requests, runs = collect()
     issues = list(
         _gh_json(
@@ -1085,7 +1122,6 @@ def main(argv: list[str] | None = None) -> int:
         )
         or []
     )
-    earliest = batch_end_moment(args.previous) if args.previous else since
     reruns = collect_reruns(earliest)
     report = {"current": measure(pull_requests, runs, since, until, reruns, compared)}
     report["current"]["open"] = {
