@@ -27,6 +27,14 @@ What a project must act on when it takes a new version of this plugin.
   needs the owner is flagged at the top, nor that a disagreement between two ordering
   rules is said in one line: `/flow:plan-batch` Step 4 says both, where the proposal is
   written. To take it: a guide of the project that repeats the order takes the new one.
+- `/flow:backlog` step 4 adds the filed issue to the Project (#396): it gives the
+  command, `gh project item-add`, with the Project's number and owner, and its
+  `allowed-tools` covers it. `method.md` § 2 already asked for it; the skill stopped at
+  the labels, and issues filed during a batch stayed off the board until the next
+  planning. The checklist of what a project provides names one more of the Project's
+  workflows: an added item gets the Status Inbox. To take it: in the Project's settings,
+  turn on the built-in workflow "Item added to project" with the Status `Inbox` where it
+  is off. Without it, an item the agent adds has no Status.
 
 ## flow 0.15.1 — 2026-12-22
 
