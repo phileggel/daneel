@@ -832,6 +832,48 @@ class RangeEndTest(unittest.TestCase):
                     flow_audit.batch_end_moment(tag)
                 git.assert_called_once()  # not read as a commit either
 
+    def test_two_ends_in_the_same_order_by_date_and_by_commit_pass_and_git_is_asked_for_each_pair(self):
+        ends = [("batch/2026-10-18", flow_audit.parse_moment("2026-10-18T16:00:00Z")),
+                ("batch/2026-10-19", flow_audit.parse_moment("2026-10-19T16:00:00Z")),
+                ("batch/2026-10-20", flow_audit.parse_moment("2026-10-20T16:00:00Z"))]
+        done = subprocess.CompletedProcess([], 0, "", "")
+        with mock.patch.object(flow_audit.subprocess, "run", return_value=done) as run:
+            flow_audit.ensure_ends_in_order(ends)
+            flow_audit.ensure_ends_in_order(ends[:1])  # one end: nothing to compare
+        self.assertEqual([call.args[0] for call in run.call_args_list], [
+            ["git", "merge-base", "--is-ancestor", "batch/2026-10-18^{commit}", "batch/2026-10-19^{commit}"],
+            ["git", "merge-base", "--is-ancestor", "batch/2026-10-19^{commit}", "batch/2026-10-20^{commit}"]])
+
+    def test_a_tag_made_again_with_a_later_date_stops_the_audit_whichever_order_the_ends_are_given_in(self):
+        """`.5` was made again after `.6`: its commit comes first, its date last."""
+        five = ("batch/2026-10-20.5", flow_audit.parse_moment("2026-10-20T21:50:00Z"))
+        six = ("batch/2026-10-20.6", flow_audit.parse_moment("2026-10-20T20:48:00Z"))
+        said = "Nothing is measured.*the owner replaces it.*GIT_COMMITTER_DATE.*The agent does not"
+        with mock.patch.object(flow_audit.subprocess, "run", return_value=subprocess.CompletedProcess([], 1, "", "")):
+            with self.assertRaisesRegex(SystemExit, "batch/2026-10-20.6 and batch/2026-10-20.5 are not in the same order by date as by commit.*"
+                                                    "does not come before.*" + said):
+                flow_audit.ensure_ends_in_order([six, five])  # by date
+        with mock.patch.object(flow_audit.subprocess, "run", return_value=subprocess.CompletedProcess([], 0, "", "")):
+            with self.assertRaisesRegex(SystemExit, "batch/2026-10-20.5 and batch/2026-10-20.6 are not in the same order.*"
+                                                    "dated 2026-10-20T21:50:00\\+00:00 and batch/2026-10-20.6 2026-10-20T20:48:00\\+00:00.*comes before.*" + said):
+                flow_audit.ensure_ends_in_order([five, six])  # by commit
+
+    def test_the_audit_itself_stops_on_ends_out_of_order_before_it_reads_github(self):
+        dates = {"batch/2026-10-20.5": "2026-10-20T21:50:00Z", "batch/2026-10-20.6": "2026-10-20T20:48:00Z", "batch/2026-10-20.7": "2026-10-20T22:30:00Z"}
+        with mock.patch.object(flow_audit, "batch_end_moment", side_effect=lambda tag: flow_audit.parse_moment(dates[tag])), \
+                mock.patch.object(flow_audit, "_comes_before", return_value=True) as compared, \
+                mock.patch.object(flow_audit, "collect") as collect:
+            with self.assertRaisesRegex(SystemExit, "batch/2026-10-20.5 and batch/2026-10-20.6 are not in the same order"):
+                flow_audit.main(["batch/2026-10-20.6", "batch/2026-10-20.7", "--previous", "batch/2026-10-20.5"])
+        compared.assert_called_once_with("batch/2026-10-20.5", "batch/2026-10-20.6")  # the end before, then the start
+        collect.assert_not_called()
+
+    def test_a_commit_git_cannot_compare_stops_the_audit_with_git_s_word(self):
+        ends = [("v0.1.0", flow_audit.parse_moment("2026-10-18T16:00:00Z")), ("v0.2.0", flow_audit.parse_moment("2026-10-19T16:00:00Z"))]
+        with mock.patch.object(flow_audit.subprocess, "run", return_value=subprocess.CompletedProcess([], 128, "", "fatal: Not a valid object name")):
+            with self.assertRaisesRegex(SystemExit, "git merge-base v0.1.0 v0.2.0 failed: fatal: Not a valid object name"):
+                flow_audit.ensure_ends_in_order(ends)
+
     def test_a_batch_tag_without_a_date_stops_the_audit(self):
         with mock.patch.object(flow_audit, "_git", return_value="\n"):
             with self.assertRaises(SystemExit):
