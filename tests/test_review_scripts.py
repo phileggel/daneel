@@ -148,7 +148,7 @@ class ReviewLanesTest(unittest.TestCase):
 
     def test_documents_no_reviewer_reads_fire_nothing(self):
         self.assertEqual(self.lanes("README.md", "docs/README.md", "screenshots/a.png"), [])
-        self.assertEqual(self.lanes("docs/spec/README.md", "docs/contracts/README.md"), [])
+        self.assertEqual(self.lanes("docs/spec/README.md", "docs/notes/a.md"), [])
 
     def test_rust_and_typescript_fire_their_lane_and_arch(self):
         self.assertEqual(self.lanes("src-tauri/src/context/a/domain.rs"), ["backend", "arch"])
@@ -182,19 +182,16 @@ class ReviewLanesTest(unittest.TestCase):
             self.assertEqual(self.lanes(path), ["infra"], path)
         self.assertEqual(self.lanes("scripts/tests/test_merge.py"), [])
 
-    def test_specs_contracts_and_adrs_fire_their_reviewers(self):
-        self.assertEqual(
-            self.lanes("docs/spec/a.md", "docs/contracts/a-contract.md", "docs/adr/003-x.md"),
-            ["spec", "contract", "adr"],
-        )
+    def test_specs_and_adrs_fire_their_reviewers(self):
+        self.assertEqual(self.lanes("docs/spec/a.md", "docs/adr/003-x.md"), ["spec", "adr"])
 
-    def test_the_spec_contract_and_adr_folders_follow_the_project_s_readmes(self):
+    def test_the_spec_and_adr_folders_follow_the_project_s_readmes(self):
         self.settings({"review": {"rules": {
-            "spec": ["specs/README.md", "docs/glossary.md"], "contract": ["api/contracts/README.md"], "adr": ["decisions/README.md"],
+            "spec": ["specs/README.md", "docs/glossary.md"], "adr": ["decisions/README.md"],
         }}})
-        self.assertEqual(self.lanes("specs/orders.md", "api/contracts/orders.md", "decisions/003-x.md"), ["spec", "contract", "adr"])
+        self.assertEqual(self.lanes("specs/orders.md", "decisions/003-x.md"), ["spec", "adr"])
         # Each kind's README is its conventions, not a document of it; the defaults still fire.
-        self.assertEqual(self.lanes("specs/README.md", "api/contracts/README.md"), [])
+        self.assertEqual(self.lanes("specs/README.md"), [])
         self.assertEqual(self.lanes("docs/spec/a.md", "docs/adr/003-x.md"), ["spec", "adr"])
 
     def test_the_guides_are_flow_audit_s(self):
@@ -232,16 +229,16 @@ class ReviewLanesTest(unittest.TestCase):
         out = self.lanes("src-tauri/src/lib.rs", json_out=True)
         self.assertEqual(
             list(out),
-            ["backend", "frontend", "arch", "sql", "infra", "security", "e2e", "spec", "contract", "adr", "guides"],
+            ["backend", "frontend", "arch", "sql", "infra", "security", "e2e", "spec", "adr", "guides"],
         )
         self.assertEqual([lane for lane, on in out.items() if on], ["backend", "arch"])
         agents = SCRIPTS.parent / "agents"
         for lane in out:
-            name = {"spec": "spec-reviewer", "contract": "contract-reviewer", "adr": "adr-reviewer"}.get(lane, f"reviewer-{lane}")
+            name = {"spec": "spec-reviewer", "adr": "adr-reviewer"}.get(lane, f"reviewer-{lane}")
             self.assertTrue((agents / f"{name}.md").exists(), name)
 
 
-LANES = ["backend", "frontend", "arch", "sql", "infra", "security", "e2e", "spec", "contract", "adr", "guides"]
+LANES = ["backend", "frontend", "arch", "sql", "infra", "security", "e2e", "spec", "adr", "guides"]
 
 
 class SessionPiece(unittest.TestCase):
@@ -279,7 +276,7 @@ class SessionPiece(unittest.TestCase):
         self.write(".claude/daneel.json", "{}\n")
         self.write(".claude/skills/x/SKILL.md", "a skill the branch brings\n")
         self.write("docs/backend-rules.md", "loosened backend rules\n")
-        self.write("docs/contracts/README.md", "conventions the branch adds\n")
+        self.write("docs/adr/README.md", "conventions the branch adds\n")
         self.write("src/a.rs", "fn a() { b() }\n")
         git(self.repo, "add", ".")
         git(self.repo, "commit", "-qm", "work")
@@ -401,7 +398,7 @@ class ReviewPrepareTest(SessionPiece):
         self.assertEqual(self.read("specs/README.md"), "base spec conventions\n")
         # What the base branch does not have is no rule yet: a skill, a kind's README.
         self.assertFalse((self.repo / ".claude/skills").exists())
-        self.assertFalse((self.repo / "docs/contracts/README.md").exists())
+        self.assertFalse((self.repo / "docs/adr/README.md").exists())
         # The code under review is untouched.
         self.assertEqual(self.read("src/a.rs"), "fn a() { b() }\n")
         self.assertEqual(result.stdout.splitlines(), [
@@ -410,7 +407,6 @@ class ReviewPrepareTest(SessionPiece):
             "from the base branch: docs/backend-rules.md",
             "from the base branch: specs/README.md",
             "from the base branch: docs/glossary.md",
-            "not on the base branch, removed: docs/contracts/README.md",
             "not on the base branch, removed: docs/adr/README.md",
         ])
 
@@ -418,7 +414,7 @@ class ReviewPrepareTest(SessionPiece):
         self.assertEqual(self.prepare().returncode, 0)
         self.assertEqual((self.tree / "CLAUDE.md").read_text(), "loosened rules\n")
         self.assertEqual((self.tree / "docs/backend-rules.md").read_text(), "loosened backend rules\n")
-        self.assertEqual((self.tree / "docs/contracts/README.md").read_text(), "conventions the branch adds\n")
+        self.assertEqual((self.tree / "docs/adr/README.md").read_text(), "conventions the branch adds\n")
         # Its skills and agents never load into the session.
         self.assertFalse((self.tree / ".claude/skills").exists())
         self.assertTrue((self.repo / ".review").is_dir())
@@ -429,7 +425,7 @@ class ReviewPrepareTest(SessionPiece):
         self.assertEqual(shown[0], shown[1])
         files = self.piece("branch.sh", "files").stdout.split()
         self.assertEqual(files, [".claude/daneel.json", ".claude/skills/x/SKILL.md", "CLAUDE.md",
-                                 "docs/backend-rules.md", "docs/contracts/README.md", "src/a.rs"])
+                                 "docs/adr/README.md", "docs/backend-rules.md", "src/a.rs"])
         self.assertIn("b()", self.piece("branch.sh", "diff", "src/a.rs").stdout)
 
     def refused(self, result, words):
@@ -546,16 +542,15 @@ class ReviewPromptTest(SessionPiece):
         # checkout is prepared: here the spec README is `specs/README.md`.
         self.assertEqual(self.piece("review-prepare.sh", "trunk", str(self.tree)).returncode, 0)
         self.assertIn("agents/spec-reviewer.md` and follow it exactly, on each file under `specs/` that the pull request changed", self.prompt("spec"))
-        self.assertIn("on each file under `docs/contracts/` that the pull request changed, its README aside, one after the other, against its spec", self.prompt("contract"))
         self.assertIn("agents/adr-reviewer.md` and follow it exactly, on each file under `docs/adr/`", self.prompt("adr"))
 
     def test_a_spec_kept_in_its_own_repository_is_said_to_the_lanes_that_read_it(self):
         """CI has no access to such a spec: the lanes that check against it say so and
         check the rest; the code lanes are told nothing."""
         absent = "keeps its spec in a repository of its own, which is not in this checkout"
-        self.assertNotIn(absent, self.prompt("contract"))
+        self.assertNotIn(absent, self.prompt("adr"))
         self.write(".claude/daneel.json", json.dumps({"spec-proposal": {"repo": "acme/app-spec"}}))
-        for lane in ("spec", "contract", "adr"):
+        for lane in ("spec", "adr"):
             self.assertIn(absent, self.prompt(lane), lane)
             self.assertIn("report no finding on its absence", self.prompt(lane))
         for lane in ("backend", "frontend", "infra", "guides"):
@@ -566,12 +561,11 @@ class ReviewPromptTest(SessionPiece):
         to read it, not that it is absent."""
         self.write(".claude/daneel.json", json.dumps({"spec-proposal": {"repo": "acme/app-spec"}}))
         (self.tree / "docs/spec").mkdir(parents=True)
-        for lane in ("contract", "adr"):
-            prompt = self.piece("review-prompt.sh", lane, str(self.tree)).stdout
-            self.assertIn(f"its files are in `{self.tree}/docs/spec/`", prompt, lane)
-            self.assertIn("a rule of it that the changed documents do not cover is not a finding", prompt)
-            self.assertIn("Quote at most a sentence of the spec in the report", prompt)
-            self.assertNotIn("which is not in this checkout", prompt)
+        prompt = self.piece("review-prompt.sh", "adr", str(self.tree)).stdout
+        self.assertIn(f"its files are in `{self.tree}/docs/spec/`", prompt)
+        self.assertIn("a rule of it that the changed documents do not cover is not a finding", prompt)
+        self.assertIn("Quote at most a sentence of the spec in the report", prompt)
+        self.assertNotIn("which is not in this checkout", prompt)
         self.assertNotIn("ahead of the code", self.piece("review-prompt.sh", "backend", str(self.tree)).stdout)
 
     def test_a_spec_proposal_key_no_piece_reads_is_refused(self):

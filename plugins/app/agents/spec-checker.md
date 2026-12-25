@@ -37,11 +37,15 @@ A rule whose code allows what the rule forbids, or misses one of its constraints
 partial`. Code that violates an active ADR (`f64` for an amount) is 🔴 whatever the rule
 says; code in another context's folder is 🔴.
 
-## Step 3 — The contract
+## Step 3 — The commands
 
-If the domain's contract exists (default folder `docs/contracts/`), for each command: a `#[tauri::command]`
-of that name, a call in the feature's `gateway.ts`, and a backend and a frontend test that
-name or exercise it.
+For each `#[tauri::command]` of the domain, from the code:
+
+- a rule asks for it;
+- each refusal a rule states has its own error, and each error returned answers a rule; a
+  catch-all (`DbError`, `Unknown`) is neither;
+- a call in the feature's `gateway.ts`, and a backend and a frontend test that name or
+  exercise it.
 
 ## Output
 
@@ -55,11 +59,11 @@ ORD-040 ❌ not found                — no guard on update
 ORD-S2  ❌ scenario: no test names it
 ORD-S3  ❌ no screen for step 2
 
-get_user    ✅ backend + ✅ frontend + ✅ tested
-delete_user ❌ no backend implementation
+get_user    ✅ rule + ✅ errors + ✅ frontend + ✅ tested
+delete_user ❌ no rule
 
 Spec coverage: N/total rules fully implemented, N/total tested, N/total scenarios played by a test.
-Contract coverage: N/total commands implemented + tested. (or: no contract)
+Command coverage: N/total commands with a rule, its errors, a call and tests.
 Not audited: N other rules.
 Action required: each rule, scenario, command not ✅.
 ```

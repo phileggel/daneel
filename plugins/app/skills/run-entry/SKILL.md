@@ -100,8 +100,6 @@ Under `/app:run-batch` they ran at its start. On a no, stop.
 
 ## Step 3 — Acceptance first
 
-- A new or changed command goes into its contract, with its reviewer, before the code (its
-  folder's `README.md`).
 - Every Done-when clause becomes a failing test, confirmed red, unless no test can prove it (loop § 1, Acceptance). A clause the agent cannot run: method § 1 (an
   E2E scenario when it needs the real window).
 
@@ -121,8 +119,8 @@ fix included.
 ## Step 6 — Reviewers
 
 Launch, in one batch, exactly the lanes `bash ${CLAUDE_PLUGIN_ROOT}/scripts/branch.sh files | bash ${CLAUDE_PLUGIN_ROOT}/scripts/review-lanes.sh` prints
-(lane `x` is `app:reviewer-x`, except `spec`, `contract`, `adr`: `app:x-reviewer`), and `app:spec-checker` once when the branch touches or names a
-spec. `app:spec-checker` and `app:contract-reviewer` get the ticket's Spec IDs, if any. Grading and re-reviewing fixes: loop § 5.
+(lane `x` is `app:reviewer-x`, except `spec`, `adr`: `app:x-reviewer`), and `app:spec-checker` once when the branch touches or names a
+spec. `app:spec-checker` gets the ticket's Spec IDs, if any. Grading and re-reviewing fixes: loop § 5.
 
 ## Step 7 — Commit
 
@@ -145,7 +143,7 @@ One commit (the commit rules): `git add <path>`, `git commit -m <title>`.
 
 ## Step 9 — Closure
 
-- **The source docs still match the code** (spec, contract, ADR, architecture doc), a spec by `/app:spec-proposal` only; the PR body says which, or "docs: none needed".
+- **The source docs still match the code** (spec, ADR, architecture doc), a spec by `/app:spec-proposal` only; the PR body says which, or "docs: none needed".
 - What the task met and did not fix is folded, filed or dropped (loop § 5); a task issue the work resolved is `Closes #NN` too.
 - A slice split off the item, once its issue is filed, is Queued right after it (method § 2):
   `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/project.py slice <the slice's number> 123`.

@@ -23,7 +23,7 @@
 #        every document `.claude/daneel.json` on <base> names under `review.rules`,
 #        `review.glossary`, `review.owners` and `review.setup`;
 #        the README of each kind `review.rules` does not name (defaults
-#        `docs/spec/README.md`, `docs/contracts/README.md`, `docs/adr/README.md`).
+#        `docs/spec/README.md`, `docs/adr/README.md`).
 #      A file the pull request changed still shows in its diff (protocol.md rule 5).
 #   6. A spec kept in a repository of its own (`spec-proposal.repo` on <base>) is read
 #      when the project's workflow checked that repository out at the spec folder, the
@@ -71,7 +71,7 @@ review = settings.get("review", {})
 rules = review.get("rules", {})
 named = [path for paths in rules.values() for path in paths]
 named += [review[key] for key in ("glossary", "owners", "setup") if review.get(key)]
-defaults = {"spec": "docs/spec/README.md", "contract": "docs/contracts/README.md", "adr": "docs/adr/README.md"}
+defaults = {"spec": "docs/spec/README.md", "adr": "docs/adr/README.md"}
 named += [default for kind, default in defaults.items() if not rules.get(kind)]
 for path in ["CLAUDE.md", ".claude"] + named:
     parts = path.split("/") if isinstance(path, str) else [".."]
