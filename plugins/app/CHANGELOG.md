@@ -36,6 +36,12 @@ What a project must act on when it takes a new version of this plugin.
   existing screen's state: per theme, the current one above the proposed one, each at the
   comment's full width (#370). Before, they sat side by side in a table, each at half the
   comment's width, too small to read for a wide screen. To take it: nothing.
+- A file over its ceiling that the software design comment does not name is no longer
+  asked first (`loop.md` § 2, #388). The loop said to ask; `size-check.py` says to make
+  room before the change, and to stop and ask only for an `api.rs` or an error enum that
+  must grow, or when no subject moves. The loop now follows the script, whose text does
+  not change. A new source folder the comment does not name is still asked first. To
+  take it: a guide of the project that repeats the loop's sentence takes the new one.
 
 ## app 0.30.0 — 2026-12-22
 
