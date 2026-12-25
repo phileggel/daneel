@@ -6,7 +6,7 @@
       with the commit the branch left <ref> at (default `origin/main`, else `main`).
       A failure is one line, the path first:
         a file over its ceiling that the base does not have, or has under the ceiling:
-        the line says to split it, or, for an `api.rs` or an `error.rs`, to stop and ask
+        the line says to split it, or, in an `api.rs` or an error enum, to stop and ask
         the owner (BE-39)
         a file over its ceiling that is longer than on the base: the line says how to
         make room for the change without splitting the whole file
@@ -44,10 +44,13 @@ from pathlib import Path
 from check_base import SIZE_SETTINGS as SETTINGS
 from check_base import Base, base_commit, guarded, kind_of, lines, load_settings, local_settings, project_root, size_settings, tracked
 
-# Per kind: the rule that sets the ceiling, then the rules that say how to split.
-RULES = {"rust": ("BE-36", "BE-37, BE-38"), "frontend": ("FE-27", "FE-28")}
-# The Rust files BE-37 does not split (BE-39), by the names the rules' layout gives them.
-UNSPLIT = ("api.rs", "error.rs")
+# Per kind: the rule that sets the ceiling, then what a file that passes it is told. The
+# script does not tell an error enum from its path: a Rust file's line says both cases.
+RULES = {
+    "rust": ("BE-36", "in an `api.rs` or an error enum, stop and ask the owner (BE-39). "
+                      "In any other file, split it before adding to it (BE-37, BE-38)."),
+    "frontend": ("FE-27", "split it before adding to it (FE-28)."),
+}
 # Per kind: how a change makes room in a file already over its ceiling. No rule holds it:
 # such files only get fewer, and this text goes with the last of them.
 ROOM = {
@@ -96,12 +99,9 @@ def check(root: Path, base: str, settings: dict) -> tuple[list[str], list[str], 
     before_of = Base(root, base)
     for path, kind, count in over:
         ceiling = settings[kind]
-        rule, split = RULES[kind]
+        rule, how = RULES[kind]
         before = before_of.read(path)
         if before is None or lines(before) <= ceiling:
-            name = Path(path).name
-            how = (f"an `{name}` is not split: stop and ask the owner how to cut the context (BE-39)."
-                   if kind == "rust" and name in UNSPLIT else f"split it before adding to it ({split}).")
             failures.append(f"{path}: {count} lines, ceiling {ceiling} ({rule}): {how}{EXEMPT}")
         elif count > lines(before):
             failures.append(

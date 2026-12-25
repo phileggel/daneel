@@ -41,6 +41,9 @@ def of(count: int) -> str:
     return "".join(f"// line {number}\n" for number in range(1, count + 1))
 
 
+RUST_SPLIT = ("in an `api.rs` or an error enum, stop and ask the owner (BE-39). "
+              "In any other file, split it before adding to it (BE-37, BE-38).")
+
 class SizeCheck(unittest.TestCase):
     def setUp(self):
         folder = tempfile.TemporaryDirectory()
@@ -140,7 +143,7 @@ class SizeCheck(unittest.TestCase):
         self.write("src/features/order/shared/presenter.ts", of(301))
         self.commit("two new files")
         self.assert_fails(
-            f"src-tauri/src/context/order/domain/order.rs: 601 lines, ceiling 600 (BE-36): split it before adding to it (BE-37, BE-38).{EXEMPT}",
+            f"src-tauri/src/context/order/domain/order.rs: 601 lines, ceiling 600 (BE-36): {RUST_SPLIT}{EXEMPT}",
             f"src/features/order/shared/presenter.ts: 301 lines, ceiling 300 (FE-27): split it before adding to it (FE-28).{EXEMPT}")
 
     def test_a_file_that_passes_its_ceiling_fails(self):
@@ -148,24 +151,21 @@ class SizeCheck(unittest.TestCase):
         self.commit("past the ceiling")
         self.assert_fails(f"{LIST}: 301 lines, ceiling 300 (FE-27): split it before adding to it (FE-28).{EXEMPT}")
 
-    def test_an_api_or_an_error_file_that_passes_its_ceiling_is_not_split_the_owner_is_asked(self):
-        """BE-39: BE-37 splits neither. The file already over its ceiling is told the same."""
+    def test_a_rust_file_that_passes_its_ceiling_is_told_both_cases_an_api_or_an_error_enum_is_not_split(self):
+        """BE-39: BE-37 splits neither, and the script does not tell an error enum from its
+        path. The file already over its ceiling is told the same."""
         self.write("src-tauri/src/context/order/api.rs", of(601))
-        self.write("src-tauri/src/context/order/error.rs", of(601))
-        self.write("src-tauri/src/context/order/api_keys.rs", of(601))  # the name alone, not a part of one
-        self.commit("three new files")
-        self.assert_fails(
-            f"src-tauri/src/context/order/api.rs: 601 lines, ceiling 600 (BE-36): "
-            f"an `api.rs` is not split: stop and ask the owner how to cut the context (BE-39).{EXEMPT}",
-            f"src-tauri/src/context/order/api_keys.rs: 601 lines, ceiling 600 (BE-36): split it before adding to it (BE-37, BE-38).{EXEMPT}",
-            f"src-tauri/src/context/order/error.rs: 601 lines, ceiling 600 (BE-36): "
-            f"an `error.rs` is not split: stop and ask the owner how to cut the context (BE-39).{EXEMPT}")
+        self.write("src-tauri/src/context/order/errors.rs", of(601))
+        self.commit("two new files")
+        self.assert_fails(*(
+            f"src-tauri/src/context/order/{name}: 601 lines, ceiling 600 (BE-36): in an `api.rs` or an error enum, stop and ask "
+            f"the owner (BE-39). In any other file, split it before adding to it (BE-37, BE-38).{EXEMPT}" for name in ("api.rs", "errors.rs")))
 
     def test_tests_still_inline_in_a_production_file_count(self):
         self.write("src-tauri/src/context/order/domain/order.rs", of(400) + "#[cfg(test)]\nmod tests {\n" + of(300) + "}\n")
         self.commit("inline tests")
         self.assert_fails(
-            f"src-tauri/src/context/order/domain/order.rs: 703 lines, ceiling 600 (BE-36): split it before adding to it (BE-37, BE-38).{EXEMPT}")
+            f"src-tauri/src/context/order/domain/order.rs: 703 lines, ceiling 600 (BE-36): {RUST_SPLIT}{EXEMPT}")
 
     def test_work_not_committed_yet_counts(self):
         self.write(SERVICE, of(950))
@@ -335,7 +335,7 @@ class SizeCheck(unittest.TestCase):
         self.settings(exempt={self.REGISTRY: self.WHY})
         self.commit("exempt and grow")
         self.assert_fails(
-            f"{self.REGISTRY}: 700 lines, ceiling 600 (BE-36): split it before adding to it (BE-37, BE-38).{EXEMPT}")
+            f"{self.REGISTRY}: 700 lines, ceiling 600 (BE-36): {RUST_SPLIT}{EXEMPT}")
 
     def test_an_exemption_without_its_reason_stops_the_check(self):
         message = "size-check.exempt in .claude/daneel.json is not an object of path to the reason it has no ceiling"
