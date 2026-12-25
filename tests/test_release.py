@@ -605,6 +605,69 @@ class BatchEnd(Bare):
         self.assertEqual(self.batch_end().returncode, 1)
         self.assertEqual(self.git(self.origin, "tag").stdout, "")
 
+    def board(self, *batches, answers=True):
+        """The checkout names a Project, and a stand-in `gh` first on PATH answers the one
+        read of it with an item per (Status, Batch), or fails. It writes each call to a file."""
+        base = Path(self.folder.name)
+        (self.work / ".claude").mkdir(exist_ok=True)
+        (self.work / ".claude/daneel.json").write_text(json.dumps({"plan-batch": {"owner": "acme", "number": 7}}), encoding="utf-8")
+        nodes = [{"id": f"I_{row}", "status": {"name": status}, "batch": {"text": batch} if batch else None,
+                  "content": {"__typename": "Issue", "number": row, "title": "t", "labels": {"nodes": []}}}
+                 for row, (status, batch) in enumerate(batches, 1)]
+        (base / "answer.json").write_text(json.dumps({"data": {"repositoryOwner": {"projectV2": {
+            "id": "P_1", "status": {"id": "F_status", "options": []}, "batch": {"id": "F_batch"},
+            "items": {"pageInfo": {"hasNextPage": False, "endCursor": None}, "nodes": nodes}}}}}), encoding="utf-8")
+        (base / "bin").mkdir(exist_ok=True)
+        answer = f'cat "{base}/answer.json"' if answers else "echo 'HTTP 502' >&2\nexit 1"
+        (base / "bin/gh").write_text(f'#!/bin/sh\necho "$1 $2" >> "{base}/gh.calls"\n{answer}\n', encoding="utf-8")
+        (base / "bin/gh").chmod(0o755)
+        self.env["PATH"] = f"{base / 'bin'}{os.pathsep}{self.env['PATH']}"
+        self.calls = base / "gh.calls"
+
+    def test_the_tag_takes_the_batch_s_name_on_the_project(self):
+        """One name for a batch, on the board and in its tag (#382), whatever the day it ends."""
+        self.board(("Done", "2026-01-17b"), ("In review", "2026-01-17b"), ("Done", "2026-01-18"))  # the batch of the first rows, not the name that sorts last
+        ended = self.batch_end()
+        self.assertEqual((ended.returncode, ended.stdout), (0, "batch-end: batch/2026-01-17b pushed\n"))
+        self.assertEqual(self.git(self.origin, "tag").stdout, "batch/2026-01-17b\n")
+        self.assertEqual(self.git(self.origin, "rev-parse", "batch/2026-01-17b^{commit}").stdout,
+                         self.git(self.work, "rev-parse", "HEAD").stdout)
+        self.assertEqual(self.calls.read_text(encoding="utf-8"), "api graphql\n")  # the Project is read once, and not written
+
+    def test_a_name_a_tag_holds_is_refused_and_no_tag_moves(self):
+        self.board(("Done", "2026-01-17"))
+        self.assertEqual(self.batch_end().returncode, 0)
+        first = self.git(self.origin, "rev-parse", "batch/2026-01-17").stdout
+        self.git(self.work, "commit", "-q", "--allow-empty", "-m", "chore: next")
+        self.git(self.work, "push", "-q", "origin", "main")
+        again = self.batch_end()
+        self.assertEqual((again.returncode, again.stdout), (1, ""))
+        self.assertEqual(again.stderr, "batch-end: batch/2026-01-17 already ends a batch; nothing is tagged\n"
+                                       "batch-end: on the Project, the owner gives the items of the batch that ends now a Batch no tag holds; this script then tags it\n")
+        self.assertEqual(self.git(self.origin, "tag").stdout, "batch/2026-01-17\n")
+        self.assertEqual(self.git(self.origin, "rev-parse", "batch/2026-01-17").stdout, first)
+
+    def test_a_project_with_no_batch_is_tagged_by_the_day(self):
+        self.board(("Inbox", None))
+        ended = self.batch_end()
+        self.assertEqual((ended.returncode, ended.stderr), (0, ""))
+        self.assertRegex(self.git(self.origin, "tag").stdout, r"^batch/\d{4}-\d{2}-\d{2}\n$")
+
+    def test_a_project_that_cannot_be_read_stops_it_and_nothing_is_tagged(self):
+        self.board(answers=False)
+        ended = self.batch_end()
+        self.assertEqual(ended.returncode, 1)
+        self.assertIn("project: gh api graphql (the read of the Project) failed: HTTP 502", ended.stderr)
+        self.assertIn("batch-end: the batch's name could not be read from the Project; nothing is tagged", ended.stderr)
+        self.assertEqual(self.git(self.origin, "tag").stdout, "")
+
+    def test_a_batch_that_is_no_tag_name_is_refused(self):
+        self.board(("Queued", "next week"))
+        ended = self.batch_end()
+        self.assertEqual(ended.returncode, 1)
+        self.assertIn('the Project\'s Batch "next week" is no tag name', ended.stderr)
+        self.assertEqual(self.git(self.origin, "tag").stdout, "")
+
 
 class BatchEnds(Bare):
     """batch-ends.sh, which the flow audit reads its window from, against the bare repository."""

@@ -1,9 +1,18 @@
 #!/usr/bin/env bash
-# batch-end.sh — end a batch: tag the fresh `main` of the project in
-# the working directory `batch/<UTC date>` (`batch/<UTC date>.2` for a second batch that
-# day) and push the tag. Nothing is published. Refused where a batch ended already: at a
-# `batch/*` tag, at a release cut on one, and at any release of a project with no
-# `batch/*` tag (`flow`'s `batch-ends.sh` counts these the same way).
+# batch-end.sh — end a batch: tag the fresh `main` of the project in the working directory
+# and push the tag. Nothing is published.
+#
+# The tag is `batch/<the batch's Batch on the Project>`, read with `project.py batch
+# --name`, so a batch has one name on the board and in its tag. Where the project sets no
+# Project, or no item holds a Batch, the tag is `batch/<UTC date>` (`batch/<UTC date>.2`
+# for a second one that day).
+#
+# Refused (exit 1, the reason printed, nothing tagged): `main` is not checked out and even
+# with `origin/main`; a batch ended already at this commit (a `batch/*` tag, a release cut
+# on one, any release of a project with no `batch/*` tag: `flow`'s `batch-ends.sh` counts
+# these the same way); the Project is set and cannot be read; a tag already holds its
+# Batch (the fix is printed: another Batch for the items of the batch that ends), or its
+# Batch is no tag name.
 #
 # Use, from the project's checkout:   bash <skill>/scripts/batch-end.sh
 set -euo pipefail
@@ -25,13 +34,28 @@ if [ -n "$ended" ]; then
     echo "batch-end: $ended already ends a batch at this commit" >&2
     exit 1
 fi
-day="batch/$(date -u +%F)"
-tag=$day
-n=2
-while git rev-parse -q --verify "refs/tags/$tag" >/dev/null; do
-    tag="$day.$n"
-    n=$((n + 1))
-done
+here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+if ! board=$(python3 "$here/../../../scripts/project.py" batch --name); then
+    echo "batch-end: the batch's name could not be read from the Project; nothing is tagged" >&2
+    exit 1
+fi
+tag="batch/$board"
+if [ -z "$board" ]; then
+    day="batch/$(date -u +%F)"
+    tag=$day
+    n=2
+    while git rev-parse -q --verify "refs/tags/$tag" >/dev/null; do
+        tag="$day.$n"
+        n=$((n + 1))
+    done
+elif git rev-parse -q --verify "refs/tags/$tag" >/dev/null; then
+    echo "batch-end: $tag already ends a batch; nothing is tagged" >&2
+    echo "batch-end: on the Project, the owner gives the items of the batch that ends now a Batch no tag holds; this script then tags it" >&2
+    exit 1
+elif ! git check-ref-format "refs/tags/$tag"; then
+    echo "batch-end: the Project's Batch \"$board\" is no tag name; nothing is tagged" >&2
+    exit 1
+fi
 git tag -a "$tag" -m "Batch ended"
 git push -q origin "refs/tags/$tag"
 echo "batch-end: $tag pushed"
