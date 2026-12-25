@@ -834,6 +834,42 @@ class TheRulesGate(View):
             "  created not a finding, docs/frontend-rules.md: Not a finding: a `div` that wraps one child."])
         self.assertEqual(self.said(repo, "--keys"), ["not a finding"])  # one key, however many lines
 
+    def test_a_paragraph_that_says_what_is_not_a_finding_waits_even_right_after_a_rule(self):
+        """A paragraph after a rule is read as the rule's: this one is not, or it would pass as a changed rule."""
+        repo = self.project()
+        self.edit(repo, "integer of cents (ADR-001).", "integer of cents (ADR-001).\n\nNot a finding: a float in a test's fixture.",
+                  path="docs/backend-rules.md")
+        self.edit(repo, "- A note that is no rule.\n", "", path="docs/frontend-rules.md")
+        self.edit(repo, "  the key is the component's name.", "  the key is the component's name.\n\n*Not a finding*: a key shared by two components.",
+                  path="docs/frontend-rules.md")
+        self.assertEqual(self.said(repo), [
+            self.WAITS, "  created not a finding, docs/backend-rules.md: Not a finding: a float in a test's fixture.",
+            "  created not a finding, docs/frontend-rules.md: *Not a finding*: a key shared by two components."])
+
+    def test_what_is_not_a_finding_is_read_at_any_depth_under_its_heading_whatever_its_words_and_in_a_table(self):
+        document = ("# Rules\n\n## What is not a finding\n\n- A `clone()`.\n\n### SQL\n\n- A query built by `format!` in a test.\n\n"
+                    "| Case | Why |\n| --- | --- |\n| A wide `SELECT` | read once |\n\n## Layers\n\nNothing here.\n")
+        repo = self.project(**{"docs/backend-rules.md": document})
+        self.edit(repo, "- A query built by `format!` in a test.", "- A query built by `format!` in a test.\n- A `LIMIT` with no order.", path="docs/backend-rules.md")
+        self.edit(repo, "| A wide `SELECT` | read once |", "| A wide `SELECT` | read once |\n| A missing index | a table of ten rows |", path="docs/backend-rules.md")
+        self.edit(repo, "Nothing here.", "Nothing here, nor there.", path="docs/backend-rules.md")  # another section: not read
+        self.assertEqual(self.said(repo), [
+            self.WAITS, "  created not a finding, docs/backend-rules.md: A `LIMIT` with no order.",
+            "  created not a finding, docs/backend-rules.md: | A missing index | a table of ten rows |"])
+
+    def test_a_document_the_branch_stops_naming_loses_its_rules_and_one_it_renames_keeps_them(self):
+        repo = self.project()
+        renamed = json.loads(json.dumps(SETTINGS))
+        renamed["review"]["rules"]["backend"] = ["docs/core-rules.md"]
+        renamed["review"]["rules"]["frontend"] = ["docs/frontend-rules.md", "docs/core-rules.md"]
+        git(repo, "mv", "docs/backend-rules.md", "docs/core-rules.md")
+        (repo / ".claude/daneel.json").write_text(json.dumps(renamed), encoding="utf-8")
+        self.assertEqual(self.said(repo), [self.NOTHING])
+        dropped = json.loads(json.dumps(SETTINGS))
+        dropped["review"]["rules"] = {"frontend": ["docs/frontend-rules.md"]}
+        (repo / ".claude/daneel.json").write_text(json.dumps(dropped), encoding="utf-8")
+        self.assertEqual(self.said(repo), [self.WAITS, "  removed B1, docs/backend-rules.md", "  removed B2, docs/backend-rules.md"])
+
     def test_an_adr_file_added_waits_by_its_name_and_its_readme_or_a_changed_adr_does_not(self):
         repo = self.project()
         (repo / "docs/decisions/002-use-cases-take-services.md").write_text("# ADR-002\n\nA use case takes its services.\n", encoding="utf-8")

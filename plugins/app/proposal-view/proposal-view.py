@@ -21,8 +21,9 @@
       has its own gate; the ADRs are the Markdown files of the folder of the `adr` lane's
       first document (default `docs/adr`). It prints what waits for the owner's yes, one
       line each: a rule's ID that appears or goes, a line added to a list of what is not
-      a finding, an ADR file added. A changed rule's text waits for nothing: the batch's
-      end shows it. With `--keys` it prints nothing else than each one's key, for
+      a finding, an ADR file added. Each side is read with its own settings: a document
+      the branch stops naming loses its rules, one it renames keeps them. A changed
+      rule's text waits for nothing: the batch's end shows it. With `--keys` it prints nothing else than each one's key, for
       `merge.py`: the ID, `not a finding`, the ADR's file name. Without `--out` no page
       is written.
   proposal-view.py report --out <page> [--audit <text>] [--rules <ref>] <figures>
@@ -154,7 +155,8 @@ TITLE = re.compile(rf"(\*\*{RULE_ID}\b.*?\*\*)\s*[:.—–-]?\s+(?=\S)")  # `**O
 SEPARATOR = re.compile(r"\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)*\|?")  # a table's `| --- | --- |`
 ITEM = re.compile(r"(\s*)(?:[-*] |\d+[.)] )")
 TOP_ITEM = re.compile(r"(?:[-*] |\d+[.)] )")  # an item of the list itself, not of a list inside one
-NOT_A_FINDING = re.compile(r"\W*not a finding\b", re.IGNORECASE)
+NOT_A_FINDING = re.compile(r"\bnot a finding\b", re.IGNORECASE)  # anywhere in a heading
+NOT_A_FINDING_FIRST = re.compile(r"\W*not a finding\b", re.IGNORECASE)  # the words that begin a paragraph
 FENCES = ("```", "~~~")
 LONG = 160  # a line this long is shown one sentence per line
 CODE = re.compile(r"`[^`\n]+`")
@@ -275,42 +277,45 @@ def gather_diff(folders: list[Path], first: str | None = None) -> list[dict]:
     return changes
 
 
-def rules_documents(root: Path) -> tuple[list[str], str]:
-    """The project's rules documents and its ADR folder, from `review.rules` of its
-    `.claude/daneel.json`: every document a lane names, the spec's aside, and the folder
-    of the `adr` lane's first document (default `docs/adr`)."""
+def rules_documents(settings: str | None) -> tuple[set[str], str]:
+    """A project's rules documents and its ADR folder, from the `review.rules` of the text
+    of its `.claude/daneel.json` (None: it has none): every document a lane names, the
+    spec's aside, and the folder of the `adr` lane's first document (default `docs/adr`)."""
     try:
-        settings = json.loads((root / ".claude" / "daneel.json").read_text(encoding="utf-8"))
-    except FileNotFoundError:
-        settings = {}
-    except (OSError, ValueError) as error:
-        raise Refused(f".claude/daneel.json cannot be read: {error}") from error
-    review = settings.get("review", {}) if isinstance(settings, dict) else {}
+        held = json.loads(settings) if settings is not None else {}
+    except ValueError as error:
+        raise Refused(f".claude/daneel.json is not JSON: {error}") from error
+    review = held.get("review", {}) if isinstance(held, dict) else {}
     lanes = review.get("rules", {}) if isinstance(review, dict) else {}
-    if not isinstance(lanes, dict) or not all(isinstance(held, list) and all(isinstance(path, str) for path in held) for held in lanes.values()):
+    if not isinstance(lanes, dict) or not all(isinstance(named, list) and all(isinstance(path, str) for path in named) for named in lanes.values()):
         raise Refused("`review.rules` in .claude/daneel.json is not a list of documents per lane")
-    documents = sorted({path for lane, held in lanes.items() if lane != "spec" for path in held})
-    folder = str(Path(lanes["adr"][0]).parent.as_posix()) if lanes.get("adr") else "docs/adr"
-    return documents, folder
+    documents = {path for lane, named in lanes.items() if lane != "spec" for path in named}
+    return documents, Path(lanes["adr"][0]).parent.as_posix() if lanes.get("adr") else "docs/adr"
 
 
 def entries(lines: list[str]) -> set[str]:
     """What a rules document says is not a finding, one text per line shown: what stands
-    under a heading that says so, and any paragraph that begins with the words."""
+    under a heading that says so, at any depth, a table's rows included, and any paragraph
+    that begins with the words."""
     found = set()
     for block in blocks(lines):
-        said = NOT_A_FINDING.match(block["heading"].rsplit(" › ")[-1])
-        if block["label"] != "text" or not (said or NOT_A_FINDING.match(block["text"])):
+        if block["label"] == "heading":
             continue
-        found |= ({" ".join(ITEM.sub("", text, count=1).split()) for _, text in block["shows"] if text.strip()} if said
-                  else {" ".join(block["text"].split())})
+        if NOT_A_FINDING.search(block["heading"]):
+            found |= {" ".join(ITEM.sub("", text, count=1).split()) for _, text in block["shows"]
+                      if text.strip() and not SEPARATOR.fullmatch(text.strip())}
+        elif block["label"] == "text" and NOT_A_FINDING_FIRST.match(block["text"]):
+            found.add(" ".join(block["text"].split()))
     return found
 
 
 def gather_rules(since: str | None) -> tuple[list[dict], list[tuple[str, str, str, str]]]:
     """The change of the project's rules documents and ADRs against the commit the branch
     left `since` at (None: HEAD), as `gather_diff` gives a folder's; and what of it waits
-    for the owner's yes, each (what happened, its key, its file, its text or "")."""
+    for the owner's yes, each (what happened, its key, its file, its text or "").
+
+    Each side is read with its own settings: a document the branch stops naming loses its
+    rules, and one it renames keeps them."""
     top = git(Path.cwd(), "rev-parse", "--show-toplevel")
     if top.returncode != 0:
         raise Refused("the working directory is not under git")
@@ -320,29 +325,43 @@ def gather_rules(since: str | None) -> tuple[list[dict], list[tuple[str, str, st
         if shared.returncode != 0:
             raise Refused(f"{since} is no commit this branch shares: fetch it first")
         base = os.fsdecode(shared.stdout).strip()
-    documents, folder = rules_documents(root)
-    listed = git(root, "ls-tree", "--name-only", "-z", base, "--", folder + "/")
-    records = {path for path in os.fsdecode(listed.stdout).split("\0") if path.endswith(".md")}
-    records |= {f"{folder}/{file.name}" for file in (root / folder).glob("*.md") if file.is_file()}
-    files, ids, waits = [], ({}, {}), []
-    for path in sorted(set(documents) | records):
+
+    def before(path: str) -> bytes | None:
         shown = git(root, "show", f"{base}:{path}")
-        old = shown.stdout if shown.returncode == 0 else None
-        new = (root / path).read_bytes() if (root / path).is_file() else None
-        if old != new:
-            files.append(changed_file(path, old, new))
-        if path in records:
-            if old is None and Path(path).name.lower() != "readme.md":
-                waits.append(("created", Path(path).name, path, ""))
-            continue
-        before, after = ((side or b"").decode("utf-8", errors="replace").splitlines() for side in (old, new))
-        for held, lines in zip(ids, (before, after)):
-            for block in blocks(lines):
-                if block["id"]:
-                    held.setdefault(block["id"], path)
-        waits += [("created", "not a finding", path, text) for text in sorted(entries(after) - entries(before))]
-    waits += [("created", ident, path, "") for ident, path in ids[1].items() if ident not in ids[0]]
-    waits += [("removed", ident, path, "") for ident, path in ids[0].items() if ident not in ids[1]]
+        return shown.stdout if shown.returncode == 0 else None
+
+    def now(path: str) -> bytes | None:
+        return (root / path).read_bytes() if (root / path).is_file() else None
+
+    def lines(text: bytes | None) -> list[str]:
+        return (text or b"").decode("utf-8", errors="replace").splitlines()
+
+    was = before(".claude/daneel.json")
+    held = now(".claude/daneel.json")
+    (old_documents, old_folder), (documents, folder) = (
+        rules_documents(None if text is None else text.decode("utf-8", errors="replace")) for text in (was, held))
+    listed = git(root, "ls-tree", "--name-only", "-z", base, "--", old_folder + "/")
+    old_records = {path for path in os.fsdecode(listed.stdout).split("\0") if path.endswith(".md")}
+    records = {f"{folder}/{file.name}" for file in (root / folder).glob("*.md") if file.is_file()}
+    files = [changed_file(path, before(path), now(path))
+             for path in sorted(old_documents | documents | old_records | records) if before(path) != now(path)]
+    known = {Path(path).name for path in old_records}
+    waits = [("created", Path(path).name, path, "") for path in records if Path(path).name not in known and Path(path).name.lower() != "readme.md"]
+    old_ids, ids, old_entries = {}, {}, set()
+    for path in sorted(old_documents - old_records):
+        text = lines(before(path))
+        old_entries |= entries(text)
+        for block in blocks(text):
+            if block["id"]:
+                old_ids.setdefault(block["id"], path)
+    for path in sorted(documents - records):
+        text = lines(now(path))
+        waits += [("created", "not a finding", path, said) for said in entries(text) - old_entries]
+        for block in blocks(text):
+            if block["id"]:
+                ids.setdefault(block["id"], path)
+    waits += [("created", ident, path, "") for ident, path in ids.items() if ident not in old_ids]
+    waits += [("removed", ident, path, "") for ident, path in old_ids.items() if ident not in ids]
     return [{"id": "Rules and ADRs", "files": files}], sorted(waits, key=lambda wait: (wait[2], wait[0], wait[1], wait[3]))
 
 
@@ -512,9 +531,10 @@ def blocks(lines: list[str]) -> list[dict]:
                     add(row[1], row[1], [("row", text) for text in header + [line]], line)
             rule = None
             continue
-        if rule:
+        if rule and not NOT_A_FINDING_FIRST.match(para[0]):
             rule["lines"] += ["", *para]
-        else:
+        else:  # a paragraph that says what is not a finding is no part of the rule above it
+            rule = None
             add(None, "text", for_reading(para))
     for block in found:
         if "lines" in block:

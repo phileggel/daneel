@@ -583,6 +583,16 @@ def ensure_rules_validated(number: int, target: str) -> None:
     print(f"{GREEN}✓ PR #{number}: the owner validated {', '.join(keys)}.{NC}", file=sys.stderr)
 
 
+def land_guarded(branch: str, target: str, before: str, after: str, config: dict) -> int:
+    """The merge guard, then the merge: green checks on exactly these commits, every
+    finding graded, every new rule and ADR validated; only then does GitHub merge."""
+    number, head = ensure_checks_green(branch, target, before, after, config)
+    ensure_findings_graded(number)
+    ensure_rules_validated(number, target)
+    land_by_github(number, head, target, before, branch)
+    return number
+
+
 def ensure_checks_green(branch: str, target: str, before: str, after: str, config: dict) -> tuple[int, str]:
     """Refuse the merge unless CI is green on exactly the commits about to land.
 
@@ -803,10 +813,7 @@ def main() -> int:
 
     try:
         # Step 3 — the merge guard: green checks on exactly these commits; then land.
-        number, head = ensure_checks_green(branch, target, before, after, config)
-        ensure_findings_graded(number)
-        ensure_rules_validated(number, target)
-        land_by_github(number, head, target, before, branch)
+        number = land_guarded(branch, target, before, after, config)
     except BaseException:
         # A stop, an interrupt during the wait, or a git error: the same way back.
         if git("rev-parse", "--abbrev-ref", "HEAD").stdout.strip() != branch:

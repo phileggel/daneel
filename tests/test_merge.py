@@ -881,6 +881,28 @@ class RulesValidated(unittest.TestCase):
         self.assertEqual(merge.unvalidated(keys, "B4, F12 and one Not a finding line: validated (#12)"), [])
         self.assertEqual(merge.unvalidated(keys, "B4: validated #12\nF12: Validated, #3"), ["not a finding"])
 
+    def test_on_the_merge_path_a_key_not_validated_stops_before_github_merges(self):
+        listed = subprocess.CompletedProcess([], 0, stdout="B45\n", stderr="")
+        body = subprocess.CompletedProcess([], 0, stdout="Closes #12.\n", stderr="")
+        with (
+            unittest.mock.patch.object(merge, "ensure_checks_green", return_value=(7, "abc1234")) as green,
+            unittest.mock.patch.object(merge, "ensure_findings_graded") as graded,
+            unittest.mock.patch.object(merge.subprocess, "run", return_value=listed),
+            unittest.mock.patch.object(merge, "gh", return_value=body) as gh,
+            unittest.mock.patch.object(merge, "merge_method", return_value=["--rebase"]),
+            contextlib.redirect_stderr(io.StringIO()),
+        ):
+            with self.assertRaises(SystemExit):
+                merge.land_guarded("work", "main", "def5678", "abc1234", {})
+            green.assert_called_once_with("work", "main", "def5678", "abc1234", {})
+            graded.assert_called_once_with(7)
+            self.assertEqual([call.args[:2] for call in gh.call_args_list], [("pr", "view")])  # no `gh pr merge`
+            gh.reset_mock()
+            gh.return_value = subprocess.CompletedProcess([], 0, stdout="Closes #12.\n\nB45: validated, #12\n", stderr="")
+            self.assertEqual(merge.land_guarded("work", "main", "def5678", "abc1234", {}), 7)
+            self.assertEqual([call.args for call in gh.call_args_list],
+                             [("pr", "view", "7", "--json", "body", "--jq", ".body"), ("pr", "merge", "7", "--rebase", "--match-head-commit", "abc1234")])
+
     def test_what_cannot_be_read_refuses(self):
         refused, said, _, gh = self.guard("", listing=1)
         self.assertTrue(refused)
