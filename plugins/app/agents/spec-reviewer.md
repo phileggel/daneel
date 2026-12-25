@@ -70,7 +70,7 @@ finding, reported as it is.
 **E — Conflicts**
 
 - 🔴 Two rules, of this spec or another, contradicting each other (same entity, opposite
-  behaviour).
+  behaviour): read each rule of the script's `To read` line.
 - 🟡 A status transition that bypasses one defined in another spec.
 
 **F — Open questions**
@@ -107,7 +107,7 @@ Given the task and the change's IDs:
 - 🔴 A Done-when clause or a request of the task in no scenario.
 - 🟡 An added scenario that shows nothing the task asks for or changes.
 - 🔴 An added or changed rule a user sees, or holding a choice (a limit, a fallback), that
-  neither a scenario nor the validated mock shows: the script's last line lists those to judge.
+  neither a scenario nor the validated mock shows: the script's `To judge` line lists them.
 - 🟡 An added or changed rule that gives no test its scenarios and the mock do not give:
   it is not written.
 

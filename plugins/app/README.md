@@ -37,7 +37,8 @@ its pages are written, for a machine whose browser cannot read the scratchpad.
 `scripts/branch.sh` and `scripts/review-path.sh` are what the reviewers run, always on
 the project of the working directory; `scripts/spec-check.py` decides what needs no
 judgement about a spec (`lint`, for `app:spec-reviewer`: a section, the trigram, an ID's
-pattern, a scenario's form and rules, the rules no scenario names; `scenarios`, for
+pattern, a scenario's form and rules, the rules no scenario names, the rules left alone
+that cite a changed one; `scenarios`, for
 `/app:spec-proposal`: how many scenarios a change adds or changes, over all its specs; `tests`, for
 `app:spec-checker`: the places that name each rule and scenario), `scripts/sql-check.py` about a migration
 (for `app:reviewer-sql`: `IF NOT EXISTS`, a foreign key's index, type affinity, a missing
