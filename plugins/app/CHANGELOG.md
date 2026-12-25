@@ -96,8 +96,8 @@ What a project must act on when it takes a new version of this plugin.
   row of its figures that `flow` now measures, each run by its workflow and its commit.
   With an older `flow`, the row reads "not in the figures". To take it: nothing.
 - `app:spec-checker` knows what to do where no spec matches the domain of a command the
-  branch adds or changes (#410): it runs its Step 3 alone, on those commands, against
-  every spec of the folder. Since #395 `/app:run-entry` launches it for such a command,
+  branch adds or changes (#410): that command gets its Step 3 against every spec of the
+  folder, beside what the agent reads for the specs that do match. Since #395 `/app:run-entry` launches it for such a command,
   and nothing said what to read then. To take it: nothing.
 
 ## app 0.30.0 — 2026-12-22
