@@ -774,14 +774,25 @@ class TruncatedTest(unittest.TestCase):
 class RangeEndTest(unittest.TestCase):
     def test_a_batch_tag_is_dated_by_the_tag_not_a_release(self):
         with mock.patch.object(
-            flow_audit, "_git", return_value="2026-10-20T18:00:00+02:00\n"
+            flow_audit, "_git", return_value="tag 2026-10-20T18:00:00+02:00\n"
         ) as git, mock.patch.object(flow_audit, "_gh_json") as gh:
             moment = flow_audit.batch_end_moment("batch/2026-10-20")
         self.assertEqual(moment, flow_audit.parse_moment("2026-10-20T16:00:00Z"))
         git.assert_called_once_with(
-            "for-each-ref", "refs/tags/batch/2026-10-20", "--format=%(creatordate:iso-strict)"
+            "for-each-ref", "refs/tags/batch/2026-10-20", "--format=%(objecttype) %(creatordate:iso-strict)"
         )
         gh.assert_not_called()
+
+    def test_a_tag_that_is_not_annotated_stops_the_audit_a_batch_s_or_a_release_s(self):
+        """git dates such a tag by its commit, a moment before GitHub dates the pull
+        request that commit merges: the batch's last pull request would be left out."""
+        for tag in ("batch/2026-10-20", "v0.24.7"):
+            with self.subTest(tag=tag), mock.patch.object(
+                flow_audit, "_git", return_value="commit 2026-10-20T18:00:00+02:00\n"
+            ) as git:
+                with self.assertRaisesRegex(SystemExit, f"the tag {tag} is not annotated.*Nothing is measured.*The owner replaces it.*GIT_COMMITTER_DATE.*The agent does not"):
+                    flow_audit.batch_end_moment(tag)
+                git.assert_called_once()  # not read as a commit either
 
     def test_a_batch_tag_without_a_date_stops_the_audit(self):
         with mock.patch.object(flow_audit, "_git", return_value="\n"):
@@ -805,7 +816,7 @@ class RangeEndTest(unittest.TestCase):
 
     def test_daneel_ticket_13_a_release_is_dated_by_its_tag_draft_or_not(self):
         with mock.patch.object(
-            flow_audit, "_git", return_value="2026-10-17T11:11:19+00:00\n"
+            flow_audit, "_git", return_value="tag 2026-10-17T11:11:19+00:00\n"
         ), mock.patch.object(flow_audit, "_gh_json") as gh:
             moment = flow_audit.batch_end_moment("v0.24.7")
         self.assertEqual(moment, flow_audit.parse_moment("2026-10-17T11:11:19Z"))
