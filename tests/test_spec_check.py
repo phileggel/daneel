@@ -352,7 +352,7 @@ class Tests(Check):
     def test_markdown_and_the_spec_s_folder_name_nothing(self):
         self.write("CHANGELOG.md", "ORD-010 shipped\n")
         self.write("docs/spec/fixtures/orders.json", '{"rule": "ORD-010"}\n')
-        self.write("docs/contracts/orders.md", "ORD-010\n")
+        self.write("docs/notes/orders.md", "ORD-010\n")
         self.assertIn("ORD-010  ❌ no file names it", self.named())
 
     def test_a_file_git_ignores_names_nothing_and_a_file_not_added_yet_does(self):

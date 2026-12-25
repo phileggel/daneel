@@ -48,6 +48,26 @@ What a project must act on when it takes a new version of this plugin.
   read by no lane, in CI or in the batch sweep. Both now take `e2e/**/*.ts`. To take it:
   nothing; a project that added its helpers' folder under `review.lanes.e2e` may remove
   that pattern.
+- The contracts leave the plugin (#395): a contract had become a copy, written by hand, of
+  what the code and its generated bindings already hold. Removed: the agent
+  `app:contract-reviewer`, the `contract` lane of `review-lanes.sh`, `review-prompt.sh`
+  and `review-tools.sh`, the role "contract README" of `/app:init`, and the contract in
+  `/app:run-entry` (Steps 3, 6 and 9), `/app:visual-proof` and `loop.md`. `/app:run-entry`
+  no longer asks for a contract before the code. `app:spec-checker` Step 3 now reads each
+  command of the domain from the code: a rule asks for it, each refusal a rule states
+  has its own error, each error returned answers a rule, and the command is called and
+  tested. Given IDs, it also audits the commands the branch adds or changes.
+  `/app:run-entry` Step 6 launches it when the branch adds or changes a
+  `#[tauri::command]` too, not only when it touches or names a spec. Its report says
+  "Command coverage" where it said "Contract coverage".
+  `app:spec-reviewer` ends on "Ready for the code", and its category G is
+  "Implementability".
+  To take it: remove `review.rules.contract` from `.claude/daneel.json`, and
+  `review.lanes.contract` if it is set (`review-lanes.sh` refuses it as an unknown lane).
+  Remove `contract` from the lanes the review workflow lists: `review-prompt.sh` and
+  `review-tools.sh` refuse that lane. A project's guide that names a contract, or
+  `app:contract-reviewer`, drops those lines. A contract file the project keeps is read
+  by no lane.
 
 ## app 0.30.0 — 2026-12-22
 

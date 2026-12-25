@@ -155,7 +155,7 @@ half-migrated file is not. The deciding test is **two stories**: if a reviewer w
 the PR as the task plus a migration, the migration is a separate issue.
 
 A document that differs from the code is settled in the task, never filed: an
-ADR, the glossary or a validated scenario wins; a contract is corrected; a
+ADR, the glossary or a validated scenario wins; a
 rule follows § 2; the architecture document follows the code.
 
 ## 7. One story per PR

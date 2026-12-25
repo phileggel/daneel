@@ -45,7 +45,7 @@
 # never on a file of the pull request.
 set -euo pipefail
 
-LANES=(backend frontend arch sql infra security e2e spec contract adr guides)
+LANES=(backend frontend arch sql infra security e2e spec adr guides)
 
 usage() {
     echo "usage: bash review-tools.sh <lane>   (${LANES[*]})" >&2

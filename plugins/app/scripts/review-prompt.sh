@@ -12,18 +12,18 @@
 #
 # It says which agent file the session follows and on what, what `${CLAUDE_PLUGIN_ROOT}`
 # stands for (Claude Code fills it only for an installed plugin), what on disk is the base
-# branch's, where the files under review are, and where the report goes. The spec,
-# contract and ADR lanes are pointed at the changed files of their folder, the folder of
+# branch's, where the files under review are, and where the report goes. The spec
+# and ADR lanes are pointed at the changed files of their folder, the folder of
 # the first path of `review.rules.<kind>` in `.claude/daneel.json` (defaults `docs/spec`,
-# `docs/contracts`, `docs/adr`). When the project keeps its spec in its own repository
-# (`spec-proposal.repo`), those three lanes are told one of two things. The spec folder is
+# `docs/adr`). When the project keeps its spec in its own repository
+# (`spec-proposal.repo`), those two lanes are told one of two things. The spec folder is
 # in <tree> (`review-prepare.sh` put it there): the spec is ahead of the code, so a rule
 # the changed documents do not cover is no finding, and a report quotes at most a
 # sentence of it. It is not there: the spec is absent, and the lane checks what needs
 # none. A key of `spec-proposal` no piece reads is refused.
 set -euo pipefail
 
-LANES=(backend frontend arch sql infra security e2e spec contract adr guides)
+LANES=(backend frontend arch sql infra security e2e spec adr guides)
 
 usage() {
     echo "usage: bash review-prompt.sh <lane> <tree>   (${LANES[*]})" >&2
@@ -47,7 +47,7 @@ answer=$(python3 -c '
 import json, sys
 from pathlib import Path
 kind = sys.argv[1]
-defaults = {"spec": "docs/spec", "contract": "docs/contracts", "adr": "docs/adr"}
+defaults = {"spec": "docs/spec", "adr": "docs/adr"}
 path = Path(".claude/daneel.json")
 try:
     settings = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
@@ -68,10 +68,6 @@ case "$lane" in
 spec)
     agent=spec-reviewer
     target="on each file under \`$folder/\` that the pull request changed, its README aside, one after the other, in the protocol's changed-lines mode"
-    ;;
-contract)
-    agent=contract-reviewer
-    target="on each file under \`$folder/\` that the pull request changed, its README aside, one after the other, against its spec, in the protocol's changed-lines mode"
     ;;
 adr)
     agent=adr-reviewer
