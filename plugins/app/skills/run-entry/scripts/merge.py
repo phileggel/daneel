@@ -17,7 +17,7 @@ owner's yes (loop § 2): when the branch creates or removes a rule of a rules do
 adds a line to what is not a finding, or adds an ADR (`proposal-view.py rules --since
 <target> --keys` lists each one's key), the pull request's body holds, for each key, a
 line with that key, the word `validated` and the `#NNN` of the issue or pull request
-whose comment records the yes. When the rebase moved the tested tree (the target advanced), the
+whose comment records the yes; a line that denies (`not validated yet`) does not count. When the rebase moved the tested tree (the target advanced), the
 rebased branch is pushed and the merge stops until CI has run on it, unless the rebase
 changed record files only (`record_paths`) or nothing at all.
 
@@ -549,9 +549,14 @@ def ensure_findings_graded(number: int) -> None:
 
 def unvalidated(keys: list[str], body: str) -> list[str]:
     """The keys no line of the pull request's body validates: a line counts when it holds
-    the key, the word `validated` and a `#NNN`. A key of several words (`not a finding`)
-    is read whatever its case."""
-    lines = [line for line in body.splitlines() if re.search(r"\bvalidated\b", line, re.IGNORECASE) and re.search(r"#\d+", line)]
+    the key, the word `validated` and a `#NNN`, and denies nothing (`not validated yet`
+    does not count). A key of several words (`not a finding`) is read whatever its case."""
+    def says_yes(line: str) -> bool:
+        said = re.sub(r"not a finding", "", line, flags=re.IGNORECASE)
+        return bool(re.search(r"\bvalidated\b", said, re.IGNORECASE) and re.search(r"#\d+", said)
+                    and not re.search(r"\b(?:not|never|no|nor|without)\b|n't\b", said, re.IGNORECASE))
+
+    lines = [line for line in body.splitlines() if says_yes(line)]
     return [key for key in keys
             if not any(re.search(rf"(?<![\w-]){re.escape(key)}(?![\w-])", line, re.IGNORECASE if " " in key else 0) for line in lines)]
 

@@ -877,6 +877,8 @@ class RulesValidated(unittest.TestCase):
         self.assertEqual(merge.unvalidated(keys, "B45: validated, #12"), keys)                    # B4 is not B45
         self.assertEqual(merge.unvalidated(keys, "B4 validated by the owner"), keys)              # no issue
         self.assertEqual(merge.unvalidated(keys, "B4, F12: see #12"), keys)                       # no `validated`
+        self.assertEqual(merge.unvalidated(keys, "B4, F12, not a finding: not validated yet, see #12"), keys)
+        self.assertEqual(merge.unvalidated(keys, "B4: validated, #12\nF12: isn't validated, #12\nnot a finding: never validated (#12)"), ["F12", "not a finding"])
         self.assertEqual(merge.unvalidated(keys, "b4 validated #12"), ["B4", "F12", "not a finding"])  # an ID keeps its case
         self.assertEqual(merge.unvalidated(keys, "B4, F12 and one Not a finding line: validated (#12)"), [])
         self.assertEqual(merge.unvalidated(keys, "B4: validated #12\nF12: Validated, #3"), ["not a finding"])

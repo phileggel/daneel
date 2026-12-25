@@ -314,7 +314,7 @@ def entries(lines: list[str]) -> set[str]:
             found |= shown(block)
         elif begins:
             found.add(" ".join(block["text"].split()))
-        introduced = bool(begins) and block["text"].rstrip().endswith(":")
+        introduced = (introduced and a_list) or (bool(begins) and block["text"].rstrip().endswith(":"))  # a loose list is a block per item
     return found
 
 
@@ -515,12 +515,13 @@ def blocks(lines: list[str]) -> list[dict]:
             rule = add(match[1], match[1], [])
             rule["lines"] = list(para)
             continue
-        cuts = [index for index, line in enumerate(para) if TOP_ITEM.match(line)]
-        if any(RULE.match(TOP_ITEM.sub("", para[index], count=1)) for index in cuts):  # a list that holds rules: one block per item
+        held = {index for index, line in enumerate(para) if ITEM.match(line) and RULE.match(ITEM.sub("", line, count=1))}
+        if held:  # a list that holds rules: one block per item of the list, and per item inside one that is a rule
+            cuts = sorted(held | {index for index, line in enumerate(para) if TOP_ITEM.match(line)})
             if cuts[0]:
                 add(None, "text", for_reading(para[:cuts[0]]))
             for start, end in zip(cuts, [*cuts[1:], len(para)]):
-                first = TOP_ITEM.sub("", para[start], count=1)
+                first = ITEM.sub("", para[start], count=1) if start in held else para[start]
                 match = RULE.match(first)
                 if match:
                     rule = add(match[1], match[1], [])

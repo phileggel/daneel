@@ -864,6 +864,19 @@ class TheRulesGate(View):
         self.edit(repo, "- An item of another list.", "- An item of another list.\n- One more.", path="docs/backend-rules.md")
         self.assertEqual(self.said(repo), [self.WAITS, "  created not a finding, docs/backend-rules.md: An `unwrap()` in a test."])
 
+    def test_a_loose_list_that_a_not_a_finding_paragraph_introduces_is_read_to_its_last_item(self):
+        document = "# Rules\n\nNot a finding:\n\n- A `clone()`.\n\n- A `todo!()` in a draft.\n\nAnother paragraph.\n\n- An item of another list.\n"
+        repo = self.project(**{"docs/backend-rules.md": document})
+        self.edit(repo, "- A `todo!()` in a draft.", "- A `todo!()` in a draft.\n\n- An `unwrap()` in a test.", path="docs/backend-rules.md")
+        self.edit(repo, "- An item of another list.", "- An item of another list.\n\n- One more.", path="docs/backend-rules.md")
+        self.assertEqual(self.said(repo), [self.WAITS, "  created not a finding, docs/backend-rules.md: An `unwrap()` in a test."])
+
+    def test_a_rule_that_is_an_item_inside_a_list_s_item_is_read_as_a_rule(self):
+        document = "# Rules\n\n- Layers:\n  - **B1** — A use case owns its transaction.\n  - **B2** — An amount is an integer of cents.\n- A note.\n"
+        repo = self.project(**{"docs/backend-rules.md": document})
+        self.edit(repo, "  - **B2** — An amount is an integer of cents.", "  - **B3** — A use case takes its services.", path="docs/backend-rules.md")
+        self.assertEqual(self.said(repo), [self.WAITS, "  created B3, docs/backend-rules.md", "  removed B2, docs/backend-rules.md"])
+
     def test_a_not_a_finding_line_copied_to_another_document_waits_and_one_moved_does_not(self):
         repo = self.project()
         line = "- A `clone()` on a value of three fields."

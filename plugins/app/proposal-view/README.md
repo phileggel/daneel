@@ -180,7 +180,8 @@ first document (`docs/adr` when the key is not set).
   it is read against the commit the branch left `<ref>` at, so what the branch
   committed counts and what `<ref>` gained since does not.
 - A rule of a rules document is known by its ID, with or without a hyphen (`BE-39`,
-  `B44`), in bold at the start of a paragraph or of a list's item. Without a hyphen it
+  `B44`), in bold at the start of a paragraph or of a list's item, at any depth, or
+  in the first cell of a table's row. Without a hyphen it
   is one to four capital letters then digits, and nothing after: `E2E` is no ID, but a
   bold `H1` or `MD5` that begins a paragraph is read as one.
 - The script prints what waits for the owner's yes, one line each: a rule's ID that
