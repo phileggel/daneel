@@ -2,8 +2,8 @@
 """Deterministic figures for the /flow-audit skill.
 
 Measures how work moved between two batch ends (releases or `batch/<date>` tags) — the pull requests merged, how long each
-took from opening to merging, the CI rounds and what failed, the round workflow's runs
-that failed on `main`, how long each workflow
+took from opening to merging, the CI rounds and what failed, the runs a push to `main`
+started that failed, how long each workflow
 runs, how long the batch took, how many issues and Dependabot pull requests
 were open at its start and at its end, the backlog by size against its ceiling — and prints them as one JSON document, beside the
 same figures for the batch before when asked. It also reads the repository itself:
@@ -258,11 +258,11 @@ def measure_ci(
     was re-run (`collect_reruns`), and their failures count too. With
     `relation`, the rounds beyond the first are sorted by their cause.
 
-    `failed_on_main` is apart from the rounds: each run of the round workflow that failed
-    on `main` in the window, in its last attempt or an earlier one, with its commit and
-    its link. A pull request's run passed on that work: the failure is a flaky test, the
-    machine, or two changes that do not hold together. Another workflow's failure on
-    `main` (a scheduled audit) is no finding of a batch.
+    `failed_on_main` is apart from the rounds: each run a push to `main` started that
+    failed in the window, in its last attempt or an earlier one, with its workflow, its
+    commit and its link. A pull request's run passed on that work: the failure is a flaky
+    test, the machine, or two changes that do not hold together. A run `main` did not
+    start by a push (a scheduled audit) is no finding of a batch.
     """
     branches = {
         pr["headRefName"]
@@ -315,12 +315,11 @@ def measure_ci(
         for run in [*runs, *reruns]
         if run.get("event") == "push"
         and run.get("headBranch") == "main"
-        and run.get("workflowName") == ROUND_WORKFLOW
         and _within(run.get("createdAt"), since, until)
         and (run.get("conclusion") in FAILED or any(conclusion in FAILED for conclusion in run.get("attempts", ())))
     ]
     failed_on_main = {run.get("url") or (run.get("headSha"), run["createdAt"]):  # a run and its earlier attempts: one line
-                      {"workflow": run["workflowName"], "commit": run.get("headSha"), "url": run.get("url")}
+                      {"workflow": run.get("workflowName") or "unknown", "commit": run.get("headSha"), "url": run.get("url")}
                       for run in sorted(on_main, key=lambda run: run["createdAt"])}
     figures = {
         "rounds": len(rounds),

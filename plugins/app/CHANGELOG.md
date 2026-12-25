@@ -80,7 +80,7 @@ What a project must act on when it takes a new version of this plugin.
   items hold. Where a tag of an earlier batch holds that name, which the tags named from
   the date allowed, the script refuses: on the Project, the owner gives the batch's items a
   Batch no tag holds, and asks for the script again; the batch's audit follows its tag.
-- The batch's report page shows the round workflow's runs that failed on `main` (#390), a
+- The batch's report page shows the runs that failed on `main` (#390), a
   row of its figures that `flow` now measures, each run by its workflow and its commit.
   With an older `flow`, the row reads "not in the figures". To take it: nothing.
 

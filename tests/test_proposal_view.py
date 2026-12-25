@@ -1209,7 +1209,7 @@ class TheReportPage(View):
         self.assertEqual(self.row(page, "Failed checks, by workflow"), ["Quality 3", "—"])
         self.assertEqual(self.row(page, "Checks run again after a failure"), ["Review on fix/50-total ×2", "—"])
         # The batch before was measured by a `flow` that had no such figure.
-        self.assertEqual(self.row(page, "Round workflow's runs failed on main"), ["Quality at 1a2b3c4", "not in the figures"])
+        self.assertEqual(self.row(page, "Runs failed on main"), ["Quality at 1a2b3c4", "not in the figures"])
 
     def test_the_causes_of_the_later_rounds_are_those_that_happened_and_the_batch_s_alone(self):
         self.assertEqual(self.row(self.report(), "What caused them"),

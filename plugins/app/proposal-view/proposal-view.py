@@ -986,7 +986,7 @@ def reruns(window: object) -> object:
 
 
 def failed_on_main(window: object) -> object:
-    """The round workflow's runs that failed on `main`, each by its commit."""
+    """The runs a push to `main` started that failed, each by its workflow and its commit."""
     failed = at(window, "ci", "failed_on_main")
     if not isinstance(failed, list):
         return failed
@@ -1012,7 +1012,7 @@ FIGURES = (
     ("Failed checks, by workflow", lambda w: at(w, "ci", "failures_by_workflow")),
     ("Cancelled checks, by workflow", lambda w: at(w, "ci", "cancelled_by_workflow")),
     ("Checks run again after a failure", reruns),
-    ("Round workflow's runs failed on main", failed_on_main),
+    ("Runs failed on main", failed_on_main),
     ("Minutes a check takes, median by workflow", lambda w: at(w, "ci", "median_minutes_by_workflow")),
     ("Open issues, start → end", lambda w: start_to_end(w, "open", "issues")),
     ("Open Dependabot pull requests, start → end", lambda w: start_to_end(w, "open", "dependabot_pull_requests")),
