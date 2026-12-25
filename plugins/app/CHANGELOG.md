@@ -2,7 +2,7 @@
 
 What a project must act on when it takes a new version of this plugin.
 
-## Unreleased
+## app 0.31.0 — 2026-12-26
 
 - The last batch end is the last `batch/<date>` tag, a release only where the project has
   no such tag (#363). The batch sweep (`loop.md`) now reads what merged since that tag:

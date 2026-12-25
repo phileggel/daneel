@@ -2,7 +2,7 @@
 
 What a project must act on when it takes a new version of this plugin.
 
-## Unreleased
+## flow 0.16.0 — 2026-12-26
 
 - A release is no longer taken as a batch end once the project has a `batch/<date>` tag
   (#363). Before, a small fix between a batch's tag and the release made the release a
