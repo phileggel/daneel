@@ -177,7 +177,7 @@ Except a security issue that puts users at
 risk: it is a `bug` issue put to the owner, worked before the batch ends,
 checked again on what it changed.
 
-- **The agent closes a batch with a `batch/<date>` tag.** It publishes nothing, and its
+- **The agent closes a batch with an annotated `batch/<date>` tag.** It publishes nothing, and its
   closing brief says what release is due.
 - **A release is its own step, on the owner's word**, whenever the owner chooses: a
   batch never cuts one. Once the workflow runs of `main`'s head are green, the agent
@@ -243,7 +243,7 @@ The checklist `/flow:init` sets up.
 - **Issue forms** in `.github/ISSUE_TEMPLATE/`, each adding its kind's label and the
   Project, blank issues off, each with the fields of `/flow:init`'s template. A form may add the
   project's own field, such as a no-private-data checkbox.
-- **Tags**, annotated: `batch/<date>` for a batch's end, `v*` for a release.
+- **Tags**, annotated: `batch/<date>` for a batch's end, `v*` a release.
 - **A CI workflow** that runs on every push of a PR (`Quality` unless
   `flow-audit.round_workflow` names another): its runs count the CI rounds.
 - **Optionally `logs/usage.log`**, gitignored (§ 7).

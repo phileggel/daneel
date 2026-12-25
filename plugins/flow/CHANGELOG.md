@@ -64,6 +64,14 @@ What a project must act on when it takes a new version of this plugin.
   link. The CI figures counted the pull requests' runs alone, so a batch that turned
   `main` red read as clean. A run no push started, such as a scheduled audit, is not
   listed. To take it: nothing.
+- The flow audit stops on a batch end whose tag is not annotated (#405): `flow-audit.py`
+  exits 1 and says so, for a `batch/<date>` tag as for a `v*` one. git dates such a tag by
+  its commit, a moment before GitHub dates the pull request that commit merges, so the
+  batch's last pull request was left out and nothing said so. `method.md` § 5 now says the
+  tag that closes a batch is annotated. To take it: nothing, except where a tag the audit
+  is given is not annotated (`git for-each-ref --format='%(objecttype) %(refname:short)' refs/tags`
+  shows `commit` before it): the owner makes it again with `git tag -a`, dated at the
+  batch's end, before the next audit.
 
 ## flow 0.15.1 — 2026-12-22
 

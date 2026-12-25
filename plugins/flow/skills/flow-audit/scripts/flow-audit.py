@@ -24,7 +24,8 @@ Usage, from the project's checkout:
     python3 <skill>/scripts/flow-audit.py v0.5.0 --pretty
 
 A release is named by its tag, dated by the tag, published or not. A batch
-that ended without a release is named by its `batch/<date>` tag, dated by the tag. The skill
+that ended without a release is named by its `batch/<date>` tag, dated by the tag. A tag
+that is not annotated has no date of its own: the script stops on it (exit 1). The skill
 posts the figures on the batch's `batch-audit` issue. This script has
 no judgment — only counting.
 
@@ -970,8 +971,17 @@ def batch_end_moment(tag: str) -> datetime:
     """When the batch end `tag` happened: the tag's date, a release's `v*` tag or a
     `batch/<date>` tag alike. A release is the agent's once it is tagged;
     publishing it is the owner's and no figure waits on it. A commit, the repository's
-    first before its first batch end, is dated by its commit date."""
-    made = _git("for-each-ref", f"refs/tags/{tag}", "--format=%(creatordate:iso-strict)").strip()
+    first before its first batch end, is dated by its commit date.
+
+    A tag that is not annotated stops the audit: git dates it by its commit, and GitHub
+    dates the pull request that commit merges a moment later, outside the window."""
+    kind, _, made = _git("for-each-ref", f"refs/tags/{tag}", "--format=%(objecttype) %(creatordate:iso-strict)").strip().partition(" ")
+    if kind == "commit":
+        raise SystemExit(
+            f"flow-audit: the tag {tag} is not annotated: its date is its commit's, not the batch end's, so the batch's "
+            "last pull request falls outside the window. Nothing is measured. The owner makes the tag again, annotated "
+            "(`git tag -a`) and dated at the batch's end."
+        )
     if not made:
         try:
             made = _git("log", "-1", "--format=%cI", f"{tag}^{{commit}}", "--").strip()
