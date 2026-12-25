@@ -68,13 +68,27 @@ What a project must act on when it takes a new version of this plugin.
   `review-tools.sh` refuse that lane. A project's guide that names a contract, or
   `app:contract-reviewer`, drops those lines. A contract file the project keeps is read
   by no lane.
+- A batch's tag takes the batch's name on the Project (#382). `batch-end.sh` named the tag
+  from the UTC date of the batch's end: a batch planned one day and ended the next, or a
+  second batch of a day, had one name on the board and another in its tag and its audit.
+  The script now reads the name with `project.py batch --name` and tags `batch/<that
+  name>`. It names the tag from the UTC date, as before, where the project sets no Project
+  or no item holds a Batch. It tags nothing where a tag already holds that name, or
+  where the Project is set and cannot be read; `/app:run-batch` Step 4 then says why and,
+  where `main` holds no batch tag, opens no `batch-audit` issue. With no item Queued, `/app:run-batch` reads the batch of
+  the first row that holds a Batch, where it read the Batch that sorts last. To take it: a batch under way ends under the name its
+  items hold. Where a tag of an earlier batch holds that name, which the tags named from
+  the date allowed, the script refuses: on the Project, the owner gives the batch's items a
+  Batch no tag holds, and asks for the script again; the batch's audit follows its tag.
 - `spec-check.py lint` lists the rules a spec change leaves alone that cite a rule it
   adds, changes or removes, in every spec of the folder (#385): `To read: rules the
   change leaves alone, each citing a rule it changes: ORD-040 (ORD-010).` Before, no step
   looked for them, and a rule that still said what the changed rule said before stayed
   in a validated spec. `/app:spec-proposal` Step 3 reads each rule of that line, then
   changes it or leaves it, and gives the lint the spec README (`--readme`), so a spec in
-  a subfolder is read against the whole folder. To take it: nothing.
+  a subfolder is read against the whole folder. `app:spec-reviewer` reads the rules of
+  that line too, under its category E, at each review: a rule changed after Step 3 is
+  covered. To take it: nothing.
 
 ## app 0.30.0 — 2026-12-22
 

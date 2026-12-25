@@ -191,8 +191,8 @@ A batch is named by its dates, never by a version number, and ends at its tag.
 
 ## 6. The flow audit
 
-After a batch ends, `/flow:flow-audit` audits it once, on its `batch-audit` issue. That
-issue holds the batch's report, in this order: the figures beside the batch before's,
+After a batch ends, `/flow:flow-audit` audits it once, on its `batch-audit` issue, and
+closes the earlier ones still open. That issue holds the batch's report, in this order: the figures beside the batch before's,
 the open questions, the issues filed on another repository (§ 2), and at most one task
 proposed for the next batch.
 

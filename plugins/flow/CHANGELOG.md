@@ -35,6 +35,23 @@ What a project must act on when it takes a new version of this plugin.
   workflows: an added item gets the Status Inbox. To take it: in the Project's settings,
   turn on the built-in workflow "Item added to project" with the Status `Inbox` where it
   is off. Without it, an item the agent adds has no Status.
+- `/flow:flow-audit` closes the earlier `batch-audit` issues (#397). Nothing closed a
+  batch's audit issue, so they stayed among the open issues until someone closed them by
+  hand. In its Step 5, once the batch's audit is posted, the skill closes every other
+  open `batch-audit` issue. The batch's own stays open: the owner's answers are written
+  on it. `method.md` § 6 says so. Nothing read them as open: `project.py` and
+  `flow-audit.py` find the last audits whatever their state, and `backlog.py` leaves
+  them out by their label. To take it: nothing; the next audit closes those that are open.
+- `project.py set` refuses a Batch that names an ended batch (#382): one a `batch/<batch>`
+  tag holds, or one a Done item holds while none that holds it is Queued, In progress or
+  In review. Before, a second batch planned on the day of the first took the first's
+  name, and its items joined the first batch on the board. A batch under way is still
+  planned again under its name. `project.py batch --name` prints the batch's name alone.
+  With no item Queued, `project.py batch` takes the Batch of the first row that holds
+  one, where it took the Batch that sorts last: a name given a day ahead no longer hides
+  the batch set after it. To take it: nothing, except for a batch under way whose name a
+  tag of an earlier batch holds: give its items another Batch on the Project. The refusal
+  of `set` names the fix: a name no batch holds, as `2026-01-31.2`.
 
 ## flow 0.15.1 — 2026-12-22
 
