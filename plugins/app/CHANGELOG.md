@@ -40,7 +40,8 @@ What a project must act on when it takes a new version of this plugin.
   asked first (`loop.md` § 2, #388). The loop said to ask; `size-check.py` says to make
   room before the change, and to stop and ask only for an `api.rs` or an error enum that
   must grow, or when no subject moves. The loop now follows the script. A new source
-  folder the comment does not name is still asked first. To take it: a guide of the project that repeats the loop's sentence takes the new one.
+  folder the comment does not name is still asked first. To take it: a guide of the
+  project that repeats the loop's sentence takes the new one.
 - The `e2e` lane takes every TypeScript file under `e2e/`, the helpers with the tests
   (#391). `review-lanes.sh` fired it on `e2e/**/*.test.ts` alone, and `app:reviewer-e2e`
   listed its files by the same pattern: a pull request that changed only a helper was
