@@ -42,6 +42,12 @@ What a project must act on when it takes a new version of this plugin.
   must grow, or when no subject moves. The loop now follows the script, whose text does
   not change. A new source folder the comment does not name is still asked first. To
   take it: a guide of the project that repeats the loop's sentence takes the new one.
+- The `e2e` lane takes every TypeScript file under `e2e/`, the helpers with the tests
+  (#391). `review-lanes.sh` fired it on `e2e/**/*.test.ts` alone, and `app:reviewer-e2e`
+  listed its files by the same pattern: a pull request that changed only a helper was
+  read by no lane, in CI or in the batch sweep. Both now take `e2e/**/*.ts`. To take it:
+  nothing; a project that added its helpers' folder under `review.lanes.e2e` may remove
+  that pattern.
 
 ## app 0.30.0 — 2026-12-22
 

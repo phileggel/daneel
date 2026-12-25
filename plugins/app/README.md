@@ -179,7 +179,7 @@ refused; one that is takes a line of the same shape.
 Tauri + React app (the script's header lists them): `backend` any `.rs`; `frontend`
 `src/**/*.ts(x)`; `arch` either; `sql` migrations; `infra` the files `reviewer-infra`
 names; `security` `api.rs`, capabilities and `specta_builder.rs`; `e2e`
-`e2e/**/*.test.ts`; `spec`, `contract`, `adr` their `docs/` folder; `guides` the
+`e2e/**/*.ts`; `spec`, `contract`, `adr` their `docs/` folder; `guides` the
 `flow-audit.guides` globs. A project adds its own paths per lane under `review.lanes`
 of `.claude/daneel.json`: extended regular expressions on the path from the repository
 root, which only add to the defaults (a lane name it does not know is an error):
