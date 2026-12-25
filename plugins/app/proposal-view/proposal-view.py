@@ -21,10 +21,10 @@
       has its own gate; the ADRs are the Markdown files of the folder of the `adr` lane's
       first document (default `docs/adr`). It prints what waits for the owner's yes, one
       line each: a rule's ID that appears or goes, a line added to a list of what is not
-      a finding, an ADR file added. Each side is read with its own settings: a document
+      a finding, an ADR file added or removed. Each side is read with its own settings: a document
       the branch stops naming loses its rules, one it renames keeps them. A changed
       rule's text waits for nothing: the batch's end shows it. With `--keys` it prints nothing else than each one's key, for
-      `merge.py`: the ID, `not a finding`, the ADR's file name; an ADR git does not
+      `merge.py`: the ID, `not a finding` and six characters of its own for each line, the ADR's file name; an ADR git does not
       track is then left out, being no part of the pull request. Without `--out` no page
       is written.
   proposal-view.py report --out <page> [--audit <text>] [--rules] <figures>
@@ -360,22 +360,31 @@ def gather_rules(since: str | None, tracked: bool = False) -> tuple[list[dict], 
         records &= {path for path in os.fsdecode(git(root, "ls-files", "-z", "--", folder + "/").stdout).split("\0")}
     files = [changed_file(path, before(path), now(path))
              for path in sorted(old_documents | documents | old_records | records) if before(path) != now(path)]
-    known = {Path(path).name for path in old_records}
-    waits = [("created", Path(path).name, path, "") for path in records if Path(path).name not in known and Path(path).name.lower() != "readme.md"]
+    def moved(old: dict[str, set], new: dict[str, set]) -> tuple[list, list]:
+        """What each document gained and lost, as (path, one): what left a document and
+        stands in another was moved, so it is neither; what is copied to another is gained."""
+        gained = [(path, one) for path, held in new.items() for one in held - old.get(path, set())]
+        lost = [(path, one) for path, held in old.items() for one in held - new.get(path, set())]
+        arrived, left = {one for _, one in gained}, {one for _, one in lost}
+        return [(path, one) for path, one in gained if one not in left], [(path, one) for path, one in lost if one not in arrived]
+
+    def a_record(path: str) -> bool:
+        return Path(path).name.lower() != "readme.md"
+
+    added, gone = moved({Path(path).name: {Path(path).name} for path in old_records if a_record(path)},
+                        {Path(path).name: {Path(path).name} for path in records if a_record(path)})
+    waits = [("created", name, f"{folder}/{name}", "") for name, _ in added] + [("removed", name, f"{old_folder}/{name}", "") for name, _ in gone]
     old_ids, ids, old_entries, new_entries = {}, {}, {}, {}
     for held, said, paths, read in ((old_ids, old_entries, old_documents - old_records, before), (ids, new_entries, documents - records, now)):
         for path in sorted(paths):
             text = lines(read(path))
             said[path] = entries(text)
-            for block in blocks(text):
-                if block["id"]:
-                    held.setdefault(block["id"], path)
-    # A line that left a document and stands in another one was moved, not created; one copied to another document was.
-    left = set().union(*(said - new_entries.get(path, set()) for path, said in old_entries.items()))
-    waits += [("created", "not a finding", path, said) for path, held in new_entries.items() for said in held - old_entries.get(path, set()) - left]
-    waits += [("created", ident, path, "") for ident, path in ids.items() if ident not in old_ids]
-    waits += [("removed", ident, path, "") for ident, path in old_ids.items() if ident not in ids]
-    return [{"id": "Rules and ADRs", "files": files}], sorted(waits, key=lambda wait: (wait[2], wait[0], wait[1], wait[3]))
+            held[path] = {block["id"] for block in blocks(text) if block["id"]}
+    created, removed = moved(old_ids, ids)
+    waits += [("created", ident, path, "") for path, ident in created] + [("removed", ident, path, "") for path, ident in removed]
+    # Each line has its own key: one added after the owner's yes on another is not validated by it.
+    waits += [("created", "not a finding " + hashlib.sha1(said.encode("utf-8")).hexdigest()[:6], path, said) for path, said in moved(old_entries, new_entries)[0]]
+    return [{"id": "Rules and ADRs", "files": files}], sorted(waits, key=lambda wait: (wait[2], wait[0], bool(wait[3]), wait[3] or wait[1]))
 
 
 def render_batch_rules(since: object) -> str:

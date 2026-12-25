@@ -14,7 +14,7 @@ own workflow (`github-actions[bot]`) or an account whose permission on the repos
 `admin` or `write`, asked of GitHub once per account; any other account's comment is ignored,
 and so is one whose permission GitHub did not give. A rule or an ADR waits for the
 owner's yes (loop § 2): when the branch creates or removes a rule of a rules document,
-adds a line to what is not a finding, or adds an ADR (`proposal-view.py rules --since
+adds a line to what is not a finding, or adds or removes an ADR (`proposal-view.py rules --since
 <target> --keys` lists each one's key), the pull request's body holds, for each key, a
 line with that key, the word `validated` and the `#NNN` of the issue or pull request
 whose comment records the yes; a line that denies (`not validated yet`) does not count. When the rebase moved the tested tree (the target advanced), the
@@ -566,7 +566,7 @@ def unvalidated(keys: list[str], body: str) -> list[str]:
 
 
 def ensure_rules_validated(number: int, target: str) -> None:
-    """Refuse the merge while the branch creates or removes a rule or adds an ADR that the
+    """Refuse the merge while the branch creates or removes a rule or an ADR that the
     pull request's body does not say the owner validated (loop § 2)."""
     listed = subprocess.run([sys.executable, str(VIEW), "rules", "--since", target, "--keys"], capture_output=True, text=True, check=False)
     if listed.returncode != 0:

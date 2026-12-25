@@ -883,6 +883,13 @@ class RulesValidated(unittest.TestCase):
         self.assertEqual(merge.unvalidated(keys, "B4, F12 and one Not a finding line: validated (#12)"), [])
         self.assertEqual(merge.unvalidated(keys, "B4: validated #12\nF12: Validated, #3"), ["not a finding"])
 
+    def test_a_not_a_finding_line_added_after_the_yes_has_its_own_key_and_is_refused(self):
+        body = "B45: validated, #12\nnot a finding 3ae446: validated, #12\n"
+        self.assertEqual(merge.unvalidated(["B45", "not a finding 3ae446"], body), [])
+        self.assertEqual(merge.unvalidated(["B45", "not a finding 3ae446", "not a finding 2c6cd2"], body), ["not a finding 2c6cd2"])
+        self.assertEqual(merge.unvalidated(["not a finding 3ae446", "not a finding 2c6cd2"], "Not a finding 3ae446 and 2c6cd2: validated, #12"),
+                         ["not a finding 2c6cd2"])  # each key whole
+
     def test_a_key_s_own_words_neither_deny_nor_validate(self):
         keys = ["014-no-orm.md", "012-input-is-validated.md", "015-never-without-a-test.md"]
         self.assertEqual(merge.unvalidated(keys, "`014-no-orm.md`: validated, #12\n012-input-is-validated.md, see #12\n"

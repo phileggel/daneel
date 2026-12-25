@@ -109,7 +109,7 @@ What a project must act on when it takes a new version of this plugin.
   With an older `flow`, the row reads "not in the figures". To take it: nothing.
 - A rule or an ADR has its gate (#393). A task that creates or removes a rule of a rules
   document (`review.rules`, the spec's documents aside), adds a line to what is not a
-  finding, or adds an ADR file, shows it to the owner on a page
+  finding, or adds or removes an ADR file, shows it to the owner on a page
   (`proposal-view.py rules`, `/app:run-entry` Step 9) and lands only on the owner's
   yes: `merge.py` refuses the pull request until its body holds, for each one, a line
   with its key, `validated` and the `#NNN` whose comment records the yes. A "not a

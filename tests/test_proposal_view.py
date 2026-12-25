@@ -5,6 +5,7 @@ stand-in browser only: no test opens a real browser."""
 import base64
 import contextlib
 import importlib.util
+import hashlib
 import io
 import json
 import os
@@ -779,6 +780,11 @@ SETTINGS = {"review": {"rules": {"backend": ["docs/backend-rules.md"], "frontend
                                  "spec": ["docs/spec/README.md"], "adr": ["docs/decisions/README.md"]}}}
 
 
+def entry(path, text):
+    """The line of a "not a finding" line that waits: its key is the words and six characters of its own."""
+    return f"  created not a finding {hashlib.sha1(text.encode('utf-8')).hexdigest()[:6]}, {path}: {text}"
+
+
 class TheRulesGate(View):
     """`rules`: the project's rules documents and ADRs, by rule, and what of their change
     waits for the owner's yes."""
@@ -831,9 +837,12 @@ class TheRulesGate(View):
         self.edit(repo, "a missing label on a decorative icon.", "a missing label on a decorative icon.\n\nNot a finding: a `div` that wraps one child.",
                   path="docs/frontend-rules.md")
         self.assertEqual(self.said(repo), [
-            self.WAITS, "  created not a finding, docs/backend-rules.md: An `unwrap()` in a test.",
-            "  created not a finding, docs/frontend-rules.md: Not a finding: a `div` that wraps one child."])
-        self.assertEqual(self.said(repo, "--keys"), ["not a finding"])  # one key, however many lines
+            self.WAITS, entry("docs/backend-rules.md", "An `unwrap()` in a test."),
+            entry("docs/frontend-rules.md", "Not a finding: a `div` that wraps one child.")])
+        keys = ["not a finding " + hashlib.sha1(line.encode("utf-8")).hexdigest()[:6]
+                for line in ("An `unwrap()` in a test.", "Not a finding: a `div` that wraps one child.")]
+        self.assertEqual(self.said(repo, "--keys"), keys)  # a key per line: one added after the owner's yes is not validated by it
+        self.assertEqual(len(set(keys)), 2)
 
     def test_a_paragraph_that_says_what_is_not_a_finding_waits_even_right_after_a_rule(self):
         """A paragraph after a rule is read as the rule's: this one is not, or it would pass as a changed rule."""
@@ -844,8 +853,8 @@ class TheRulesGate(View):
         self.edit(repo, "  the key is the component's name.", "  the key is the component's name.\n\n*Not a finding*: a key shared by two components.",
                   path="docs/frontend-rules.md")
         self.assertEqual(self.said(repo), [
-            self.WAITS, "  created not a finding, docs/backend-rules.md: Not a finding: a float in a test's fixture.",
-            "  created not a finding, docs/frontend-rules.md: *Not a finding*: a key shared by two components."])
+            self.WAITS, entry("docs/backend-rules.md", "Not a finding: a float in a test's fixture."),
+            entry("docs/frontend-rules.md", "*Not a finding*: a key shared by two components.")])
 
     def test_what_is_not_a_finding_is_read_at_any_depth_under_its_heading_whatever_its_words_and_in_a_table(self):
         document = ("# Rules\n\n## What is not a finding\n\n- A `clone()`.\n\n### SQL\n\n- A query built by `format!` in a test.\n\n"
@@ -855,22 +864,22 @@ class TheRulesGate(View):
         self.edit(repo, "| A wide `SELECT` | read once |", "| A wide `SELECT` | read once |\n| A missing index | a table of ten rows |", path="docs/backend-rules.md")
         self.edit(repo, "Nothing here.", "Nothing here, nor there.", path="docs/backend-rules.md")  # another section: not read
         self.assertEqual(self.said(repo), [
-            self.WAITS, "  created not a finding, docs/backend-rules.md: A `LIMIT` with no order.",
-            "  created not a finding, docs/backend-rules.md: | A missing index | a table of ten rows |"])
+            self.WAITS, entry("docs/backend-rules.md", "A `LIMIT` with no order."),
+            entry("docs/backend-rules.md", "| A missing index | a table of ten rows |")])
 
     def test_a_list_that_a_not_a_finding_paragraph_introduces_is_read_with_it(self):
         document = "# Rules\n\n**B1** — A rule.\n\nNot a finding for the backend lane:\n\n- A `clone()`.\n\nAnother paragraph.\n\n- An item of another list.\n"
         repo = self.project(**{"docs/backend-rules.md": document})
         self.edit(repo, "- A `clone()`.", "- A `clone()`.\n- An `unwrap()` in a test.", path="docs/backend-rules.md")
         self.edit(repo, "- An item of another list.", "- An item of another list.\n- One more.", path="docs/backend-rules.md")
-        self.assertEqual(self.said(repo), [self.WAITS, "  created not a finding, docs/backend-rules.md: An `unwrap()` in a test."])
+        self.assertEqual(self.said(repo), [self.WAITS, entry("docs/backend-rules.md", "An `unwrap()` in a test.")])
 
     def test_a_loose_list_that_a_not_a_finding_paragraph_introduces_is_read_to_its_last_item(self):
         document = "# Rules\n\nNot a finding:\n\n- A `clone()`.\n\n- A `todo!()` in a draft.\n\nAnother paragraph.\n\n- An item of another list.\n"
         repo = self.project(**{"docs/backend-rules.md": document})
         self.edit(repo, "- A `todo!()` in a draft.", "- A `todo!()` in a draft.\n\n- An `unwrap()` in a test.", path="docs/backend-rules.md")
         self.edit(repo, "- An item of another list.", "- An item of another list.\n\n- One more.", path="docs/backend-rules.md")
-        self.assertEqual(self.said(repo), [self.WAITS, "  created not a finding, docs/backend-rules.md: An `unwrap()` in a test."])
+        self.assertEqual(self.said(repo), [self.WAITS, entry("docs/backend-rules.md", "An `unwrap()` in a test.")])
 
     def test_an_item_that_begins_with_not_a_finding_waits_in_any_list_and_in_a_rule_s(self):
         document = "# Rules\n\n**B1** — A use case owns its transaction:\n\n- It opens it.\n\nNotes.\n\n- A note.\n"
@@ -878,8 +887,8 @@ class TheRulesGate(View):
         self.edit(repo, "- It opens it.", "- It opens it.\n- Not a finding: a read with no transaction.", path="docs/backend-rules.md")
         self.edit(repo, "- A note.", "- A note.\n- **Not a finding**: a `clone()`.", path="docs/backend-rules.md")
         self.assertEqual(self.said(repo), [
-            self.WAITS, "  created not a finding, docs/backend-rules.md: **Not a finding**: a `clone()`.",
-            "  created not a finding, docs/backend-rules.md: Not a finding: a read with no transaction."])
+            self.WAITS, entry("docs/backend-rules.md", "**Not a finding**: a `clone()`."),
+            entry("docs/backend-rules.md", "Not a finding: a read with no transaction.")])
 
     def test_a_rule_that_is_an_item_inside_a_list_s_item_is_read_as_a_rule(self):
         document = "# Rules\n\n- Layers:\n  - **B1** — A use case owns its transaction.\n  - **B2** — An amount is an integer of cents.\n- A note.\n"
@@ -891,9 +900,9 @@ class TheRulesGate(View):
         repo = self.project()
         line = "- A `clone()` on a value of three fields."
         self.edit(repo, "Not a finding for the frontend lane", f"## Not a finding\n\n{line}\n\nNot a finding for the frontend lane", path="docs/frontend-rules.md")
-        self.assertEqual(self.said(repo), [self.WAITS, "  created not a finding, docs/frontend-rules.md: A `clone()` on a value of three fields."])
+        self.assertEqual(self.said(repo), [self.WAITS, entry("docs/frontend-rules.md", "A `clone()` on a value of three fields.")])
         self.edit(repo, line, "- Nothing yet.", path="docs/backend-rules.md")
-        self.assertEqual(self.said(repo), [self.WAITS, "  created not a finding, docs/backend-rules.md: Nothing yet."])  # the moved line waits for nothing
+        self.assertEqual(self.said(repo), [self.WAITS, entry("docs/backend-rules.md", "Nothing yet.")])  # the moved line waits for nothing
 
     def test_a_bold_term_that_is_no_rule_s_id_is_not_read_as_one(self):
         repo = self.project()
@@ -918,7 +927,7 @@ class TheRulesGate(View):
         (repo / ".claude/daneel.json").write_text(json.dumps(renamed), encoding="utf-8")
         self.assertEqual(self.said(repo), [self.NOTHING])
         dropped = json.loads(json.dumps(SETTINGS))
-        dropped["review"]["rules"] = {"frontend": ["docs/frontend-rules.md"]}
+        dropped["review"]["rules"] = {"frontend": ["docs/frontend-rules.md"], "adr": ["docs/decisions/README.md"]}
         (repo / ".claude/daneel.json").write_text(json.dumps(dropped), encoding="utf-8")
         self.assertEqual(self.said(repo), [self.WAITS, "  removed B1, docs/backend-rules.md", "  removed B2, docs/backend-rules.md"])
 
@@ -930,6 +939,26 @@ class TheRulesGate(View):
         (repo / "docs/decisions/drafts").mkdir()
         (repo / "docs/decisions/drafts/003-a-draft.md").write_text("# A draft\n", encoding="utf-8")  # not a file of the folder itself
         self.assertEqual(self.said(repo), [self.WAITS, "  created 002-use-cases-take-services.md, docs/decisions/002-use-cases-take-services.md"])
+
+    def test_an_adr_file_removed_waits_and_one_moved_with_its_folder_does_not(self):
+        repo = self.project()
+        git(repo, "rm", "-q", "docs/decisions/001-integer-amounts.md")
+        self.assertEqual(self.said(repo), [self.WAITS, "  removed 001-integer-amounts.md, docs/decisions/001-integer-amounts.md"])
+        self.assertEqual(self.said(repo, "--since", "main", "--keys"), ["001-integer-amounts.md"])
+        git(repo, "reset", "-q", "--hard")
+        moved = json.loads(json.dumps(SETTINGS))
+        moved["review"]["rules"]["adr"] = ["docs/adr/README.md"]
+        git(repo, "mv", "docs/decisions", "docs/adr")
+        (repo / ".claude/daneel.json").write_text(json.dumps(moved), encoding="utf-8")
+        self.assertEqual(self.said(repo), [self.NOTHING])
+
+    def test_the_same_id_in_two_documents_is_two_rules(self):
+        repo = self.project()
+        self.edit(repo, "- A note that is no rule.", "- A note that is no rule.\n- **B2** A component reads no amount as a float.", path="docs/frontend-rules.md")
+        self.assertEqual(self.said(repo), [self.WAITS, "  created B2, docs/frontend-rules.md"])
+        git(repo, "commit", "-q", "-am", "the same ID twice")
+        self.edit(repo, "- **B2** A component reads no amount as a float.\n", "", path="docs/frontend-rules.md")
+        self.assertEqual(self.said(repo), [self.WAITS, "  removed B2, docs/frontend-rules.md"])
 
     def test_the_spec_has_its_own_gate_and_a_document_no_lane_names_is_not_read(self):
         repo = self.project(**{"docs/notes.md": "# Notes\n\n**N1** — A note.\n"})
