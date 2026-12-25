@@ -288,6 +288,30 @@ class MeasureCiTest(unittest.TestCase):
         self.assertEqual(figures["failures_by_workflow"], {"E2E": 1, "Quality": 1, "Review": 1})
         self.assertEqual(figures["cancelled_by_workflow"], {"E2E": 1})
 
+    def test_a_run_of_the_round_workflow_that_failed_on_main_is_listed_apart_from_the_rounds(self):
+        """A batch that turned `main` red read as clean (#390): the pull request's run had passed."""
+        def on_main(workflow, sha, conclusion, started, event="push", branch="main"):
+            return run(workflow, branch, sha, conclusion, started, started, event) | {"url": f"https://example.test/runs/{sha}"}
+        more = [
+            on_main("Quality", "m2", "timed_out", "2026-10-04T10:00:00Z"),
+            on_main("Quality", "m7", "failure", "2026-10-04T09:00:00Z"),
+            on_main("Quality", "m3", "success", "2026-10-04T11:00:00Z"),
+            on_main("Dependency audit", "m4", "failure", "2026-10-04T11:00:00Z", event="schedule"),  # no finding of a batch
+            on_main("Dependency audit", "m5", "failure", "2026-10-04T11:00:00Z"),                    # not the round workflow
+            on_main("Quality", "m0", "failure", "2026-10-03T09:00:00Z"),                             # before the window
+            on_main("Quality", "p1", "failure", "2026-10-04T09:00:00Z", event="pull_request", branch="elsewhere"),
+        ]
+        reruns = [{"workflowName": "Quality", "headBranch": "main", "headSha": "m6", "url": "https://example.test/runs/m6",
+                   "event": "push", "createdAt": "2026-10-04T12:00:00Z", "attempts": ["failure"]},   # green once run again
+                  {"workflowName": "Quality", "headBranch": "main", "headSha": "m7", "url": "https://example.test/runs/m7",
+                   "event": "push", "createdAt": "2026-10-04T09:00:00Z", "attempts": ["failure"]}]   # the same run: one line
+        figures = flow_audit.measure_ci([*RUNS, *more], PULL_REQUESTS, SINCE, UNTIL, reruns)
+        fixture = {"workflow": "Quality", "commit": "m1", "url": None}  # RUNS holds one, at 09:40
+        self.assertEqual(self.figures["failed_on_main"], [fixture])
+        listed = [{"workflow": "Quality", "commit": sha, "url": f"https://example.test/runs/{sha}"} for sha in ("m7", "m2", "m6")]
+        self.assertEqual(figures["failed_on_main"], [listed[0], fixture, *listed[1:]])  # oldest first
+        self.assertEqual(figures["failures_by_workflow"], {"Review": 1})  # the rounds' figure does not move
+
     def test_the_failed_attempts_of_a_run_re_run_are_counted_and_the_run_printed(self):
         reruns = [
             {"workflowName": "Review", "headBranch": "branch-101", "event": "pull_request",
