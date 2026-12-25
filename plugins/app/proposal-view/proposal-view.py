@@ -313,6 +313,8 @@ def entries(lines: list[str]) -> set[str]:
         begins = block["label"] == "text" and first == "text" and NOT_A_FINDING_FIRST.match(block["text"])
         if NOT_A_FINDING.search(block["heading"]) or (introduced and a_list):
             found |= {bare(text) for _, text in block["shows"] if text.strip() and not SEPARATOR.fullmatch(text.strip())}
+        elif begins and any(kind == "item" for kind, _ in block["shows"]):  # the paragraph and its list, with no blank line between
+            found |= {bare(text) for _, text in block["shows"] if text.strip()}
         elif begins:
             found.add(" ".join(block["text"].split()))
         else:
@@ -375,7 +377,9 @@ def gather_rules(since: str | None, tracked: bool = False) -> tuple[list[dict], 
                         {Path(path).name: {Path(path).name} for path in records if a_record(path)})
     waits = [("created", name, f"{folder}/{name}", "") for name, _ in added] + [("removed", name, f"{old_folder}/{name}", "") for name, _ in gone]
     old_ids, ids, old_entries, new_entries = {}, {}, {}, {}
-    for held, said, paths, read in ((old_ids, old_entries, old_documents - old_records, before), (ids, new_entries, documents - records, now)):
+    # The ADR folder's README is a rules document when a lane names it: only the ADRs themselves are left out.
+    for held, said, paths, read in ((old_ids, old_entries, old_documents - set(filter(a_record, old_records)), before),
+                                    (ids, new_entries, documents - set(filter(a_record, records)), now)):
         for path in sorted(paths):
             text = lines(read(path))
             said[path] = entries(text)

@@ -174,7 +174,8 @@ snap is, shows it whole.
 their change by rule, as a spec change is shown. The rules documents are the ones
 `review.rules` of `.claude/daneel.json` names for a lane, except the spec's, which has
 its own gate. The ADRs are the Markdown files of the folder that holds the `adr` lane's
-first document (`docs/adr` when the key is not set).
+first document (`docs/adr` when the key is not set). That folder's `README.md` is no
+ADR: it is a rules document when a lane names it.
 
 - The change is read against `HEAD`, so what is not committed yet. With `--since <ref>`
   it is read against the commit the branch left `<ref>` at, so what the branch

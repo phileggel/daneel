@@ -874,6 +874,23 @@ class TheRulesGate(View):
         self.edit(repo, "- An item of another list.", "- An item of another list.\n- One more.", path="docs/backend-rules.md")
         self.assertEqual(self.said(repo), [self.WAITS, entry("docs/backend-rules.md", "An `unwrap()` in a test.")])
 
+    def test_a_list_right_under_its_not_a_finding_paragraph_is_read_item_by_item(self):
+        """No blank line between the two: one block. An item removed or added is one line, not the whole list again."""
+        document = "# Rules\n\nNot a finding for the backend lane:\n- A `clone()`.\n- A `todo!()` in a draft.\n"
+        repo = self.project(**{"docs/backend-rules.md": document})
+        self.edit(repo, "- A `todo!()` in a draft.\n", "", path="docs/backend-rules.md")
+        self.assertEqual(self.said(repo), [self.NOTHING])  # an exemption narrowed waits for nothing
+        self.edit(repo, "- A `clone()`.", "- A `clone()`.\n- An `unwrap()` in a test.", path="docs/backend-rules.md")
+        self.assertEqual(self.said(repo), [self.WAITS, entry("docs/backend-rules.md", "An `unwrap()` in a test.")])
+
+    def test_the_adr_folder_s_readme_is_a_rules_document_when_its_lane_names_it(self):
+        repo = self.project()
+        self.edit(repo, "# ADRs\n", "# ADRs\n\n**A1** — An ADR names what it replaces.\n\nNot a finding: an ADR with no date.\n", path="docs/decisions/README.md")
+        self.assertEqual(self.said(repo), [self.WAITS, "  created A1, docs/decisions/README.md",
+                                           entry("docs/decisions/README.md", "Not a finding: an ADR with no date.")])
+        self.edit(repo, "Cents, never floats.", "**A2** — Cents, never floats.", path="docs/decisions/001-integer-amounts.md")  # an ADR is no rules document
+        self.assertEqual(len(self.said(repo)), 3)
+
     def test_a_loose_list_that_a_not_a_finding_paragraph_introduces_is_read_to_its_last_item(self):
         document = "# Rules\n\nNot a finding:\n\n- A `clone()`.\n\n- A `todo!()` in a draft.\n\nAnother paragraph.\n\n- An item of another list.\n"
         repo = self.project(**{"docs/backend-rules.md": document})
