@@ -27,6 +27,12 @@ What a project must act on when it takes a new version of this plugin.
   needs the owner is flagged at the top, nor that a disagreement between two ordering
   rules is said in one line: `/flow:plan-batch` Step 4 says both, where the proposal is
   written. To take it: a guide of the project that repeats the order takes the new one.
+- `project.py set` refuses a Batch that names an ended batch (#382): one a `batch/<batch>`
+  tag holds, or one a Done item outside the list holds while no item of the list does.
+  Before, a second batch planned on the day of the first took the first's name, and its
+  items joined the first batch on the board. A batch under way is still planned again
+  under its name. `project.py batch --name` prints the batch's name alone. To take it:
+  nothing; the refusal names the fix, a name no batch holds, as `2026-01-31.2`.
 
 ## flow 0.15.1 — 2026-12-22
 

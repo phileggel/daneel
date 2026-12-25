@@ -42,6 +42,14 @@ What a project must act on when it takes a new version of this plugin.
   must grow, or when no subject moves. The loop now follows the script, whose text does
   not change. A new source folder the comment does not name is still asked first. To
   take it: a guide of the project that repeats the loop's sentence takes the new one.
+- A batch's tag takes the batch's name on the Project (#382). `batch-end.sh` named the tag
+  from the UTC date of the batch's end: a batch planned one day and ended the next, or a
+  second batch of a day, had one name on the board and another in its tag and its audit.
+  The script now reads the name with `project.py batch --name` and tags `batch/<that
+  name>`. It names the tag from the UTC date, as before, where the project sets no Project,
+  where no item holds a Batch, and where a tag already holds that name. It tags nothing
+  where the Project is set and cannot be read. To take it: nothing; a batch under way ends
+  under the name its items hold.
 
 ## app 0.30.0 — 2026-12-22
 

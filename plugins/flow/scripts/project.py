@@ -8,10 +8,12 @@ builds those commands, or looks up their ids, by hand.
       open Dependabot PRs, every open PR with its checks, the sizes of the last two
       batches and the last two `batch-audit` issues. A part GitHub did not give says
       `unknown`, never none.
-  project.py batch
+  project.py batch [--name]
       the batch, for `/app:run-batch`: every item that holds the Batch of the Queued
       items (the latest, when they hold several; with none Queued, the latest Batch of
-      all), in row order, each with its Status.
+      all), in row order, each with its Status. With `--name`, that Batch alone, for
+      the script that tags the batch's end: nothing when no item holds a Batch, or when
+      the project sets no Project.
   project.py next
       what `/app:run-entry` takes with no argument: the first In progress or In review
       issue without `needs-owner` that has an open PR on its branch (`<type>/<number>-…`),
@@ -31,7 +33,10 @@ builds those commands, or looks up their ids, by hand.
       the Status Queued, the first in the Project's first row and each next one right
       after the one before. An item is an issue's number (`123`, `#123`) or a pull
       request's (`pr:45`); one that is not on the Project is added. Every other Queued
-      item goes back to Ready. Nothing is written until every item is found.
+      item goes back to Ready. Nothing is written until every item is found. A Batch
+      that names an ended batch is refused: one a `batch/<batch>` tag holds, or one a
+      Done item outside the list holds while no item of the list does. A batch's tag
+      takes its Batch, so one name is one batch.
 
 The Project is the project's: `.claude/daneel.json`, key `plan-batch`, gives its `owner`
 and `number` (and `workflow`, which `/flow:plan-batch` reads). Its fields are the
@@ -47,7 +52,7 @@ running the same command again does the whole of it again, to the same end.
 
 Exit codes: 0 done, or what was asked printed; 1 refused, the reason printed (no
 Project set, a parent or an issue sent back that is not on the Project, a field missing,
-a `gh` call that failed);
+a Batch that names an ended batch, a `gh` call that failed);
 2 usage error.
 """
 
@@ -82,6 +87,10 @@ content{__typename ... on Issue{number title labels(first:20){nodes{name}}} ... 
 
 class Refused(Exception):
     """Exit code 1; the message says why."""
+
+
+class NoProject(Refused):
+    """The project's settings name no Project."""
 
 
 def told(args: tuple[str, ...]) -> str:
@@ -124,7 +133,7 @@ def settings(root: Path) -> tuple[str, str]:
     if unknown:
         raise Refused(f"unknown plan-batch settings in {path}: {', '.join(sorted(unknown))}")
     if not own.get("owner") or not own.get("number"):
-        raise Refused(f"no Project set: `plan-batch.owner` and `plan-batch.number` in {path} (`/flow:init` sets them)")
+        raise NoProject(f"no Project set: `plan-batch.owner` and `plan-batch.number` in {path} (`/flow:init` sets them)")
     return str(own["owner"]), str(own["number"])
 
 
@@ -262,6 +271,19 @@ def show_batch(project: Project) -> list[str]:
     rows = [item for item in project.items if item.get("batch") == batch]
     width = max(len(item.get("status") or "") for item in rows)
     return [f"Batch {batch}: {len(rows)} items, in row order", *(f"{item.get('status') or '':<{width}}  {line(item)}" for item in rows)]
+
+
+def ended(project: Project, batch: str, found: list[dict | None]) -> str | None:
+    """Why `batch` names a batch that has ended, or None. Its tag says so; before tags
+    took the board's names, so does a Done item that no item of the new list shares it with."""
+    tags = read("api", f"repos/{project.repository}/git/matching-refs/tags/batch/{batch}") or []
+    if any(tag.get("ref") == f"refs/tags/batch/{batch}" for tag in tags):
+        return f"the tag batch/{batch} holds it"
+    held = {item["id"] for item in found if item}
+    done = [item for item in project.items if item.get("batch") == batch and item.get("status") == "Done" and item["id"] not in held]
+    if done and not any(item and item.get("batch") == batch for item in found):
+        return f"{name(done[0])} holds it, Done, and no item given does"
+    return None
 
 
 def show_next(project: Project) -> list[str]:
@@ -406,6 +428,10 @@ def set_batch(project: Project, batch: str, refs: list[str]) -> list[str]:
         raise Refused(f"named twice: {', '.join(twice)}")
     project.field("Batch"), project.option("Queued"), project.option("Ready")  # refused before anything is written
     found = [project.find(kind, number) for kind, number in wanted]
+    why = ended(project, batch, found)
+    if why:
+        raise Refused(f"Batch {batch} names a batch that has ended: {why}. Give this batch a name no batch holds, "
+                      "as `2026-01-31.2` for a second batch that day")
     held = {item["id"] for item in found if item}
     back = [item for item in project.items if item.get("status") == "Queued" and item["id"] not in held]
     above = None
@@ -425,9 +451,10 @@ def set_batch(project: Project, batch: str, refs: list[str]) -> list[str]:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="project.py", description="Reads and moves the items of the project's GitHub Project.")
     kinds = parser.add_subparsers(dest="kind", required=True)
-    for kind, text in (("board", "where the Project stands"), ("batch", "the batch, in row order"),
-                       ("next", "the item to resume, else the Queued ones")):
+    for kind, text in (("board", "where the Project stands"), ("next", "the item to resume, else the Queued ones")):
         kinds.add_parser(kind, help=text)
+    zero = kinds.add_parser("batch", help="the batch, in row order")
+    zero.add_argument("--name", action="store_true", help="the batch's Batch alone, or nothing")
     one = kinds.add_parser("start", help="an issue's Status becomes In progress")
     one.add_argument("issue", type=int, metavar="<issue>")
     four = kinds.add_parser("back", help="an issue's Status becomes Ready")
@@ -444,9 +471,16 @@ def main(argv: list[str] | None = None) -> int:
     try:
         top = subprocess.run(["git", "rev-parse", "--show-toplevel"], capture_output=True, text=True)
         root = Path(top.stdout.strip()) if top.returncode == 0 and top.stdout.strip() else Path.cwd()
-        project = Project(*settings(root), dry=getattr(args, "dry_run", False))
+        try:
+            project = Project(*settings(root), dry=getattr(args, "dry_run", False))
+        except NoProject:
+            if args.kind == "batch" and args.name:
+                return 0
+            raise
         if args.kind == "board":
             lines = show_board(project)
+        elif args.kind == "batch" and args.name:
+            lines = [batch_of(project.items)] if batch_of(project.items) else []
         elif args.kind == "batch":
             lines = show_batch(project)
         elif args.kind == "next":
@@ -462,7 +496,8 @@ def main(argv: list[str] | None = None) -> int:
     except Refused as refused:
         print(f"project: {refused}", file=sys.stderr)
         return 1
-    print("\n".join(lines))
+    if lines:
+        print("\n".join(lines))
     return 0
 
 

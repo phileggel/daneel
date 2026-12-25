@@ -66,8 +66,8 @@ def node(entry):
 class Gh:
     """Stands in for `gh`: answers each read from what the test holds, records every call."""
 
-    def __init__(self, items=None, fail=None):
-        self.items, self.fail, self.calls = ITEMS if items is None else items, fail, []
+    def __init__(self, items=None, fail=None, tags=()):
+        self.items, self.fail, self.calls, self.tags = ITEMS if items is None else items, fail, [], tags
 
     def __call__(self, *args):
         self.calls.append(args)
@@ -83,6 +83,9 @@ class Gh:
                 "nodes": [node(entry) for entry in self.items[start:start + PAGE]]}}}}})
         if args[:2] == ("repo", "view"):
             return json.dumps({"nameWithOwner": "acme/shop"})
+        if args[0] == "api" and args[1].startswith("repos/acme/shop/git/matching-refs/tags/"):
+            prefix = args[1].removeprefix("repos/acme/shop/git/matching-refs/")
+            return json.dumps([{"ref": f"refs/tags/{tag}"} for tag in self.tags if f"tags/{tag}".startswith(prefix)])
         if args[:2] == ("project", "item-add"):
             return json.dumps({"id": "I_new"})
         if args[:2] == ("pr", "list"):
@@ -260,6 +263,31 @@ class SetBatch(Board):
             self.assertIn(why, self.refused("set", *args))
         self.assertEqual(self.gh.writes, [])
 
+    def test_a_batch_a_tag_holds_has_ended_and_its_name_is_refused(self):
+        self.use(Gh(tags=("batch/2026-01-24", "batch/2026-01-24.2")))
+        self.assertEqual(self.refused("set", "2026-01-24", "22"),
+                         "project: Batch 2026-01-24 names a batch that has ended: the tag batch/2026-01-24 holds it. "
+                         "Give this batch a name no batch holds, as `2026-01-31.2` for a second batch that day\n")
+        self.assertEqual(self.gh.writes, [])
+        self.assertIn(("api", "repos/acme/shop/git/matching-refs/tags/batch/2026-01-24"), self.gh.calls)
+
+    def test_a_tag_of_a_longer_name_does_not_hold_the_batch(self):
+        self.use(Gh(tags=("batch/2026-01-24.2",)))  # GitHub answers by prefix: `.2` is another batch
+        self.done("set", "2026-01-24", "22")
+        self.assertEqual(self.gh.writes[0], batch("I_22", "2026-01-24"))
+
+    def test_a_name_only_done_items_outside_the_list_hold_is_an_ended_batch_s(self):
+        self.assertEqual(self.refused("set", "2026-01-10", "22"),
+                         "project: Batch 2026-01-10 names a batch that has ended: #10 holds it, Done, and no item given does. "
+                         "Give this batch a name no batch holds, as `2026-01-31.2` for a second batch that day\n")
+        self.assertEqual(self.gh.writes, [])
+
+    def test_a_batch_under_way_is_set_again_under_its_name_beside_what_it_shipped(self):
+        shipped = [item("I_19", 19, "Done", "2026-01-17"), *ITEMS]
+        self.use(Gh(items=shipped))
+        self.done("set", "2026-01-17", "22", "30")  # 22 holds the name already: the same batch, planned again
+        self.assertEqual(self.gh.writes[0], batch("I_22", "2026-01-17"))
+
     def test_a_write_that_fails_stops_there_and_what_was_done_is_printed(self):
         self.use(Gh(fail=lambda args: args[:2] == ("api", "graphql") and "i=I_22" in args))
         code, out, err = self.run_it("set", "2026-01-24", "30", "22", "21")
@@ -297,6 +325,21 @@ class TheBatch(Board):
         self.assertTrue(self.done("batch").startswith("Batch 2026-01-17: 4 items"))
         self.use(Gh(items=[item("I_31", 31, "Inbox")]))
         self.assertEqual(self.done("batch"), "No batch: no item holds a Batch.\n")
+
+    def test_with_name_it_is_the_batch_alone_for_the_script_that_tags_its_end(self):
+        self.assertEqual(self.done("batch", "--name"), "2026-01-17\n")
+        self.use(Gh(items=[item("I_31", 31, "Inbox")]))
+        self.assertEqual(self.done("batch", "--name"), "")
+
+    def test_with_name_a_project_that_sets_no_project_has_no_batch_and_any_other_fault_is_refused(self):
+        self.settings({})
+        self.assertEqual(self.done("batch", "--name"), "")
+        self.assertIn("no Project set", self.refused("batch"))
+        self.settings({"plan-batch": {"owner": "acme", "number": 7, "colour": "red"}})
+        self.assertIn("unknown plan-batch settings", self.refused("batch", "--name"))
+        self.settings({"plan-batch": {"owner": "acme", "number": 7}})
+        self.use(Gh(items="no project"))
+        self.assertIn("has no Project 7", self.refused("batch", "--name"))
 
     def test_it_writes_nothing(self):
         self.done("batch")
