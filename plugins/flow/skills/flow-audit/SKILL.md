@@ -91,6 +91,8 @@ cost — and never softened because the same agent family did the work.
   Then `## Open questions`, each with its issue; `## Filed elsewhere`, each issue filed
   on another repository; `## Proposed`, the task, or "nothing".
 - Each settled issue labelled `flow`: a comment naming the PR that settled it, then closed.
+- Every other open `batch-audit` issue (`gh issue list --label batch-audit --state open`):
+  `gh issue close`. This batch's stays open, for the owner's answers.
 - A finding for another repository, not filed yet: file it there (method § 2).
 - The proposal creates no issue: the owner's yes does.
 - Then empty `logs/usage.log` (local): its figures are recorded.
