@@ -2,7 +2,7 @@
 """Deterministic figures for the /flow-audit skill.
 
 Measures how work moved between two batch ends (releases or `batch/<date>` tags) — the pull requests merged, how long each
-took from opening to merging, the CI rounds and what failed, the runs a push to `main`
+took from opening to merging, the longest one waited for its first CI round, the CI rounds and what failed, the runs a push to `main`
 started that failed, how long each workflow
 runs, how long the batch took, how many issues and Dependabot pull requests
 were open at its start and at its end, the backlog by size against its ceiling — and prints them as one JSON document, beside the
@@ -157,10 +157,41 @@ def commit_type(title: str) -> str:
     return head if ":" in title and head in COMMIT_TYPES else "other"
 
 
+def longest_wait(pull_requests: list[dict], runs: Sequence[dict]) -> dict | None:
+    """Of `pull_requests`, the one that waited longest between its opening and its first
+    round, and how long: a pull request that conflicts with its base gets no run until
+    its branch is brought up to date, and no other figure shows it. A round is a run of
+    the round workflow that the pull request started, from its opening to its end. A pull
+    request that had none is left out; with no round at all, None. Of two that waited as
+    long, the first. When GitHub's list of runs came back full, a pull request opened
+    before its oldest run is left out too: its first round may be one the list cut."""
+    waits = []
+    oldest = min((parse_moment(run["createdAt"]) for run in runs), default=None) if len(runs) >= RUN_LIMIT else None
+    for pr in pull_requests:
+        opened, ended = parse_moment(pr["createdAt"]), parse_moment(pr.get("mergedAt") or pr["closedAt"])
+        if oldest and opened < oldest:
+            continue
+        rounds = [
+            parse_moment(run["createdAt"])
+            for run in runs
+            if run.get("event") == "pull_request"
+            and run.get("workflowName") == ROUND_WORKFLOW
+            and run.get("headBranch") == pr["headRefName"]
+            and opened <= parse_moment(run["createdAt"]) <= ended
+        ]
+        if rounds:
+            waits.append(((min(rounds) - opened).total_seconds() / 60, -pr["number"]))
+    if not waits:
+        return None
+    minutes, number = max(waits)
+    return {"minutes": _rounded(minutes), "pull_request": -number}
+
+
 def measure_pull_requests(
-    pull_requests: list[dict], since: datetime, until: datetime
+    pull_requests: list[dict], since: datetime, until: datetime, runs: Sequence[dict] = ()
 ) -> dict:
-    """The pull requests merged in the window, and those closed in it without merging."""
+    """The pull requests merged in the window, and those closed in it without merging;
+    of both, the one that waited longest for its first round (`longest_wait`)."""
     merged = sorted(
         (pr for pr in pull_requests if _within(pr.get("mergedAt"), since, until)),
         key=lambda pr: pr["number"],
@@ -197,6 +228,7 @@ def measure_pull_requests(
         if merged
         else None,
         "by_type": dict(sorted(by_type.items())),
+        "longest_wait_for_a_first_round": longest_wait([*merged, *closed], runs),
     }
 
 
@@ -375,7 +407,7 @@ def measure(
     return {
         "since": since.isoformat(),
         "until": until.isoformat(),
-        "pull_requests": measure_pull_requests(pull_requests, since, until),
+        "pull_requests": measure_pull_requests(pull_requests, since, until, runs),
         "ci": measure_ci(runs, pull_requests, since, until, reruns, relation),
     }
 
