@@ -50,7 +50,7 @@ if [ -z "$board" ]; then
     done
 elif git rev-parse -q --verify "refs/tags/$tag" >/dev/null; then
     echo "batch-end: $tag already ends a batch; nothing is tagged" >&2
-    echo "batch-end: on the Project, give the items of the batch that ends now a Batch no tag holds, then run this again" >&2
+    echo "batch-end: on the Project, the owner gives the items of the batch that ends now a Batch no tag holds; this script then tags it" >&2
     exit 1
 elif ! git check-ref-format "refs/tags/$tag"; then
     echo "batch-end: the Project's Batch \"$board\" is no tag name; nothing is tagged" >&2
