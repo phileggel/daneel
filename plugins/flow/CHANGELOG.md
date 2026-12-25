@@ -78,6 +78,12 @@ What a project must act on when it takes a new version of this plugin.
   takes it in each other checkout, where a plain fetch of the tags fails on the old one.
   For a `v*` tag, that push starts again what the project runs on a tag, such as its
   release workflow: the owner first disables it, or cancels its run.
+- The flow audit gives the longest a pull request waited between its opening and its
+  first CI round (#394): `current.pull_requests.longest_wait_for_a_first_round` in
+  `flow-audit.py`'s report, the wait in minutes and the pull request's number. GitHub
+  starts no run for a pull request that conflicts with its base, so one that sat in
+  conflict was in no figure. A pull request that had no round is left out. To take it:
+  nothing.
 
 ## flow 0.15.1 — 2026-12-22
 

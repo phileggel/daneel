@@ -95,6 +95,9 @@ What a project must act on when it takes a new version of this plugin.
 - The batch's report page shows the runs that failed on `main` (#390), a
   row of its figures that `flow` now measures, each run by its workflow and its commit.
   With an older `flow`, the row reads "not in the figures". To take it: nothing.
+- The batch's report page shows the longest a pull request waited for its first CI round
+  (#394), a row of its figures that `flow` now measures, with the pull request's number.
+  With an older `flow`, the row reads "not in the figures". To take it: nothing.
 
 ## app 0.30.0 — 2026-12-22
 

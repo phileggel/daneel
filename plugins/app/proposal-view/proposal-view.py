@@ -994,6 +994,14 @@ def failed_on_main(window: object) -> object:
     return [f"{one.get('workflow')} at {str(one.get('commit') or '?')[:7]}" for one in failed if isinstance(one, dict)]
 
 
+def longest_wait(window: object) -> object:
+    """The pull request that waited longest for its first CI round, and how long."""
+    wait = at(window, "pull_requests", "longest_wait_for_a_first_round")
+    if not isinstance(wait, dict):
+        return wait
+    return f"{figure(wait.get('minutes'))} (#{wait.get('pull_request')})"
+
+
 def start_to_end(window: object, *keys: str) -> object:
     start, end = at(window, *keys, "at_start"), at(window, *keys, "at_end")
     return MISSING if MISSING in (start, end) else f"{figure(start)} → {figure(end)}"
@@ -1007,6 +1015,7 @@ FIGURES = (
     ("Lines added", lambda w: at(w, "pull_requests", "lines_added")),
     ("Minutes from opened to merged, median", lambda w: at(w, "pull_requests", "median_minutes_to_merge")),
     ("Minutes from opened to merged, mean", lambda w: at(w, "pull_requests", "mean_minutes_to_merge")),
+    ("Minutes from opened to a first CI round, longest", longest_wait),
     ("CI rounds", lambda w: at(w, "ci", "rounds")),
     ("CI rounds beyond a branch's first", lambda w: at(w, "ci", "rounds_beyond_the_first")),
     ("What caused them", causes),

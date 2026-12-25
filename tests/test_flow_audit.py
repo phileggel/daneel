@@ -168,6 +168,33 @@ class MeasurePullRequestsTest(unittest.TestCase):
     def test_groups_by_the_type_the_title_starts_with(self):
         self.assertEqual(self.figures["by_type"], {"feat": 1, "fix": 1, "other": 1})
 
+    def test_the_pull_request_that_waited_longest_for_its_first_round_is_named_with_its_wait(self):
+        """A pull request in conflict with its base gets no run until its branch is brought
+        up to date: the wait is the only figure that shows it."""
+        self.assertIsNone(self.figures["longest_wait_for_a_first_round"])  # no runs given: none to state
+        figures = flow_audit.measure_pull_requests(PULL_REQUESTS, SINCE, UNTIL, RUNS)
+        # 101 and 102 each waited a minute: of two that waited as long, the first.
+        self.assertEqual(figures["longest_wait_for_a_first_round"], {"minutes": 1.0, "pull_request": 101})
+        pulls = [*PULL_REQUESTS,
+                 pull_request(106, "fix: in conflict", "2026-10-04T13:00:00Z", merged="2026-10-04T22:00:00Z"),
+                 pull_request(107, "fix: no round at all", "2026-10-04T13:00:00Z", merged="2026-10-04T13:05:00Z"),
+                 pull_request(108, "fix: a branch's name used again", "2026-10-04T23:00:00Z", merged="2026-10-04T23:30:00Z", branch="branch-106")]
+        runs = [*RUNS,
+                run("Review", "branch-106", "c0", "success", "2026-10-04T13:01:00Z", "2026-10-04T13:02:00Z"),   # not the round workflow
+                run("Quality", "branch-106", "c0", "success", "2026-10-04T13:02:00Z", "2026-10-04T13:03:00Z", "push"),  # not the pull request's
+                run("Quality", "branch-106", "c0", "success", "2026-10-04T12:00:00Z", "2026-10-04T12:03:00Z"),   # before it was opened
+                run("Quality", "branch-106", "c1", "success", "2026-10-04T21:28:00Z", "2026-10-04T21:31:00Z"),
+                run("Quality", "branch-106", "c2", "success", "2026-10-04T21:40:00Z", "2026-10-04T21:43:00Z"),
+                run("Quality", "branch-106", "d1", "success", "2026-10-04T23:02:00Z", "2026-10-04T23:05:00Z")]   # 108's, after 106 ended
+        figures = flow_audit.measure_pull_requests(pulls, SINCE, UNTIL, runs)
+        self.assertEqual(figures["longest_wait_for_a_first_round"], {"minutes": 508.0, "pull_request": 106})
+        self.assertEqual(flow_audit.measure(pulls, runs, SINCE, UNTIL)["pull_requests"]["longest_wait_for_a_first_round"],
+                         {"minutes": 508.0, "pull_request": 106})
+
+    def test_the_runs_are_asked_with_their_commit_and_their_link(self):
+        """`failed_on_main` lists a run by both: without `url`, a run that failed twice is listed twice."""
+        self.assertLessEqual({"url", "headSha", "headBranch", "event", "createdAt", "workflowName"}, set(flow_audit.RUN_FIELDS.split(",")))
+
     def test_an_empty_window_has_no_time_to_state(self):
         empty = flow_audit.measure_pull_requests([], SINCE, UNTIL)
         self.assertEqual(empty["merged"], 0)

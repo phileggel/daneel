@@ -1095,7 +1095,8 @@ FIGURES = {
         "since": "2026-10-03T22:00:00+00:00", "until": "2026-10-10T09:00:00+00:00",
         "pull_requests": {"merged": 15, "first": 40, "last": 58, "closed_without_merging": [44], "lines_added": 4631,
                           "mean_minutes_to_merge": 100.4, "median_minutes_to_merge": 8.2,
-                          "minutes_first_opened_to_last_merged": 900.0, "by_type": {"feat": 4, "fix": 11}},
+                          "minutes_first_opened_to_last_merged": 900.0, "by_type": {"feat": 4, "fix": 11},
+                          "longest_wait_for_a_first_round": {"minutes": 508.0, "pull_request": 50}},
         "ci": {"rounds": 28, "branches": 18, "rounds_beyond_the_first": 10, "failures_by_workflow": {"Quality": 3},
                "cancelled_by_workflow": {}, "reruns": [{"workflow": "Review", "branch": "fix/50-total", "failed_attempts": 2}],
                "failed_on_main": [{"workflow": "Quality", "commit": "1a2b3c4d5e6f", "url": "https://example.test/runs/7"}],
@@ -1204,6 +1205,8 @@ class TheReportPage(View):
         self.assertEqual(self.row(page, "Pull requests merged"), ["15", "7"])
         self.assertEqual(self.row(page, "Lines added"), ["4,631", "3,357"])
         self.assertEqual(self.row(page, "Minutes from opened to merged, median"), ["8.2", "5.8"])
+        # The batch before was measured by a `flow` that had no such figure.
+        self.assertEqual(self.row(page, "Minutes from opened to a first CI round, longest"), ["508.0 (#50)", "not in the figures"])
         self.assertEqual(self.row(page, "By type"), ["feat 4, fix 11", "feat 7"])
         self.assertEqual(self.row(page, "Closed without merging"), ["#44", "none"])
         self.assertEqual(self.row(page, "Failed checks, by workflow"), ["Quality 3", "—"])
