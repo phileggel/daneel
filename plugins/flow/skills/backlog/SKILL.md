@@ -21,8 +21,8 @@ steps. An issue the owner's yes files (`owner-asked`): no step 3.
 
        python3 ${CLAUDE_SKILL_DIR}/scripts/backlog.py check <S|M|L|XL>            # --waived: security, data loss, flaky
 
-4. It fits: file the issue with the coder's mark (`agent-filed`, or
-   `backlog.coder_mark`) and its `size:` label, then, with `.claude/daneel.json`'s
+4. It fits: file the issue with the coder's mark (`backlog.coder_mark`,
+   default `agent-filed`) and its `size:` label, then, with `.claude/daneel.json`'s
    `plan-batch.number`, `.owner`:
 
        gh project item-add <number> --owner <owner> --url <issue URL>
