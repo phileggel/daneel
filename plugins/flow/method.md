@@ -223,7 +223,7 @@ The checklist `/flow:init` sets up.
 
 - **A repository** on GitHub, a checkout with `origin`, and `gh` signed in with the
   `project` scope.
-- **Labels the flow defines and relies on**:
+- **The flow's labels**:
   - `feature`, `bug`, `task` — the three kinds (§ 2), one per issue;
   - `flow` — the task a batch's report led to (§ 2), beside its kind;
   - `size:S`, `size:M`, `size:L`, `size:XL` — the size (§ 2), weighed by the ceiling;
@@ -238,8 +238,8 @@ The checklist `/flow:init` sets up.
   the flow pieces never require nor remove it; `/flow:plan-batch` shows it, and reads a
   priority (§ 2).
 - **A GitHub Project** with fields **Status** — single select `Inbox`, `Ready`,
-  `Queued`, `In progress`, `In review`, `Done`, its workflows setting In review on a
-  linked PR and Done on close or merge — and **Batch**, the batch's date.
+  `Queued`, `In progress`, `In review`, `Done`, its workflows setting Inbox on an added
+  item, In review on a linked PR, Done on close or merge — and **Batch**, the batch's date.
 - **Issue forms** in `.github/ISSUE_TEMPLATE/`, each adding its kind's label and the
   Project, blank issues off, each with the fields of `/flow:init`'s template. A form may add the
   project's own field, such as a no-private-data checkbox.

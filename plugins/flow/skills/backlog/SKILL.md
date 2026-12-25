@@ -1,7 +1,7 @@
 ---
 name: backlog
 description: Before the coding agent files an issue, finds the open one naming the same problem and checks its size fits under the backlog ceiling. Use every time the agent is about to file an issue.
-allowed-tools: Bash(python3 ${CLAUDE_SKILL_DIR}/scripts/backlog.py *)
+allowed-tools: Bash(python3 ${CLAUDE_SKILL_DIR}/scripts/backlog.py *), Bash(gh project item-add *)
 ---
 
 # Backlog ceiling
@@ -21,5 +21,10 @@ steps. An issue the owner's yes files (`owner-asked`): no step 3.
 
        python3 ${CLAUDE_SKILL_DIR}/scripts/backlog.py check <S|M|L|XL>            # --waived: security, data loss, flaky
 
-4. It fits: file the issue with the coder's mark (`agent-filed` unless
-   `backlog.coder_mark` is set) and its `size:` label. It does not fit: method § 3.
+4. It fits: file the issue with the coder's mark (`backlog.coder_mark`,
+   default `agent-filed`) and its `size:` label, then, with `.claude/daneel.json`'s
+   `plan-batch.number`, `.owner`:
+
+       gh project item-add <number> --owner <owner> --url <issue URL>
+
+   It does not fit: method § 3.
