@@ -71,7 +71,7 @@ What a project must act on when it takes a new version of this plugin.
   tag that closes a batch is annotated. To take it: nothing, except where a tag the audit
   is given is not annotated (`git for-each-ref --format='%(objecttype) %(refname:short)' refs/tags`
   shows `commit` before it). The owner then replaces it, before the next audit, in three
-  commands. `GIT_COMMITTER_DATE="<a time just after the batch's last merge>" git tag -a -f <tag> <tag>^{commit} -m "Batch ended"`
+  commands. `GIT_COMMITTER_DATE="<a time just after the batch's last merge>" git tag -a -f <tag> <tag>^{commit} -m "<the tag's message>"`
   makes it annotated on the same commit; without the date, the tag is dated now and the
   window takes the pull requests merged since. `git push --force origin refs/tags/<tag>`
   replaces it on origin. `git fetch origin --tags --force` takes it in each other
