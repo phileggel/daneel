@@ -92,6 +92,9 @@ What a project must act on when it takes a new version of this plugin.
   a subfolder is read against the whole folder. `app:spec-reviewer` reads the rules of
   that line too, under its category E, at each review: a rule changed after Step 3 is
   covered. To take it: nothing.
+- The batch's report page shows the runs that failed on `main` (#390), a
+  row of its figures that `flow` now measures, each run by its workflow and its commit.
+  With an older `flow`, the row reads "not in the figures". To take it: nothing.
 
 ## app 0.30.0 — 2026-12-22
 

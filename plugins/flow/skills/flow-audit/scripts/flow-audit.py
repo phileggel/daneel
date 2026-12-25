@@ -2,7 +2,8 @@
 """Deterministic figures for the /flow-audit skill.
 
 Measures how work moved between two batch ends (releases or `batch/<date>` tags) — the pull requests merged, how long each
-took from opening to merging, the CI rounds and what failed, how long each workflow
+took from opening to merging, the CI rounds and what failed, the runs a push to `main`
+started that failed, how long each workflow
 runs, how long the batch took, how many issues and Dependabot pull requests
 were open at its start and at its end, the backlog by size against its ceiling — and prints them as one JSON document, beside the
 same figures for the batch before when asked. It also reads the repository itself:
@@ -107,7 +108,7 @@ ISSUE_FIELDS = "number,createdAt,closedAt"
 # The bot's login as `gh` and the API give it.
 DEPENDABOT_LOGINS = ("app/dependabot", "dependabot[bot]")
 RUN_FIELDS = (
-    "workflowName,headBranch,headSha,conclusion,event,createdAt,startedAt,updatedAt"
+    "workflowName,headBranch,headSha,conclusion,event,createdAt,startedAt,updatedAt,url"
 )
 # The two halves of the usage log itself: they log the others and never themselves.
 LOGGERS = ("usage_log.py", "usage-log.sh")
@@ -256,6 +257,12 @@ def measure_ci(
     shows a run's last attempt only: `reruns` carries the earlier attempts of each run that
     was re-run (`collect_reruns`), and their failures count too. With
     `relation`, the rounds beyond the first are sorted by their cause.
+
+    `failed_on_main` is apart from the rounds: each run a push to `main` started that
+    failed in the window, in its last attempt or an earlier one, with its workflow, its
+    commit and its link. A pull request's run passed on that work: the failure is a flaky
+    test, the machine, or two changes that do not hold together. A run `main` did not
+    start by a push (a scheduled audit) is no finding of a batch.
     """
     branches = {
         pr["headRefName"]
@@ -303,6 +310,17 @@ def measure_ci(
             durations.setdefault(name, []).append(
                 _minutes(run["startedAt"], run["updatedAt"])
             )
+    on_main = [
+        run
+        for run in [*runs, *reruns]
+        if run.get("event") == "push"
+        and run.get("headBranch") == "main"
+        and _within(run.get("createdAt"), since, until)
+        and (run.get("conclusion") in FAILED or any(conclusion in FAILED for conclusion in run.get("attempts", ())))
+    ]
+    failed_on_main = {run.get("url") or (run.get("headSha"), run["createdAt"]):  # a run and its earlier attempts: one line
+                      {"workflow": run.get("workflowName") or "unknown", "commit": run.get("headSha"), "url": run.get("url")}
+                      for run in sorted(on_main, key=lambda run: run["createdAt"])}
     figures = {
         "rounds": len(rounds),
         "branches": len(branches_run),
@@ -310,6 +328,7 @@ def measure_ci(
         "failures_by_workflow": dict(sorted(failures.items())),
         "cancelled_by_workflow": dict(sorted(cancelled.items())),
         "reruns": rerun_lines,
+        "failed_on_main": list(failed_on_main.values()),
         "median_minutes_by_workflow": {
             name: _rounded(statistics.median(values))
             for name, values in sorted(durations.items())
@@ -925,12 +944,14 @@ def collect_reruns(earliest: datetime) -> list[dict]:
         "api", "-X", "GET", "repos/{owner}/{repo}/actions/runs", "--paginate",
         "-f", "per_page=100", "-f", f"created=>={earliest.date().isoformat()}",
         "--jq", ".workflow_runs[] | select(.run_attempt > 1)"
-        " | {id, run_attempt, name, head_branch, event, created_at}",
+        " | {id, run_attempt, name, head_branch, head_sha, html_url, event, created_at}",
     )
     return [
         {
             "workflowName": run["name"],
             "headBranch": run["head_branch"],
+            "headSha": run.get("head_sha"),
+            "url": run.get("html_url"),
             "event": run["event"],
             "createdAt": run["created_at"],
             "attempts": [

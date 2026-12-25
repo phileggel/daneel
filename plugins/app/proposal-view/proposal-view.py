@@ -986,6 +986,14 @@ def reruns(window: object) -> object:
             for one in again if isinstance(one, dict)]
 
 
+def failed_on_main(window: object) -> object:
+    """The runs a push to `main` started that failed, each by its workflow and its commit."""
+    failed = at(window, "ci", "failed_on_main")
+    if not isinstance(failed, list):
+        return failed
+    return [f"{one.get('workflow')} at {str(one.get('commit') or '?')[:7]}" for one in failed if isinstance(one, dict)]
+
+
 def start_to_end(window: object, *keys: str) -> object:
     start, end = at(window, *keys, "at_start"), at(window, *keys, "at_end")
     return MISSING if MISSING in (start, end) else f"{figure(start)} → {figure(end)}"
@@ -1005,6 +1013,7 @@ FIGURES = (
     ("Failed checks, by workflow", lambda w: at(w, "ci", "failures_by_workflow")),
     ("Cancelled checks, by workflow", lambda w: at(w, "ci", "cancelled_by_workflow")),
     ("Checks run again after a failure", reruns),
+    ("Runs failed on main", failed_on_main),
     ("Minutes a check takes, median by workflow", lambda w: at(w, "ci", "median_minutes_by_workflow")),
     ("Open issues, start → end", lambda w: start_to_end(w, "open", "issues")),
     ("Open Dependabot pull requests, start → end", lambda w: start_to_end(w, "open", "dependabot_pull_requests")),

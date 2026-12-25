@@ -58,6 +58,12 @@ What a project must act on when it takes a new version of this plugin.
   and its full size once the last one closes; nothing at the batch's end showed a
   programme that was finished and still open. To take it: nothing; each issue listed is
   closed, or what is left of it is written as a slice.
+- The flow audit lists the runs that failed on `main` (#390): `current.ci.failed_on_main`
+  in `flow-audit.py`'s report, each run a push to `main` started that failed in the
+  window, in its last attempt or an earlier one, with its workflow, its commit and its
+  link. The CI figures counted the pull requests' runs alone, so a batch that turned
+  `main` red read as clean. A run no push started, such as a scheduled audit, is not
+  listed. To take it: nothing.
 
 ## flow 0.15.1 — 2026-12-22
 
