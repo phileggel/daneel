@@ -20,6 +20,13 @@ What a project must act on when it takes a new version of this plugin.
   pushes so. The agent still never force-pushes. To take it: a project that runs `flow`
   without `app` has nothing to do; one whose guide repeats the exception names both
   scripts.
+- A batch's order by kind is now: dependency updates and the tasks on the harness or on
+  how the work moves, bugs, the other tasks, features (`method.md` § 2, #384). Before,
+  every task came before the bugs, so a bug that held a release could be last behind code
+  cleanups. The sentence says why the first two kinds lead. It no longer says that what
+  needs the owner is flagged at the top, nor that a disagreement between two ordering
+  rules is said in one line: `/flow:plan-batch` Step 4 says both, where the proposal is
+  written. To take it: a guide of the project that repeats the order takes the new one.
 
 ## flow 0.15.1 — 2026-12-22
 

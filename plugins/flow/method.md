@@ -117,11 +117,11 @@ closes the issue.
 - **Sized by its work**, not its number of items: the sum of the proposal's sizes stops
   at what the last batches merged (their `batch-audit` issues), both figures said. About
   a third of it goes to tasks. A programme enters as its first slice.
-- **The order**: what the owner asked to have next first; then by kind: dependency
-  updates, tasks, bugs, features. Inside a kind: an item with an open PR first; a
-  dependency before what depends on it; items that touch the same files next to each
-  other, so one can be prepared on the other; small fixes a user notices early. What needs
-  the owner is flagged at the top. Where two disagree, the proposal says so in one line.
+- **The order**: first what the owner asked for next; then by kind: dependency updates
+  and the tasks on the harness or on how the work moves, which serve the rest of the
+  batch; bugs, ahead of any cut; other tasks; features. Inside a kind: an item with an
+  open PR first; a dependency before what depends on it; items that touch the same files
+  side by side, one prepared on the other; small fixes a user notices early.
 - **Nothing open is passed over**: every open issue and every open Dependabot PR
   is on the Project, queued or named as left out with its reason.
 - Each queued size is checked against the code before the branch (a feature's or a bug's
