@@ -14,7 +14,8 @@
       then, for the reviewer to judge, the added or changed rules no scenario names;
       then, to read, the rules the change leaves alone, in any spec of the folder, that
       cite a rule it adds, changes or removes: one of them may still say what the
-      changed rule said before.
+      changed rule said before. The folder is the README's: give `--readme` for a spec
+      in a subfolder, or only that subfolder is searched.
       Of a spec that changed, only the findings the change brings: one the spec had
       before is not the change's. `--all` prints those too. A spec that is new, or the
       same as before, has every finding printed.
@@ -131,31 +132,43 @@ def git(folder: Path, *args: str) -> subprocess.CompletedProcess:
     return subprocess.run(["git", "-C", str(folder), *args], capture_output=True)
 
 
+def placed(spec: Path) -> tuple[Path, str] | None:
+    """The spec's repository and its path there, or None outside git."""
+    top = git(spec.parent, "rev-parse", "--show-toplevel")
+    if top.returncode != 0:
+        return None
+    root = Path(top.stdout.decode().rstrip("\n"))
+    return root, spec.resolve().relative_to(root.resolve()).as_posix()
+
+
+def at(root: Path, commit: str, path: str) -> str | None:
+    blob = git(root, "cat-file", "blob", f"{commit}:{path}")
+    return blob.stdout.decode("utf-8", errors="replace") if blob.returncode == 0 else None
+
+
+def measured_from(spec: Path, base: str | None) -> str | None:
+    """The commit the change to the spec is measured against: `base` when given, `HEAD`
+    when the spec differs from it, else where the branch left `main`. None outside git."""
+    where = placed(spec)
+    if base or not where:
+        return base
+    head = at(where[0], "HEAD", where[1])
+    if head is not None and head != spec.read_text(encoding="utf-8", errors="replace"):
+        return "HEAD"
+    fork = git(where[0], "merge-base", "HEAD", "main")
+    return fork.stdout.decode().strip() if fork.returncode == 0 else "HEAD"
+
+
 def before(spec: Path, base: str | None) -> str:
     """The spec as it was before the change, or nothing when it is new or git has none."""
-    folder = spec.parent
-    top = git(folder, "rev-parse", "--show-toplevel")
-    if top.returncode != 0:
+    where = placed(spec)
+    if not where:
         if base:
             raise Unreadable(f"{spec} is not under git: --base cannot be read")
         return ""
-    root = Path(top.stdout.decode().rstrip("\n"))
-    path = spec.resolve().relative_to(root.resolve()).as_posix()
-
-    def at(commit: str) -> str | None:
-        blob = git(root, "cat-file", "blob", f"{commit}:{path}")
-        return blob.stdout.decode("utf-8", errors="replace") if blob.returncode == 0 else None
-
-    if base:
-        if base.startswith("-") or git(root, "rev-parse", "--verify", "--quiet", f"{base}^{{commit}}").returncode != 0:
-            raise Unreadable(f"--base {base} is not a commit here")
-        return at(base) or ""
-    now = spec.read_text(encoding="utf-8", errors="replace")
-    head = at("HEAD")
-    if head is not None and head != now:
-        return head
-    fork = git(root, "merge-base", "HEAD", "main")
-    return (at(fork.stdout.decode().strip()) or "") if fork.returncode == 0 else (head or "")
+    if base and (base.startswith("-") or git(where[0], "rev-parse", "--verify", "--quiet", f"{base}^{{commit}}").returncode != 0):
+        raise Unreadable(f"--base {base} is not a commit here")
+    return at(where[0], measured_from(spec, base), where[1]) or ""
 
 
 def row_inside(line: str) -> str:
@@ -181,15 +194,19 @@ def folder_specs(readme: Path, spec_file: Path) -> list[dict]:
 
 def citing(spec_file: Path, readme: Path, base: str | None, changed: list[str]) -> list[str]:
     """The rules the change leaves alone, in any spec of the folder, that cite a rule it
-    changed: `ORD-040 (ORD-010)`, with its file when it is another spec's."""
+    changed: `ORD-040 (ORD-010)`, with its file when it is another spec's. Every spec is
+    measured against the commit the linted one is: a rule another spec got earlier in the
+    task, committed since, is one this change leaves alone."""
     cites = {rule: re.compile(rf"(?<![A-Za-z0-9-]){re.escape(rule)}(?![A-Za-z0-9])(?!-[A-Z]\d)") for rule in changed}
+    top = readme.parent if readme.is_file() else spec_file.parent
+    commit = measured_from(spec_file, base)
     found = []
     for other in folder_files(readme, spec_file):
         text = other.read_text(encoding="utf-8", errors="replace")
         if not any(cite.search(text) for cite in cites.values()):
             continue
-        was = parse(before(other, base))["rules"]
-        where = "" if other.resolve() == spec_file.resolve() else f" of {other.relative_to(spec_file.parent).as_posix() if other.is_relative_to(spec_file.parent) else other.name}"
+        was = parse(before(other, commit))["rules"]
+        where = "" if other.resolve() == spec_file.resolve() else f" of {other.resolve().relative_to(top.resolve()).as_posix()}"
         for rule, body in parse(text)["rules"].items():
             if rule in cites or flat(body) != flat(was.get(rule, "")):
                 continue  # a rule the change wrote, here or in another drafted spec, is read already

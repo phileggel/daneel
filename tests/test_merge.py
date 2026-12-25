@@ -583,7 +583,7 @@ SPEC_LANE = """<!-- review:spec -->
 - ORD-401 — "becomes a live order again" uses an undefined term: say which status it gets.
 - ORD-401 — "real" is overloaded in one sentence: reword one to avoid the clash.
 
-### G — Contractability
+### G — Implementability
 ### ℹ️ Older, not introduced by this branch
 - The spec has backend rules but no `## Entity Definition` section.
 """

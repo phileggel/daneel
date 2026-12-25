@@ -314,6 +314,27 @@ class Lint(Check):
         self.assertIn("\nTo read: rules the change leaves alone, each citing a rule it changes: "
                       "ORD-030 (ORD-010), ORV-010 of views/orders-view.md (ORD-010).\n", self.lint())
 
+    def test_a_spec_in_a_subfolder_is_read_against_the_whole_folder_with_its_readme(self):
+        """Without `--readme` only the subfolder is searched: the skill gives it."""
+        self.edit("- by the same means as the payment.", "- by the same means as the payment.\n\n**ORD-030 — Notice (backend)**\n\nThe notice follows ORV-010.")
+        self.write("docs/spec/views/orders-view.md", self.VIEW)
+        self.commit("a core rule cites a view's rule")
+        self.edit("It lists the orders", "It lists the packed orders", path="docs/spec/views/orders-view.md")
+        to_read = "To read: rules the change leaves alone, each citing a rule it changes: ORD-030 of orders.md (ORV-010).\n"
+        self.assertTrue(self.out("lint", "docs/spec/views/orders-view.md", "--readme", "docs/spec/README.md").endswith(to_read))
+        self.assertNotIn("To read", self.out("lint", "docs/spec/views/orders-view.md"))
+
+    def test_another_spec_is_measured_from_the_commit_the_linted_one_is(self):
+        """A citing rule another spec got earlier in the task, committed on the branch, is
+        left alone by a correction made after it: measured from where the branch left
+        `main`, it would count as written by the change."""
+        git(self.repo, "checkout", "-q", "-b", "feat/x")
+        self.write("docs/spec/views/orders-view.md", self.VIEW)
+        self.commit("the view's rule, on the branch")
+        self.edit("until it ships", "until it is packed")
+        self.assertEqual(self.lint(), "No finding.\n\nTo read: rules the change leaves alone, each citing a rule it changes: "
+                                      "ORV-010 of views/orders-view.md (ORD-010).\n")
+
     def test_a_rule_rewrapped_is_no_change(self):
         self.edit("ORD-010, ORD-020 |", "ORD-020 |")
         self.commit("no scenario for ORD-010")
@@ -381,7 +402,7 @@ class Tests(Check):
     def test_markdown_and_the_spec_s_folder_name_nothing(self):
         self.write("CHANGELOG.md", "ORD-010 shipped\n")
         self.write("docs/spec/fixtures/orders.json", '{"rule": "ORD-010"}\n')
-        self.write("docs/contracts/orders.md", "ORD-010\n")
+        self.write("docs/notes/orders.md", "ORD-010\n")
         self.assertIn("ORD-010  ❌ no file names it", self.named())
 
     def test_a_file_git_ignores_names_nothing_and_a_file_not_added_yet_does(self):
