@@ -107,6 +107,22 @@ What a project must act on when it takes a new version of this plugin.
 - The batch's report page shows the longest a pull request waited for its first CI round
   (#394), a row of its figures that `flow` now measures, with the pull request's number.
   With an older `flow`, the row reads "not in the figures". To take it: nothing.
+- A rule or an ADR has its gate (#393). A task that creates or removes a rule of a rules
+  document (`review.rules`, the spec's documents aside), adds a line to what is not a
+  finding, or adds an ADR file, shows it to the owner on a page
+  (`proposal-view.py rules`, `/app:run-entry` Step 9) and lands only on the owner's
+  yes: `merge.py` refuses the pull request until its body holds, for each one, a line
+  with its key, `validated` and the `#NNN` whose comment records the yes. A "not a
+  finding" rule that answers a pattern of false positives is no longer written on the
+  agent's word: until the yes, the finding is graded as a one-off (`loop.md` § 5). A
+  rule whose text changes stops nothing: the batch's report page ends with every rule
+  and ADR the batch changed, before and after, and a change the owner refuses is filed
+  to be put back (`/app:run-batch` Steps 4 and 5). The page reads a rule's ID with or
+  without a hyphen (`BE-39`, `B44`), at the start of a paragraph or of a list's item. To
+  take it: nothing, except in a project whose ADRs are not under `docs/adr`: it names
+  its ADR README as the first document of `review.rules.adr`. A guide of the project
+  that tells the agent to write a "not a finding" rule in the same pull request takes
+  the new sentence.
 
 ## app 0.30.0 — 2026-12-22
 

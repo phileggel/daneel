@@ -63,6 +63,11 @@ While coding, a new source folder the comment does not name is asked first; a fi
 its ceiling, only where `size-check.py` says to stop. A new file in a folder it names is
 the agent's.
 
+A rule of a rules document (`review.rules`, the spec's aside) and an ADR have their gate
+too: one created or removed, a line added to what is not a finding included, lands only
+on the owner's yes, given on its page (`/app:run-entry` Step 9). A rule's changed text
+stops nothing: the batch's end shows it, before and after.
+
 ## 3. The harness
 
 The harness recipe (`just {harness}`, `run-entry.recipes.harness`) runs it locally,
@@ -130,8 +135,8 @@ A CI 🔴 or 🟡's line quotes its opening words; `merge.py` refuses without it
   push or a re-run of its job. A false 🔴, security aside, takes that comment, or goes to
   the owner.
 - **(c) pattern** → a "not a finding" rule in the lane's rules document (`review.rules`;
-  a lane without one, an issue on daneel), same PR; a reviewer ignores a rule the
-  branch adds, so it applies from the next PR.
+  a lane without one, an issue on daneel), at its gate (§ 2); until the owner's yes,
+  (c) one-off. A reviewer ignores a rule the branch adds, so it applies from the next PR.
 - **`[DECISION]`** → the owner's (§ Conventions).
 - **A 🔴 security finding on the agent's own change** is fixed, or put to the owner with
   its options. The agent never clears it with a "not a finding" rule it writes itself.
@@ -177,8 +182,8 @@ In chat: `/app:run-entry #123`, or a plain request; `/app:run-batch` for a whole
 A reviewer critical tagged `[DECISION]` needs an architectural choice, not a mechanical
 fix. It is never fixed unilaterally: it becomes a `needs-owner` question on the issue, or
 goes to the owner in chat, and the PR stays open. The choice is recorded before the fix:
-a technical one as an ADR (the ADR README's gate), a domain one at the spec's gate or in
-the glossary.
+a technical one as an ADR (§ 2's gate and the ADR README's), a domain one at the spec's
+gate or in the glossary.
 
 ### Dependabot PRs
 

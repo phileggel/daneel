@@ -13,7 +13,19 @@
       or removed rule, before on the left, after on the right, the changed words marked.
       Any other file shows by section heading, its changed lines one under the other. A
       folder inside a checkout shows that folder's change only.
-  proposal-view.py report --out <page> [--audit <text>] <figures>
+  proposal-view.py rules [--out <page>] [--since <ref>] [--for <tickets>] [--keys]
+      the project's rules documents and its ADRs, for the gate of a rule or an ADR (loop
+      § 2): their change against the commit the branch left <ref> at (default HEAD: what
+      is not committed), by rule, as `diff` shows a spec's. The rules documents are those
+      `review.rules` of `.claude/daneel.json` names for a lane, the spec's aside, which
+      has its own gate; the ADRs are the Markdown files of the folder of the `adr` lane's
+      first document (default `docs/adr`). It prints what waits for the owner's yes, one
+      line each: a rule's ID that appears or goes, a line added to a list of what is not
+      a finding, an ADR file added. A changed rule's text waits for nothing: the batch's
+      end shows it. With `--keys` it prints nothing else than each one's key, for
+      `merge.py`: the ID, `not a finding`, the ADR's file name. Without `--out` no page
+      is written.
+  proposal-view.py report --out <page> [--audit <text>] [--rules <ref>] <figures>
       a batch's end, for `/app:run-batch`. <figures> is the JSON document the batch-end
       audit's measure writes; <text> is the audit's Markdown, as posted. The page holds
       three parts in this order. 1, the report: the batch's figures beside the batch
@@ -22,10 +34,14 @@
       guides' lengths, what is left at the end. 2, the audit's `## Open questions`. 3, its
       `## Filed elsewhere` and `## Proposed`. The audit's other sections are folded under
       them. Every figure is read from <figures>; one the document does not hold says so.
+      With `--rules`, a fourth part ends the page: what `rules --since <ref>` shows,
+      every rule and ADR the batch changed, <ref> being the batch end before.
       The page is read and answered in chat; it is no record: the audit's issue is.
 
-A rule is known by its ID: capital letters, a hyphen, digits (`ORD-120`), in the bold
-title that begins a paragraph (`**ORD-120 — Title**`) or in the first cell of a table row.
+A rule is known by its ID: capital letters, a hyphen, digits (`ORD-120`), or one to four
+capital letters and digits (`B44`), in the bold
+title that begins a paragraph (`**ORD-120 — Title**`) or a list's item (`- **BE-39** …`),
+or in the first cell of a table row.
 A rule's ID may end in a letter (`ORD-120A`). A scenario's ID is a trigram, `-S` and a
 number (`ORD-S1`); a former example's, its rule's, `-E` and a number (`ORD-120-E1`).
 A rule runs to the next rule, table of rules or heading. What sits outside any rule (a
@@ -64,7 +80,7 @@ The page's title, which a browser shows on its tab, says whose page it is: the p
 (the repository the script is run from, by its `origin`, else by its folder; none outside
 a checkout), the page's version from the second on, then `Mocks` and its proposals, or
 `Spec` and the tickets `--for` gives (comma-separated; without it, its folders), as in
-`acme · v2 · Mocks 870, 876`; a report's is `Batch` and its two dates. The version is counted in the page's folder: one more than
+`acme · v2 · Mocks 870, 876`; a rules page's is `Rules` and its tickets; a report's is `Batch` and its two dates. The version is counted in the page's folder: one more than
 the last page there with the same project, kind and tickets, and the same as that page
 when what the two show is the same.
 
@@ -79,8 +95,8 @@ browser cannot read the scratchpad (a browser installed as a snap reads neither 
 nor a hidden folder of the home). A folder from `~` or `/`, outside the checkout; the
 script deletes nothing there. Any other key is refused.
 
-Exit codes: 0 the page is written; 1 refused or nothing to show, the reason printed;
-2 usage error.
+Exit codes: 0 the page is written, or `rules` without `--out` printed its lines; 1
+refused or nothing to show, the reason printed; 2 usage error.
 """
 
 import argparse
@@ -130,12 +146,15 @@ TOKEN = re.compile(r"\s+|\w+|[^\w\s]")
 NO_HEADING = "(before the first heading)"
 CONTEXT = 3
 ALIKE = 0.5  # two lines sharing at least this part of their words have the changed ones marked
-RULE_ID = r"[A-Z][A-Z0-9]*-(?:\d+[A-Za-z]?(?:-E\d+)?|S\d+)"  # a rule's (`ORD-120`, `ORD-120A`), a former example's (`ORD-120-E1`), a scenario's (`ORD-S1`)
+# A rule's (`ORD-120`, `ORD-120A`), a former example's (`ORD-120-E1`), a scenario's (`ORD-S1`); a rules document's without a hyphen (`B44`).
+RULE_ID = r"(?:[A-Z][A-Z0-9]*-(?:\d+[A-Za-z]?(?:-E\d+)?|S\d+)|[A-Z]{1,4}\d+[A-Za-z]?)"
 RULE = re.compile(rf"\*\*({RULE_ID})\b")  # a rule's bold title, at the start of a paragraph
 ROW = re.compile(rf"\|\s*\**({RULE_ID})\**\s*\|")  # a rule's row in a table: its first cell
-TITLE = re.compile(rf"(\*\*{RULE_ID}\b.*?\*\*)\s*[:.]?\s+(?=\S)")  # `**ORD-120 — Title**: text`
+TITLE = re.compile(rf"(\*\*{RULE_ID}\b.*?\*\*)\s*[:.—–-]?\s+(?=\S)")  # `**ORD-120 — Title**: text`, `**B44** — text`
 SEPARATOR = re.compile(r"\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)*\|?")  # a table's `| --- | --- |`
 ITEM = re.compile(r"(\s*)(?:[-*] |\d+[.)] )")
+TOP_ITEM = re.compile(r"(?:[-*] |\d+[.)] )")  # an item of the list itself, not of a list inside one
+NOT_A_FINDING = re.compile(r"\W*not a finding\b", re.IGNORECASE)
 FENCES = ("```", "~~~")
 LONG = 160  # a line this long is shown one sentence per line
 CODE = re.compile(r"`[^`\n]+`")
@@ -254,6 +273,85 @@ def gather_diff(folders: list[Path], first: str | None = None) -> list[dict]:
         changes.append({"id": folder.resolve().name,
                         "files": sorted(files, key=lambda file: (file["diagram"] is None, file["path"]))})
     return changes
+
+
+def rules_documents(root: Path) -> tuple[list[str], str]:
+    """The project's rules documents and its ADR folder, from `review.rules` of its
+    `.claude/daneel.json`: every document a lane names, the spec's aside, and the folder
+    of the `adr` lane's first document (default `docs/adr`)."""
+    try:
+        settings = json.loads((root / ".claude" / "daneel.json").read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        settings = {}
+    except (OSError, ValueError) as error:
+        raise Refused(f".claude/daneel.json cannot be read: {error}") from error
+    review = settings.get("review", {}) if isinstance(settings, dict) else {}
+    lanes = review.get("rules", {}) if isinstance(review, dict) else {}
+    if not isinstance(lanes, dict) or not all(isinstance(held, list) and all(isinstance(path, str) for path in held) for held in lanes.values()):
+        raise Refused("`review.rules` in .claude/daneel.json is not a list of documents per lane")
+    documents = sorted({path for lane, held in lanes.items() if lane != "spec" for path in held})
+    folder = str(Path(lanes["adr"][0]).parent.as_posix()) if lanes.get("adr") else "docs/adr"
+    return documents, folder
+
+
+def entries(lines: list[str]) -> set[str]:
+    """What a rules document says is not a finding, one text per line shown: what stands
+    under a heading that says so, and any paragraph that begins with the words."""
+    found = set()
+    for block in blocks(lines):
+        said = NOT_A_FINDING.match(block["heading"].rsplit(" › ")[-1])
+        if block["label"] != "text" or not (said or NOT_A_FINDING.match(block["text"])):
+            continue
+        found |= ({" ".join(ITEM.sub("", text, count=1).split()) for _, text in block["shows"] if text.strip()} if said
+                  else {" ".join(block["text"].split())})
+    return found
+
+
+def gather_rules(since: str | None) -> tuple[list[dict], list[tuple[str, str, str, str]]]:
+    """The change of the project's rules documents and ADRs against the commit the branch
+    left `since` at (None: HEAD), as `gather_diff` gives a folder's; and what of it waits
+    for the owner's yes, each (what happened, its key, its file, its text or "")."""
+    top = git(Path.cwd(), "rev-parse", "--show-toplevel")
+    if top.returncode != 0:
+        raise Refused("the working directory is not under git")
+    root, base = Path(os.fsdecode(top.stdout).rstrip("\n")), "HEAD"
+    if since:
+        shared = git(root, "merge-base", since, "HEAD")
+        if shared.returncode != 0:
+            raise Refused(f"{since} is no commit this branch shares: fetch it first")
+        base = os.fsdecode(shared.stdout).strip()
+    documents, folder = rules_documents(root)
+    listed = git(root, "ls-tree", "--name-only", "-z", base, "--", folder + "/")
+    records = {path for path in os.fsdecode(listed.stdout).split("\0") if path.endswith(".md")}
+    records |= {f"{folder}/{file.name}" for file in (root / folder).glob("*.md") if file.is_file()}
+    files, ids, waits = [], ({}, {}), []
+    for path in sorted(set(documents) | records):
+        shown = git(root, "show", f"{base}:{path}")
+        old = shown.stdout if shown.returncode == 0 else None
+        new = (root / path).read_bytes() if (root / path).is_file() else None
+        if old != new:
+            files.append(changed_file(path, old, new))
+        if path in records:
+            if old is None and Path(path).name.lower() != "readme.md":
+                waits.append(("created", Path(path).name, path, ""))
+            continue
+        before, after = ((side or b"").decode("utf-8", errors="replace").splitlines() for side in (old, new))
+        for held, lines in zip(ids, (before, after)):
+            for block in blocks(lines):
+                if block["id"]:
+                    held.setdefault(block["id"], path)
+        waits += [("created", "not a finding", path, text) for text in sorted(entries(after) - entries(before))]
+    waits += [("created", ident, path, "") for ident, path in ids[1].items() if ident not in ids[0]]
+    waits += [("removed", ident, path, "") for ident, path in ids[0].items() if ident not in ids[1]]
+    return [{"id": "Rules and ADRs", "files": files}], sorted(waits, key=lambda wait: (wait[2], wait[0], wait[1], wait[3]))
+
+
+def waiting(waits: list[tuple[str, str, str, str]]) -> list[str]:
+    """What waits for the owner's yes, one line each, or the line that says nothing does."""
+    if not waits:
+        return ["Nothing waits for the owner's yes: no rule and no ADR is created or removed."]
+    return ["Waits for the owner's yes (loop § 2):",
+            *(f"  {what} {key}, {path}" + (f": {text}" if text else "") for what, key, path, text in waits)]
 
 
 def changed_file(path: str, old: bytes | None, new: bytes | None, first: str | None = None) -> dict:
@@ -387,6 +485,20 @@ def blocks(lines: list[str]) -> list[dict]:
         if match:
             rule = add(match[1], match[1], [])
             rule["lines"] = list(para)
+            continue
+        cuts = [index for index, line in enumerate(para) if TOP_ITEM.match(line)]
+        if any(RULE.match(TOP_ITEM.sub("", para[index], count=1)) for index in cuts):  # a list that holds rules: one block per item
+            if cuts[0]:
+                add(None, "text", for_reading(para[:cuts[0]]))
+            for start, end in zip(cuts, [*cuts[1:], len(para)]):
+                first = TOP_ITEM.sub("", para[start], count=1)
+                match = RULE.match(first)
+                if match:
+                    rule = add(match[1], match[1], [])
+                    rule["lines"] = [first, *para[start + 1:end]]
+                else:
+                    rule = None
+                    add(None, "text", for_reading(para[start:end]))
             continue
         rows = [ROW.match(line.strip()) for line in para]
         if all(line.lstrip().startswith("|") for line in para) and any(rows):
@@ -1331,13 +1443,29 @@ def main(argv: list[str] | None = None) -> int:
     diff.add_argument("--first", metavar="<heading>", help="the section that holds the scenarios the owner reviews; the rest is folded")
     diff.add_argument("--for", dest="tickets", metavar="<tickets>", help="the tickets the change is for, comma-separated, for the page's title")
     diff.add_argument("folders", nargs="+", type=Path, metavar="<folder>")
+    rules = kinds.add_parser("rules", help="the change of the project's rules documents and ADRs, and what of it waits for the owner's yes")
+    rules.add_argument("--out", type=Path, metavar="<page>")
+    rules.add_argument("--since", metavar="<ref>", help="the change against the commit the branch left <ref> at; default HEAD, what is not committed")
+    rules.add_argument("--for", dest="tickets", metavar="<tickets>", help="the tickets the change is for, comma-separated, for the page's title")
+    rules.add_argument("--keys", action="store_true", help="print each waiting one's key and nothing else; no page")
     report = kinds.add_parser("report", help="a batch's end: its figures, then the audit's open questions and tickets")
     report.add_argument("--out", required=True, type=Path, metavar="<page>")
     report.add_argument("--audit", type=Path, metavar="<text>", help="the audit's Markdown, for its open questions and its tickets")
+    report.add_argument("--rules", metavar="<ref>", help="the batch end before: the page ends with every rule and ADR changed since")
     report.add_argument("figures", type=Path, metavar="<figures>", help="the JSON document the audit's measure writes")
     args = parser.parse_args(argv)
-    page = args.out.resolve()
+    said = []
     try:
+        if args.kind == "rules":
+            changes, waits = gather_rules(args.since)
+            if args.keys:
+                print("\n".join(dict.fromkeys(key for _, key, _, _ in waits)), end="\n" if waits else "")
+                return 0
+            said = waiting(waits)
+            if not args.out:
+                print("\n".join(said))
+                return 0
+        page = args.out.resolve()
         folder = pages_folder()
         if folder:
             page = (folder / page.name).resolve()
@@ -1347,6 +1475,17 @@ def main(argv: list[str] | None = None) -> int:
             title, body = "Mocks " + ", ".join(entry["id"] for entry in proposals), render_mocks(proposals)
         elif args.kind == "report":
             title, body = render_report(gather_report(args.figures, args.audit))
+            if args.rules:
+                changes, _ = gather_rules(args.rules)
+                body += ("<h2>4. Rules and ADRs changed in the batch</h2>"
+                         + (render_diff(changes) if changes[0]["files"] else '<p class="none">No rules document and no ADR changed.</p>'))
+        elif args.kind == "rules":
+            if not changes[0]["files"]:
+                raise Refused("no rules document and no ADR changed: there is nothing to show")
+            tickets = [one.strip() for one in (args.tickets or "").split(",") if one.strip()]
+            title = "Rules" + (" " + ", ".join(tickets) if tickets else "")
+            body = (f'<section class="keys"><h2>{esc(said[0].rstrip(":"))}</h2><ul>' + "".join(f"<li>{esc(line.strip())}</li>" for line in said[1:])
+                    + "</ul></section>" + render_diff(changes) + drawing(changes))
         else:
             changes = gather_diff(args.folders, args.first)
             if not any(change["files"] for change in changes):
@@ -1360,6 +1499,8 @@ def main(argv: list[str] | None = None) -> int:
         return 1
     print(page)
     print(open_page(page))
+    if said:
+        print("\n".join(said))
     return 0
 
 

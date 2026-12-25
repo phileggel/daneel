@@ -21,7 +21,8 @@ change, or another one can take its place, without a skill changing.
 
     python3 proposal-view.py mocks --out <page> <folder>...
     python3 proposal-view.py diff --out <page> [--first <heading>] [--for <tickets>] <folder>...
-    python3 proposal-view.py report --out <page> [--audit <text>] <figures>
+    python3 proposal-view.py rules [--out <page>] [--since <ref>] [--for <tickets>] [--keys]
+    python3 proposal-view.py report --out <page> [--audit <text>] [--rules <ref>] <figures>
 
 - **`mocks`**: each `<folder>` is what `/app:design-proposal` leaves: the images
   `<name>-<light|dark>-<state>.png`, a state's current image as `<state>-current`, the
@@ -167,6 +168,32 @@ no script but Mermaid's bundle when it shows a diagram. It reads no file beside 
 fetches nothing. A browser that is handed the one file only, as Firefox installed as a
 snap is, shows it whole.
 
+### A rule or an ADR
+
+`rules` takes no folder: it reads the project's rules documents and its ADRs, and shows
+their change by rule, as a spec change is shown. The rules documents are the ones
+`review.rules` of `.claude/daneel.json` names for a lane, except the spec's, which has
+its own gate. The ADRs are the Markdown files of the folder that holds the `adr` lane's
+first document (`docs/adr` when the key is not set).
+
+- The change is read against `HEAD`, so what is not committed yet. With `--since <ref>`
+  it is read against the commit the branch left `<ref>` at, so what the branch
+  committed counts and what `<ref>` gained since does not.
+- A rule of a rules document is known by its ID, with or without a hyphen (`BE-39`,
+  `B44`), in bold at the start of a paragraph or of a list's item.
+- The script prints what waits for the owner's yes, one line each: a rule's ID that
+  appears or goes, a line added to what is not a finding, an ADR file added. A rule moved
+  to another rules document waits for nothing, and neither does a rule whose text
+  changed: the batch's end shows it. What is not a finding is what stands under a
+  heading that says so, and any paragraph that begins with those words.
+- The page opens on those lines, then shows each changed, new or removed rule before
+  and after, and a new ADR whole.
+- Without `--out` no page is written. With `--keys` the script prints each waiting
+  one's key and nothing else: the ID, `not a finding`, the ADR's file name.
+  `run-entry`'s `merge.py` reads them, and refuses a pull request whose body does not
+  say, for each key, on a line: the key, `validated`, and the `#NNN` of the issue or pull
+  request whose comment records the owner's yes.
+
 ### A batch's end
 
 `<figures>` is the JSON document the batch-end audit's measure writes
@@ -185,6 +212,10 @@ end:
 3. **Tickets**: its `## Filed elsewhere` section, then its `## Proposed` section: the
    one task the audit may propose, which only the owner's yes creates.
 
+With `--rules <ref>`, `<ref>` being the batch end before, a fourth part ends the page:
+**Rules and ADRs changed in the batch**, what `rules --since <ref>` shows. A changed
+rule stops no pull request, so this is where the owner reads it, before and after.
+
 The audit's other sections are folded under them. Every figure is read from the
 document: no agent writes one. A figure the document does not hold shows as "not in the
 figures", and a section the audit lacks is named; a file that is not the measure's
@@ -195,8 +226,9 @@ no record: the comment on the batch's `batch-audit` issue is.
 
 `/app:design-proposal` Step 5 and `/app:spec-proposal` Step 5, each with its own
 proposal; `/app:run-batch` Step 2 once with every proposal of the batch, the mocks on one
-page, then the spec changes on one page; `/app:run-batch` Step 4 once, after the audit,
-with the batch's report.
+page, then the spec changes on one page; `/app:run-entry` Step 9 for a rule or an ADR
+the branch creates or removes; `/app:run-batch` Step 4 once, after the audit, with the
+batch's report and the rules the batch changed.
 
 ## What needs it
 

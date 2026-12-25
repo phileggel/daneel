@@ -12,7 +12,12 @@ sign is one, must be graded in a newer comment: a line of its own with (a), (b) 
 the finding's opening words, the 40 characters a refusal prints. A report or a grade counts only from the repository's
 own workflow (`github-actions[bot]`) or an account whose permission on the repository is
 `admin` or `write`, asked of GitHub once per account; any other account's comment is ignored,
-and so is one whose permission GitHub did not give. When the rebase moved the tested tree (the target advanced), the
+and so is one whose permission GitHub did not give. A rule or an ADR waits for the
+owner's yes (loop § 2): when the branch creates or removes a rule of a rules document,
+adds a line to what is not a finding, or adds an ADR (`proposal-view.py rules --since
+<target> --keys` lists each one's key), the pull request's body holds, for each key, a
+line with that key, the word `validated` and the `#NNN` of the issue or pull request
+whose comment records the yes. When the rebase moved the tested tree (the target advanced), the
 rebased branch is pushed and the merge stops until CI has run on it, unless the rebase
 changed record files only (`record_paths`) or nothing at all.
 
@@ -58,6 +63,7 @@ else:
     NC = "\033[0m"
 
 HERE = Path(__file__).resolve().parent
+VIEW = HERE.parents[2] / "proposal-view" / "proposal-view.py"
 RERUN = f"python3 {HERE / 'merge.py'}"
 WATCH = f"python3 {HERE / 'watch-pr.py'}"
 
@@ -541,6 +547,42 @@ def ensure_findings_graded(number: int) -> None:
     print(f"{GREEN}✓ PR #{number}: every 🔴 and 🟡 graded.{NC}", file=sys.stderr)
 
 
+def unvalidated(keys: list[str], body: str) -> list[str]:
+    """The keys no line of the pull request's body validates: a line counts when it holds
+    the key, the word `validated` and a `#NNN`. A key of several words (`not a finding`)
+    is read whatever its case."""
+    lines = [line for line in body.splitlines() if re.search(r"\bvalidated\b", line, re.IGNORECASE) and re.search(r"#\d+", line)]
+    return [key for key in keys
+            if not any(re.search(rf"(?<![\w-]){re.escape(key)}(?![\w-])", line, re.IGNORECASE if " " in key else 0) for line in lines)]
+
+
+def ensure_rules_validated(number: int, target: str) -> None:
+    """Refuse the merge while the branch creates or removes a rule or adds an ADR that the
+    pull request's body does not say the owner validated (loop § 2)."""
+    listed = subprocess.run([sys.executable, str(VIEW), "rules", "--since", target, "--keys"], capture_output=True, text=True, check=False)
+    if listed.returncode != 0:
+        fail("Could not read what the branch does to the rules documents and the ADRs.", (listed.stderr or "").strip())
+    keys = [line.strip() for line in listed.stdout.splitlines() if line.strip()]
+    if not keys:
+        return
+    result = gh("pr", "view", str(number), "--json", "body", "--jq", ".body")
+    if result.returncode != 0:
+        fail(f"Could not read the body of PR #{number}, so not what it says the owner validated.", (result.stderr or "").strip())
+    missing = unvalidated(keys, result.stdout)
+    if missing:
+        fail(
+            f"PR #{number} creates or removes a rule or an ADR its body does not say the owner validated: {', '.join(missing)}.",
+            "Show it to the owner, on a page of the scratchpad (loop § 2):",
+            f"  python3 {VIEW} rules --since {target} --out <page>",
+            "On the owner's yes, a comment on the issue records it. Then the PR's body says, for each one above, on a line:",
+            "  the key as printed, `validated`, and the `#NNN` that holds that comment",
+            f"  gh pr edit {number} --body-file <the body's file>",
+            "On the owner's no, take it out of the branch.",
+            f"Then re-run `{RERUN}`.",
+        )
+    print(f"{GREEN}✓ PR #{number}: the owner validated {', '.join(keys)}.{NC}", file=sys.stderr)
+
+
 def ensure_checks_green(branch: str, target: str, before: str, after: str, config: dict) -> tuple[int, str]:
     """Refuse the merge unless CI is green on exactly the commits about to land.
 
@@ -763,6 +805,7 @@ def main() -> int:
         # Step 3 — the merge guard: green checks on exactly these commits; then land.
         number, head = ensure_checks_green(branch, target, before, after, config)
         ensure_findings_graded(number)
+        ensure_rules_validated(number, target)
         land_by_github(number, head, target, before, branch)
     except BaseException:
         # A stop, an interrupt during the wait, or a git error: the same way back.
