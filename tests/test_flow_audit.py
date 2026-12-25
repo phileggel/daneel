@@ -191,6 +191,17 @@ class MeasurePullRequestsTest(unittest.TestCase):
         self.assertEqual(flow_audit.measure(pulls, runs, SINCE, UNTIL)["pull_requests"]["longest_wait_for_a_first_round"],
                          {"minutes": 508.0, "pull_request": 106})
 
+    def test_a_pull_request_opened_before_the_oldest_run_of_a_full_list_has_no_wait_to_state(self):
+        """Its first round may be one GitHub's list cut: a later one would overstate the wait."""
+        pulls = [pull_request(101, "feat: one", "2026-10-04T08:00:00Z", merged="2026-10-04T10:10:00Z"),
+                 pull_request(102, "fix: two", "2026-10-04T09:00:00Z", merged="2026-10-04T09:30:00Z")]
+        runs = [run("Quality", "branch-100", "z1", "success", "2026-10-04T08:30:00Z", "2026-10-04T08:34:00Z"),  # the oldest listed
+                run("Quality", "branch-102", "b1", "success", "2026-10-04T09:01:00Z", "2026-10-04T09:06:00Z"),
+                run("Quality", "branch-101", "a2", "success", "2026-10-04T10:00:00Z", "2026-10-04T10:04:00Z")]
+        self.assertEqual(flow_audit.longest_wait(pulls, runs), {"minutes": 120.0, "pull_request": 101})
+        with mock.patch.object(flow_audit, "RUN_LIMIT", 3):
+            self.assertEqual(flow_audit.longest_wait(pulls, runs), {"minutes": 1.0, "pull_request": 102})
+
     def test_the_runs_are_asked_with_their_commit_and_their_link(self):
         """`failed_on_main` lists a run by both: without `url`, a run that failed twice is listed twice."""
         self.assertLessEqual({"url", "headSha", "headBranch", "event", "createdAt", "workflowName"}, set(flow_audit.RUN_FIELDS.split(",")))

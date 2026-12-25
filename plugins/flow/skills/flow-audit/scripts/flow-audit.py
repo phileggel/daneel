@@ -163,10 +163,14 @@ def longest_wait(pull_requests: list[dict], runs: Sequence[dict]) -> dict | None
     its branch is brought up to date, and no other figure shows it. A round is a run of
     the round workflow that the pull request started, from its opening to its end. A pull
     request that had none is left out; with no round at all, None. Of two that waited as
-    long, the first."""
+    long, the first. When GitHub's list of runs came back full, a pull request opened
+    before its oldest run is left out too: its first round may be one the list cut."""
     waits = []
+    oldest = min((parse_moment(run["createdAt"]) for run in runs), default=None) if len(runs) >= RUN_LIMIT else None
     for pr in pull_requests:
         opened, ended = parse_moment(pr["createdAt"]), parse_moment(pr.get("mergedAt") or pr["closedAt"])
+        if oldest and opened < oldest:
+            continue
         rounds = [
             parse_moment(run["createdAt"])
             for run in runs
