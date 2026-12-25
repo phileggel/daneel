@@ -278,7 +278,7 @@ class SetBatch(Board):
 
     def test_a_name_only_done_items_outside_the_list_hold_is_an_ended_batch_s(self):
         self.assertEqual(self.refused("set", "2026-01-10", "22"),
-                         "project: Batch 2026-01-10 names a batch that has ended: #10 holds it, Done, and no item given does. "
+                         "project: Batch 2026-01-10 names a batch that has ended: #10 holds it, Done, and no item given or still to run does. "
                          "Give this batch a name no batch holds, as `2026-01-31.2` for a second batch that day\n")
         self.assertEqual(self.gh.writes, [])
 
@@ -287,6 +287,14 @@ class SetBatch(Board):
         self.use(Gh(items=shipped))
         self.done("set", "2026-01-17", "22", "30")  # 22 holds the name already: the same batch, planned again
         self.assertEqual(self.gh.writes[0], batch("I_22", "2026-01-17"))
+
+    def test_a_batch_under_way_is_set_again_with_none_of_the_items_that_hold_its_name(self):
+        shipped = [item("I_19", 19, "Done", "2026-01-17"), *ITEMS]
+        for left in ("Queued", "In progress", "In review"):
+            self.use(Gh(items=[entry | {"status": left} if entry["id"] == "I_21" else entry for entry in shipped
+                               if entry["id"] in ("I_19", "I_21", "I_30", "I_31")]))
+            self.done("set", "2026-01-17", "30", "31")  # 21 still holds the name and is not Done: the batch has not ended
+            self.assertEqual(self.gh.writes[0], batch("I_30", "2026-01-17"), left)
 
     def test_a_write_that_fails_stops_there_and_what_was_done_is_printed(self):
         self.use(Gh(fail=lambda args: args[:2] == ("api", "graphql") and "i=I_22" in args))

@@ -47,7 +47,8 @@ What a project must act on when it takes a new version of this plugin.
   second batch of a day, had one name on the board and another in its tag and its audit.
   The script now reads the name with `project.py batch --name` and tags `batch/<that
   name>`. It names the tag from the UTC date, as before, where the project sets no Project,
-  where no item holds a Batch, and where a tag already holds that name. It tags nothing
+  where no item holds a Batch, and where a tag already holds that name: there it says the
+  tag is not the Project's Batch. It tags nothing
   where the Project is set and cannot be read. To take it: nothing; a batch under way ends
   under the name its items hold.
 

@@ -35,8 +35,9 @@ builds those commands, or looks up their ids, by hand.
       request's (`pr:45`); one that is not on the Project is added. Every other Queued
       item goes back to Ready. Nothing is written until every item is found. A Batch
       that names an ended batch is refused: one a `batch/<batch>` tag holds, or one a
-      Done item outside the list holds while no item of the list does. A batch's tag
-      takes its Batch, so one name is one batch.
+      Done item holds while no item of the list holds it and none that holds it is
+      Queued, In progress or In review. A batch's tag takes its Batch, so one name is
+      one batch.
 
 The Project is the project's: `.claude/daneel.json`, key `plan-batch`, gives its `owner`
 and `number` (and `workflow`, which `/flow:plan-batch` reads). Its fields are the
@@ -274,15 +275,18 @@ def show_batch(project: Project) -> list[str]:
 
 
 def ended(project: Project, batch: str, found: list[dict | None]) -> str | None:
-    """Why `batch` names a batch that has ended, or None. Its tag says so; before tags
-    took the board's names, so does a Done item that no item of the new list shares it with."""
+    """Why `batch` names a batch that has ended, or None. Its tag says so. Where no tag
+    holds it, so do its items when they are Done and none is in the new list: a batch with
+    an item still Queued, In progress or In review is under way, whatever the list."""
     tags = read("api", f"repos/{project.repository}/git/matching-refs/tags/batch/{batch}") or []
     if any(tag.get("ref") == f"refs/tags/batch/{batch}" for tag in tags):
         return f"the tag batch/{batch} holds it"
-    held = {item["id"] for item in found if item}
-    done = [item for item in project.items if item.get("batch") == batch and item.get("status") == "Done" and item["id"] not in held]
-    if done and not any(item and item.get("batch") == batch for item in found):
-        return f"{name(done[0])} holds it, Done, and no item given does"
+    holders = [item for item in project.items if item.get("batch") == batch]
+    listed = {item["id"] for item in found if item}
+    done = [item for item in holders if item.get("status") == "Done"]
+    under_way = any(item["id"] in listed or item.get("status") in ("Queued", "In progress", "In review") for item in holders)
+    if done and not under_way:
+        return f"{name(done[0])} holds it, Done, and no item given or still to run does"
     return None
 
 

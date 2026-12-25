@@ -640,7 +640,9 @@ class BatchEnd(Bare):
         first = self.git(self.origin, "rev-parse", "batch/2026-01-17").stdout
         self.git(self.work, "commit", "-q", "--allow-empty", "-m", "chore: next")
         self.git(self.work, "push", "-q", "origin", "main")
-        self.assertEqual(self.batch_end().returncode, 0)
+        again = self.batch_end()
+        self.assertEqual(again.returncode, 0)
+        self.assertEqual(again.stderr, "batch-end: batch/2026-01-17 already ends a batch; this one is named by the day, not by the Project's Batch\n")
         tags = self.git(self.origin, "tag").stdout.split()
         self.assertEqual(len(tags), 2)
         self.assertEqual(self.git(self.origin, "rev-parse", "batch/2026-01-17").stdout, first)  # the first tag did not move
@@ -649,7 +651,8 @@ class BatchEnd(Bare):
 
     def test_a_project_with_no_batch_is_tagged_by_the_day(self):
         self.board(("Inbox", None))
-        self.assertEqual(self.batch_end().returncode, 0)
+        ended = self.batch_end()
+        self.assertEqual((ended.returncode, ended.stderr), (0, ""))
         self.assertRegex(self.git(self.origin, "tag").stdout, r"^batch/\d{4}-\d{2}-\d{2}\n$")
 
     def test_a_project_that_cannot_be_read_stops_it_and_nothing_is_tagged(self):

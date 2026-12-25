@@ -6,7 +6,7 @@
 # --name`, so a batch has one name on the board and in its tag. Where the Project names no
 # batch that is still to end — the project sets no Project, no item holds a Batch, or a tag
 # already holds that Batch — the tag is `batch/<UTC date>` (`batch/<UTC date>.2` for a
-# second one that day).
+# second one that day); in the last case a line says the tag is not the Project's Batch.
 #
 # Refused (exit 1, the reason printed, nothing tagged): `main` is not checked out and even
 # with `origin/main`; a batch ended already at this commit (a `batch/*` tag, a release cut
@@ -40,6 +40,9 @@ if ! board=$(python3 "$here/../../../scripts/project.py" batch --name); then
 fi
 tag="batch/$board"
 if [ -z "$board" ] || git rev-parse -q --verify "refs/tags/$tag" >/dev/null; then
+    if [ -n "$board" ]; then
+        echo "batch-end: $tag already ends a batch; this one is named by the day, not by the Project's Batch" >&2
+    fi
     day="batch/$(date -u +%F)"
     tag=$day
     n=2
