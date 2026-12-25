@@ -285,6 +285,35 @@ class Lint(Check):
         self.commit("the rules")
         self.assertEqual(self.lint(), "No finding.\n")
 
+    CITING = ("- by the same means as the payment.\n\n**ORD-030 — Notice (backend)**\n\nThe notice of ORD-010 says the order ships.\n\n"
+              "**ORD-040 — Archive (backend)**\n\nAn order is archived after ORD-0100 days, as ORD-010-E1 showed.")
+    VIEW = "# Orders view (ORV)\n\n**ORV-010 — The list**\n\nIt lists the orders ORD-010 lets a customer cancel.\n"
+
+    def test_a_rule_left_alone_that_cites_a_changed_rule_is_listed_to_read(self):
+        """It may still say what the changed rule said before (#385)."""
+        self.edit("- by the same means as the payment.", self.CITING)
+        self.write("docs/spec/views/orders-view.md", self.VIEW)
+        self.commit("rules that cite ORD-010")
+        self.assertEqual(self.lint(), "No finding.\n")  # no rule changed: none to read
+        self.edit("until it ships", "until it is packed")
+        self.assertEqual(self.lint(), "No finding.\n\nTo read: rules the change leaves alone, each citing a rule it changes: "
+                                      "ORD-030 (ORD-010), ORV-010 of views/orders-view.md (ORD-010).\n")
+        self.commit("the change, on the branch's base")
+        self.assertEqual(self.lint(), "No finding.\n")
+
+    def test_a_citing_rule_the_change_rewrites_is_read_already_and_a_removed_rule_counts(self):
+        self.edit("- by the same means as the payment.", self.CITING)
+        self.write("docs/spec/views/orders-view.md", self.VIEW)
+        self.commit("rules that cite ORD-010")
+        self.edit("until it ships", "until it is packed")
+        self.edit("says the order ships", "says the order is packed")
+        self.edit("It lists the orders", "It lists the packed orders", path="docs/spec/views/orders-view.md")
+        self.assertNotIn("To read", self.lint())
+        git(self.repo, "checkout", "-q", "--", ".")
+        self.edit("**ORD-010 — Cancelling (backend)**\n\nA customer cancels an order until it ships.\n\n", "")
+        self.assertIn("\nTo read: rules the change leaves alone, each citing a rule it changes: "
+                      "ORD-030 (ORD-010), ORV-010 of views/orders-view.md (ORD-010).\n", self.lint())
+
     def test_a_rule_rewrapped_is_no_change(self):
         self.edit("ORD-010, ORD-020 |", "ORD-020 |")
         self.commit("no scenario for ORD-010")

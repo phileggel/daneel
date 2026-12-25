@@ -71,7 +71,8 @@ the spec of the view that shows them, else in the core's, as
   complete list, a limit, a computation, an order, a refusal no scenario plays.
 
 Then `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/spec-check.py lint <file>` on each drafted
-file: fix each line it prints about a scenario.
+file: fix each line it prints about a scenario; read each rule of its `To read` line:
+change it or leave it.
 
 A change with steps between parts, states, or several modules gets a diagram, no other: a
 Mermaid file (`.mmd`) where the README says (default `diagrams/`), linked from the spec,

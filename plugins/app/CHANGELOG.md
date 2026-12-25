@@ -48,6 +48,12 @@ What a project must act on when it takes a new version of this plugin.
   read by no lane, in CI or in the batch sweep. Both now take `e2e/**/*.ts`. To take it:
   nothing; a project that added its helpers' folder under `review.lanes.e2e` may remove
   that pattern.
+- `spec-check.py lint` lists the rules a spec change leaves alone that cite a rule it
+  adds, changes or removes, in every spec of the folder (#385): `To read: rules the
+  change leaves alone, each citing a rule it changes: ORD-040 (ORD-010).` Before, no step
+  looked for them, and a rule that still said what the changed rule said before stayed
+  in a validated spec. `/app:spec-proposal` Step 3 reads each rule of that line, then
+  changes it or leaves it. To take it: nothing.
 
 ## app 0.30.0 — 2026-12-22
 

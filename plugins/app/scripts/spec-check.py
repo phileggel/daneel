@@ -11,7 +11,10 @@
            rule of no spec of the folder; a line holding more than one sentence, or
            more than 20 words; a text in quotation marks; what the owner sees naming
            a step, or a line of it with no object in bold, or with several
-      then, for the reviewer to judge, the added or changed rules no scenario names.
+      then, for the reviewer to judge, the added or changed rules no scenario names;
+      then, to read, the rules the change leaves alone, in any spec of the folder, that
+      cite a rule it adds, changes or removes: one of them may still say what the
+      changed rule said before.
       Of a spec that changed, only the findings the change brings: one the spec had
       before is not the change's. `--all` prints those too. A spec that is new, or the
       same as before, has every finding printed.
@@ -166,11 +169,34 @@ def named(cells: list[str]) -> list[str]:
     return NAMED.findall(cells[-1]) if len(cells) > 1 else []
 
 
-def folder_specs(readme: Path, spec_file: Path) -> list[dict]:
+def folder_files(readme: Path, spec_file: Path) -> list[Path]:
     """Every spec of the folder that holds the README (else the spec's own), the spec too."""
     top = readme.parent if readme.is_file() else spec_file.parent
-    return [parse(other.read_text(encoding="utf-8", errors="replace")) for other in sorted(top.rglob("*.md"))
-            if other.resolve() != readme.resolve()]
+    return [other for other in sorted(top.rglob("*.md")) if other.resolve() != readme.resolve()]
+
+
+def folder_specs(readme: Path, spec_file: Path) -> list[dict]:
+    return [parse(other.read_text(encoding="utf-8", errors="replace")) for other in folder_files(readme, spec_file)]
+
+
+def citing(spec_file: Path, readme: Path, base: str | None, changed: list[str]) -> list[str]:
+    """The rules the change leaves alone, in any spec of the folder, that cite a rule it
+    changed: `ORD-040 (ORD-010)`, with its file when it is another spec's."""
+    cites = {rule: re.compile(rf"(?<![A-Za-z0-9-]){re.escape(rule)}(?![A-Za-z0-9])(?!-[A-Z]\d)") for rule in changed}
+    found = []
+    for other in folder_files(readme, spec_file):
+        text = other.read_text(encoding="utf-8", errors="replace")
+        if not any(cite.search(text) for cite in cites.values()):
+            continue
+        was = parse(before(other, base))["rules"]
+        where = "" if other.resolve() == spec_file.resolve() else f" of {other.relative_to(spec_file.parent).as_posix() if other.is_relative_to(spec_file.parent) else other.name}"
+        for rule, body in parse(text)["rules"].items():
+            if rule in cites or flat(body) != flat(was.get(rule, "")):
+                continue  # a rule the change wrote, here or in another drafted spec, is read already
+            cited = [name for name, cite in cites.items() if cite.search(body)]
+            if cited:
+                found.append(f"{rule}{where} ({', '.join(cited)})")
+    return found
 
 
 def flat(text: str) -> str:
@@ -285,6 +311,11 @@ def lint(args: argparse.Namespace) -> list[str]:
     bare = [rule for rule, text in spec["rules"].items() if flat(text) != flat(was["rules"].get(rule, "")) and rule not in shown]
     if bare:
         lines += ["", "To judge: added or changed rules no scenario names: " + ", ".join(bare) + "."]
+    if was_text.strip():
+        changed = [rule for rule in {**was["rules"], **spec["rules"]} if flat(spec["rules"].get(rule, "")) != flat(was["rules"].get(rule, ""))]
+        cited = citing(spec_file, readme, args.base, changed) if changed else []
+        if cited:
+            lines += ["", "To read: rules the change leaves alone, each citing a rule it changes: " + ", ".join(cited) + "."]
     return lines
 
 
