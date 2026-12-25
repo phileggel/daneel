@@ -15,7 +15,7 @@ threads, the last two `batch-audit` issues and the open `flow` issues — the re
 auditor judges, read in a few GitHub calls instead of one per item. Then `lanes`: per
 reviewer lane, its 🔴 and 🟡 findings on those pull requests and how each was graded. And
 `leftovers`: what GitHub and the Project hold at the audit that a clean batch end leaves
-none of.
+none of, an open issue whose slices are all closed among them.
 
 Usage, from the project's checkout:
     python3 <skill>/scripts/flow-audit.py v0.5.0                 # from that batch end to now
@@ -884,15 +884,25 @@ def board_items(owner: str, number: int) -> list[dict]:
         raise SystemExit(f"flow-audit: the Project cannot be read: {refused}") from refused
 
 
-def collect_leftovers(pull_requests: list[dict], batch_tag: str | None) -> dict:
-    """`leftovers`, read from GitHub now: every open issue, apart from the window's list."""
+def parents_all_slices_closed(issues: list[dict]) -> list[int]:
+    """The open issues that have slices, every one of them closed: a parent weighs
+    nothing in the backlog while a slice is open, and its full size once the last one
+    closes. Each is closed, or what is left of it is written as a slice."""
+    return sorted(issue["number"] for issue in issues
+                  if not issue.get("closedAt") and issue.get("subIssues")
+                  and all(slice_.get("closedAt") for slice_ in issue["subIssues"]))
+
+
+def collect_leftovers(pull_requests: list[dict], batch_tag: str | None, issues: list[dict]) -> dict:
+    """`leftovers`, read from GitHub now: every open issue, apart from the window's list.
+    `issues` is the backlog's list, each issue with its slices."""
     def project_items() -> list[dict]:
         return board_items(*project_settings(ROOT))
     try:
         items = project_items if project_settings(ROOT) else None
     except SystemExit:
         items = project_items
-    return leftovers(
+    return {"parents_all_slices_closed": parents_all_slices_closed(issues)} | leftovers(
         pull_requests,
         lambda: {issue["number"] for issue in _gh_json(
             "issue", "list", "--state", "open", "--limit", "1000", "--json", "number") or []},
@@ -1042,14 +1052,15 @@ def main(argv: list[str] | None = None) -> int:
         ),
     }
     own = backlog.load_settings(ROOT)
+    every_issue = backlog.collect_backlog()
     report["current"]["backlog"] = backlog.measure_backlog(
-        backlog.collect_backlog(), since, until, own["coder_mark"], tuple(own["waived"]),
+        every_issue, since, until, own["coder_mark"], tuple(own["waived"]),
         own["target"],
     )
     report["records"] = collect_records(pull_requests, since, until)
     report["records"]["release"] = collect_release(args.until)
     report["lanes"] = measure_lanes(report["records"]["pull_requests"])
-    report["leftovers"] = collect_leftovers(pull_requests, args.until)
+    report["leftovers"] = collect_leftovers(pull_requests, args.until, every_issue)
     report["repository"] = measure_repository(
         since, until, args.until or "HEAD", args.since
     )

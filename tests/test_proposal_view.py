@@ -1132,7 +1132,7 @@ FIGURES = {
         "batch_audits": [], "open_flow": [], "release": None,
     },
     "lanes": {"by_lane": {"frontend": {"reports": 5, "findings": 3, "a": 2, "b": 0, "c": 1, "ungraded": 0}}, "cut": []},
-    "leftovers": {"pull_requests": [], "branches": [], "draft_releases": [],
+    "leftovers": {"pull_requests": [], "branches": [], "draft_releases": [], "parents_all_slices_closed": [],
                   "project": {"in_flight": [], "closed_not_done": [], "merged_not_done": [], "unsized": [], "owner_inbox_unrefined": []}},
     "repository": {"usage": {"first_line": "2026-10-04T08:00:00Z", "runs": {"harness": 12, "dev": 2}, "failed": {"harness": 3},
                              "no_outcome": {}, "never_run": ["generate-types"]},
@@ -1265,12 +1265,14 @@ class TheReportPage(View):
     def test_a_clean_end_shows_none_left_and_what_is_left_or_not_read_is_named(self):
         self.assertEqual(self.row(self.report(), "Remote branches"), ["✅ none"])
         left = json.loads(json.dumps(FIGURES))
-        left["leftovers"].update(branches=["fix/50-total"], pull_requests=[57],
+        self.assertEqual(self.row(self.report(), "Open issues whose slices are all closed"), ["✅ none"])
+        left["leftovers"].update(branches=["fix/50-total"], pull_requests=[57], parents_all_slices_closed=[370],
                                  project={"unknown": "no Project set (`plan-batch.owner`, `.number`)"})
         left["repository"]["dangling_paths"]["dead"] = {"docs/rules.md": ["src/old.rs"]}
         page = self.report(left)
         self.assertEqual(self.row(page, "Remote branches"), ["fix/50-total"])
         self.assertEqual(self.row(page, "Open pull requests"), ["#57"])
+        self.assertEqual(self.row(page, "Open issues whose slices are all closed"), ["#370"])
         self.assertEqual(self.row(page, "The Project"), ["not read: no Project set (`plan-batch.owner`, `.number`)"])
         self.assertEqual(self.row(page, "Paths a guide names that are gone"), ["docs/rules.md: src/old.rs"])
 
