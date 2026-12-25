@@ -168,8 +168,8 @@ for every version of the plugin:
 - **The folder** is `~/.claude/plugins/cache` unless `CLAUDE_CODE_PLUGIN_CACHE_DIR` names
   another one.
 
-The line lets one script run without a check: `batch-end.sh` tags a fresh `main` and
-pushes the tag. It publishes nothing. No other script of the plugins was measured as
+The line lets one script run without a check: `batch-end.sh` reads the batch's name
+from the Project, tags a fresh `main` and pushes the tag. It publishes nothing. No other script of the plugins was measured as
 refused; one that is takes a line of the same shape.
 
 ## Lanes

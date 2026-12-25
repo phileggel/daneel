@@ -77,7 +77,9 @@ findings listed. Then, on the final `main`:
 
     bash ${CLAUDE_SKILL_DIR}/scripts/batch-end.sh
 
-Then write the sweep's record (loop § Batch sweep) to `{record}`, a scratchpad file;
+Exit 1: say why; no batch tag: skip to the release.
+
+Then write the sweep's record to `{record}`, a scratchpad file;
 `<date>` the tag's:
 
     gh issue create --label batch-audit --title "Batch <date>" --body-file {record}
@@ -87,13 +89,13 @@ Then `/flow:flow-audit` and its page,
 
     python3 ${CLAUDE_PLUGIN_ROOT}/proposal-view/proposal-view.py report --out {page} --audit logs/flow-audit.md logs/flow-audit.json
 
-Then the release that is due:
+Then the release due:
 
     python3 ${CLAUDE_PLUGIN_ROOT}/skills/release/scripts/release.py --preview
 
 Exit 0: one is due, its version and changelog printed. Exit 3: none.
 
-Then check the repository is clean, each command its own call:
+Then the repository, one call each:
 
     git fetch -q origin main
     git status --short --branch
