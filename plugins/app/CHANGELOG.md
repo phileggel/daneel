@@ -95,6 +95,10 @@ What a project must act on when it takes a new version of this plugin.
 - The batch's report page shows the runs that failed on `main` (#390), a
   row of its figures that `flow` now measures, each run by its workflow and its commit.
   With an older `flow`, the row reads "not in the figures". To take it: nothing.
+- `size-check.py` tells the agent to stop and ask the owner for an `api.rs` or an
+  `error.rs` that a change takes over its ceiling (#409), as BE-39 says. It said to split
+  the file, as for any other, and since #388 the loop asks about a file over its ceiling
+  only where this script says to stop. To take it: nothing.
 
 ## app 0.30.0 — 2026-12-22
 

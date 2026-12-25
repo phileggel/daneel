@@ -148,6 +148,19 @@ class SizeCheck(unittest.TestCase):
         self.commit("past the ceiling")
         self.assert_fails(f"{LIST}: 301 lines, ceiling 300 (FE-27): split it before adding to it (FE-28).{EXEMPT}")
 
+    def test_an_api_or_an_error_file_that_passes_its_ceiling_is_not_split_the_owner_is_asked(self):
+        """BE-39: BE-37 splits neither. The file already over its ceiling is told the same."""
+        self.write("src-tauri/src/context/order/api.rs", of(601))
+        self.write("src-tauri/src/context/order/error.rs", of(601))
+        self.write("src-tauri/src/context/order/api_keys.rs", of(601))  # the name alone, not a part of one
+        self.commit("three new files")
+        self.assert_fails(
+            f"src-tauri/src/context/order/api.rs: 601 lines, ceiling 600 (BE-36): "
+            f"an `api.rs` is not split: stop and ask the owner how to cut the context (BE-39).{EXEMPT}",
+            f"src-tauri/src/context/order/api_keys.rs: 601 lines, ceiling 600 (BE-36): split it before adding to it (BE-37, BE-38).{EXEMPT}",
+            f"src-tauri/src/context/order/error.rs: 601 lines, ceiling 600 (BE-36): "
+            f"an `error.rs` is not split: stop and ask the owner how to cut the context (BE-39).{EXEMPT}")
+
     def test_tests_still_inline_in_a_production_file_count(self):
         self.write("src-tauri/src/context/order/domain/order.rs", of(400) + "#[cfg(test)]\nmod tests {\n" + of(300) + "}\n")
         self.commit("inline tests")
