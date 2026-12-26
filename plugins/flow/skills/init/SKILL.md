@@ -57,9 +57,10 @@ Only what is missing, replacing no file, field or label:
    wording; without personal data, the privacy checkbox is left out.
 4. **`.claude/daneel.json`**: the keys answered, merged into the file — a key already set
    stays.
-5. **Usage log**, if asked: `templates/usage_log.py` and `templates/usage-log.sh` into
-   `scripts/` when absent; `logs/` in `.gitignore`.
-6. **CLAUDE.md**, when it does not name the flow: "This project runs daneel's
+5. **`.gitignore`**: `logs/`.
+6. **Usage log**, if asked: `templates/usage_log.py` and `templates/usage-log.sh` into
+   `scripts/` when absent.
+7. **CLAUDE.md**, when it does not name the flow: "This project runs daneel's
    flow (`flow@daneel`); its method is the plugin's `method.md`, and this file and the
    project's documents hold only what is this project's own."
 

@@ -1203,5 +1203,57 @@ class RecordsTest(unittest.TestCase):
         read.assert_called_once_with([1])
 
 
+class OutputTest(unittest.TestCase):
+    """`--out`: the script writes its own file, so the skill redirects into no folder."""
+
+    REPORT = {"current": {"pull_requests": 2}}
+
+    def test_out_writes_the_document_and_makes_the_folder_the_checkout_lacks(self):
+        with tempfile.TemporaryDirectory() as folder:
+            out = Path(folder) / "logs" / "flow-audit.json"
+            printed = io.StringIO()
+            with contextlib.redirect_stdout(printed):
+                flow_audit.emit(self.REPORT, True, out)
+            self.assertEqual(out.read_text(encoding="utf-8"), '{\n  "current": {\n    "pull_requests": 2\n  }\n}\n')
+            self.assertEqual(printed.getvalue(), "")
+
+    def test_out_replaces_the_file_of_the_audit_before_in_a_folder_that_exists(self):
+        with tempfile.TemporaryDirectory() as folder:
+            out = Path(folder) / "flow-audit.json"
+            out.write_text("the batch before", encoding="utf-8")
+            flow_audit.emit(self.REPORT, False, out)
+            self.assertEqual(out.read_text(encoding="utf-8"), '{"current": {"pull_requests": 2}}\n')
+
+    def test_without_out_the_document_is_printed(self):
+        printed = io.StringIO()
+        with contextlib.redirect_stdout(printed):
+            flow_audit.emit(self.REPORT, False, None)
+        self.assertEqual(printed.getvalue(), '{"current": {"pull_requests": 2}}\n')
+
+    def test_the_command_gives_out_and_pretty_to_the_writer(self):
+        moment = flow_audit.parse_moment("2026-10-04T00:00:00Z")
+        quiet = {name: mock.DEFAULT for name in (
+            "ensure_ends_in_order", "collect_reruns", "measure", "measure_open", "dependabot_pull_requests",
+            "collect_records", "collect_release", "measure_lanes", "collect_leftovers", "measure_repository",
+            "backlog", "emit",
+        )}
+        with mock.patch.multiple(flow_audit, **quiet) as made, \
+                mock.patch.object(flow_audit, "batch_end_moment", return_value=moment), \
+                mock.patch.object(flow_audit, "collect", return_value=([], [])), \
+                mock.patch.object(flow_audit, "_gh_json", return_value=[]), \
+                mock.patch.object(flow_audit, "truncated", return_value=[]):
+            made["backlog"].load_settings.return_value = {"coder_mark": "", "waived": [], "target": None}
+            code = flow_audit.main(["batch/2026-10-03", "batch/2026-10-04", "--pretty", "--out", "logs/flow-audit.json"])
+        self.assertEqual(code, 0)
+        (report, pretty, out), _ = made["emit"].call_args
+        self.assertEqual((pretty, out), (True, Path("logs/flow-audit.json")))
+        self.assertEqual(report["truncated"], [])
+
+    def test_the_skill_asks_the_script_for_the_file_and_redirects_nowhere(self):
+        skill = (Path(__file__).resolve().parents[1] / "plugins/flow/skills/flow-audit/SKILL.md").read_text(encoding="utf-8")
+        self.assertIn("--pretty --out logs/flow-audit.json\n", skill)
+        self.assertNotIn("> logs/", skill)
+
+
 if __name__ == "__main__":
     unittest.main()
