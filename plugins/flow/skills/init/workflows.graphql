@@ -1,0 +1,10 @@
+query($owner: String!, $number: Int!) {
+  repositoryOwner(login: $owner) {
+    ... on ProjectV2Owner {
+      projectV2(number: $number) {
+        url
+        workflows(first: 20) { nodes { name enabled } }
+      }
+    }
+  }
+}
