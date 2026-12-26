@@ -28,7 +28,8 @@ What a project must act on when it takes a new version of this plugin.
   the two texts could not both be followed. Step 3 starts once every answer is in. To take
   it: nothing.
 - `/flow:init` reads the Project's built-in workflows and its report names each one of
-  `method.md`'s list that is off, with the Status to give it and the link to the Project's workflows page (#422).
+  `method.md`'s list that is off, with the Status to give it and the link to the
+  Project's workflows page (#422).
   Before, the skill gave no command for that read, and a first set-up could leave the
   workflows off without saying so: no item then moves to In review or Done by itself. No
   command turns a workflow on: the owner does, on that page. To take it: nothing; a
