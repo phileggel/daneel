@@ -245,6 +245,28 @@ class HardReset(unittest.TestCase):
                 self.assertEqual(refused.returncode, 2, command)
                 self.assertIn("the agent never pushes `main`", refused.stderr)
 
+    def test_a_cd_to_a_folder_that_does_not_exist_is_not_followed(self):
+        missing = Path(self.folder.name) / "no-such-folder"
+        with tempfile.TemporaryDirectory() as folder:
+            on_main = checkout(Path(folder) / "on-main", changed=False)
+            subprocess.run(["git", "-C", str(on_main), "switch", "-q", "main"], check=True, capture_output=True)
+            for command in (f"cd {missing}; git push", "cd no-such-folder; git push"):
+                refused = self.bash(command, on_main)
+                self.assertEqual(refused.returncode, 2, command)
+                self.assertIn("the agent never pushes `main`", refused.stderr)
+        self.assertEqual(self.bash(f"cd {missing}; git reset --hard HEAD~1", self.changed).returncode, 0)  # not followed: passes
+
+    def test_a_parenthesis_joined_to_a_redirection_still_closes_or_opens_the_subshell(self):
+        for command in (f"(cd {self.clean} && ls)>list.log; git reset --hard HEAD~1",
+                        f"(cd {self.clean} && ls)2>&1; git reset --hard HEAD~1",
+                        f"cat <(cd {self.clean} && ls); git reset --hard HEAD~1",
+                        f"diff <(cd {self.clean} && ls) <(ls) > out.log; git reset --hard HEAD~1"):
+            self.assertEqual(self.bash(command, self.changed).returncode, 2, command)
+        with tempfile.TemporaryDirectory() as folder:
+            on_main = checkout(Path(folder) / "on-main", changed=False)
+            subprocess.run(["git", "-C", str(on_main), "switch", "-q", "main"], check=True, capture_output=True)
+            self.assertEqual(self.bash(f"(cd {self.clean} && ls)>list.log; git push", on_main).returncode, 2)
+
     def test_a_whole_path_given_to_git_names_the_tree_after_a_cd_that_cannot_be_followed(self):
         self.assertEqual(self.bash(f"cd $SCRATCH && git -C {self.changed} reset --hard HEAD~1", self.clean).returncode, 2)
         self.assertEqual(self.bash(f"cd $SCRATCH && git -C {self.clean} reset --hard HEAD~1", self.changed).returncode, 0)
