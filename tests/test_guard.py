@@ -215,6 +215,41 @@ class HardReset(unittest.TestCase):
                         "cd $SCRATCH; cd clone; git reset --hard HEAD~1"):
             self.assertEqual(self.bash(command, self.changed).returncode, 0, command)
 
+    def test_a_redirection_is_not_read_as_the_commit_nor_as_a_folder(self):
+        for command in ("git reset --hard 2>&1", "git reset --hard 2>/dev/null", "git reset --hard > reset.log",
+                        "git reset --hard HEAD >> reset.log 2>&1", "git reset -q --hard &> reset.log"):
+            self.assertEqual(self.bash(command, self.changed).returncode, 0, command)
+        for command in ("git reset --hard HEAD~1 2>&1", "git reset --hard HEAD~1 > reset.log",
+                        f"cd {self.changed} 2>/dev/null && git reset --hard HEAD~1"):
+            result = self.bash(command, self.changed if command.startswith("git") else self.clean)
+            self.assertEqual(result.returncode, 2, command)
+            self.assertIn("`git reset --keep HEAD~1` moves the branch and keeps them, or stops and changes nothing"
+                          " where the move would overwrite one, and then commit or stash them first", result.stderr)
+
+    def test_a_cd_in_a_subshell_a_pipe_or_the_background_changes_no_folder_after_it(self):
+        for command in (f"(cd {self.clean} && ls); git reset --hard HEAD~1", f"(cd {self.clean}; ls) && git reset --hard HEAD~1",
+                        f"cd {self.clean} | cat; git reset --hard HEAD~1", f"cd {self.clean} & git reset --hard HEAD~1",
+                        f"echo $(cd {self.clean} && pwd); git reset --hard HEAD~1"):
+            self.assertEqual(self.bash(command, self.changed).returncode, 2, command)
+        for command in (f"(cd {self.changed} && ls); git reset --hard HEAD~1",
+                        f"(cd {self.clean} && git reset --hard HEAD~1)", f"cd {self.clean} && (git reset --hard HEAD~1)"):
+            self.assertEqual(self.bash(command, self.clean if "changed" in command else self.changed).returncode, 0, command)
+        self.assertEqual(self.bash(f"(cd {self.changed} && git reset --hard HEAD~1)", self.clean).returncode, 2)
+
+    def test_a_push_after_a_cd_in_a_subshell_is_judged_in_the_call_s_folder(self):
+        with tempfile.TemporaryDirectory() as folder:
+            on_main = checkout(Path(folder) / "on-main", changed=False)
+            subprocess.run(["git", "-C", str(on_main), "switch", "-q", "main"], check=True, capture_output=True)
+            for command in (f"(cd {self.clean} && ls); git push", f"cd {self.clean} | cat; git push"):
+                refused = self.bash(command, on_main)
+                self.assertEqual(refused.returncode, 2, command)
+                self.assertIn("the agent never pushes `main`", refused.stderr)
+
+    def test_a_whole_path_given_to_git_names_the_tree_after_a_cd_that_cannot_be_followed(self):
+        self.assertEqual(self.bash(f"cd $SCRATCH && git -C {self.changed} reset --hard HEAD~1", self.clean).returncode, 2)
+        self.assertEqual(self.bash(f"cd $SCRATCH && git -C {self.clean} reset --hard HEAD~1", self.changed).returncode, 0)
+        self.assertEqual(self.bash("cd $SCRATCH && git -C changed reset --hard HEAD~1", self.changed).returncode, 0)
+
     def test_a_push_is_judged_in_the_checkout_it_runs_in(self):
         with tempfile.TemporaryDirectory() as folder:
             on_main = checkout(Path(folder) / "on-main", changed=False)
