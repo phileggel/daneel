@@ -10,6 +10,18 @@ What a project must act on when it takes a new version of this plugin.
   folder that a new checkout does not have. The audit's files could not be written, or
   stayed untracked, and a hook that refuses an untracked file then refused the next push.
   To take it: a project set up without the usage log adds `logs/` to its `.gitignore`.
+- The guard refuses `git reset --hard <commit>` onto a commit other than `HEAD` while
+  tracked files are changed (#423): the move would discard those changes, and they are in
+  no history. The refusal names the files and gives `git reset --keep <commit>`, which
+  moves the branch and keeps them, or stops and changes nothing where the move would
+  overwrite one. `git reset --hard` with no commit, or with `HEAD`, passes: it is a
+  discard that was meant. The guard now follows a `cd` in the command, so a reset or a
+  push is judged in the checkout it runs in. A `cd` between `(` and `)`, on one side of a
+  pipe or in the background changes no folder after it. After a `cd` the guard cannot
+  follow (`cd $FOLDER`), a push is judged in the call's folder, as before, and a reset
+  passes, except one whose `git -C` gives a whole path. A redirection (`2>&1`) is no
+  longer read as an argument.
+  To take it: nothing; a project whose own hook refuses the same reset may drop that rule.
 
 ## flow 0.16.0 — 2026-12-26
 

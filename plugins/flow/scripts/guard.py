@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """guard.py — the `PreToolUse` hook of `flow`: refuses, before it runs, a call that does
-what the agent never does (method § 4).
+what the agent never does (method § 4), and a branch move that would discard changes.
 
 Claude Code runs it on every `Bash`, `Edit`, `Write` and `MultiEdit` call of a project that
 enables `flow` (`hooks/hooks.json`), the call on stdin as JSON. It refuses:
@@ -13,9 +13,19 @@ enables `flow` (`hooks/hooks.json`), the call on stdin as JSON. It refuses:
                                             own process, which this hook does not see
   gh release create without --draft         and gh release edit --draft=false
   Edit or Write on .claude/settings.json    the owner edits it
+  git reset --hard <commit>                 onto a commit other than HEAD while tracked
+                                            files are changed: the move would discard
+                                            them; `git reset --keep` keeps them, or stops
 
-It reads each command of a chain (`&&`, `||`, `;`, `|`, a new line). It guards against a
-mistake, not a sandbox: a command hidden in `bash -c`, `$(...)` or a script is not read.
+`git reset --hard` with no commit, or with HEAD, passes: it is a discard that was meant.
+
+It reads each command of a chain (`&&`, `||`, `;`, `|`, a new line), and follows a `cd` in
+it: a git command is judged in the checkout it runs in. A `cd` between `(` and `)`, on one
+side of a pipe or in the background changes no folder after it. After a `cd` it cannot
+follow (`cd $FOLDER`, `cd -`), a push is judged in the call's folder and a reset passes,
+except one whose `git -C` gives a whole path. A redirection is not read as an argument. It guards
+against a mistake, not a sandbox: a command hidden in `bash -c`, `$(...)` or a script is
+not read.
 
 Exit: 0 allowed · 1 the call could not be read (Claude Code goes on and shows the message)
       · 2 refused (Claude Code blocks the call and gives the agent the message)
@@ -42,27 +52,56 @@ COMMIT_VALUED = {"-m", "-F", "-C", "-c", "-t", "--message", "--file", "--author"
                  "--template", "--reuse-message", "--reedit-message", "--fixup", "--squash",
                  "--trailer", "--cleanup", "--pathspec-from-file"}
 COMMIT_VALUED_SHORT = set("mFCct")
+SHOWN = 5  # the changed files a refusal names
 
 
-def segments(command: str) -> list[list[str]]:
-    """The words of each command of a chain. A new line ends a command, as `;` does."""
+class Mistake(str):
+    """A refusal that keeps work from being lost; no line of method § 4 forbids the call."""
+
+
+def parts(command: str) -> list[list[str] | str]:
+    """A chain in order: the words of each command, and between them the operators as one
+    string. A new line ends a command, as `;` does. A redirection is left out: its
+    operator, its target and the file descriptor before it."""
     lexer = shlex.shlex(command.replace("\n", " ; "), posix=True, punctuation_chars=True)
     lexer.whitespace_split = True
     try:
         words = list(lexer)
     except ValueError:  # an unclosed quote: read it word by word
         words = command.replace("\n", " ; ").split()
-    found, current = [], []
+    found: list[list[str] | str] = []
+    current: list[str] = []
+    target = False  # the next word is a redirection's target
     for word in words:
-        if word in OPERATORS or set(word) <= set("&|;()"):
+        if target:
+            target = False
+        elif word in OPERATORS or set(word) <= set("&|;()"):
             if current:
                 found.append(current)
             current = []
+            found.append(word)
+        elif set(word) <= set("<>&|"):
+            if current and current[-1].isdigit():
+                current.pop()
+            target = True
         else:
             current.append(word)
     if current:
         found.append(current)
     return found
+
+
+def segments(command: str) -> list[list[str]]:
+    """The words of each command of a chain."""
+    return [part for part in parts(command) if isinstance(part, list)]
+
+
+def in_a_subshell(chain: list[list[str] | str], at: int) -> bool:
+    """Whether the command at `at` is one side of a pipe or runs in the background: its
+    `cd` then changes no folder but its own."""
+    before = chain[at - 1].strip("()") if at and isinstance(chain[at - 1], str) else ""
+    after = chain[at + 1].strip("()") if at + 1 < len(chain) and isinstance(chain[at + 1], str) else ""
+    return before in ("|", "|&") or after in ("|", "|&", "&")
 
 
 def program(words: list[str]) -> list[str]:
@@ -83,12 +122,33 @@ def current_branch(folder: Path) -> str | None:
     return result.stdout.strip() if result.returncode == 0 else None
 
 
-def git_refusal(words: list[str], cwd: Path) -> str | None:
+def changed_files(folder: Path) -> list[str]:
+    """The tracked files with uncommitted changes, staged or not; none when git cannot say."""
+    try:
+        result = subprocess.run(["git", "-C", str(folder), "status", "--porcelain", "--untracked-files=no"],
+                                capture_output=True, text=True, timeout=10)
+    except (OSError, subprocess.TimeoutExpired):
+        return []
+    return [line[3:] for line in result.stdout.splitlines()] if result.returncode == 0 else []
+
+
+def followed(folder: Path | None, words: list[str]) -> Path | None:
+    """The folder after `cd <words>`; None when it cannot be told from the text."""
+    targets = [word for word in words[1:] if not word.startswith("-")]
+    if len(targets) != 1 or any(mark in targets[0] for mark in "$`*?"):
+        return None
+    target = Path(targets[0]).expanduser()
+    return target if target.is_absolute() else (folder / target if folder else None)
+
+
+def git_refusal(words: list[str], cwd: Path, known: bool = True) -> str | None:
+    """`cwd`: the folder the command runs in; `known`: False after a `cd` that was not followed."""
     folder, configs, at = cwd, [], 1
     while at < len(words) and words[at].startswith("-"):
         option = words[at]
         if option in GIT_VALUED and at + 1 < len(words):
             if option == "-C":
+                known = known or Path(words[at + 1]).is_absolute()
                 folder = folder / words[at + 1]
             if option == "-c":
                 configs.append(words[at + 1])
@@ -106,6 +166,8 @@ def git_refusal(words: list[str], cwd: Path) -> str | None:
         return commit_refusal(args)
     if sub == "push":
         return push_refusal(args, folder)
+    if sub == "reset" and known:
+        return reset_refusal(args, folder)
     return None
 
 
@@ -159,6 +221,21 @@ def push_refusal(args: list[str], folder: Path) -> str | None:
     return None
 
 
+def reset_refusal(args: list[str], folder: Path) -> str | None:
+    commits = [arg for arg in args if not arg.startswith("-")]
+    if "--hard" not in args or not commits or commits[0] in ("HEAD", "@"):
+        return None
+    changed = changed_files(folder)
+    if not changed:
+        return None
+    names = ", ".join(changed[:SHOWN]) + (f" and {len(changed) - SHOWN} more" if len(changed) > SHOWN else "")
+    return Mistake(
+        f"`git reset --hard {commits[0]}` would discard the uncommitted changes of {len(changed)} tracked"
+        f" file(s) ({names}): `git reset --keep {commits[0]}` moves the branch and keeps them, or stops"
+        " and changes nothing where the move would overwrite one, and then commit or stash them first; to"
+        " discard them, `git reset --hard` first")
+
+
 def gh_refusal(words: list[str]) -> str | None:
     published = {"--draft=false", "--draft=0"}
     if words[1:3] == ["release", "create"] and not any(
@@ -181,12 +258,27 @@ def refusal(call: dict) -> str | None:
         return None
     if tool != "Bash":
         return None
-    for words in segments(given.get("command") or ""):
-        words = program(words)
+    folder: Path | None = cwd
+    outside: list[Path | None] = []  # the folder outside each open `(`
+    chain = parts(given.get("command") or "")
+    for at, part in enumerate(chain):
+        if isinstance(part, str):
+            for mark in part:
+                if mark == "(":
+                    outside.append(folder)
+                elif mark == ")" and outside:
+                    folder = outside.pop()
+            continue
+        words = program(part)
         if not words:
             continue
         name = Path(words[0]).name
-        why = git_refusal(words, cwd) if name == "git" else gh_refusal(words) if name == "gh" else None
+        if name == "cd":
+            if not in_a_subshell(chain, at):
+                folder = followed(folder, words)
+            continue
+        why = (git_refusal(words, folder or cwd, folder is not None) if name == "git"
+               else gh_refusal(words) if name == "gh" else None)
         if why:
             return why
     return None
@@ -200,7 +292,8 @@ def main() -> int:
         return UNREADABLE
     why = refusal(call) if isinstance(call, dict) else None
     if why:
-        print(f"guard (flow's method § 4): {why}.", file=sys.stderr)
+        source = "flow" if isinstance(why, Mistake) else "flow's method § 4"
+        print(f"guard ({source}): {why}.", file=sys.stderr)
         return REFUSED
     return ALLOWED
 
