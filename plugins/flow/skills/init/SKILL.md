@@ -32,7 +32,7 @@ leave it.
 
 ## Step 2 — Ask
 
-One message to the owner, only about what is missing or needs the owner's choice:
+One question per call, only about what is missing or needs the owner's choice:
 
 - **The Project**: an existing one (which), or new.
 - **Batch ends**: `batch/<date>` tags; a release: `v*`; the workflow run on every push
@@ -42,7 +42,7 @@ One message to the owner, only about what is missing or needs the owner's choice
 - **Personal data**: can an issue hold a user's real data? If so, the checkbox wording.
 - **Usage log**: measure the project's scripts?
 
-A default beside each question; one reply; nothing before it.
+The default first; Step 3 starts once every answer is in.
 
 ## Step 3 — Add
 
@@ -77,7 +77,7 @@ Step 1 also reads the pin (`extraKnownMarketplaces.daneel.source.ref` in
 `.claude/settings.json`) and the sections of `${CLAUDE_PLUGIN_ROOT}/CHANGELOG.md` newer
 than the pinned version.
 
-Step 2 adds three blocks:
+Step 2 adds three questions:
 
 - a `daneel.json` path that no longer exists or no longer says what its reader asks, or a
   form or label drifted from the template;
