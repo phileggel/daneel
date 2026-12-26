@@ -9,6 +9,7 @@ What a project must act on when it takes a new version of this plugin.
   `init` ignored `logs/` only with the usage log, and `/flow:flow-audit` redirected into a
   folder that a new checkout does not have. The audit's files could not be written, or
   stayed untracked, and a hook that refuses an untracked file then refused the next push.
+  `method.md`'s list of what a project provides names `logs/` as ignored in every project.
   To take it: a project set up without the usage log adds `logs/` to its `.gitignore`.
 - The guard refuses `git reset --hard <commit>` onto a commit other than `HEAD` while
   tracked files are changed (#423): the move would discard those changes, and they are in
@@ -18,7 +19,7 @@ What a project must act on when it takes a new version of this plugin.
   discard that was meant. The guard now follows a `cd` in the command, so a reset or a
   push is judged in the checkout it runs in. A `cd` between `(` and `)`, on one side of a
   pipe or in the background changes no folder after it. After a `cd` the guard cannot
-  follow (`cd $FOLDER`), a push is judged in the call's folder, as before, and a reset
+  follow (`cd $FOLDER`, or a folder that does not exist), a push is judged in the call's folder, as before, and a reset
   passes, except one whose `git -C` gives a whole path. A redirection (`2>&1`) is no
   longer read as an argument.
   To take it: nothing; a project whose own hook refuses the same reset may drop that rule.
