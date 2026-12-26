@@ -22,6 +22,10 @@ What a project must act on when it takes a new version of this plugin.
   passes, except one whose `git -C` gives a whole path. A redirection (`2>&1`) is no
   longer read as an argument.
   To take it: nothing; a project whose own hook refuses the same reset may drop that rule.
+- `/flow:init` asks its questions one per call, the default first, as `method.md` asks of
+  every question to the owner (#421). Before, Step 2 asked them all in one message, and
+  the two texts could not both be followed. Step 3 starts once every answer is in. To take
+  it: nothing.
 
 ## flow 0.16.0 — 2026-12-26
 
