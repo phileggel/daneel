@@ -243,10 +243,10 @@ The checklist `/flow:init` sets up.
 - **Issue forms** in `.github/ISSUE_TEMPLATE/`, each adding its kind's label and the
   Project, blank issues off, each with the fields of `/flow:init`'s template. A form may add the
   project's own field, such as a no-private-data checkbox.
-- **Tags**, annotated: `batch/<date>` for a batch's end, `v*` a release.
+- **Tags**, annotated: `batch/<date>` a batch's end, `v*` a release.
 - **A CI workflow** that runs on every push of a PR (`Quality` unless
   `flow-audit.round_workflow` names another): its runs count the CI rounds.
-- **Optionally `logs/usage.log`**, gitignored (§ 7).
+- **`logs/`**, gitignored; `logs/usage.log` optional (§ 7).
 - **`.claude/daneel.json`**, the project's own part, one key per piece:
   - `plan-batch.owner`, `plan-batch.number` — the Project's owner and number, and
     optionally `plan-batch.workflow` — the project's rules document, its additions to this method;

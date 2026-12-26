@@ -21,8 +21,9 @@ enables `flow` (`hooks/hooks.json`), the call on stdin as JSON. It refuses:
 
 It reads each command of a chain (`&&`, `||`, `;`, `|`, a new line), and follows a `cd` in
 it: a git command is judged in the checkout it runs in. A `cd` between `(` and `)`, on one
-side of a pipe or in the background changes no folder after it. After a `cd` it cannot
-follow (`cd $FOLDER`, `cd -`), a push is judged in the call's folder and a reset passes,
+side of a pipe or in the background changes no folder after it; a `cd` earlier in a list
+sent to the background (`cd x && y &`) is still followed. After a `cd` it cannot
+follow (`cd $FOLDER`, `cd -`, a folder that does not exist), a push is judged in the call's folder and a reset passes,
 except one whose `git -C` gives a whole path. A redirection is not read as an argument. It guards
 against a mistake, not a sandbox: a command hidden in `bash -c`, `$(...)` or a script is
 not read.
@@ -34,6 +35,7 @@ Exit: 0 allowed · 1 the call could not be read (Claude Code goes on and shows t
 from __future__ import annotations
 
 import json
+import re
 import shlex
 import subprocess
 import sys
@@ -72,10 +74,13 @@ def parts(command: str) -> list[list[str] | str]:
     found: list[list[str] | str] = []
     current: list[str] = []
     target = False  # the next word is a redirection's target
-    for word in words:
-        if target:
+    # shlex gives `)>` or `<(` as one word: each parenthesis is read apart.
+    for word in (piece for word in words
+                 for piece in (re.findall(r"[()]|[^()]+", word) if set(word) <= set("&|;()<>") else [word])):
+        if target and word != "(":  # `<(`: a command follows, no target
             target = False
         elif word in OPERATORS or set(word) <= set("&|;()"):
+            target = False
             if current:
                 found.append(current)
             current = []
@@ -138,7 +143,11 @@ def followed(folder: Path | None, words: list[str]) -> Path | None:
     if len(targets) != 1 or any(mark in targets[0] for mark in "$`*?"):
         return None
     target = Path(targets[0]).expanduser()
-    return target if target.is_absolute() else (folder / target if folder else None)
+    if not target.is_absolute():
+        if folder is None:
+            return None
+        target = folder / target
+    return target if target.is_dir() else None  # the shell's `cd` fails too, and stays where it was
 
 
 def git_refusal(words: list[str], cwd: Path, known: bool = True) -> str | None:
