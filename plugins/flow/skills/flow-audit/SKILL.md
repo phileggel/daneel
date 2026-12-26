@@ -17,7 +17,7 @@ From the project's checkout:
 
 ```bash
 bash ${CLAUDE_SKILL_DIR}/scripts/batch-ends.sh 3
-python3 ${CLAUDE_SKILL_DIR}/scripts/flow-audit.py <start> <end> --previous <previous> --pretty > logs/flow-audit.json
+python3 ${CLAUDE_SKILL_DIR}/scripts/flow-audit.py <start> <end> --previous <previous> --pretty --out logs/flow-audit.json
 ```
 
 `<end>`, `<start>`, `<previous>`: the lines `batch-ends.sh` prints, in that order. With

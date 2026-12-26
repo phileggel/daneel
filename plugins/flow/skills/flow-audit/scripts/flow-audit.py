@@ -22,6 +22,10 @@ Usage, from the project's checkout:
     python3 <skill>/scripts/flow-audit.py v0.5.0 v0.6.0          # between two batch ends
     python3 <skill>/scripts/flow-audit.py v0.5.0 v0.6.0 --previous v0.4.0
     python3 <skill>/scripts/flow-audit.py v0.5.0 --pretty
+    python3 <skill>/scripts/flow-audit.py v0.5.0 --out logs/flow-audit.json
+
+`--out` writes the document to that file in place of printing it, and makes the file's
+folder when the checkout has none: a folder git ignores is in no clone.
 
 A release is named by its tag, dated by the tag, published or not. A batch
 that ended without a release is named by its `batch/<date>` tag, dated by the tag. A tag
@@ -1093,6 +1097,16 @@ def truncated(
     return cut
 
 
+def emit(report: dict, pretty: bool, out: Path | None) -> None:
+    """Print the document, or write it to `out`, making the folder `out` is in."""
+    document = json.dumps(report, indent=2 if pretty else None) + "\n"
+    if out is None:
+        sys.stdout.write(document)
+        return
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(document, encoding="utf-8")
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n", 1)[0])
     parser.add_argument(
@@ -1107,6 +1121,9 @@ def main(argv: list[str] | None = None) -> int:
         "--previous", help="the batch end before `since`, to print its window too"
     )
     parser.add_argument("--pretty", action="store_true", help="indented JSON")
+    parser.add_argument(
+        "--out", type=Path, help="write the document to this file, making its folder, in place of printing it"
+    )
     args = parser.parse_args(argv)
 
     since = batch_end_moment(args.since)
@@ -1152,8 +1169,7 @@ def main(argv: list[str] | None = None) -> int:
             " back to the earliest batch end asked for; the oldest figures are incomplete",
             file=sys.stderr,
         )
-    json.dump(report, sys.stdout, indent=2 if args.pretty else None)
-    sys.stdout.write("\n")
+    emit(report, args.pretty, args.out)
     return 0
 
 

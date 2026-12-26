@@ -2,6 +2,15 @@
 
 What a project must act on when it takes a new version of this plugin.
 
+## Unreleased
+
+- `/flow:init` always writes `logs/` in the project's `.gitignore`, and `flow-audit.py`
+  writes its own file and makes its folder (`--out logs/flow-audit.json`) (#420). Before,
+  `init` ignored `logs/` only with the usage log, and `/flow:flow-audit` redirected into a
+  folder that a new checkout does not have. The audit's files could not be written, or
+  stayed untracked, and a hook that refuses an untracked file then refused the next push.
+  To take it: a project set up without the usage log adds `logs/` to its `.gitignore`.
+
 ## flow 0.16.0 — 2026-12-26
 
 - A release is no longer taken as a batch end once the project has a `batch/<date>` tag
