@@ -256,6 +256,30 @@ class EverySkillWithItsAllowedTools(unittest.TestCase):
         self.assertEqual(allowed("---\nname: x\n---\n"), [])
 
 
+class InitAndTheProjectsWorkflows(unittest.TestCase):
+    """`/flow:init` reads a Project's built-in workflows with a query it ships."""
+
+    SKILL = ROOT / "plugins/flow/skills/init/SKILL.md"
+    QUERY = ROOT / "plugins/flow/skills/init/workflows.graphql"
+
+    def test_its_command_passes_each_variable_the_query_declares(self):
+        skill = self.SKILL.read_text(encoding="utf-8")
+        command = next(code for _, code in commands(skill) if code.startswith("gh api graphql"))
+        self.assertIn("-F query=@${CLAUDE_SKILL_DIR}/workflows.graphql", command)
+        declared = re.findall(r"\$(\w+):", self.QUERY.read_text(encoding="utf-8"))
+        self.assertEqual(declared, ["owner", "number"])
+        for name in declared:
+            self.assertIn(f"-F {name}=<{name}>", command)
+
+    def test_the_query_reads_what_the_report_gives(self):
+        """Each workflow's name and whether it is on, and the Project's link, for a user's
+        Project as for an organization's."""
+        query = " ".join(self.QUERY.read_text(encoding="utf-8").split())
+        self.assertIn("repositoryOwner(login: $owner) { ... on ProjectV2Owner { projectV2(number: $number) {", query)
+        self.assertIn("url workflows(first: 20) { nodes { name enabled } }", query)
+        self.assertIn("`<url>/workflows`", self.SKILL.read_text(encoding="utf-8"))
+
+
 class EveryFile(unittest.TestCase):
     def test_a_project_s_doc_is_named_only_as_a_default(self):
         """A plugin piece reads a project's rules from the docs the project names; a path

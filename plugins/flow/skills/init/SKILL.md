@@ -1,12 +1,13 @@
 ---
 name: init
-description: Sets a project up for daneel's flow, adding only what it lacks — the GitHub Project and its fields, the flow's labels, the issue forms, `.claude/daneel.json`, the usage log, a line in CLAUDE.md — after asking the owner about each missing part. Never overwrites. Use when a project adopts the flow, and again when its rules or daneel's version move: a re-run re-aligns it.
+description: Sets a project up for daneel's flow, adding only what it lacks. Never overwrites. Use when a project adopts the flow, and again when its rules or daneel's version move: a re-run re-aligns it.
 disable-model-invocation: true
 allowed-tools:
   - Bash(gh repo view --json nameWithOwner)
   - Bash(gh label list *)
   - Bash(gh project list *)
   - Bash(gh project field-list *)
+  - Bash(gh api graphql -F query=@${CLAUDE_SKILL_DIR}/workflows.graphql *)
   - Bash(git tag -l *)
   - Bash(gh project create *)
   - Bash(gh label create *)
@@ -19,12 +20,13 @@ project keeps its own part only.
 
 ## Step 1 — Look
 
-From the project's checkout, read without changing anything:
+From the project's checkout, read:
 
 - `.claude/daneel.json`, `CLAUDE.md`, `.github/ISSUE_TEMPLATE/`, `scripts/usage_log.py`;
 - `gh repo view --json nameWithOwner`; `gh label list --limit 200 --json name`;
 - `gh project list --owner <owner> --format json`; its Project's
-  `gh project field-list <number> --owner <owner> --format json`;
+  `gh project field-list <number> --owner <owner> --format json` and
+  `gh api graphql -F query=@${CLAUDE_SKILL_DIR}/workflows.graphql -F owner=<owner> -F number=<number>`;
 - the tags (`git tag -l 'v*' 'batch/*'`) and `.github/workflows/`.
 
 Each item: present, missing, or different (another colour or description). A label the checklist does not name is the project's:
@@ -48,8 +50,8 @@ The default first; Step 3 starts once every answer is in.
 
 Only what is missing, replacing no file, field or label:
 
-1. **Project**: `gh project create` if asked; the Status values missing, and a `Batch` text
-   field if absent.
+1. **Project**: `gh project create` if asked, then its workflows read (Step 1); the
+   Status values missing, and a `Batch` text field if absent.
 2. **Labels**: `gh label create <name> --description <…> --color <…>` for each missing flow
    label; a present one stays.
 3. **Issue forms**: each of `${CLAUDE_SKILL_DIR}/templates/ISSUE_TEMPLATE/*.yml` absent from
@@ -64,12 +66,13 @@ Only what is missing, replacing no file, field or label:
    flow (`flow@daneel`); its method is the plugin's `method.md`, and this file and the
    project's documents hold only what is this project's own."
 
-Then one PR on its own branch (`chore: set up daneel's flow`), never on `main`;
+Then one PR on its own branch (`chore: set up daneel's flow`);
 its body lists what was made.
 
 ## Report
 
 What was present, what was added, what the owner declined; the record of the run.
+For the owner: each checklist workflow that is off, its Status, at `<url>/workflows`.
 
 ## Re-run on a set-up project
 
