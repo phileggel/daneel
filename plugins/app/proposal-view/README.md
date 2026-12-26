@@ -196,6 +196,9 @@ ADR: it is a rules document when a lane names it.
   Such a line moved to another rules document waits for nothing; one copied there does.
 - Each side is read with its own settings: a document the branch stops naming in
   `review.rules` loses its rules, which wait as removed, and one it renames keeps them.
+  A document the branch names there for the first time gains all its rules and all its
+  lines of what is not a finding, even where the file is old: each waits as created,
+  except one moved from another rules document.
 - The page opens on those lines, then shows each changed, new or removed rule before
   and after, and a new ADR whole.
 - Without `--out` no page is written. With `--keys` the script prints each waiting

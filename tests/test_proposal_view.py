@@ -948,6 +948,16 @@ class TheRulesGate(View):
         (repo / ".claude/daneel.json").write_text(json.dumps(dropped), encoding="utf-8")
         self.assertEqual(self.said(repo), [self.WAITS, "  removed B1, docs/backend-rules.md", "  removed B2, docs/backend-rules.md"])
 
+    def test_a_document_the_branch_names_for_the_first_time_gains_all_its_rules_though_the_file_is_old(self):
+        document = "# API rules\n\n**A1** — A handler returns a typed error.\n\nNot a finding: a handler that logs.\n"
+        repo = self.project(**{"docs/api-rules.md": document})
+        self.assertEqual(self.said(repo), [self.NOTHING])  # no lane names it: it is not read
+        named = json.loads(json.dumps(SETTINGS))
+        named["review"]["rules"]["backend"] = ["docs/backend-rules.md", "docs/api-rules.md"]
+        (repo / ".claude/daneel.json").write_text(json.dumps(named), encoding="utf-8")
+        self.assertEqual(self.said(repo), [
+            self.WAITS, "  created A1, docs/api-rules.md", entry("docs/api-rules.md", "Not a finding: a handler that logs.")])
+
     def test_an_adr_file_added_waits_by_its_name_and_its_readme_or_a_changed_adr_does_not(self):
         repo = self.project()
         (repo / "docs/decisions/002-use-cases-take-services.md").write_text("# ADR-002\n\nA use case takes its services.\n", encoding="utf-8")

@@ -2,6 +2,13 @@
 
 What a project must act on when it takes a new version of this plugin.
 
+## Unreleased
+
+- The proposal view's README says what happens to a document named for the first time in
+  `review.rules`: all its rules and all its lines of what is not a finding wait for the
+  owner's yes as created, even where the file is old, except one moved from another rules
+  document. The script already did so. To take it: nothing.
+
 ## app 0.31.0 — 2026-12-26
 
 - The last batch end is the last `batch/<date>` tag, a release only where the project has
