@@ -2,7 +2,7 @@
 
 What a project must act on when it takes a new version of this plugin.
 
-## Unreleased
+## flow 0.17.0 — 2026-12-26
 
 - `/flow:init` always writes `logs/` in the project's `.gitignore`, and `flow-audit.py`
   writes its own file and makes its folder (`--out logs/flow-audit.json`) (#420). Before,
@@ -27,8 +27,8 @@ What a project must act on when it takes a new version of this plugin.
   every question to the owner (#421). Before, Step 2 asked them all in one message, and
   the two texts could not both be followed. Step 3 starts once every answer is in. To take
   it: nothing.
-- `/flow:init` reads the Project's built-in workflows and its report names each one that
-  is off, with the Status to give it and the link to the Project's workflows page (#422).
+- `/flow:init` reads the Project's built-in workflows and its report names each one of
+  `method.md`'s list that is off, with the Status to give it and the link to the Project's workflows page (#422).
   Before, the skill gave no command for that read, and a first set-up could leave the
   workflows off without saying so: no item then moves to In review or Done by itself. No
   command turns a workflow on: the owner does, on that page. To take it: nothing; a
