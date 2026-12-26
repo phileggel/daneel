@@ -138,5 +138,93 @@ class Guard(unittest.TestCase):
         self.assertIn("${CLAUDE_PLUGIN_ROOT}/scripts/guard.py", entry["hooks"][0]["command"])
 
 
+def checkout(folder: Path, changed: bool) -> Path:
+    """A repository on `feat/12-thing`, two commits of `notes.md`; `changed`: an uncommitted edit of it."""
+    folder.mkdir()
+    for args in (["init", "-q", "-b", "main"], ["config", "user.email", "a@example.com"], ["config", "user.name", "a"]):
+        subprocess.run(["git", "-C", str(folder), *args], check=True, capture_output=True)
+    for text in ("one\n", "two\n"):
+        (folder / "notes.md").write_text(text, encoding="utf-8")
+        subprocess.run(["git", "-C", str(folder), "add", "notes.md"], check=True, capture_output=True)
+        subprocess.run(["git", "-C", str(folder), "commit", "-q", "-m", text.strip()], check=True, capture_output=True)
+    subprocess.run(["git", "-C", str(folder), "switch", "-q", "-c", "feat/12-thing"], check=True, capture_output=True)
+    if changed:
+        (folder / "notes.md").write_text("not committed\n", encoding="utf-8")
+    return folder
+
+
+class HardReset(unittest.TestCase):
+    """A `git reset --hard <commit>` that would discard changes is refused; a discard that was meant passes."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.folder = tempfile.TemporaryDirectory()
+        cls.changed = checkout(Path(cls.folder.name) / "changed", changed=True)
+        cls.clean = checkout(Path(cls.folder.name) / "clean", changed=False)
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.folder.cleanup()
+
+    def bash(self, command: str, cwd: Path) -> subprocess.CompletedProcess:
+        return run({"tool_name": "Bash", "tool_input": {"command": command}, "cwd": str(cwd)})
+
+    def test_a_move_of_the_branch_over_a_changed_file_is_refused_and_names_the_safe_form(self):
+        for command, commit in (("git reset --hard HEAD~1", "HEAD~1"), ("git reset -q --hard main", "main"),
+                                ("git status; git reset --hard HEAD~1 && git log -1", "HEAD~1")):
+            result = self.bash(command, self.changed)
+            self.assertEqual(result.returncode, 2, command)
+            self.assertIn(f"guard (flow): `git reset --hard {commit}` would discard the uncommitted changes of 1 tracked"
+                          f" file(s) (notes.md): `git reset --keep {commit}` moves the branch and keeps them", result.stderr)
+        self.assertEqual((self.changed / "notes.md").read_text(encoding="utf-8"), "not committed\n")
+
+    def test_a_staged_change_counts_and_a_long_list_is_cut(self):
+        with tempfile.TemporaryDirectory() as folder:
+            repo = checkout(Path(folder) / "many", changed=False)
+            for at in range(7):
+                (repo / f"new-{at}.md").write_text("x", encoding="utf-8")
+            subprocess.run(["git", "-C", str(repo), "add", "."], check=True, capture_output=True)
+            result = self.bash("git reset --hard HEAD~1", repo)
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("7 tracked file(s) (new-0.md, new-1.md, new-2.md, new-3.md, new-4.md and 2 more)", result.stderr)
+
+    def test_a_discard_that_was_meant_and_a_reset_that_keeps_the_changes_pass(self):
+        for command in ("git reset --hard", "git reset --hard HEAD", "git reset -q --hard @", "git reset --keep HEAD~1",
+                        "git reset --soft HEAD~1", "git reset HEAD~1", "git reset notes.md"):
+            self.assertEqual(self.bash(command, self.changed).returncode, 0, command)
+
+    def test_on_a_tree_with_nothing_changed_the_reset_passes(self):
+        self.assertEqual(self.bash("git reset --hard HEAD~1", self.clean).returncode, 0)
+        with tempfile.TemporaryDirectory() as folder:
+            repo = checkout(Path(folder) / "untracked", changed=False)
+            (repo / "scratch.txt").write_text("x", encoding="utf-8")  # reset --hard leaves an untracked file
+            self.assertEqual(self.bash("git reset --hard HEAD~1", repo).returncode, 0)
+            self.assertEqual(self.bash("git reset --hard HEAD~1", Path(folder)).returncode, 0)  # no repository
+
+    def test_the_reset_is_judged_in_the_checkout_it_runs_in(self):
+        for command in (f"cd {self.changed} && git reset --hard HEAD~1", f"git -C {self.changed} reset --hard HEAD~1",
+                        f"cd {self.folder.name}; cd changed; git reset --hard HEAD~1",
+                        f"cd {self.folder.name} && git -C changed reset --hard HEAD~1"):
+            self.assertEqual(self.bash(command, self.clean).returncode, 2, command)
+        for command in (f"cd {self.clean} && git reset --hard HEAD~1", f"git -C {self.clean} reset --hard HEAD~1",
+                        "cd ../clean && git reset --hard HEAD~1"):
+            self.assertEqual(self.bash(command, self.changed).returncode, 0, command)
+
+    def test_after_a_cd_that_cannot_be_followed_a_reset_passes(self):
+        for command in ("cd $SCRATCH && git reset --hard HEAD~1", "cd - ; git reset --hard HEAD~1",
+                        "cd $SCRATCH; cd clone; git reset --hard HEAD~1"):
+            self.assertEqual(self.bash(command, self.changed).returncode, 0, command)
+
+    def test_a_push_is_judged_in_the_checkout_it_runs_in(self):
+        with tempfile.TemporaryDirectory() as folder:
+            on_main = checkout(Path(folder) / "on-main", changed=False)
+            subprocess.run(["git", "-C", str(on_main), "switch", "-q", "main"], check=True, capture_output=True)
+            refused = self.bash(f"cd {on_main} && git push", self.clean)
+            self.assertEqual(refused.returncode, 2)
+            self.assertIn("guard (flow's method § 4): the agent never pushes `main`", refused.stderr)
+            self.assertEqual(self.bash(f"cd {self.clean} && git push", on_main).returncode, 0)
+            self.assertEqual(self.bash("cd $SCRATCH && git push", on_main).returncode, 2)  # judged in the call's folder
+
+
 if __name__ == "__main__":
     unittest.main()
