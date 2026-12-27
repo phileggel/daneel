@@ -119,7 +119,7 @@ gets the branch, the spec and the vocabulary, never a description of the change.
 
 Every finding, local or from CI, is graded before any is applied; one line per finding
 that changed something or was rejected goes in the PR body, or a PR comment once pushed.
-A CI 🔴 or 🟡's line quotes its opening words; `merge.py` refuses without it. Run-entry's
+A CI 🔴 or 🟡's line quotes its opening words; `merge.py` refuses without it; a 🔵 blocks nothing. Run-entry's
 `grades.py` refuses a PR body whose (b) or (c) line lacks its source:
 
 - **(a)** in scope → fix in the PR.
@@ -131,9 +131,8 @@ A CI 🔴 or 🟡's line quotes its opening words; `merge.py` refuses without it
   owner's decision. A measurement may be made on the branch; its code may still show a
   finding factually wrong, quoting the line.
 - **(c) one-off** false positive → inline comment `<reviewer> FP: <reason> — see PR #NN`.
-- **In CI, a lane that reviewed never reviews again:** graded, its check passes on the next
-  push or a re-run of its job. A false 🔴, security aside, takes that comment, or goes to
-  the owner.
+- **In CI**, once graded, a lane's check passes on the next push or a re-run of its job. A false 🔴, security aside: its grade, then the re-run; that
+  comment only with another push.
 - **(c) pattern** → a "not a finding" rule in the lane's rules document (`review.rules`;
   a lane without one, an issue on daneel), at its gate (§ 2); until the owner's yes,
   (c) one-off. A reviewer ignores a rule the branch adds, so it applies from the next PR.
@@ -189,9 +188,9 @@ gate or in the glossary.
 
 A Dependabot PR's green reviewer checks are skips, not reviews. Once queued, the agent reads the diff and
 checks each pinned commit against the upstream tag it names; runs run-entry's `merge.py` on its
-branch, so the rebase and push are the agent's and CI runs the reviewers for real; grades
-that review (a warning is not merged past); and runs `merge.py` again once every check
-is green.
+branch. When it rebases, its push runs the reviewers for real: grade that review (a warning is
+not merged past), then `merge.py` again once green. When the branch is already current,
+no lane runs: that reading is the review.
 
 ### Batch sweep
 
@@ -224,8 +223,8 @@ The batch's `batch-audit` issue opens with the sweep's record: each lane run, it
 ### Shell calls
 
 Every shell call is one command that a line of the skill's `allowed-tools` or of the
-project's allow list (`.claude/settings.json`) names, so it asks for no permission in
-chat and a reviewer's session in CI does not refuse it:
+project's allow list (`.claude/settings.json`) names, so no permission is asked in
+chat, nor refused in CI:
 
 - no `cd … &&`, no `&&`, `||`, `;` or `$(...)` chain, in a prompt as in a call (the allow
   list matches a literal prefix): `git -C <path>` reaches another directory, a multi-line

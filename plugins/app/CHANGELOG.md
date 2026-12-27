@@ -4,6 +4,18 @@ What a project must act on when it takes a new version of this plugin.
 
 ## Unreleased
 
+- `watch-pr.py` prints each 🔵 of the lanes' reports when the checks end, green or red, and
+  `/app:run-entry` answers them in the comment that grades the other findings (#437). Before,
+  nothing showed a 🔵 to the agent, and it was merged unread. A 🔵 still stops no merge.
+  To take it: nothing.
+- A false 🔴 from CI, security aside, takes its grade and a re-run of its job, with no push
+  (#435). The `FP` comment in the code goes in only when the branch has another push to make.
+  Before, the loop asked for the comment each time, and its push ran every check again.
+  To take it: nothing.
+- `loop.md` says what reviews a Dependabot pull request whose branch is already current
+  (#435): `merge.py` pushes nothing, no lane runs, and the agent's reading of the diff, each
+  pinned commit checked against its upstream tag, is the review.
+  To take it: nothing.
 - `watch-pr.py`, and the note `merge.py` prints beside a refusal, read a lane's comment from
   the workflow's own login alone (#440). Before, a comment by any account that started with
   a lane's marker was read as that lane's report. No verdict changes: `merge.py` already

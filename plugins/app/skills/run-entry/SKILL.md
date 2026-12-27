@@ -134,10 +134,10 @@ One commit (the commit rules): `git add <path>`, `git commit -m <title>`.
 - `python3 ${CLAUDE_SKILL_DIR}/scripts/watch-pr.py` in the background: exit 0 green, 1 a
   check failed, 2 GitHub unreachable, 3 timed out, 4 not open, 5 GitHub never reached the
   local commit, 6 only lanes the usage limit stopped.
-- Every lane's newest comment, red or green, is graded in a PR comment (loop § 5)
-  before the push that applies it as `fixup!`s.
+- Every lane's newest comment, red or green, each 🔵 `watch-pr.py` prints included, is
+  graded in a PR comment (loop § 5) before the push of its `fixup!`s, or the merge.
 - A lane with no verdict, its comment `no report` or stopped by the CI account's usage
-  limit (by exit code or comment): re-run it alone: `gh run view <run id> --json jobs`
+  limit: re-run it alone: `gh run view <run id> --json jobs`
   for its job id, `gh run rerun --job <job id>`, watch again. At the limit: a wake-up
   at the reset time it names (outside Rule 2), or, none given, ask the owner.
 - Any other red: method § 4 (the log first). Fix with `git commit --fixup <sha>`, push, watch again.
@@ -158,7 +158,7 @@ A closure commit is a `fixup!`.
 
 ## Step 10 — Merge
 
-Once green again, `python3 ${CLAUDE_SKILL_DIR}/scripts/merge.py`, then the closing brief.
+Once green, `python3 ${CLAUDE_SKILL_DIR}/scripts/merge.py`, then the closing brief.
 
 ## Rules
 
