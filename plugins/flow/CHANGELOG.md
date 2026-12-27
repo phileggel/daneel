@@ -5,9 +5,10 @@ What a project must act on when it takes a new version of this plugin.
 ## Unreleased
 
 - The guard refuses three second ways to what it already refused, and one merge (#432):
-  `gh api` that writes `git/refs/heads/main` or publishes a release; `git config
-  core.hooksPath` that unsets it, or sets it, except for the checkout alone and to a folder
-  of it that holds a git hook; `gh pr merge --admin`, which merges past the required checks. Every other `gh api` call passes.
+  `gh api` that writes `git/refs/heads/main` or publishes a release; any `git config` that
+  unsets `core.hooksPath`, and any that sets it, except for the checkout alone and to a
+  folder of it that holds a git hook; `gh pr merge --admin`, which merges past the required
+  checks. Every other `gh api` call passes.
   To take it: a clone's setup that sets `core.hooksPath` names the hooks folder by its path
   from the checkout's root (`.githooks`), without `--global`.
 - A new optional setting, `plan-batch.target`, fixes a batch's size in points (S 1, M 2, L 4,

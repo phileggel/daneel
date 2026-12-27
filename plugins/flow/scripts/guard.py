@@ -73,7 +73,8 @@ CONFIG_VALUED = {"-f", "--file", "--blob", "--type", "--default", "--comment", "
 # The hooks a folder must hold one of to be a checkout's own hooks folder.
 HOOKS = ("pre-commit", "commit-msg", "prepare-commit-msg", "pre-push", "pre-rebase", "pre-merge-commit", "post-commit",
          "post-checkout", "post-merge", "post-rewrite", "applypatch-msg", "pre-applypatch", "post-applypatch",
-         "reference-transaction")
+         "reference-transaction", "pre-auto-gc", "post-index-change", "sendemail-validate", "fsmonitor-watchman",
+         "p4-changelist", "p4-prepare-changelist", "p4-post-changelist", "p4-pre-submit")
 SHOWN = 5  # the changed files a refusal names
 
 

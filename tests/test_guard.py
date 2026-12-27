@@ -80,6 +80,16 @@ class Guard(unittest.TestCase):
                         "git config user.name core.hooksPath", "git config --list"):
             self.assert_allowed(command)
 
+    def test_a_folder_with_any_one_of_git_s_client_hooks_is_a_hooks_folder(self):
+        for hook in ("post-commit", "post-rewrite", "applypatch-msg", "pre-auto-gc", "p4-pre-submit"):
+            (self.repo / f"only-{hook}").mkdir()
+            (self.repo / f"only-{hook}" / hook).write_text("#!/bin/sh\n")
+            self.assert_allowed(f"git config core.hooksPath only-{hook}")
+
+    def test_the_refusal_of_a_hooks_folder_says_what_is_accepted(self):
+        self.assertIn("by its path from the root (`.githooks`), with no `--global`",
+                      self.bash(f"git config core.hooksPath {self.repo}/.githooks").stderr)
+
     def test_a_commit_s_own_options_pass(self):
         for command in ("git commit -m 'fix: no n here'", "git commit -am x", "git commit -m -n",
                         "git commit --fixup abc123", "git commit -F body.txt"):

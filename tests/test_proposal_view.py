@@ -1755,7 +1755,7 @@ class TheDesignPage(View):
                 ({"added": {at + "new_tests.rs": [10, "x"]}}, {}, "a test file"),
                 ({"added": {at + "new.rs": 10}}, {}, "[lines, words]"), ({"added": {at + "new.rs": [0, "x"]}}, {}, "1 or more"),
                 ({}, {}, "nothing is changed or added"), ({**self.SPLIT, "why": "x"}, {}, "unknown why"),
-                (self.SPLIT, {"folders": ["src/none"]}, "is no folder of the checkout"),
+                (self.SPLIT, {"folders": ["src/none"]}, "is no folder of the checkout, given from its root; for a folder to create, give the one above it"),
                 (self.SPLIT, {"folders": [at, at + "list"]}, "is shown twice"), (self.SPLIT, {"says": ""}, "has no sentence"),
                 (self.SPLIT, {"trees": [self.SPLIT, self.SPLIT]}, "a name of its own")):
             result = self.design(repo, tree, **ticket)

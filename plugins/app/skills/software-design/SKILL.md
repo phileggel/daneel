@@ -19,7 +19,7 @@ read. The code is the only record in the repository.
 
 For each number given: `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/issue.py <id>`
 (exit 1: stop). One whose
-comments hold a `## Software design` heading passed already: say so.
+comments hold a `## Software design` heading passed already: say so and leave it.
 
 ## Step 2 — Place each ticket
 
@@ -38,7 +38,7 @@ one line as not concerned: the PR body says where its code goes.
 
 ## Step 3 — Write its trees
 
-`{design}`, a scratchpad file, has each ticket concerned:
+`{design}` (scratchpad), each ticket concerned:
 
     {"tickets": [{"id": 123, "says": "one sentence", "folders": ["src/orders"],
       "trees": [{"name": "After",
