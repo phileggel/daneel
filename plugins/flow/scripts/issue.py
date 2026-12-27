@@ -6,7 +6,7 @@ Use, from the project's checkout:
   python3 <plugin>/scripts/issue.py 123
 
 It prints one JSON object: `number`, `title`, `author`, `labels`, `body`, `comments`
-(each its `author`, `date` and `body`, oldest first) and `notes`. A comment is given when GitHub
+(each its `author`, `tie`, `date` and `body`, oldest first) and `notes`. A comment is given when GitHub
 says its author is the repository's OWNER, a MEMBER of its organization or a COLLABORATOR
 (`author_association`); every other one is left out, a bot's included. `notes` is empty,
 or says how many comments are left out and from which accounts, never their text, and
@@ -60,7 +60,7 @@ def readable(issue: dict, comments: list[dict]) -> dict:
     return {
         "number": issue["number"], "title": issue["title"], "author": issue["author"], "labels": issue["labels"],
         "notes": notes, "body": issue["body"] or "",
-        "comments": [{key: comment[key] for key in ("author", "date", "body")} for comment in given],
+        "comments": [{key: comment[key] for key in ("author", "tie", "date", "body")} for comment in given],
     }
 
 

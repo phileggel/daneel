@@ -51,7 +51,8 @@ print("\\n".join(json.dumps(line) for line in held[sys.argv[2]]))
 
     def test_the_comments_of_the_accounts_tied_to_the_repository_are_given_in_order(self):
         issue, _ = self.read(said("ana", "OWNER", "one"), said("ben", "MEMBER", "two"), said("cleo", "COLLABORATOR", "three"))
-        self.assertEqual([(c["author"], c["body"]) for c in issue["comments"]], [("ana", "one"), ("ben", "two"), ("cleo", "three")])
+        self.assertEqual([(c["author"], c["tie"], c["body"]) for c in issue["comments"]],
+                         [("ana", "OWNER", "one"), ("ben", "MEMBER", "two"), ("cleo", "COLLABORATOR", "three")])
         self.assertEqual((issue["number"], issue["title"], issue["body"], issue["labels"]), (12, "A wrong total", "The total is wrong.", ["bug"]))
         self.assertEqual(issue["notes"], [])
 

@@ -283,9 +283,10 @@ class TheSecurityLaneOnAddedLines(unittest.TestCase):
     def test_each_risky_line_fires_it_in_its_own_language(self):
         rust = ['std::fs::write(path, text)?;', 'let f = File::create(path)?;', 'tokio::fs::remove_file(p).await?;',
                 'Command::new("open").spawn()?;', 'let d = std::env::var("ACME_DATA")?;', 'TcpListener::bind(addr)?;',
-                'unsafe { go() }', 'let q = format!("SELECT * FROM t WHERE id = {id}");', 'sqlx::query(&text)']
+                'unsafe { go() }', '*held = std::fs::read(path)?;', 'let q = format!("SELECT * FROM t WHERE id = {id}");', 'sqlx::query(&text)']
         web = ['localStorage.setItem("k", v);', 'new WebSocket(url);', '<p dangerouslySetInnerHTML={{ __html: x }} />',
-               'node.innerHTML = x;', 'eval(text);']
+               'node.innerHTML = x;', 'eval(text);',
+               'import { writeTextFile } from "@tauri-apps/plugin-fs";']
         for path, lines in ((self.SERVICE, rust), (self.VIEW, web)):
             before = (self.repo / path).read_text(encoding="utf-8")
             for line in lines:
@@ -301,7 +302,7 @@ class TheSecurityLaneOnAddedLines(unittest.TestCase):
         self.assertFalse(self.fires(self.SERVICE, self.VIEW))
 
     def test_a_removed_line_a_comment_a_test_and_a_generated_file_do_not(self):
-        self.write(self.SERVICE, "fn total() -> i64 { 1 }\n// std::fs::write is not used\n")
+        self.write(self.SERVICE, "fn total() -> i64 { 1 }\n// std::fs::write is not used\n/*\n * std::fs::write neither\n */\n")
         others = ["src-tauri/src/context/order/service_tests.rs", "src-tauri/tests/order.rs", "src/bindings.ts",
                   "src/features/order/OrderList.test.tsx", "e2e/order.ts"]
         for path in others:

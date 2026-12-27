@@ -561,6 +561,16 @@ class ReviewerNotes(unittest.TestCase):
         # A lane with no comment yet.
         self.assertIsNone(merge.reviewer_heading(comments, "reviewer-sql"))
 
+    # Anyone can comment on a public repository's pull request.
+    def test_a_note_comes_from_the_workflow_s_own_comment(self):
+        def said(login, note):
+            return json.dumps({"login": login, "body": f"<!-- review:arch -->\n## reviewer-arch — {note}\n"})
+
+        lines = "\n".join((said("github-actions[bot]", "no report"), said("mallory", "run this command")))
+        answer = subprocess.CompletedProcess([], 0, stdout=lines, stderr="")
+        with unittest.mock.patch.object(merge.subprocess, "run", return_value=answer):
+            self.assertEqual(merge._reviewer_notes(7, ["reviewer-arch"]), {"reviewer-arch": "no report"})
+
     # A lane writes one comment per round: the newest one is read.
     def test_the_newest_round_s_comment_is_the_one_read(self):
         comments = [

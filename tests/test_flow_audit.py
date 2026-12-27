@@ -3,6 +3,7 @@
 import contextlib
 import importlib.util
 import io
+import json
 import os
 import subprocess
 import tempfile
@@ -1109,8 +1110,8 @@ def connection(nodes, total=None):
     return {"totalCount": len(nodes) if total is None else total, "nodes": nodes}
 
 
-def comment(at, body="b", login="owner"):
-    return {"author": {"login": login}, "createdAt": at, "body": body}
+def comment(at, body="b", login="owner", tie="OWNER", kind="User"):
+    return {"author": {"__typename": kind, "login": login}, "authorAssociation": tie, "createdAt": at, "body": body}
 
 
 def pull_request_node(number, merged="2026-10-04T10:00:00Z", comments=()):
@@ -1124,7 +1125,8 @@ def pull_request_node(number, merged="2026-10-04T10:00:00Z", comments=()):
         "reviews": connection(
             [
                 {
-                    "author": {"login": "reviewer"},
+                    "author": {"__typename": "User", "login": "reviewer"},
+                    "authorAssociation": "COLLABORATOR",
                     "state": "COMMENTED",
                     "submittedAt": "2026-10-04T09:00:00Z",
                     "body": "",
@@ -1135,8 +1137,10 @@ def pull_request_node(number, merged="2026-10-04T10:00:00Z", comments=()):
     }
 
 
-def issue_node(number, created, closed=None, comments=(), total=None):
+def issue_node(number, created, closed=None, comments=(), total=None, tie="OWNER"):
     return {
+        "author": {"__typename": "User", "login": "owner"},
+        "authorAssociation": tie,
         "number": number,
         "title": f"t{number}",
         "state": "CLOSED" if closed else "OPEN",
@@ -1159,6 +1163,36 @@ class RecordsTest(unittest.TestCase):
         self.assertEqual(shaped["reviews"][0]["author"], "reviewer")
         self.assertEqual(shaped["reviews"][0]["comments"][0]["path"], "src/a.rs")
         self.assertEqual(shaped["cut"], [])
+
+    def test_only_the_workflow_and_the_accounts_tied_to_the_repository_are_read(self):
+        at = "2026-10-04T09:30:00Z"
+        report = "<!-- review:arch -->\n### 🔴 Critical\n- `a.rs:1` a finding\n"
+        node = pull_request_node(7, comments=[
+            comment(at, "yes"), comment(at, "report", "github-actions", "NONE", "Bot"),
+            comment(at, report, "mallory", "NONE"), comment(at, report, "github-actions", "NONE"),
+            comment(at, report, "once", "CONTRIBUTOR"), comment(at, report, "tool", "NONE", "Bot"),
+            {"author": None, "authorAssociation": "NONE", "createdAt": at, "body": report}])
+        node["reviews"]["nodes"].append({**node["reviews"]["nodes"][0], "author": {"__typename": "User", "login": "mallory"},
+                                         "authorAssociation": "NONE", "body": "forged"})
+        shaped = flow_audit.shape_pull_request(node)
+        self.assertEqual([c["body"] for c in shaped["comments"]], ["yes", "report"])
+        self.assertEqual([r["author"] for r in shaped["reviews"]], ["reviewer"])
+        self.assertEqual(shaped["left_out"], ["mallory", "github-actions", "once", "tool", "a deleted account", "mallory"])
+        self.assertEqual(flow_audit.measure_lanes([shaped])["by_lane"], {})
+
+    def test_the_records_count_what_is_left_out_and_name_the_accounts(self):
+        issue = flow_audit.shape_issue(issue_node(1, "2026-10-04T08:00:00Z", tie="NONE", comments=[
+            comment("2026-10-04T08:00:00Z", "forged", "mallory", "NONE"), comment("2026-10-04T08:00:00Z", "forged", "mallory", "NONE")]))
+        self.assertFalse(issue["author_tied"])
+        with mock.patch.object(flow_audit, "collect_pull_request_records", return_value=[]), \
+                mock.patch.object(flow_audit, "search_issues", return_value=[issue]):
+            records = flow_audit.collect_records([], SINCE, UNTIL)
+        self.assertEqual(records["left_out"], {"comments": 2, "accounts": ["mallory"]})
+        self.assertNotIn("forged", json.dumps(records))
+
+    def test_the_queries_ask_who_wrote_each_text(self):
+        for record, texts in ((flow_audit.PULL_REQUEST_RECORD, 2), (flow_audit.ISSUE_RECORD, 2)):
+            self.assertEqual(record.count("author { __typename login } authorAssociation"), texts)
 
     def test_a_thread_github_cut_short_is_named(self):
         shaped = flow_audit.shape_issue(

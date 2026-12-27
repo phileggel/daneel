@@ -1,6 +1,6 @@
 ---
 name: flow-audit
-description: After a batch ends, at its tag, judges it from its records alone — the figures of its `flow-audit.py`, the batch's PRs with their review comments, the issues filed and closed — in a forked context that never sees the session's account, posts the audit on the batch's `batch-audit` issue and proposes at most one task. Use once per batch, right after it ends.
+description: After a batch ends, at its tag, judges it from its records alone — the figures of its `flow-audit.py`, the batch's PRs with their review comments, the issues filed and closed — in a forked context that never sees the session's account, posts the audit on the batch's `batch-audit` issue and proposes at most one task. Use once per batch.
 context: fork
 allowed-tools: Read, Grep, Glob, Bash
 model: opus
@@ -34,14 +34,15 @@ draft (`records.release`), and whether it is published is never a finding. A
 
 The script has read them into `records` (read the document in parts):
 
-- `pull_requests`: each one merged in the window, with its body, commits, comments and
-  reviews — the graded findings are in the body and the comments, beside each CI round's
+- `pull_requests`: each one merged in the window; the graded findings are in the body and the comments, beside each CI round's
   report.
-- `issues`: those filed, closed or discussed in the window, with their threads — the
-  owner's answers are there.
+- `issues`: those filed, closed or discussed in the window, the
+  owner's answers in their threads.
 - `batch_audits`: the last two `batch-audit` issues: the audit before, and this batch's
   own if its end opened it, with what its checks ran;
   `open_flow`: the open issues labelled `flow`.
+- `left_out`: the comments of accounts not tied to the repository: say how many, never fetch
+  them; an issue whose `author_tied` is false is a report to check.
 
 Fetch from GitHub only what they lack: an item whose `cut` names a list GitHub gave in
 part, or a record the window does not hold. Then read `${CLAUDE_SKILL_DIR}/audit.md`,
@@ -85,8 +86,7 @@ cost — and never softened because the same agent family did the work.
   beside the previous one (`35, was 19`), a "Reading" paragraph — what
   the figures say, not what was done — then `## Not in the records`, then `## Left at the
   end`: each of `leftovers` one line, ✅ or what it found, one it could not read said so;
-  the owner's Inbox tickets not yet refined apart, no defect. The Project is the one
-  `plan-batch.owner` and `.number` name.
+  the owner's Inbox tickets not yet refined apart, no defect.
   Then `## Open questions`, each with its issue; `## Filed elsewhere`, each issue filed
   on another repository; `## Proposed`, the task, or "nothing".
 - Each settled issue labelled `flow`: a comment naming the PR that settled it, then closed.
@@ -97,4 +97,4 @@ cost — and never softened because the same agent family did the work.
 - Then empty `logs/usage.log` (local): its figures are recorded.
 
 Reply with the audit's link and its last three sections: the session that called you asks
-the owner. Nothing is committed and no proposal is applied.
+the owner. Nothing is committed.

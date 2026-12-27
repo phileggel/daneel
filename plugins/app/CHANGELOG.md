@@ -4,9 +4,16 @@ What a project must act on when it takes a new version of this plugin.
 
 ## Unreleased
 
+- `watch-pr.py`, and the note `merge.py` prints beside a refusal, read a lane's comment from
+  the workflow's own login alone (#440). Before, a comment by any account that started with
+  a lane's marker was read as that lane's report. No verdict changes: `merge.py` already
+  decided from trusted comments only. `/app:run-entry` reads every issue it takes by
+  `issue.py`, the one that `project.py next` gives included.
+  To take it: nothing.
 - The `security` lane also runs on what a change's added lines do (#431): file access, a
   process started, an environment variable read, a socket, `unsafe`, SQL built from text,
-  browser storage, text run as code or HTML. Before, it ran on three kinds of path alone,
+  browser storage, Tauri's file or shell plugin imported by the frontend, text run as code
+  or HTML. Before, it ran on three kinds of path alone,
   and a service that writes files was read by `reviewer-security` only after the merge, at
   the batch sweep. `review-lanes.sh --since <ref>` reads the added lines; `/app:run-entry`
   and the `lanes` action pass it, and a call with paths alone gives what it gave.

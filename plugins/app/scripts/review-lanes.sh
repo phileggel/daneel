@@ -38,7 +38,8 @@
 # track whole. The lane fires on a line that
 #   in .rs         reads or writes a file, starts a process, reads an environment variable,
 #                  opens a socket, is `unsafe`, or builds SQL from text;
-#   in .ts, .tsx   uses the browser's storage, opens a socket, or runs text as code or HTML.
+#   in .ts, .tsx   uses the browser's storage, opens a socket, imports Tauri's file or shell
+#                  plugin, or runs text as code or HTML.
 # Test files, `src/bindings.ts` and comment lines are left out. Without `--since`, paths
 # alone decide.
 #
@@ -144,7 +145,7 @@ if [[ "$security" == false && -n "$SINCE" ]]; then
             elif [[ -f "$ROOT/$path" ]]; then
                 cat -- "$ROOT/$path"
             fi
-        done <<<"$files" | grep -Ev '^[[:space:]]*(//|\*|/\*)' || true
+        done <<<"$files" | grep -Ev '^[[:space:]]*(//|/\*|\*([[:space:]/]|$))' || true
     }
     RUST='\b(std|tokio|async_std)::(fs|process|net)\b|\bfs::[a-z_]+|\bFile::[a-z_]+\(|\bOpenOptions\b|\bCommand::new\b|\.sidecar\('
     RUST+='|\benv::(var|vars)(_os)?\b|\b(Tcp|Udp|Unix)(Stream|Listener|Socket|Datagram)\b|\bunsafe\b'
@@ -152,6 +153,7 @@ if [[ "$security" == false && -n "$SINCE" ]]; then
     RUST+='|"[^"]*\b(SELECT|INSERT|UPDATE|DELETE|REPLACE|CREATE|DROP|ALTER|PRAGMA|ATTACH)\b[^"]*\{|\bquery(_as|_scalar)?(::<.*>)?\(&'
     WEB='\b(localStorage|sessionStorage|indexedDB|document\.cookie|WebSocket|EventSource)\b'
     WEB+='|\bdangerouslySetInnerHTML\b|\b(inner|outer)HTML\b|\bdocument\.write|\beval\(|\bnew Function\(|javascript:'
+    WEB+='|@tauri-apps/plugin-(fs|shell)\b'
     # Each grep reads to the end: one that stops at the first match breaks the pipe, and
     # `pipefail` calls that a failure.
     if added '\.rs$' '(^|/)tests?/|(^|/|_)tests?\.rs$' | grep -E "$RUST" >/dev/null ||

@@ -22,7 +22,8 @@ verdict), so the script can run under a monitor without noise. A reviewer lane t
 failed without a report is explained from its newest lane comment (`<!-- review:<lane> -->`,
 headed `## reviewer-<lane> — no report` or `— did not run …`): the stated reason, what
 the session said, when that is the usage limit, the reset time, and when its commands
-were refused, that it is a fault of the setup and no lane to run again.
+were refused, that it is a fault of the setup and no lane to run again. Anyone can comment
+on a public repository's pull request: a lane's comment is one the workflow's own login wrote.
 """
 
 from __future__ import annotations
@@ -39,6 +40,7 @@ from pathlib import Path
 
 PASSING = ("success", "skipped", "neutral")
 LANE = "reviewer-"
+WORKFLOW_LOGIN = "github-actions[bot]"  # only the repository's own workflow token posts as this login
 # The heading of a lane comment that reports no review: "no report", "did not run (usage limit)".
 STOPPED = re.compile(r"^## reviewer-\S+ — (?P<note>(?:no report|did not run)[^\n]*)$", re.M)
 # The reason the workflow stated, in either wording a lane comment uses.
@@ -323,12 +325,13 @@ def local_commit(pull: str | None, say: Callable[[str], None]) -> str:
 
 
 def comment_of(pull: str | None, lane: str) -> str | None:
-    """The newest comment of a reviewer lane on the pull request, or None."""
+    """The newest comment the workflow wrote for a reviewer lane on the pull request, or None."""
     try:
         number = json.loads(gh("pr", "view", *([pull] if pull else []), "--json", "number"))["number"]
-        # One JSON string per line; the marker is matched here, so the lane's name never enters a jq filter.
-        lines = gh("api", f"repos/{{owner}}/{{repo}}/issues/{number}/comments", "--paginate", "--jq", ".[].body | @json")
-        bodies = [json.loads(line) for line in lines.splitlines() if line.strip()]
+        # One JSON object per line; the marker is matched here, so the lane's name never enters a jq filter.
+        lines = gh("api", f"repos/{{owner}}/{{repo}}/issues/{number}/comments", "--paginate", "--jq", ".[] | {login: .user.login, body} | @json")
+        comments = [json.loads(line) for line in lines.splitlines() if line.strip()]
+        bodies = [comment["body"] for comment in comments if comment["login"] == WORKFLOW_LOGIN]
     except (GitHubError, CannotWatch, json.JSONDecodeError, KeyError, TypeError):
         return None
     return next((body for body in reversed(bodies) if body.startswith(f"<!-- review:{lane} -->")), None)

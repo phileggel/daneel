@@ -12,7 +12,11 @@ no longer exist, and the length of the documents and prompts the agent works fro
 beside the batch before. Last, `records`: the window's merged pull requests with their
 commits, comments and reviews, the issues filed, closed or discussed in it with their
 threads, the last two `batch-audit` issues and the open `flow` issues — the records the
-auditor judges, read in a few GitHub calls instead of one per item. Then `lanes`: per
+auditor judges, read in a few GitHub calls instead of one per item. Anyone can comment on
+a public repository: a comment or a review counts, here and in the lanes' figures, only from
+the repository's workflow or an account tied to it (`issue.py`'s rule); `left_out` counts the others and
+names their accounts, without their text, and `author_tied` is false on an issue such an
+account filed. Then `lanes`: per
 reviewer lane, its 🔴 and 🟡 findings on those pull requests and how each was graded. And
 `leftovers`: what GitHub and the Project hold at the audit that a clean batch end leaves
 none of, an open issue whose slices are all closed among them.
@@ -134,6 +138,11 @@ _PROJECT_PATH = Path(__file__).resolve().parents[3] / "scripts" / "project.py"
 _spec = importlib.util.spec_from_file_location("project", _PROJECT_PATH)
 project_py = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(project_py)
+# Whose comment is read: the accounts `issue.py` reads.
+_ISSUE_PATH = Path(__file__).resolve().parents[3] / "scripts" / "issue.py"
+_spec = importlib.util.spec_from_file_location("issue", _ISSUE_PATH)
+issue_py = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(issue_py)
 PULL_REQUEST_LIMIT = 500
 ISSUE_LIMIT = 500
 RUN_LIMIT = 1000
@@ -605,16 +614,17 @@ def compared(before: str, sha: str) -> str | None:
 
 # The records the auditor reads, fetched here in a few calls so that it judges them
 # instead of gathering them one pull request and one issue at a time.
-AUTHORED = "author { login } createdAt body"
+AUTHOR = "author { __typename login } authorAssociation"
+AUTHORED = f"{AUTHOR} createdAt body"
 PULL_REQUEST_RECORD = f"""
   number title body mergedAt
   commits(first: 100) {{ totalCount nodes {{ commit {{ messageHeadline }} }} }}
   comments(first: 100) {{ totalCount nodes {{ {AUTHORED} }} }}
-  reviews(first: 100) {{ totalCount nodes {{ author {{ login }} state submittedAt body
+  reviews(first: 100) {{ totalCount nodes {{ {AUTHOR} state submittedAt body
     comments(first: 100) {{ nodes {{ path body }} }} }} }}
 """
 ISSUE_RECORD = f"""
-  number title state stateReason createdAt closedAt body
+  number title state stateReason createdAt closedAt body {AUTHOR}
   labels(first: 20) {{ nodes {{ name }} }}
   comments(first: 100) {{ totalCount nodes {{ {AUTHORED} }} }}
 """
@@ -630,6 +640,19 @@ query($q: String!, $endCursor: String) {{
 RECORD_BATCH = 20
 
 
+def _read(node: dict) -> bool:
+    """True for what the repository's workflow or an account tied to the repository wrote."""
+    author = node.get("author") or {}
+    workflow = author.get("__typename") == "Bot" and author.get("login") == "github-actions"
+    return workflow or node.get("authorAssociation") in issue_py.TIED
+
+
+def _left_out(*lists: list[dict]) -> list[str]:
+    """The account of each comment and review the auditor is not given."""
+    return [(node.get("author") or {}).get("login") or "a deleted account"
+            for nodes in lists for node in nodes if not _read(node)]
+
+
 def _authored(nodes: list[dict]) -> list[dict]:
     return [
         {
@@ -637,7 +660,7 @@ def _authored(nodes: list[dict]) -> list[dict]:
             "at": node.get("createdAt") or node.get("submittedAt"),
             "body": node.get("body") or "",
         }
-        for node in nodes
+        for node in nodes if _read(node)
     ]
 
 
@@ -662,8 +685,9 @@ def shape_pull_request(node: dict) -> dict:
                 "state": review["state"],
                 "comments": review["comments"]["nodes"],
             }
-            for review in reviews
+            for review in reviews if _read(review)
         ],
+        "left_out": _left_out(node["comments"]["nodes"], reviews),
         "cut": [
             name for name in ("commits", "comments", "reviews") if _cut(node[name])
         ],
@@ -680,8 +704,10 @@ def shape_issue(node: dict) -> dict:
         "createdAt": node["createdAt"],
         "closedAt": node.get("closedAt"),
         "labels": [label["name"] for label in node["labels"]["nodes"]],
+        "author_tied": _read(node),
         "body": node.get("body") or "",
         "comments": _authored(node["comments"]["nodes"]),
+        "left_out": _left_out(node["comments"]["nodes"]),
         "cut": ["comments"] if _cut(node["comments"]) else [],
     }
 
@@ -739,9 +765,12 @@ def collect_records(pull_requests: list[dict], since: datetime, until: datetime)
     audits = sorted(
         search_issues(f"label:{NOT_WORK}"), key=lambda i: i["createdAt"], reverse=True
     )
+    pulls, issues = collect_pull_request_records(merged), issues_in_window(window, since, until)
+    left_out = [account for item in (*pulls, *issues) for account in item["left_out"]]
     return {
-        "pull_requests": collect_pull_request_records(merged),
-        "issues": issues_in_window(window, since, until),
+        "pull_requests": pulls,
+        "issues": issues,
+        "left_out": {"comments": len(left_out), "accounts": sorted(set(left_out))},
         "batch_audits": audits[:2],
         "open_flow": search_issues("is:open label:flow"),
     }

@@ -66,13 +66,13 @@ Settings (`.claude/daneel.json`): the Project is `plan-batch.owner` and `.number
   that resumes (In progress or In review, without `needs-owner`, with an open PR); else
   it lists the Queued items in row order: take the first ready. Exit 1, here
   as below: refused, the reason printed; stop and report.
-- **Named issue** (`#123`): `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/issue.py 123` (exit 1: stop);
-  one with an open PR resumes.
+- **Issue**, named (`#123`) or taken: read by `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/issue.py 123`
+  alone; one with an open PR resumes.
 - **Resume**: `gh pr list --state open --json number,headRefName` has its branch
   (`<type>/123-<slug>`); `gh pr checkout <number>`, then Step 8 from the watch, without the scan; a Dependabot PR does not resume.
 - **A Dependabot PR** (queued or named): loop § Dependabot PRs, not
   Steps 1 to 10; `python3 ${CLAUDE_SKILL_DIR}/scripts/merge.py` on its branch.
-- **Plain request**: no issue is created; its Done when goes in the opening brief.
+- **Plain request**: no issue; its Done when goes in the opening brief.
 - **Decision scan and Ready** (method § 2), for an issue, before the branch exists; a task's
   Observation is its Done when. Each open question
   alone, its answer written on the issue.
@@ -101,7 +101,7 @@ Under `/app:run-batch` they ran at its start. On a no, stop.
 
 ## Step 3 — Acceptance first
 
-- Every Done-when clause becomes a failing test, confirmed red, unless no test can prove it (loop § 1, Acceptance). A clause the agent cannot run: method § 1 (an
+- Every Done-when clause becomes a failing test, confirmed red, unless no test can prove it (loop § 1). A clause the agent cannot run: method § 1 (an
   E2E scenario when it needs the real window).
 
 ## Step 4 — Implement
