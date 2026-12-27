@@ -33,7 +33,7 @@ loop, `${CLAUDE_SKILL_DIR}/../../loop.md`, § 1 and § 8). Settings (`.claude/da
 `git status --short` is empty and `main` is fresh (`git pull --ff-only`);
 otherwise stop and report.
 
-`python3 ${CLAUDE_PLUGIN_ROOT}/scripts/pin-check.py`. Exit 1: the installed plugins are
+`python3 ${CLAUDE_PLUGIN_ROOT}/scripts/pin-check.py`. Exit 1: a plugin is
 not the version the project pins; stop and report its lines. Exit 2: it could not
 check; say why and go on.
 

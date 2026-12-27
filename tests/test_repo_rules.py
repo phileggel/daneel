@@ -236,6 +236,14 @@ class EverySkillWithItsAllowedTools(unittest.TestCase):
             with self.subTest(doc.name):
                 self.assertNotIn("gh issue view", doc.read_text(encoding="utf-8"))
 
+    def test_the_skills_that_run_or_judge_a_batch_check_the_version_first(self):
+        """`flow`'s skills see the `flow` the session loaded, `app`'s the `app`."""
+        for name in ("flow/skills/plan-batch", "flow/skills/flow-audit", "app/skills/run-batch", "app/skills/run-entry"):
+            with self.subTest(name):
+                text = (ROOT / "plugins" / name / "SKILL.md").read_text(encoding="utf-8").split("---", 2)[2]
+                first = next(code for _, code in commands(text) if "/scripts/" in code)
+                self.assertEqual(first, "python3 ${CLAUDE_PLUGIN_ROOT}/scripts/pin-check.py")
+
     def test_every_skill_the_plugins_ship_is_held(self):
         self.assertGreaterEqual(len(SKILLS), 11)
         for plugin in ("app", "flow"):

@@ -26,6 +26,15 @@ organization or a collaborator. Anyone can comment on a public repository's issu
 other comments are counted and their accounts named, without their text, and the owner
 reads them. Each skill that reads an issue uses it, `app`'s through `app`'s own link.
 
+`scripts/pin-check.py` compares the version of each plugin installed for the project with the
+one the `ref` of its `.claude/settings.json` holds, and prints the commands that install it:
+a `ref` that moved installs nothing by itself. It also says when the session runs an older
+plugin than the installed one, since a session keeps the plugins it loaded when it opened.
+`/flow:plan-batch` and `/flow:flow-audit` run it first and stop when it exits 1; `app`'s
+`run-batch` and `run-entry` do the same through `app`'s own link. A skill checks the loaded
+version of its own plugin only. Exit codes: 0 all the same, or no `ref`; 1 a version
+differs; 2 it could not check, and the skill goes on.
+
 `flow-audit` ships its scripts (`scripts/flow-audit.py`,
 `scripts/batch-ends.sh`) and its method (`audit.md`, which also says what the project provides and the settings of
 `.claude/daneel.json`). What one kind of project shares, and others do not, is an addon

@@ -4,6 +4,10 @@ What a project must act on when it takes a new version of this plugin.
 
 ## Unreleased
 
+- `/app:run-batch` and `/app:run-entry` also stop when their session loaded another version
+  of `app` than the installed one (#436). `pin-check.py` moved to `flow` (#434); `app` keeps
+  a link to it.
+  To take it: when a skill stops for this, open a new session.
 - `/app:run-entry`, `/app:software-design`, `/app:spec-proposal` and `/app:design-proposal`
   read an issue with `flow`'s new script, `issue.py`, and no longer with `gh issue view`
   (#439). A comment counts only from an account tied to the repository (its owner, a member

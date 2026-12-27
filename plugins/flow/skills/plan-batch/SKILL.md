@@ -2,6 +2,7 @@
 name: plan-batch
 description: Shows where the Project stands (Ready, Inbox, needs-owner, open PRs), refines the candidates against their code and proposes the next batch for the owner to approve in chat; on the yes, sets the batch on the Project. Chat only. Use when the batch is empty or short, after a batch ends, or when returning to the project.
 allowed-tools:
+  - Bash(python3 ${CLAUDE_PLUGIN_ROOT}/scripts/pin-check.py)
   - Bash(python3 ${CLAUDE_PLUGIN_ROOT}/scripts/project.py board)
   - Bash(python3 ${CLAUDE_PLUGIN_ROOT}/scripts/project.py set *)
   - Bash(python3 ${CLAUDE_PLUGIN_ROOT}/scripts/issue.py *)
@@ -13,19 +14,18 @@ allowed-tools:
 # Skill — `plan-batch`
 
 The owner sets the batch under `${CLAUDE_SKILL_DIR}/../../method.md` § 2 and the
-project's rules document (`plan-batch.workflow`, if set). This skill shows where every
-item stands and proposes an order; it never decides, and never commits.
+project's rules document (`plan-batch.workflow`, if set); this skill proposes.
 
 ## Step 1 — Collect
 
-The Project is the project's: `.claude/daneel.json`, key `plan-batch`, gives its `owner`
-and `number`, and optionally `workflow`.
+First `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/pin-check.py`. Exit 1: a plugin is
+not the version the project pins; stop with its lines. Exit 2: say why and go on.
 
-`python3 ${CLAUDE_PLUGIN_ROOT}/scripts/project.py board` prints where it stands: the items by
+`python3 ${CLAUDE_PLUGIN_ROOT}/scripts/project.py board` prints where the Project stands (`plan-batch.owner`, `.number` in `.claude/daneel.json`): the items by
 Status, the `needs-owner` issues, open issues not on the Project, open Dependabot PRs,
 open PRs and checks, the last two batches' sizes and `batch-audit` issues. A part
 it marks `unknown` is reported as unknown, never as none. Exit 1: refused, the reason
-printed (no `owner` or `number`: `/flow:init` sets them); stop and say so.
+printed (no `owner` or `number`: `/flow:init` sets them); stop.
 An issue's text: `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/issue.py 123`
 (exit 1: say why).
 
