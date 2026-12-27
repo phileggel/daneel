@@ -226,11 +226,15 @@ class EverySkillWithItsAllowedTools(unittest.TestCase):
                         missing.append(f"{name}: {doc.name}:{number}: {code}")
         self.assertEqual(missing, [], "a script a reviewer runs and the launching skill's allowed-tools lacks")
 
-    def test_it_reads_a_whole_issue(self):
-        """Outside a terminal, `gh issue view --comments` prints the comments and not the body."""
-        for name in SKILLS:
-            with self.subTest(name):
-                self.assertNotRegex((ROOT / name).read_text(encoding="utf-8"), r"gh issue view \S+ --comments")
+    def test_it_reads_an_issue_by_the_script_alone(self):
+        """`gh issue view` gives every comment, whoever wrote it; `issue.py` gives those of
+        the accounts tied to the repository."""
+        reads = [name for name in SKILLS if "/scripts/issue.py" in (ROOT / name).read_text(encoding="utf-8")]
+        self.assertEqual([name.split("/")[3] for name in reads],
+                         ["design-proposal", "run-entry", "software-design", "spec-proposal", "plan-batch"])
+        for doc in agent_docs():
+            with self.subTest(doc.name):
+                self.assertNotIn("gh issue view", doc.read_text(encoding="utf-8"))
 
     def test_every_skill_the_plugins_ship_is_held(self):
         self.assertGreaterEqual(len(SKILLS), 11)

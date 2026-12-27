@@ -20,6 +20,12 @@ command instead of running it. It reads the Project by one query of its own, whi
 costs far fewer of GitHub's GraphQL points than `gh project item-list` (the changelog
 has the measure). The script's header describes each subcommand and its exit codes.
 
+`scripts/issue.py` gives an issue as the agent may read it: its title, body and labels, and
+the comments whose author GitHub names as the repository's owner, a member of its
+organization or a collaborator. Anyone can comment on a public repository's issue: the
+other comments are counted and their accounts named, without their text, and the owner
+reads them. Each skill that reads an issue uses it, `app`'s through `app`'s own link.
+
 `flow-audit` ships its scripts (`scripts/flow-audit.py`,
 `scripts/batch-ends.sh`) and its method (`audit.md`, which also says what the project provides and the settings of
 `.claude/daneel.json`). What one kind of project shares, and others do not, is an addon
