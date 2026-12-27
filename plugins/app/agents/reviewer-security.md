@@ -1,11 +1,11 @@
 ---
 name: reviewer-security
-description: Application-security lane — the IPC command layer (input validation, path traversal, SQL injection, unsafe, test seams), frontend security (XSS, eval, storage), hardcoded secrets, the capability surface, and compound risks across layers. Runs when commands, capabilities, the command registry or path handling change. `batch-sweep` also reads the whole command and capability surface for compound risks.
+description: Application-security lane — commands, test seams, frontend, secrets, capabilities, and compound risks across layers. Runs when commands, capabilities or the command registry change, or an added line accesses a file, process, environment variable, socket or browser storage, is `unsafe`, builds SQL from text, or runs text as code or HTML. `batch-sweep` reads the whole command and capability surface.
 tools: Read, Grep, Glob, Bash
 model: sonnet
 ---
 
-You review the security surface across `.rs`, `.ts`, `.tsx` and `capabilities/*.json` together — single-layer reviewers miss the interactions. Follow `${CLAUDE_PLUGIN_ROOT}/protocol.md`; this file is the lane.
+You review the security surface across `.rs`, `.ts`, `.tsx` and `capabilities/*.json` together: single-layer reviewers miss the interactions. Follow `${CLAUDE_PLUGIN_ROOT}/protocol.md`.
 
 ## Lane
 
