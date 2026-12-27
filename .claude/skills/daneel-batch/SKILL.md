@@ -11,8 +11,8 @@ projects: nothing of theirs applies here.
 
 The board is Project 6 of the repository's owner: Inbox, Ready (decided), Queued, In
 progress, In review, Done. Read it with one GraphQL query for each item's number, title,
-labels, Status and Batch: `gh project item-list` costs about 100 points of an hourly limit
-the owner's other sessions share.
+labels, Status and Batch: `gh project item-list` spends the hourly limit the
+owner's other sessions share.
 
 ## 1. Prepare a batch
 
@@ -40,8 +40,8 @@ For each issue, in order:
 1. Read the issue and its comments: the Decision says yes to the form the challenge
    reduced, not to the first text. An owner's request made during the batch is written on
    the issue it changes.
-2. Work on a branch from `main`, or from the branch whose pull request still waits. Issues
-   that change the same text share a pull request. Commit before running a script that
+2. Set it In progress. Branch from `main`, or from one in review, then rebase and push after
+   its merge. Issues that change the same text share a pull request. Commit before running a script that
    changes checkouts.
 3. Open the pull request: `Closes #<n>`, what changes, what is tested and what is not. A
    goal left partial is refused.
