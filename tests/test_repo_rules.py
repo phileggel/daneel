@@ -306,6 +306,14 @@ class EveryFile(unittest.TestCase):
                     bare.append(f"{doc.relative_to(ROOT)}: {paragraph.strip()[:80]}")
         self.assertEqual(bare, [])
 
+    def test_an_action_is_called_by_its_full_commit_its_tag_in_a_comment(self):
+        """A tag can be moved to another commit; `review.yml` judges every change, with write access."""
+        files = [*ROOT.glob(".github/workflows/*.yml"), *ROOT.glob("plugins/*/actions/*/action.yml")]
+        called = [(file.name, line.strip()) for file in files for line in file.read_text(encoding="utf-8").splitlines()
+                  if re.match(r"\s*(?:- )?uses:", line)]
+        self.assertGreaterEqual(len(called), 7)
+        self.assertEqual([call for call in called if not re.search(r"@[0-9a-f]{40} # v\d", call[1])], [])
+
     def test_it_names_no_project(self):
         """The names are the repository variable PROJECT_NAMES (comma-separated), since listing
         them here would break the rule."""
