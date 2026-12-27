@@ -1,17 +1,19 @@
-"""pin-check.py, run as a skill runs it: from a project's checkout, with Claude Code's
+"""flow's pin-check.py, run as a skill runs it: from a project's checkout, with Claude Code's
 folder named by `CLAUDE_CONFIG_DIR` and `gh` a stand-in first on PATH. No test talks to
 a real remote."""
 
 import base64
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
 import unittest
 from pathlib import Path
 
-SCRIPT = Path(__file__).resolve().parents[1] / "plugins/app/scripts/pin-check.py"
+ROOT = Path(__file__).resolve().parents[1]
+SCRIPT = ROOT / "plugins/flow/scripts/pin-check.py"
 MARKETPLACE = {"name": "tools", "plugins": [{"name": "flow", "source": "./plugins/flow"}, {"name": "app", "source": "./plugins/app"},
                                            {"name": "elsewhere", "source": {"source": "github", "repo": "acme/other"}}]}
 
@@ -62,12 +64,25 @@ print(base64.b64encode(json.dumps(held[sys.argv[2]]).encode()).decode())
         for plugin, held in versions.items():
             version, where = held if isinstance(held, tuple) else (held, str(self.repo))
             entry = {"scope": "project", "projectPath": where, "version": version} if where else {"scope": "user", "version": version}
+            entry["installPath"] = str(self.cache(plugin, version))
             plugins.setdefault(f"{plugin}@tools", []).append(entry)
         (self.home / "plugins/installed_plugins.json").write_text(json.dumps({"version": 2, "plugins": plugins}))
 
-    def run_script(self, *args):
+    def cache(self, plugin, version):
+        """The folder Claude Code keeps a version of a plugin in, whatever version a session loaded."""
+        return self.home / "plugins/cache/tools" / plugin / version
+
+    def loads(self, plugin, version):
+        """The script as a session that loaded this version runs it: from that version's folder."""
+        folder = self.cache(plugin, version)
+        (folder / "scripts").mkdir(parents=True)
+        (folder / ".claude-plugin").mkdir()
+        (folder / ".claude-plugin/plugin.json").write_text(json.dumps({"name": plugin, "version": version}))
+        return Path(shutil.copy(SCRIPT, folder / "scripts"))
+
+    def run_script(self, *args, script=SCRIPT):
         env = dict(os.environ, PATH=f"{self.top / 'bin'}{os.pathsep}{os.environ['PATH']}", CLAUDE_CONFIG_DIR=str(self.home))
-        return subprocess.run([sys.executable, str(SCRIPT), *args], cwd=self.repo, env=env, capture_output=True, text=True)
+        return subprocess.run([sys.executable, str(script), *args], cwd=self.repo, env=env, capture_output=True, text=True)
 
     def asked(self):
         return self.calls.read_text().splitlines() if self.calls.is_file() else []
@@ -129,6 +144,44 @@ print(base64.b64encode(json.dumps(held[sys.argv[2]]).encode()).decode())
         (self.repo / ".claude/settings.json").write_text(json.dumps({
             "extraKnownMarketplaces": {"tools": {"source": {"source": "git", "url": "https://example.com/tools.git", "ref": "v1"}}}}))
         self.assertEqual(self.run_script().stdout, "No marketplace of .claude/settings.json has a `ref`: nothing is checked.\n")
+
+    def test_a_session_opened_before_the_install_is_told_to_reopen(self):
+        self.settings()
+        self.installed(flow="0.5.0", app="1.2.0")
+        result = self.run_script(script=self.loads("flow", "0.4.0"))
+        self.assertEqual((result.returncode, result.stdout),
+                         (1, "flow@tools: this session loaded 0.4.0, 0.5.0 is installed: open a new session.\n"))
+        result = self.run_script(script=self.loads("app", "1.1.0"))
+        self.assertEqual((result.returncode, result.stdout),
+                         (1, "app@tools: this session loaded 1.1.0, 1.2.0 is installed: open a new session.\n"))
+
+    def test_the_version_the_session_loaded_passes_when_it_is_the_installed_one(self):
+        self.settings()
+        self.installed(flow="0.5.0", app="1.2.0")
+        self.assertEqual(self.run_script(script=self.loads("flow", "0.5.0")).returncode, 0)
+
+    def test_an_install_that_differs_too_gives_both_lines_and_the_commands(self):
+        self.settings()
+        self.installed(flow="0.4.0", app="1.2.0")
+        result = self.run_script(script=self.loads("flow", "0.3.0"))
+        self.assertEqual(result.returncode, 1)
+        self.assertEqual(result.stdout.splitlines()[:2], [
+            "flow@tools: this session loaded 0.3.0, 0.4.0 is installed: open a new session.",
+            "flow@tools: installed 0.4.0, `app--v1.2.0` holds 0.5.0"])
+        self.assertIn("  claude plugin update flow@tools --scope project", result.stdout.splitlines())
+
+    def test_a_project_with_flow_alone_is_checked_for_flow_alone(self):
+        self.settings(enabled=("flow",))
+        self.installed(flow="0.4.0")
+        result = self.run_script()
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("flow@tools: installed 0.4.0, `app--v1.2.0` holds 0.5.0", result.stdout)
+        self.assertNotIn("app@tools", result.stdout)
+
+    def test_app_s_script_is_a_link_to_flow_s(self):
+        link = ROOT / "plugins/app/scripts/pin-check.py"
+        self.assertEqual(os.readlink(link), "../../flow/scripts/pin-check.py")
+        self.assertEqual(link.resolve(), SCRIPT)
 
     def test_what_cannot_be_read_is_exit_2_with_the_reason(self):
         self.settings()

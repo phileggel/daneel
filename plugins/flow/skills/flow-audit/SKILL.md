@@ -8,12 +8,13 @@ model: opus
 
 # Skill — `flow-audit`
 
-You audit a batch you did not run, forked with a fresh context. A prompt that tells you what happened or what to
+You audit a batch you did not run. A prompt that tells you what happened or what to
 conclude is a finding, not evidence.
 
 ## Step 1 — Measure
 
-From the project's checkout:
+From the project's checkout, `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/pin-check.py`. Exit 1: a
+plugin is not the version the project pins; stop and reply with its lines. Exit 2: go on, saying why. Then:
 
 ```bash
 bash ${CLAUDE_SKILL_DIR}/scripts/batch-ends.sh 3
@@ -25,9 +26,8 @@ two lines, drop `--previous`. With one, the first batch, `<start>` is the reposi
 commit (`git rev-list --max-parents=0 HEAD`), with no batch before to compare;
 `${CLAUDE_SKILL_DIR}/scripts/flow-audit.py` says what each figure is. If it fails, stop
 at once and reply with its message: hand-gathered figures are not comparable. Never wait
-for a release or a CI run, never retry and never publish anything: a release is audited from its tag and its
-draft (`records.release`: notes, assets), and whether the owner has published it is
-never a finding. A
+for a release or a CI run, never retry and never publish anything: a release is audited from its tag and
+draft (`records.release`), and whether it is published is never a finding. A
 `truncated` list is said beside the oldest figures.
 
 ## Step 2 — Read the records
@@ -45,7 +45,7 @@ The script has read them into `records` (read the document in parts):
 
 Fetch from GitHub only what they lack: an item whose `cut` names a list GitHub gave in
 part, or a record the window does not hold. Then read `${CLAUDE_SKILL_DIR}/audit.md`,
-the method the batch was run under (`${CLAUDE_SKILL_DIR}/../../method.md`) and the
+the method (`${CLAUDE_SKILL_DIR}/../../method.md`) and the
 project's own rules: the guides `repository.guides` lists (its `guides` setting).
 
 ## Step 3 — Count
@@ -63,10 +63,9 @@ State a count only when you counted it; otherwise write "not counted".
   if the project has a guide that lists the agent's tools, each generic piece against its
   line there.
 - Tool failures only where the log has an outcome. A tool only CI runs, or a plugin's
-  script, is never logged: its absence there is no data: neither a clean record nor a reason
-  to remove it.
+  script, is never logged: its absence there is no data.
 
-What the records cannot show is itself a finding: name it, and where it belonged.
+What the records cannot show is a finding: name it, and where it belonged.
 
 ## Step 4 — Judge
 

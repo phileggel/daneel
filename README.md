@@ -135,8 +135,10 @@ names the section `## <plugin> <version> — <date>`; once it is merged, the tag
       claude plugin update app@daneel --scope project
 
   The first command points the machine's entry of the marketplace at the project's `ref`,
-  and leaves the settings file as it is. `/app:run-batch` and `/app:run-entry` stop while
-  an installed version is not the `ref`'s (`pin-check.py`), and print these commands.
+  and leaves the settings file as it is. `/flow:plan-batch`, `/flow:flow-audit`,
+  `/app:run-batch` and `/app:run-entry` stop while an installed version is not the `ref`'s
+  (`pin-check.py`), and print these commands; they stop too in a session opened before the
+  installation, which still runs the version it loaded.
 - **Several projects on one machine** each keep their version. The machine has one entry
   for the marketplace: a project that takes a new version runs the first command before
   its updates, whatever another project pinned last. No project declares the marketplace

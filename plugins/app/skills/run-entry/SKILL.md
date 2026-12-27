@@ -60,7 +60,7 @@ Settings (`.claude/daneel.json`): the Project is `plan-batch.owner` and `.number
 
 - `git status --short` is empty, `git branch --show-current` is `main`, and `main` is
   fresh (`git pull --ff-only`). Otherwise stop and report.
-- Outside a batch, `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/pin-check.py`. Exit 1: the installed plugins are not those the
+- Outside a batch, `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/pin-check.py`. Exit 1: a plugin is not the version the
   project pins; stop and report. Exit 2: say why and go on.
 - **No argument**: `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/project.py next` names the item
   that resumes (In progress or In review, without `needs-owner`, with an open PR); else

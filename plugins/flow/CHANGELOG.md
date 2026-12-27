@@ -4,6 +4,15 @@ What a project must act on when it takes a new version of this plugin.
 
 ## Unreleased
 
+- `/flow:plan-batch` and `/flow:flow-audit` first run `pin-check.py`, which moves here from
+  `app`, and stop when a plugin installed for the project is not the version its settings
+  pin (#434). Before, a project that runs `flow` without `app` was not told that a `ref` it
+  had moved had installed nothing.
+  To take it: when a skill stops, run the commands it prints, then open a new session.
+- `pin-check.py` also stops a skill whose session loaded another version of its plugin than
+  the installed one (#436). A session keeps the plugins it loaded when it opened; before,
+  the script compared the installed version alone and said that all was right.
+  To take it: when a skill stops for this, open a new session.
 - `/flow:plan-batch` reads an issue with a new script, `issue.py`, and no longer with
   `gh issue view` (#439). The script gives the comments of the accounts tied to the
   repository (its owner, a member of its organization, a collaborator). It counts the other
