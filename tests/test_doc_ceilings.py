@@ -13,14 +13,15 @@ def agent_docs() -> list[str]:
     """Every `.md` under `plugins/` but the READMEs (written for people), the changelogs
     (records a skill scans by version, growing with each one, not instructions it follows),
     the eval cases (prompts and graders of `claude plugin eval`, no agent reads them as
-    rules) and links to another doc, the root `CLAUDE.md` and the reviewer of this repository."""
+    rules) and links to another doc; then this repository's own: its skills, the root `CLAUDE.md` and its reviewer."""
     found = [
         str(path.relative_to(ROOT))
         for path in (ROOT / "plugins").rglob("*.md")
         if path.name not in ("README.md", "CHANGELOG.md") and not path.is_symlink()
         and "evals" not in path.relative_to(ROOT).parts
     ]
-    return sorted(found) + ["CLAUDE.md", ".github/review/reviewer.md"]
+    own = [str(path.relative_to(ROOT)) for path in (ROOT / ".claude/skills").rglob("*.md")]
+    return sorted(found) + sorted(own) + ["CLAUDE.md", ".github/review/reviewer.md"]
 
 
 def words(doc: str) -> int:

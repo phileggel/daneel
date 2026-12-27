@@ -264,5 +264,6 @@ a doc of the plugin.
 Daneel holds the plugins and does not run them: `/flow:…` and `/app:…` are not loaded in
 this repository, and their method and rules are for child projects. Work here follows
 `CLAUDE.md` and lands through the `validate` and `review` checks. Daneel can have its own
-skills in `.claude/skills/` and its own scripts in `scripts/`; neither ships. Its backlog
+skills in `.claude/skills/` (`daneel-batch` prepares, runs and closes a batch of its
+issues) and its own scripts in `scripts/`; neither ships. Its backlog
 is GitHub issues, filed from `.github/ISSUE_TEMPLATE/`: `feature`, `bug` or `harness`.
