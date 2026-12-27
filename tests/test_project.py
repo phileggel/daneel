@@ -392,7 +392,7 @@ class TheBoard(Board):
         self.assertIn("## Open issues not on the Project\n#40  [feature]  A new idea\n", out)
         self.assertIn("## Open Dependabot PRs\nPR #45  bump the actions group  (1 success)\n", out)
         self.assertIn("## Other open PRs\nPR #50  feat/20-refund  feat: refund  (1 failure, 1 in_progress, 1 success)\n", out)
-        self.assertIn("## The last two batches\nBatch 2026-01-17: 4 items, 7 points, 1 size:M, 1 size:S\nBatch 2026-01-10: 1 items, 1 points, 1 size:S\n", out)
+        self.assertIn("## The last two batches\nBatch 2026-01-17: 4 items, 7 points, 0 of them Done, 1 size:M, 1 size:S\nBatch 2026-01-10: 1 items, 1 points, 1 of them Done, 1 size:S\n", out)
         self.assertIn("## The last two batch audits\n#90  Batch 2026-01-10  (closed)\n", out)
         self.assertEqual(self.gh.writes, [])
 

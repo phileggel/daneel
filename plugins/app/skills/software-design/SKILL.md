@@ -6,6 +6,7 @@ allowed-tools:
   - Bash(python3 ${CLAUDE_PLUGIN_ROOT}/scripts/issue.py *)
   - Bash(gh issue comment *)
   - Bash(python3 ${CLAUDE_PLUGIN_ROOT}/scripts/outline.py *)
+  - Bash(python3 ${CLAUDE_PLUGIN_ROOT}/proposal-view/proposal-view.py *)
 ---
 
 # Skill — `software-design`
@@ -36,25 +37,32 @@ The gate concerns a ticket that creates a source folder, splits a file, changes 
 one line as not concerned, and leave it: the agent places its code, and the PR body says
 where.
 
-## Step 3 — Write its lines
+## Step 3 — Write its trees
 
-Per ticket, only what applies:
+`{design}`, a scratchpad file, has each ticket concerned:
 
-- **Receives** — each path that gets code, with its lines and its ceiling.
-- **Creates** — each new file or folder, or `nothing`.
-- **Themes** — for a file `over`, its items grouped by subject, each theme with its
-  lines. The grouping is a proposal, read from the outline's names.
-- **Must grow** — each `api.rs` or error enum that the change leaves longer and over its
-  ceiling: BE-39 forbids its split, so cutting the context is asked now.
-- **Options** — where there is a choice (a new folder or one that exists, which theme
-  leaves a file and for which path), each option with what it costs.
+    {"tickets": [{"id": 123, "says": "one sentence", "folders": ["src/orders"],
+      "trees": [{"name": "After",
+        "changed": {"src/orders/list.tsx": [180, "the filter leaves"]},
+        "added": {"src/orders/filter.tsx": [90, "the filter"]}}]}]}
+
+- `folders`: each whole folder that receives code.
+- `[lines, words]`: lines expected; 0, the file goes. A file `over` is cut by
+  subject, read from the outline's names.
+- `trees`: one; where there is a choice, one per answer, named by it. A choice the
+  rules settle, or with one option you would not defend, is none: `says` tells it.
 
 ## Step 4 — Show, then ask
 
-One message with the lines of every ticket concerned. No code and no diff.
+Before the first question, open the page and give its path:
 
-Ask each **Must grow**, then which tickets the owner wants to discuss: one question at a
-time, until the owner settles the lines. The others stand as shown.
+    python3 ${CLAUDE_PLUGIN_ROOT}/proposal-view/proposal-view.py design --out {page} {design}
+
+Exit 1: correct what it names.
+
+Ask, one question at a time: each `api.rs` or error enum left longer and over its ceiling
+(BE-39 forbids its split: is the context cut now?); each choice, with each answer's
+cost; which other tickets to discuss.
 
 ## Step 5 — Record
 

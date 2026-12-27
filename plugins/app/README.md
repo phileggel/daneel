@@ -23,7 +23,7 @@ would not. Used with `flow`.
 | `/app:release` | A release, on the owner's word and never at a batch's end: the project's release check, `dep-audit`, then `release.py` to a draft the owner publishes; optional `release.release_check`, `.version_files`, `.changelog`, `.release_workflow` |
 | `/app:design-proposal` | Mocks of the target state, light and dark, beside the current one for an existing screen, opened in the browser for the owner to validate, what the proposal adds and removes outlined in red; a note, on the issue; optional `design-proposal.repo`, `.views` |
 | `/app:spec-proposal` | The spec gate: the change to a spec drafted as scenarios (situations from start to end, written with no number in mind, each with what the owner sees and the rules it shows, if any) and the rules they leave open and a diagram where it helps, read by `app:spec-reviewer`, and the scenarios opened in the browser for the owner to accept in the rules' place, before anything is built; optional `spec-proposal.repo`, a repository of its own for the spec |
-| `/app:software-design` | The software design gate: for a task that changes how the code is cut, where the code goes (the paths that receive it, their sizes and themes from `outline.py`, what is created), shown in chat for a whole batch with no code to read; what the owner settles is a `## Software design` comment on the issue, and the code is its only record |
+| `/app:software-design` | The software design gate: for a task that changes how the code is cut, where the code goes (the paths that receive it, their sizes and themes from `outline.py`, what is created), opened in the browser for a whole batch as folder trees, today then after, with no code to read; what the owner settles is a `## Software design` comment on the issue, and the code is its only record |
 | `/app:init` | After `/flow:init`: the checklist of what a project checks or decides to run `app` (§ Taking it), each line with its state; it asks once, adds only the roles' keys and `required-checks.json` where missing, and builds nothing else of the project; re-run, re-aligns the pins, keys and defaults with the project's docs and this changelog |
 
 `proposal-view/` is the page the two gates open in the browser: a batch's mocks, each
@@ -33,7 +33,8 @@ end it shows the report: the figures of the audit's measure, then the audit's op
 questions and its tickets, then every rule and ADR the batch changed. It is also the
 page of a third gate: a rule of a rules document or an ADR that a task creates or
 removes waits for the owner's yes on it, and `merge.py` refuses the pull request until
-its body says so (`proposal-view/README.md`). `proposal-view.folder` is where
+its body says so (`proposal-view/README.md`). The software design gate opens its folder
+trees there too. `proposal-view.folder` is where
 its pages are written, for a machine whose browser cannot read the scratchpad.
 
 `protocol.md` is what every reviewer shares: modes, steps, output, the CI report.

@@ -13,6 +13,7 @@ change, or another one can take its place, without a skill changing.
 | File | What it is |
 | ---- | ---------- |
 | `proposal-view.py` | The command: it gathers, writes the page, asks the browser |
+| `design_view.py` | The `design` page: what it reads, checks and shows |
 | `page.html` | The page's frame and its styles |
 | `mermaid.min.js` | Mermaid's browser bundle, 12.4.1, which draws the diagrams (5.7 MB) |
 | `mermaid.LICENSE` | Its licence (MIT) and its third-party notices |
@@ -22,6 +23,7 @@ change, or another one can take its place, without a skill changing.
     python3 proposal-view.py mocks --out <page> <folder>...
     python3 proposal-view.py diff --out <page> [--first <heading>] [--for <tickets>] <folder>...
     python3 proposal-view.py rules [--out <page>] [--since <ref>] [--for <tickets>] [--keys]
+    python3 proposal-view.py design --out <page> <design>
     python3 proposal-view.py report --out <page> [--audit <text>] [--rules] <figures>
 
 - **`mocks`**: each `<folder>` is what `/app:design-proposal` leaves: the images
@@ -49,6 +51,14 @@ change, or another one can take its place, without a skill changing.
   only. A Markdown file that holds rules shows side by side, by rule (below); any other
   file shows by section heading, its changed lines one under the other, the changed words
   marked.
+- **`design`**: where the code of a batch's tickets goes, for the software design gate.
+  Per ticket, one sentence, then plain folder trees one under the other: today's, then the
+  one after, or one per answer where there is a choice. A tree shows whole folders, the
+  Rust and TypeScript files with their number of lines, test files left out; a folder in
+  which no tree changes anything is closed, on one line. What a tree changes is bold: `917 →
+  ~580` and a few words, or `new`. A file over its ceiling (`size-check`) is marked
+  `frozen`. `<design>` is the JSON document `design_view.py` describes: the script reads
+  the files from the checkout, and refuses a path that does not fit it.
 - **`report`**: a batch's end (below).
 - **`--out <page>`**: where the page is written, a file of the scratchpad. A page inside
   the checkout the command is run from is refused: it holds a spec's words, which are

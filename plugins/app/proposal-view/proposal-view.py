@@ -27,6 +27,12 @@
       `merge.py`: the ID, `not a finding` and six characters of its own for each line, the ADR's file name; an ADR git does not
       track is then left out, being no part of the pull request. Without `--out` no page
       is written.
+  proposal-view.py design --out <page> <design>
+      where the code of a batch's tickets goes, for the software design gate: per ticket
+      one sentence, the folders as they are today, then as they would be, one tree per
+      answer where there is a choice, one under the other. <design> is the JSON document
+      `design_view.py` describes; the files, their lines and their ceilings are read from
+      the checkout it is run from.
   proposal-view.py report --out <page> [--audit <text>] [--rules] <figures>
       a batch's end, for `/app:run-batch`. <figures> is the JSON document the batch-end
       audit's measure writes; <text> is the audit's Markdown, as posted. The page holds
@@ -1406,6 +1412,17 @@ def render_report(found: dict) -> tuple[str, str]:
     return kind, "".join(out)
 
 
+def render_design(file: Path) -> tuple[str, str]:
+    """The page's kind and its body; `app`'s size scripts are read for this page only."""
+    import design_view
+
+    try:
+        tickets = design_view.gather(file)
+    except design_view.Stop as stop:
+        raise Refused(str(stop)) from stop
+    return "Design " + ", ".join(str(found["id"]) for found in tickets), design_view.render(tickets, esc)
+
+
 def project() -> str:
     """The repository the script is run from: its origin's name, else its folder's; none outside a checkout."""
     top = git(Path.cwd(), "rev-parse", "--show-toplevel")
@@ -1508,6 +1525,9 @@ def main(argv: list[str] | None = None) -> int:
     rules.add_argument("--since", metavar="<ref>", help="the change against the commit the branch left <ref> at; default HEAD, what is not committed")
     rules.add_argument("--for", dest="tickets", metavar="<tickets>", help="the tickets the change is for, comma-separated, for the page's title")
     rules.add_argument("--keys", action="store_true", help="print each waiting one's key and nothing else; no page")
+    design = kinds.add_parser("design", help="where the code of a batch's tickets goes: the folders today, then after")
+    design.add_argument("--out", required=True, type=Path, metavar="<page>")
+    design.add_argument("design", type=Path, metavar="<design>", help="the JSON document of the tickets and their trees")
     report = kinds.add_parser("report", help="a batch's end: its figures, then the audit's open questions and tickets")
     report.add_argument("--out", required=True, type=Path, metavar="<page>")
     report.add_argument("--audit", type=Path, metavar="<text>", help="the audit's Markdown, for its open questions and its tickets")
@@ -1533,6 +1553,8 @@ def main(argv: list[str] | None = None) -> int:
         if args.kind == "mocks":
             proposals = gather_mocks(args.folders)
             title, body = "Mocks " + ", ".join(entry["id"] for entry in proposals), render_mocks(proposals)
+        elif args.kind == "design":
+            title, body = render_design(args.design)
         elif args.kind == "report":
             found = gather_report(args.figures, args.audit)
             title, body = render_report(found)

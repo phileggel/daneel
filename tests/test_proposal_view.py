@@ -1679,6 +1679,89 @@ class TheReportPage(View):
         self.assertEqual(self.row(page, "The Project"), ["not read: no Project set (`plan-batch.owner`, `.number`)"])
 
 
+class TheDesignPage(View):
+    def project(self):
+        """`service.rs` is over its ceiling; `list/` is a folder no ticket touches."""
+        return self.checkout("acme", {
+            "src-tauri/src/orders/service.rs": "x\n" * 917, "src-tauri/src/orders/api.rs": "x\n" * 40,
+            "src-tauri/src/orders/service_tests.rs": "x\n" * 300, "src-tauri/src/orders/list/rows.rs": "x\n" * 30,
+            "src-tauri/src/orders/list/sort.rs": "x\n" * 12, "src-tauri/src/other.rs": "x\n"})
+
+    def design(self, repo, *trees, **ticket):
+        file = self.top / "design.json"
+        file.write_text(json.dumps({"tickets": [{"id": 12, "says": "The import leaves the <service>.", "folders": ["src-tauri/src/orders"],
+                                                 "trees": list(trees), **ticket}]}), encoding="utf-8")
+        return self.view("design", "--out", str(self.page), str(file), cwd=repo)
+
+    def trees(self, result):
+        self.assertEqual(result.returncode, 0, result.stderr)
+        page = self.page.read_text(encoding="utf-8")
+        return re.findall(r'<h3>(.*?)</h3><pre class="tree">(.*?)</pre>', page, re.DOTALL)
+
+    SPLIT = {"changed": {"src-tauri/src/orders/service.rs": [580, "the import leaves"]},
+             "added": {"src-tauri/src/orders/import/parse.rs": [340, "the import"]}}
+
+    def test_the_folder_today_then_after_the_change_bold(self):
+        today, after = self.trees(self.design(self.project(), self.SPLIT))
+        self.assertEqual(today, ("Today", "\n".join((
+            "src-tauri/src/orders/",
+            "├── list/         2 files, 42 lines",
+            "├── api.rs        40",
+            "└── service.rs    917  frozen"))))
+        self.assertEqual(after, ("After", "\n".join((
+            "src-tauri/src/orders/",
+            "<b>├── import/       new</b>",
+            "<b>│   └── parse.rs  new, ~340  the import</b>",
+            "├── list/         2 files, 42 lines",
+            "├── api.rs        40",
+            "<b>└── service.rs    917 → ~580  the import leaves</b>"))))
+        page = self.page.read_text(encoding="utf-8")
+        self.assertIn("<title>acme · Design 12</title>", page)
+        self.assertIn("<p>The import leaves the &lt;service&gt;.</p>", page)
+
+    def test_a_choice_shows_one_tree_an_answer_and_opens_the_same_folders_in_each(self):
+        inside = {"name": "B: in the list", "changed": {"src-tauri/src/orders/list/rows.rs": [370, "takes the import"],
+                                                       "src-tauri/src/orders/list/sort.rs": [0, "into rows"]}}
+        trees = self.trees(self.design(self.project(), {"name": "A: its own folder", **self.SPLIT}, inside))
+        self.assertEqual([name for name, _ in trees], ["Today", "A: its own folder", "B: in the list"])
+        for _, text in trees:
+            self.assertRegex(text, r"│   ├── rows\.rs +30")
+        self.assertIn("12 → gone  into rows</b>", trees[2][1])
+        self.assertIn("917  frozen", trees[2][1])
+
+    def test_the_project_s_own_ceiling_says_what_is_frozen(self):
+        repo = self.project()
+        (repo / ".claude").mkdir()
+        (repo / ".claude/daneel.json").write_text(json.dumps({"size-check": {"rust": 1000}}), encoding="utf-8")
+        self.assertNotIn("frozen", str(self.trees(self.design(repo, self.SPLIT))))
+
+    def test_what_the_checkout_does_not_hold_is_refused(self):
+        repo, at = self.project(), "src-tauri/src/orders/"
+        for tree, ticket, said in (
+                ({"changed": {at + "gone.rs": [10, "x"]}}, {}, "is no production file of the folders shown"),
+                ({"changed": {at + "service_tests.rs": [10, "x"]}}, {}, "is no production file"),
+                ({"changed": {"src-tauri/src/other.rs": [10, "x"]}}, {}, "is no production file"),
+                ({"added": {at + "api.rs": [10, "x"]}}, {}, "is added, and exists"),
+                ({"added": {"src/new.ts": [10, "x"]}}, {}, "outside the folders shown"),
+                ({"added": {at + "../new.rs": [10, "x"]}}, {}, "outside the folders shown"),
+                ({"added": {at + "new_tests.rs": [10, "x"]}}, {}, "a test file"),
+                ({"added": {at + "new.rs": 10}}, {}, "[lines, words]"), ({"added": {at + "new.rs": [0, "x"]}}, {}, "1 or more"),
+                ({}, {}, "nothing is changed or added"), ({**self.SPLIT, "why": "x"}, {}, "unknown why"),
+                (self.SPLIT, {"folders": ["src/none"]}, "is no folder of the checkout"),
+                (self.SPLIT, {"folders": [at, at + "list"]}, "is shown twice"), (self.SPLIT, {"says": ""}, "has no sentence"),
+                (self.SPLIT, {"trees": [self.SPLIT, self.SPLIT]}, "a name of its own")):
+            result = self.design(repo, tree, **ticket)
+            self.assertEqual(result.returncode, 1, said)
+            self.assertIn(said, result.stderr)
+            self.assertFalse(self.page.exists())
+
+    def test_outside_a_checkout_and_without_a_document_it_is_refused(self):
+        self.assertIn("not in a git checkout", self.design(self.work, self.SPLIT).stderr)
+        result = self.view("design", "--out", str(self.page), str(self.top / "none.json"), cwd=self.project())
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("is not a JSON document", result.stderr)
+
+
 class ThePage(View):
     def changed(self):
         repo = self.checkout()
