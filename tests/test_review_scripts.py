@@ -173,6 +173,10 @@ class ReviewLanesTest(unittest.TestCase):
         self.assertEqual(self.lanes("src-tauri/capabilities/default.json"), ["infra", "security"])
         self.assertIn("security", self.lanes("src-tauri/src/core/specta_builder.rs"))
 
+    def test_an_option_it_does_not_know_or_one_with_no_ref_is_a_usage_error(self):
+        for args in (("--since",), ("--sinse", "main"), ("main",)):
+            self.assertEqual(script(self.repo, "review-lanes.sh", *args, stdin="a.rs\n").returncode, 2, args)
+
     def test_a_migration_is_sql(self):
         self.assertEqual(self.lanes("src-tauri/migrations/20260927_x.sql"), ["sql"])
 
@@ -239,6 +243,105 @@ class ReviewLanesTest(unittest.TestCase):
 
 
 LANES = ["backend", "frontend", "arch", "sql", "infra", "security", "e2e", "spec", "adr", "guides"]
+
+
+class TheSecurityLaneOnAddedLines(unittest.TestCase):
+    """`--since <ref>`: the lane fires on what the change's added lines do."""
+
+    SERVICE = "src-tauri/src/context/order/service.rs"
+    VIEW = "src/features/order/OrderList.tsx"
+
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.repo = Path(folder.name)
+        git(self.repo, "init", "-q", "-b", "main")
+        git(self.repo, "config", "user.email", "t@example.com")
+        git(self.repo, "config", "user.name", "T")
+        self.write(self.SERVICE, "fn read() { std::fs::read(\"a\"); }\nfn total() -> i64 { 1 }\n")
+        self.write(self.VIEW, "export const a = localStorage.length;\n")
+        self.commit()
+        git(self.repo, "checkout", "-q", "-b", "work")
+
+    def write(self, path, text):
+        (self.repo / path).parent.mkdir(parents=True, exist_ok=True)
+        (self.repo / path).write_text(text, encoding="utf-8")
+
+    def commit(self):
+        git(self.repo, "add", "-A")
+        git(self.repo, "commit", "-q", "-m", "x")
+
+    def add(self, path, line):
+        file = self.repo / path
+        self.write(path, (file.read_text(encoding="utf-8") if file.exists() else "") + line + "\n")
+
+    def fires(self, *paths, args=("--since", "main")):
+        result = script(self.repo, "review-lanes.sh", *args, stdin="\n".join(paths) + "\n")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        return "security" in result.stdout.split()
+
+    def test_each_risky_line_fires_it_in_its_own_language(self):
+        rust = ['std::fs::write(path, text)?;', 'let f = File::create(path)?;', 'tokio::fs::remove_file(p).await?;',
+                'Command::new("open").spawn()?;', 'let d = std::env::var("ACME_DATA")?;', 'TcpListener::bind(addr)?;',
+                'unsafe { go() }', 'let q = format!("SELECT * FROM t WHERE id = {id}");', 'sqlx::query(&text)']
+        web = ['localStorage.setItem("k", v);', 'new WebSocket(url);', '<p dangerouslySetInnerHTML={{ __html: x }} />',
+               'node.innerHTML = x;', 'eval(text);']
+        for path, lines in ((self.SERVICE, rust), (self.VIEW, web)):
+            before = (self.repo / path).read_text(encoding="utf-8")
+            for line in lines:
+                with self.subTest(line):
+                    self.write(path, before + line + "\n")
+                    self.assertTrue(self.fires(path))
+                    self.assertFalse(self.fires(path, args=()), "paths alone keep their result")
+            self.write(path, before)
+
+    def test_a_harmless_change_to_a_file_that_already_holds_one_does_not(self):
+        self.write(self.SERVICE, "fn read() { std::fs::read(\"a\"); }\nfn total() -> i64 { 2 }\n")
+        self.add(self.VIEW, "export const b = 2;")
+        self.assertFalse(self.fires(self.SERVICE, self.VIEW))
+
+    def test_a_removed_line_a_comment_a_test_and_a_generated_file_do_not(self):
+        self.write(self.SERVICE, "fn total() -> i64 { 1 }\n// std::fs::write is not used\n")
+        others = ["src-tauri/src/context/order/service_tests.rs", "src-tauri/tests/order.rs", "src/bindings.ts",
+                  "src/features/order/OrderList.test.tsx", "e2e/order.ts"]
+        for path in others:
+            self.add(path, "std::fs::write(a, b); localStorage.clear();")
+        self.assertFalse(self.fires(self.SERVICE, *others))
+
+    def test_a_committed_a_changed_and_an_untracked_file_are_read_alike(self):
+        self.add("src-tauri/src/new.rs", "std::fs::write(a, b);")
+        self.assertTrue(self.fires("src-tauri/src/new.rs"))
+        self.add(self.SERVICE, "std::fs::write(a, b);")
+        self.assertTrue(self.fires(self.SERVICE))
+        self.commit()
+        self.assertTrue(self.fires(self.SERVICE))
+
+    def test_only_the_paths_given_are_read(self):
+        self.add(self.SERVICE, "std::fs::write(a, b);")
+        self.assertFalse(self.fires(self.VIEW))
+
+    def test_what_main_changed_since_the_branch_left_it_is_not_the_change_s(self):
+        self.add(self.SERVICE, "fn more() {}")
+        self.commit()
+        git(self.repo, "checkout", "-q", "main")
+        self.write(self.SERVICE, "fn total() -> i64 { 1 }\n")
+        self.commit()
+        git(self.repo, "checkout", "-q", "work")
+        self.assertFalse(self.fires(self.SERVICE))
+
+    def test_a_long_change_with_an_early_match_fires_it(self):
+        self.add(self.SERVICE, "std::fs::write(a, b);\n" + "let x = 1;\n" * 60000)
+        self.assertTrue(self.fires(self.SERVICE))
+
+    def test_a_ref_git_does_not_know_is_exit_2(self):
+        result = script(self.repo, "review-lanes.sh", "--since", "nowhere", stdin=f"{self.SERVICE}\n")
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("'nowhere'", result.stderr)
+
+    def test_the_run_and_ci_both_pass_it(self):
+        app = SCRIPTS.parent
+        self.assertIn("scripts/review-lanes.sh --since main`", (app / "skills/run-entry/SKILL.md").read_text(encoding="utf-8"))
+        self.assertIn('review-lanes.sh" --json --since "origin/$BASE"', (app / "actions/lanes/action.yml").read_text(encoding="utf-8"))
 
 
 class SessionPiece(unittest.TestCase):

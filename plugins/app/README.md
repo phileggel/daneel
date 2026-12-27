@@ -178,7 +178,8 @@ refused; one that is takes a line of the same shape.
 `review-lanes.sh` fires a lane only on files its reviewer takes, with defaults for a
 Tauri + React app (the script's header lists them): `backend` any `.rs`; `frontend`
 `src/**/*.ts(x)`; `arch` either; `sql` migrations; `infra` the files `reviewer-infra`
-names; `security` `api.rs`, capabilities and `specta_builder.rs`; `e2e`
+names; `security` `api.rs`, capabilities and `specta_builder.rs`, and a file whose added
+lines do what `reviewer-security` checks (below); `e2e`
 `e2e/**/*.ts`; `spec`, `adr` their `docs/` folder; `guides` the
 `flow-audit.guides` globs. A project adds its own paths per lane under `review.lanes`
 of `.claude/daneel.json`: extended regular expressions on the path from the repository
@@ -188,9 +189,16 @@ root, which only add to the defaults (a lane name it does not know is an error):
 { "review": { "lanes": { "infra": ["^tools/[^/]*\\.sh$"], "security": ["^src-tauri/src/auth/"] } } }
 ```
 
+With `--since <ref>` the script also reads the lines the change adds to the paths given, for
+the `security` lane alone: it fires when a line of a `.rs`, `.ts` or `.tsx` file accesses a
+file, starts a process, reads an environment variable, opens a socket, is `unsafe`, builds
+SQL from text, uses the browser's storage, or runs text as code or HTML. Test files are
+left out. `/app:run-entry` and the `lanes` action pass it. A risk no such line shows is a
+path under `review.lanes.security`.
+
 In CI the project's workflow calls the `lanes` action (below): it takes `.claude/daneel.json`
 from the base branch, so a PR cannot turn its own reviewers off, and runs
-`git diff --name-only "origin/$BASE...HEAD" | bash <plugin>/scripts/review-lanes.sh --json`.
+`git diff --name-only "origin/$BASE...HEAD" | bash <plugin>/scripts/review-lanes.sh --json --since "origin/$BASE"`.
 
 ### A reviewer's session in CI
 

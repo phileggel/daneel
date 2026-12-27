@@ -40,7 +40,7 @@ runs:
             mkdir -p .claude
             git show "origin/$BASE:.claude/daneel.json" > .claude/daneel.json
           fi
-          lanes=$(git diff --name-only "origin/$BASE...HEAD" | bash "$GITHUB_ACTION_PATH/../../scripts/review-lanes.sh" --json)
+          lanes=$(git diff --name-only "origin/$BASE...HEAD" | bash "$GITHUB_ACTION_PATH/../../scripts/review-lanes.sh" --json --since "origin/$BASE")
         fi
         echo "lanes=$lanes" >> "$GITHUB_OUTPUT"
         echo "$lanes"

@@ -4,6 +4,16 @@ What a project must act on when it takes a new version of this plugin.
 
 ## Unreleased
 
+- The `security` lane also runs on what a change's added lines do (#431): file access, a
+  process started, an environment variable read, a socket, `unsafe`, SQL built from text,
+  browser storage, text run as code or HTML. Before, it ran on three kinds of path alone,
+  and a service that writes files was read by `reviewer-security` only after the merge, at
+  the batch sweep. `review-lanes.sh --since <ref>` reads the added lines; `/app:run-entry`
+  and the `lanes` action pass it, and a call with paths alone gives what it gave.
+  To take it: a project whose workflow calls `review-lanes.sh` itself, and not the `lanes`
+  action, adds `--since "origin/$BASE"`. Expect a few more security reviews: on the last 60
+  commits of `main` of two apps, read on 2026-12-27, the paths started the lane on 9 and 7,
+  the added lines on 2 and 1 more.
 - `/app:run-batch` and `/app:run-entry` also stop when their session loaded another version
   of `app` than the installed one (#436). `pin-check.py` moved to `flow` (#434); `app` keeps
   a link to it.

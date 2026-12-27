@@ -119,7 +119,7 @@ fix included.
 
 ## Step 6 — Reviewers
 
-Launch, in one batch, exactly the lanes `bash ${CLAUDE_PLUGIN_ROOT}/scripts/branch.sh files | bash ${CLAUDE_PLUGIN_ROOT}/scripts/review-lanes.sh` prints
+Launch together exactly the lanes `bash ${CLAUDE_PLUGIN_ROOT}/scripts/branch.sh files | bash ${CLAUDE_PLUGIN_ROOT}/scripts/review-lanes.sh --since main` prints
 (lane `x` is `app:reviewer-x`, except `spec`, `adr`: `app:x-reviewer`), and `app:spec-checker` once when the branch touches or names a
 spec, or adds or changes a `#[tauri::command]`. `app:spec-checker` gets the ticket's Spec IDs, if any. Grading and re-reviewing fixes: loop § 5.
 
