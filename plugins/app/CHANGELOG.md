@@ -2,7 +2,7 @@
 
 What a project must act on when it takes a new version of this plugin.
 
-## Unreleased
+## app 0.32.0 — 2026-12-27
 
 - The software design gate opens a page before its first question (#438):
   `proposal-view.py design` shows, per ticket, one sentence, then the folders as they are
@@ -54,7 +54,7 @@ What a project must act on when it takes a new version of this plugin.
   (#439). A comment counts only from an account tied to the repository (its owner, a member
   of its organization, a collaborator). Before, any account could post a comment titled
   `## Software design`, and the software design gate was read as passed.
-  To take it: take the version of `flow` released with this one.
+  To take it: take `flow` 0.18.0 with this one.
 - The proposal view's README says what happens to a document named for the first time in
   `review.rules`: all its rules and all its lines of what is not a finding wait for the
   owner's yes as created, even where the file is old, except one moved from another rules
