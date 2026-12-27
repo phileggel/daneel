@@ -25,7 +25,7 @@ allowed-tools:
   - Bash(python3 ${CLAUDE_PLUGIN_ROOT}/scripts/pin-check.py)
   - Bash(python3 ${CLAUDE_PLUGIN_ROOT}/scripts/project.py start *)
   - Bash(python3 ${CLAUDE_PLUGIN_ROOT}/scripts/project.py slice *)
-  - Bash(gh issue view *)
+  - Bash(python3 ${CLAUDE_PLUGIN_ROOT}/scripts/issue.py *)
   - Bash(gh pr list *)
   - Bash(gh pr checkout *)
   - Bash(gh pr create *)
@@ -66,8 +66,8 @@ Settings (`.claude/daneel.json`): the Project is `plan-batch.owner` and `.number
   that resumes (In progress or In review, without `needs-owner`, with an open PR); else
   it lists the Queued items in row order: take the first ready. Exit 1, here
   as below: refused, the reason printed; stop and report.
-- **Named issue** (`#123`): `gh issue view 123 --json title,body,comments`; one with an
-  open PR resumes.
+- **Named issue** (`#123`): `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/issue.py 123` (exit 1: stop);
+  one with an open PR resumes.
 - **Resume**: `gh pr list --state open --json number,headRefName` has its branch
   (`<type>/123-<slug>`); `gh pr checkout <number>`, then Step 8 from the watch, without the scan; a Dependabot PR does not resume.
 - **A Dependabot PR** (queued or named): loop § Dependabot PRs, not

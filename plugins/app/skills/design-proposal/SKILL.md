@@ -3,7 +3,7 @@ name: design-proposal
 description: Produces the design proposal required before anything the user sees changes — rendered mocks of the target state in light and dark, plus a note, posted on the issue. Invoked as `/app:design-proposal <id>` (an issue number, or a slug for a chat request). The owner validates; nothing visible is built before.
 argument-hint: "[123 | slug] [promote]"
 allowed-tools:
-  - Bash(gh issue view *)
+  - Bash(python3 ${CLAUDE_PLUGIN_ROOT}/scripts/issue.py *)
   - Bash(gh issue comment *)
   - Bash(gh issue edit *)
   - Bash(gh repo clone *)
@@ -31,7 +31,7 @@ was promoted already (`proposals/<id>/.promoted`) or the issue has none.
 
 ## Step 1 — Read the task
 
-Load the issue (`gh issue view <id> --json title,body,comments`) or the chat request. From it and
+Load the issue (`python3 ${CLAUDE_PLUGIN_ROOT}/scripts/issue.py <id>`; exit 1: stop) or the chat request. From it and
 its Done when, list the screens and states that change: one state per distinct thing the
 owner must see (the row with the new column, the empty case if it changes). With `views`,
 each screen is a view, its ID (an English kebab-case slug, with no state, `light` or `dark` in it) from that doc;

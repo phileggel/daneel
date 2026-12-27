@@ -3,7 +3,7 @@ name: software-design
 description: The software design gate, required before a task that changes how the code is cut (Step 2 says which) — shows the owner where the code goes (the paths that receive it, their sizes and themes, what is created), with no code to read; what is settled is a comment on the issue. Invoked as `/app:software-design <id> [<id> ...]`. Nothing is built before.
 argument-hint: "123 [124 ...]"
 allowed-tools:
-  - Bash(gh issue view *)
+  - Bash(python3 ${CLAUDE_PLUGIN_ROOT}/scripts/issue.py *)
   - Bash(gh issue comment *)
   - Bash(python3 ${CLAUDE_PLUGIN_ROOT}/scripts/outline.py *)
 ---
@@ -16,7 +16,8 @@ read. The code is the only record: nothing here is written in the repository.
 
 ## Step 1 — Read the tickets
 
-For each number given: `gh issue view <id> --json title,body,labels,comments`. One whose
+For each number given: `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/issue.py <id>`
+(exit 1: stop). One whose
 comments hold a `## Software design` heading passed already: say so and leave it.
 
 ## Step 2 — Place each ticket

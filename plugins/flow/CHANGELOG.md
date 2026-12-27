@@ -2,6 +2,17 @@
 
 What a project must act on when it takes a new version of this plugin.
 
+## Unreleased
+
+- `/flow:plan-batch` reads an issue with a new script, `issue.py`, and no longer with
+  `gh issue view` (#439). The script gives the comments of the accounts tied to the
+  repository (its owner, a member of its organization, a collaborator). It counts the other
+  comments and names their accounts, without their text, and says when the issue's own
+  author is not tied to the repository. Before, a comment by any account reached the agent
+  beside the owner's answers.
+  To take it: an answer posted by a bot, or by an account that is not a collaborator, is no
+  longer read; the owner writes it in the thread.
+
 ## flow 0.17.0 — 2026-12-26
 
 - `/flow:init` always writes `logs/` in the project's `.gitignore`, and `flow-audit.py`

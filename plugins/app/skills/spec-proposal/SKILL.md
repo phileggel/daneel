@@ -3,7 +3,7 @@ name: spec-proposal
 description: The spec gate, required before a task adds or changes a business rule — drafts the spec change with its scenarios, has `app:spec-reviewer` read it and shows the owner the scenarios; nothing is built before the owner's yes. Invoked as `/app:spec-proposal <id>`.
 argument-hint: "[123 | slug]"
 allowed-tools:
-  - Bash(gh issue view *)
+  - Bash(python3 ${CLAUDE_PLUGIN_ROOT}/scripts/issue.py *)
   - Bash(gh issue comment *)
   - Bash(gh issue edit *)
   - Bash(gh repo clone *)
@@ -39,7 +39,7 @@ the agent; without, `{folder}` is the project's.
 
 ## Step 2 — Read the task
 
-`gh issue view <id> --json title,body,comments`, or the chat request. List what it asks
+`python3 ${CLAUDE_PLUGIN_ROOT}/scripts/issue.py <id>` (exit 1: stop), or the chat request. List what it asks
 for and the rules and scenarios it adds or changes; with `repo`,
 not those its `validated` Spec names. None: say so; the task goes on.
 

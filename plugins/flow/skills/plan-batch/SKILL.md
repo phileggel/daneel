@@ -4,7 +4,7 @@ description: Shows where the Project stands (Ready, Inbox, needs-owner, open PRs
 allowed-tools:
   - Bash(python3 ${CLAUDE_PLUGIN_ROOT}/scripts/project.py board)
   - Bash(python3 ${CLAUDE_PLUGIN_ROOT}/scripts/project.py set *)
-  - Bash(gh issue view *)
+  - Bash(python3 ${CLAUDE_PLUGIN_ROOT}/scripts/issue.py *)
   - Bash(gh issue edit *)
   - Bash(gh issue comment *)
   - Bash(gh issue close *)
@@ -26,7 +26,8 @@ Status, the `needs-owner` issues, open issues not on the Project, open Dependabo
 open PRs and checks, the last two batches' sizes and `batch-audit` issues. A part
 it marks `unknown` is reported as unknown, never as none. Exit 1: refused, the reason
 printed (no `owner` or `number`: `/flow:init` sets them); stop and say so.
-An issue's text: `gh issue view 123 --json title,body,labels,comments`.
+An issue's text: `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/issue.py 123`
+(exit 1: say why).
 
 ## Step 2 — Check what is not Ready
 
