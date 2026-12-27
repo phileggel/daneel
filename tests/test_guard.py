@@ -64,15 +64,18 @@ class Guard(unittest.TestCase):
             self.assert_refused(command)
 
     def test_the_hooks_path_is_set_only_to_the_checkout_s_own_folder(self):
-        for name in (".githooks", "empty"):
-            (self.repo / name).mkdir(exist_ok=True)
+        for name in (".githooks", "empty", "src", "tools/hooks"):
+            (self.repo / name).mkdir(parents=True, exist_ok=True)
+        (self.repo / "src/main.ts").write_text("")
+        (self.repo / "tools/hooks/pre-commit").write_text("#!/bin/sh\n")
         (self.repo / ".githooks/pre-commit").write_text("#!/bin/sh\n")
-        for command in ("git config core.hooksPath /dev/null", "git config --local core.hookspath nowhere", "git config core.hooksPath empty",
+        for command in ("git config core.hooksPath /dev/null", "git config --local core.hookspath nowhere", "git config core.hooksPath empty", "git config core.hooksPath src",
+                        "cd tools && git config core.hooksPath hooks", "git config --global core.hooksPath .githooks", "git config --system core.hooksPath .githooks",
                         "git config core.hooksPath ''", "git config core.hooksPath .git/hooks", "git config core.hooksPath ../elsewhere",
                         "git config --global core.hooksPath /tmp", "git config set core.hooksPath /dev/null",
                         "git config --unset core.hooksPath", "git config unset core.hooksPath", "git add . && git config core.hooksPath /dev/null"):
             self.assert_refused(command)
-        for command in ("git config core.hooksPath .githooks", "git config --local core.hooksPath ./.githooks", "git config set core.hooksPath .githooks",
+        for command in ("git config core.hooksPath .githooks", "cd tools && git config core.hooksPath .githooks", "git config --local core.hooksPath ./.githooks", "git config set core.hooksPath .githooks",
                         "git config core.hooksPath", "git config --get core.hooksPath", "git config get core.hooksPath",
                         "git config user.name core.hooksPath", "git config --list"):
             self.assert_allowed(command)

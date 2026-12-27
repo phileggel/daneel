@@ -1,13 +1,15 @@
 #!/usr/bin/env python3
 """guard.py — the `PreToolUse` hook of `flow`: refuses, before it runs, a call that does
-what the agent never does (method § 4), and a branch move that would discard changes.
+what the agent never does (method § 4), a merge past the required checks, and a branch
+move that would discard changes.
 
 Claude Code runs it on every `Bash`, `Edit`, `Write` and `MultiEdit` call of a project that
 enables `flow` (`hooks/hooks.json`), the call on stdin as JSON. It refuses:
 
   git commit or git push with --no-verify   (git commit -n too), and git -c core.hooksPath
-  git config that sets core.hooksPath       or unsets it, except to a folder of the checkout
-                                            that holds the project's hooks: a clone's setup
+  git config that sets core.hooksPath       or unsets it, except for this checkout alone and
+                                            to a folder of it, given from its root, that
+                                            holds a git hook: a clone's setup
   git push to main                          a refspec naming main, --all, --mirror, or
                                             no refspec or HEAD while main is checked out
   git push --force, -f, --force-with-lease  and a refspec starting with +; the push and
@@ -68,6 +70,8 @@ MAIN_REF = re.compile(rf"repos/[^/]+/[^/]+/git/refs/heads/{MAIN}")
 RELEASES = re.compile(r"repos/[^/]+/[^/]+/releases(?P<one>/\d+)?")
 # `git config` options that take the next word as their value.
 CONFIG_VALUED = {"-f", "--file", "--blob", "--type", "--default", "--comment", "--value", "--url"}
+# The hooks a folder must hold one of to be a checkout's own hooks folder.
+HOOKS = ("pre-commit", "commit-msg", "prepare-commit-msg", "pre-push", "pre-rebase", "pre-merge-commit", "post-checkout", "post-merge")
 SHOWN = 5  # the changed files a refusal names
 
 
@@ -141,6 +145,15 @@ def current_branch(folder: Path) -> str | None:
     except (OSError, subprocess.TimeoutExpired):
         return None
     return result.stdout.strip() if result.returncode == 0 else None
+
+
+def checkout_root(folder: Path) -> Path | None:
+    try:
+        result = subprocess.run(["git", "-C", str(folder), "rev-parse", "--show-toplevel"],
+                                capture_output=True, text=True, timeout=10)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    return Path(result.stdout.rstrip("\n")).resolve() if result.returncode == 0 else None
 
 
 def changed_files(folder: Path) -> list[str]:
@@ -234,12 +247,11 @@ def config_refusal(args: list[str], folder: Path) -> str | None:
         return "a hook is never bypassed: `core.hooksPath` is not unset"
     if len(positional) < 2 or any(option.startswith("--get") for option in options):
         return None  # a read
-    try:
-        top, value = folder.resolve(), Path(positional[1])
+    top, value = checkout_root(folder), Path(positional[1])  # git reads a relative path from the root
+    own = False
+    if top and not value.is_absolute() and not options & {"--global", "--system"}:
         hooks = (top / value).resolve()
-        own = not value.is_absolute() and top in hooks.parents and ".git" not in hooks.parts and any(hooks.iterdir())
-    except OSError:  # no such folder
-        own = False
+        own = top in hooks.parents and ".git" not in hooks.relative_to(top).parts and any((hooks / name).is_file() for name in HOOKS)
     return None if own else "a hook is never bypassed: `core.hooksPath` is set only to the checkout's own hooks folder"
 
 
