@@ -380,7 +380,8 @@ def show_board(project: Project) -> list[str]:
         for batch in sorted({item["batch"] for item in project.items if item.get("batch")}, reverse=True)[:2]:
             held = [item for item in project.items if item.get("batch") == batch]
             sizes = Counter(label for item in held for label in item.get("labels") or [] if label.startswith("size:"))
-            rows.append(f"Batch {batch}: {len(held)} items, {sum(map(points, held))} points" + (", " + ", ".join(f"{count} {size}" for size, count in sorted(sizes.items())) if sizes else ", no size label"))
+            done = sum(points(item) for item in held if item.get("status") == "Done")  # one sent back to Ready keeps its Batch
+            rows.append(f"Batch {batch}: {len(held)} items, {sum(map(points, held))} points, {done} of them Done" + (", " + ", ".join(f"{count} {size}" for size, count in sorted(sizes.items())) if sizes else ", no size label"))
         return rows
 
     def audits() -> list[str]:

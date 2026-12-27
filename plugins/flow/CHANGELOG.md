@@ -13,8 +13,8 @@ What a project must act on when it takes a new version of this plugin.
 - A new optional setting, `plan-batch.target`, fixes a batch's size in points (S 1, M 2, L 4,
   XL 8) (#444). `/flow:plan-batch` takes the Ready items by priority and stops around it; with
   fewer useful items it proposes them all. The board prints it beside the points of the last
-  two batches, which stay the measure without the setting. The rule that gave a third of a
-  batch to tasks is gone: the priority decides.
+  two batches, those that reached Done apart; they stay the measure without the setting. The
+  rule that gave a third of a batch to tasks is gone: the priority decides.
   To take it: set `plan-batch.target` in `.claude/daneel.json` if you want a fixed size.
 - The fix of a flaky test is proved by repeated runs where the test failed, in CI if
   it failed there, before its issue closes (#442). Before, a proof made on another machine closed it.
