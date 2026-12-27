@@ -231,7 +231,7 @@ class EverySkillWithItsAllowedTools(unittest.TestCase):
         the accounts tied to the repository."""
         reads = [name for name in SKILLS if "/scripts/issue.py" in (ROOT / name).read_text(encoding="utf-8")]
         self.assertEqual([name.split("/")[3] for name in reads],
-                         ["design-proposal", "run-entry", "software-design", "spec-proposal", "plan-batch"])
+                         ["design-proposal", "run-entry", "software-design", "spec-proposal", "flow-audit", "plan-batch"])
         for doc in agent_docs():
             with self.subTest(doc.name):
                 self.assertNotIn("gh issue view", doc.read_text(encoding="utf-8"))

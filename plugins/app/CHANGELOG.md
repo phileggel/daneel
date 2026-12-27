@@ -4,6 +4,9 @@ What a project must act on when it takes a new version of this plugin.
 
 ## Unreleased
 
+- The batch sweep's record, which opens the `batch-audit` issue, names each finding with its
+  place and its verdict (#443). Before, a count for each lane was enough, and nobody could
+  check later what had been decided. To take it: nothing.
 - `watch-pr.py` prints each 🔵 of the lanes' reports when the checks end, green or red, and
   `/app:run-entry` answers them in the comment that grades the other findings (#437). Before,
   nothing showed a 🔵 to the agent, and it was merged unread. A 🔵 still stops no merge.

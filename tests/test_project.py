@@ -392,9 +392,14 @@ class TheBoard(Board):
         self.assertIn("## Open issues not on the Project\n#40  [feature]  A new idea\n", out)
         self.assertIn("## Open Dependabot PRs\nPR #45  bump the actions group  (1 success)\n", out)
         self.assertIn("## Other open PRs\nPR #50  feat/20-refund  feat: refund  (1 failure, 1 in_progress, 1 success)\n", out)
-        self.assertIn("## The last two batches\nBatch 2026-01-17: 4 items, 1 size:M, 1 size:S\nBatch 2026-01-10: 1 items, 1 size:S\n", out)
+        self.assertIn("## The last two batches\nBatch 2026-01-17: 4 items, 7 points, 1 size:M, 1 size:S\nBatch 2026-01-10: 1 items, 1 points, 1 size:S\n", out)
         self.assertIn("## The last two batch audits\n#90  Batch 2026-01-10  (closed)\n", out)
         self.assertEqual(self.gh.writes, [])
+
+    def test_a_batch_s_target_is_shown_beside_the_last_batches(self):
+        self.assertNotIn("Target", self.done("board"))
+        self.settings({"plan-batch": {"owner": "acme", "number": 7, "target": 25}})
+        self.assertIn("## The last two batches\nTarget: 25 points (`plan-batch.target`)\nBatch 2026-01-17: 4 items, 7 points", self.done("board"))
 
     def test_a_part_github_did_not_give_is_unknown_never_none(self):
         self.use(Gh(fail=lambda args: args[:2] == ("pr", "list")))
@@ -453,6 +458,17 @@ class Settings(Board):
         self.settings({"plan-batch": {"owner": "acme", "number": 7, "board": "main"}})
         self.assertIn("unknown plan-batch settings in", self.refused("batch"))
         self.assertIn(": board\n", self.refused("batch"))
+
+    def test_a_target_that_is_no_number_of_points_is_refused(self):
+        for target in (0, -1, "25", 2.5, True):
+            self.settings({"plan-batch": {"owner": "acme", "number": 7, "target": target}})
+            self.assertIn("a whole number of points above 0", self.refused("board"))
+
+    def test_the_points_are_those_of_the_backlog(self):
+        spec = importlib.util.spec_from_file_location("backlog", ROOT / "plugins/flow/skills/backlog/scripts/backlog.py")
+        backlog = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(backlog)
+        self.assertEqual((project.WEIGHTS, project.NO_SIZE), (backlog.SIZE_WEIGHTS, backlog.UNSIZED_WEIGHT))
 
     def test_a_file_that_is_no_json_is_refused(self):
         self.settings("{not json")
