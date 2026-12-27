@@ -19,7 +19,7 @@ lines on one line.
 
 import json
 import sys
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 from check_base import SIZE_SETTINGS, Stop, lines, local_settings, project_root, size_settings, tracked  # noqa: E402
@@ -79,10 +79,10 @@ def ticket(root: Path, settings: dict, given: object) -> dict:
     folders = given.get("folders")
     if not isinstance(folders, list) or not folders or not all(is_text(folder) for folder in folders):
         raise Stop(f"{where} names no folder to show (`folders`)")
-    folders = [folder.rstrip("/") for folder in folders]
+    folders = [PurePosixPath(folder).as_posix() for folder in folders]
     for at, folder in enumerate(folders):
         if folder.startswith(("/", ".")) or ".." in folder.split("/") or not (root / folder).is_dir():
-            raise Stop(f"{where}: {folder} is no folder of the checkout, given from its root")
+            raise Stop(f"{where}: {folder} is no folder of the checkout, given from its root; for a folder to create, give the one above it")
         if any(folder == other or under(folder, other) or under(other, folder) for other in folders[:at]):
             raise Stop(f"{where}: {folder} is shown twice, by itself or inside another folder")
     trees = given.get("trees")
@@ -116,12 +116,7 @@ def ticket(root: Path, settings: dict, given: object) -> dict:
     ceilings = {path: ceiling_of(path, settings) for path in {*sizes, *named}}
     opened = {"/".join(parts[:end]) for parts in (path.split("/") for path in named) for end in range(1, len(parts))}
     return {"id": ident, "says": given["says"].strip(), "folders": folders, "opened": opened, "sizes": sizes, "ceilings": ceilings,
-            "existing": {folder for path in sizes for folder in parents(path)} | set(folders), "trees": after}
-
-
-def parents(path: str) -> list[str]:
-    parts = path.split("/")
-    return ["/".join(parts[:end]) for end in range(1, len(parts))]
+            "existing": {folder for folder in opened if (root / folder).is_dir()}, "trees": after}
 
 
 def listing(found: dict, folder: str, tree: dict | None) -> list[tuple[str, str, bool]]:

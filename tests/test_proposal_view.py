@@ -1729,6 +1729,14 @@ class TheDesignPage(View):
         self.assertIn("12 → gone  into rows</b>", trees[2][1])
         self.assertIn("917  frozen", trees[2][1])
 
+    def test_a_folder_that_holds_other_files_is_not_new_and_a_path_is_read_as_git_writes_it(self):
+        repo = self.project()
+        (repo / "src-tauri/src/orders/data").mkdir()
+        (repo / "src-tauri/src/orders/data/rates.json").write_text("{}")
+        _, (_, after) = self.trees(self.design(repo, {"added": {"src-tauri/src/orders/data/load.rs": [20, "reads the rates"]}},
+                                               folders=["src-tauri/./src//orders/"]))
+        self.assertRegex(after, r"├── data/\n<b>│   └── load\.rs +new, ~20  reads the rates</b>")
+
     def test_the_project_s_own_ceiling_says_what_is_frozen(self):
         repo = self.project()
         (repo / ".claude").mkdir()
@@ -1747,7 +1755,7 @@ class TheDesignPage(View):
                 ({"added": {at + "new_tests.rs": [10, "x"]}}, {}, "a test file"),
                 ({"added": {at + "new.rs": 10}}, {}, "[lines, words]"), ({"added": {at + "new.rs": [0, "x"]}}, {}, "1 or more"),
                 ({}, {}, "nothing is changed or added"), ({**self.SPLIT, "why": "x"}, {}, "unknown why"),
-                (self.SPLIT, {"folders": ["src/none"]}, "is no folder of the checkout"),
+                (self.SPLIT, {"folders": ["src/none"]}, "is no folder of the checkout, given from its root; for a folder to create, give the one above it"),
                 (self.SPLIT, {"folders": [at, at + "list"]}, "is shown twice"), (self.SPLIT, {"says": ""}, "has no sentence"),
                 (self.SPLIT, {"trees": [self.SPLIT, self.SPLIT]}, "a name of its own")):
             result = self.design(repo, tree, **ticket)

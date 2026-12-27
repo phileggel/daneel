@@ -7,7 +7,8 @@ What a project must act on when it takes a new version of this plugin.
 - The software design gate opens a page before its first question (#438):
   `proposal-view.py design` shows, per ticket, one sentence, then the folders as they are
   today and as they would be after, one tree per answer where there is a choice. A choice
-  the rules settle, or with an option the agent does not defend, is no longer asked. To
+  the rules settle, or with an option the agent does not defend, is no longer asked. A ticket the
+  owner does not pick for discussion is settled as shown. To
   take it: allow `proposal-view.py` where a project's own list names each command.
 - The batch sweep's record, which opens the `batch-audit` issue, names each finding with its
   place and its verdict (#443). Before, a count for each lane was enough, and nobody could
