@@ -213,7 +213,7 @@ it could not run; say why.
 What they find is listed for the owner, not fixed: each with evidence and a verdict
 (file, fold, or drop and why), bugs first; no missing test or spec's wording. Except (method
 § 5): users at risk; a waived finding, filed at once. Items the owner adds after it get a
-second sweep before the batch ends, on what merged since (`<tag>` the commit the first
+second sweep, on what merged since (`<tag>` the commit the first
 read up to).
 
 The batch's `batch-audit` issue opens with the sweep's record: each lane run, its
@@ -222,10 +222,9 @@ The batch's `batch-audit` issue opens with the sweep's record: each lane run, it
 ### Shell calls
 
 Every shell call is one command that a line of the skill's `allowed-tools` or of the
-project's allow list (`.claude/settings.json`) names, so chat asks no
-permission and CI does not refuse it:
+project's allow list (`.claude/settings.json`) names, so neither chat nor CI stops it:
 
-- no `cd …`, `&&`, `||`, `;` or `$(...)` chain (the allow
+- no `cd … &&`, `&&`, `||`, `;` or `$(...)` chain, in a prompt as in a call (the allow
   list matches a literal prefix): `git -C <path>` reaches another directory, a multi-line
   edit goes through `python3 - <<'EOF'`, more logic into a script by name;
 - a message or a body goes in a file (`gh pr create --body-file`), never on the command

@@ -44,7 +44,7 @@ The script has read them into `records` (read the document in parts):
 - `left_out`: the comments of accounts not tied to the repository: say how many, never fetch
   them; an issue whose `author_tied` is false is a report to check.
 
-Fetch from GitHub only what they lack, a thread by
+Fetch from GitHub only what they lack, an issue's thread by
 `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/issue.py <number>`: an item whose `cut` names a list, or a record the window does not hold. Then read `${CLAUDE_SKILL_DIR}/audit.md`,
 the method (`${CLAUDE_SKILL_DIR}/../../method.md`) and the
 project's own rules: the guides `repository.guides` lists.

@@ -23,10 +23,10 @@ not the version the project pins; stop with its lines. Exit 2: say why and go on
 
 `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/project.py board` prints where the Project stands (`plan-batch.owner`, `.number` in `.claude/daneel.json`): the items by
 Status, the `needs-owner` issues, open issues not on the Project, open Dependabot PRs,
-open PRs and checks, the last two batches' sizes and `batch-audit` issues. A part
+open PRs and checks, the last two batches' points beside `plan-batch.target`, `batch-audit` issues. A part
 it marks `unknown` is reported as unknown, never as none. Exit 1: refused, the reason
 printed (no `owner` or `number`: `/flow:init` sets them); stop.
-An issue's text: `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/issue.py 123`
+An issue: `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/issue.py 123`
 (exit 1: say why).
 
 ## Step 2 — Check what is not Ready

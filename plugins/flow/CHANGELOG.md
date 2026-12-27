@@ -10,8 +10,8 @@ What a project must act on when it takes a new version of this plugin.
   two batches, which stay the measure without the setting. The rule that gave a third of a
   batch to tasks is gone: the priority decides.
   To take it: set `plan-batch.target` in `.claude/daneel.json` if you want a fixed size.
-- The fix of a flaky test is proved by repeated runs where the test failed, CI included,
-  before its issue closes (#442). Before, a proof made on another machine closed it.
+- The fix of a flaky test is proved by repeated runs where the test failed, in CI if
+  it failed there, before its issue closes (#442). Before, a proof made on another machine closed it.
   To take it: a project with no CI job that repeats one test needs one when a test is flaky.
 - A feature or bug the agent files waits in the Inbox for the owner to confirm its User
   value, with no `needs-owner` label (#445): the label stays for an open question.

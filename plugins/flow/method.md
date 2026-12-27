@@ -50,7 +50,7 @@ closes the issue.
   `/flow:plan-batch` proposes it and the owner confirms it.
 - **What waits on the owner** is a comment on the issue and the `needs-owner` label; the
   owner answers in the thread and the label goes once nothing is open. A feature or bug
-  the agent files waits in the Inbox, with no label or comment, until the owner confirms its User value. The agent does not
+  the agent files waits in the Inbox, with no `needs-owner`, until the owner confirms its User value. The agent does not
   change, without asking, what the owner confirmed.
 - **A bug is always filed**, even when fixed in the same session: its PR closes
   it. A chat request that is not a bug needs no issue: the PR is its record. An issue
@@ -115,7 +115,7 @@ closes the issue.
   one; an item much alike one that enters (the same files, the same screen) comes with it.
 - **Sized by its work**, not its number of items: the sum of the proposal's sizes
   (§ 3's weights) stops around `plan-batch.target`, else at what the last batches merged,
-  both figures said. With fewer useful items, it takes them all and adds none. The size the owner asks for a batch wins. A programme enters as its first slice.
+  both figures said. With fewer useful items, it takes all and adds none. The size the owner asks for a batch wins. A programme enters as its first slice.
 - **The order**: first what the owner asked for next; then by kind: dependency updates
   and the tasks on the harness or on how the work moves, which serve the rest of the
   batch; bugs, ahead of any cut; other tasks; features. Inside a kind: an item with an
@@ -153,7 +153,7 @@ marks every issue it files (`agent-filed`, or `backlog.coder_mark`).
 - A test that fails for a reason the change cannot explain is flaky. It is never accepted,
   by a re-run or a skip: a `task` issue labelled `flaky` is filed with the failure
   text and the run's link, and its own PR fixes the cause, proves the fix by
-  repeated runs where the test failed (CI included), and closes the issue
+  repeated runs where the test failed (in CI if it failed there), and closes the issue
   before the task goes on.
 - **Never:**
   - do what the project's core rules forbid;
