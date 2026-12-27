@@ -50,8 +50,8 @@ closes the issue.
   `/flow:plan-batch` proposes it and the owner confirms it.
 - **What waits on the owner** is a comment on the issue and the `needs-owner` label; the
   owner answers in the thread and the label goes once nothing is open. A feature or bug
-  the agent files waits in the Inbox, with no `needs-owner`, until the owner confirms its User value. The agent does not
-  change, without asking, what the owner confirmed.
+  the agent files waits in the Inbox, with no comment or `needs-owner`, until the owner
+  confirms its User value. Without asking, the agent changes nothing the owner confirmed.
 - **A bug is always filed**, even when fixed in the same session: its PR closes
   it. A chat request that is not a bug needs no issue: the PR is its record. An issue
   someone else opens is given its label, its form's fields and its size.

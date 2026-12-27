@@ -14,7 +14,7 @@ What a project must act on when it takes a new version of this plugin.
   it failed there, before its issue closes (#442). Before, a proof made on another machine closed it.
   To take it: a project with no CI job that repeats one test needs one when a test is flaky.
 - A feature or bug the agent files waits in the Inbox for the owner to confirm its User
-  value, with no `needs-owner` label (#445): the label stays for an open question.
+  value, with no comment and no `needs-owner` label (#445): the label stays for an open question.
   To take it: remove `needs-owner` from an issue that carries it for this reason alone.
 - `/flow:flow-audit` counts the comments left out over every issue it read, and reads a
   thread it lacks by `issue.py`. To take it: nothing.
