@@ -1729,6 +1729,14 @@ class TheDesignPage(View):
         self.assertIn("12 → gone  into rows</b>", trees[2][1])
         self.assertIn("917  frozen", trees[2][1])
 
+    def test_a_folder_that_holds_other_files_is_not_new_and_a_path_is_read_as_git_writes_it(self):
+        repo = self.project()
+        (repo / "src-tauri/src/orders/data").mkdir()
+        (repo / "src-tauri/src/orders/data/rates.json").write_text("{}")
+        _, (_, after) = self.trees(self.design(repo, {"added": {"src-tauri/src/orders/data/load.rs": [20, "reads the rates"]}},
+                                               folders=["src-tauri/./src//orders/"]))
+        self.assertRegex(after, r"├── data/\n<b>│   └── load\.rs +new, ~20  reads the rates</b>")
+
     def test_the_project_s_own_ceiling_says_what_is_frozen(self):
         repo = self.project()
         (repo / ".claude").mkdir()

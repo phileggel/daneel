@@ -97,7 +97,7 @@ class Guard(unittest.TestCase):
                         "gh api --method=PATCH /repos/{owner}/{repo}/git/refs/heads/main --input body.json",
                         "gh api -XDELETE https://api.github.com/repos/acme/app/git/refs/heads/main",
                         "gh api -X PATCH repos/acme/app/releases/1 -F draft=false", "gh api repos/acme/app/releases/1 -X PATCH -fdraft=false",
-                        "gh api repos/acme/app/releases -f tag_name=v1", "gh api repos/acme/app/releases -f tag_name=v1 -F draft=false"):
+                        "gh api -X PATCH repos/acme/app/releases/$ID -F draft=false", "gh api repos/acme/app/releases -f tag_name=v1", "gh api repos/acme/app/releases -f tag_name=v1 -F draft=false"):
             self.assert_refused(command)
 
     def test_every_other_gh_api_call_passes(self):

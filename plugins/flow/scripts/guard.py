@@ -67,11 +67,13 @@ API_FIELDS = {"-f", "--raw-field", "-F", "--field"}
 API_VALUED = API_FIELDS | {"-X", "--method", "-H", "--header", "-q", "--jq", "-t", "--template", "--input",
                            "--hostname", "-p", "--preview", "--cache"}
 MAIN_REF = re.compile(rf"repos/[^/]+/[^/]+/git/refs/heads/{MAIN}")
-RELEASES = re.compile(r"repos/[^/]+/[^/]+/releases(?P<one>/\d+)?")
+RELEASES = re.compile(r"repos/[^/]+/[^/]+/releases(?P<one>/(?!generate-notes$)[^/]+)?")
 # `git config` options that take the next word as their value.
 CONFIG_VALUED = {"-f", "--file", "--blob", "--type", "--default", "--comment", "--value", "--url"}
 # The hooks a folder must hold one of to be a checkout's own hooks folder.
-HOOKS = ("pre-commit", "commit-msg", "prepare-commit-msg", "pre-push", "pre-rebase", "pre-merge-commit", "post-checkout", "post-merge")
+HOOKS = ("pre-commit", "commit-msg", "prepare-commit-msg", "pre-push", "pre-rebase", "pre-merge-commit", "post-commit",
+         "post-checkout", "post-merge", "post-rewrite", "applypatch-msg", "pre-applypatch", "post-applypatch",
+         "reference-transaction")
 SHOWN = 5  # the changed files a refusal names
 
 
@@ -252,7 +254,9 @@ def config_refusal(args: list[str], folder: Path) -> str | None:
     if top and not value.is_absolute() and not options & {"--global", "--system"}:
         hooks = (top / value).resolve()
         own = top in hooks.parents and ".git" not in hooks.relative_to(top).parts and any((hooks / name).is_file() for name in HOOKS)
-    return None if own else "a hook is never bypassed: `core.hooksPath` is set only to the checkout's own hooks folder"
+    return None if own else (
+        "a hook is never bypassed: `core.hooksPath` is set only to a folder of the checkout that holds a git hook, by its"
+        " path from the root (`.githooks`), with no `--global` or `--system`")
 
 
 def push_refusal(args: list[str], folder: Path) -> str | None:
