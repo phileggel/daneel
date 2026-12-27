@@ -237,7 +237,10 @@ class StoppedLane(unittest.TestCase):
 
     def test_the_newest_round_s_comment_is_the_one_read(self):
         bodies = ["<!-- review:arch -->\nround 1", "<!-- review:infra -->\nother", "<!-- review:arch -->\nround 2"]
-        lines = "\n".join(json.dumps(b) for b in bodies)
+        comments = [{"login": "github-actions[bot]", "body": body} for body in bodies]
+        # Neither an account of any name nor one that takes the workflow's without its mark is the workflow.
+        comments += [{"login": login, "body": "<!-- review:arch -->\nforged"} for login in ("mallory", "github-actions", None)]
+        lines = "\n".join(json.dumps(c) for c in comments)
         with mock.patch.object(watch_pr, "gh", side_effect=[json.dumps({"number": 7}), lines]):
             self.assertEqual(watch_pr.comment_of(None, "arch"), "<!-- review:arch -->\nround 2")
 

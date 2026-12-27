@@ -190,10 +190,11 @@ root, which only add to the defaults (a lane name it does not know is an error):
 ```
 
 With `--since <ref>` the script also reads the lines the change adds to the paths given, for
-the `security` lane alone: it fires when a line of a `.rs`, `.ts` or `.tsx` file accesses a
-file, starts a process, reads an environment variable, opens a socket, is `unsafe`, builds
-SQL from text, uses the browser's storage, or runs text as code or HTML. Test files are
-left out. `/app:run-entry` and the `lanes` action pass it. A risk no such line shows is a
+the `security` lane alone. It fires on a line of a `.rs` file that accesses a file, starts a
+process, reads an environment variable, opens a socket, is `unsafe`, or puts a value in the
+text of an SQL statement; and on a line of a `.ts` or `.tsx` file that uses the browser's
+storage, opens a socket, imports Tauri's file or shell plugin, or runs text as code or HTML.
+Test files are left out. `/app:run-entry` and the `lanes` action pass it. A risk no such line shows is a
 path under `review.lanes.security`.
 
 In CI the project's workflow calls the `lanes` action (below): it takes `.claude/daneel.json`

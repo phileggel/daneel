@@ -367,7 +367,7 @@ def reviewer_heading(comments: list[str], check_name: str) -> str | None:
 
 def _reviewer_notes(number: int, failed: list[str]) -> dict[str, str]:
     """For the reviewer checks that completed without passing, what each one's sticky
-    comment says of its run. Best effort: the refusal is the product, the note an aid —
+    comment says of its run, read from the workflow's own comments alone. Best effort: the refusal is the product, the note an aid —
     a slow or failing call gives no note, never another error."""
     lanes = [name for name in failed if name.startswith("reviewer-")]
     if not lanes:
@@ -376,13 +376,14 @@ def _reviewer_notes(number: int, failed: list[str]) -> dict[str, str]:
         result = subprocess.run(
             [
                 "gh", "api", f"repos/{{owner}}/{{repo}}/issues/{number}/comments", "--paginate",
-                "--jq", ".[] | .body | @json",
+                "--jq", COMMENT_FIELDS,
             ],
             capture_output=True, text=True, check=False, timeout=30,
         )
         comments = [json.loads(line) for line in result.stdout.splitlines() if line.strip()]
     except (OSError, subprocess.TimeoutExpired, json.JSONDecodeError):
         return {}
+    comments = [comment["body"] for comment in comments if comment.get("login") == WORKFLOW_LOGIN]
     notes = {name: reviewer_heading(comments, name) for name in lanes}
     return {name: note for name, note in notes.items() if note}
 

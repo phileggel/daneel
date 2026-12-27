@@ -4,6 +4,11 @@ What a project must act on when it takes a new version of this plugin.
 
 ## Unreleased
 
+- `/flow:flow-audit` reads the comments and reviews of the workflow and of the accounts tied
+  to the repository alone (#440), in its records and in the lanes' figures. `left_out` counts
+  the others and names their accounts, and `author_tied` is false on an issue filed by such
+  an account. Before, the auditor read every comment, whoever wrote it.
+  To take it: a review bot other than the project's workflow is no longer in the figures.
 - `/flow:plan-batch` and `/flow:flow-audit` first run `pin-check.py`, which moves here from
   `app`, and stop when a plugin installed for the project is not the version its settings
   pin (#434). Before, a project that runs `flow` without `app` was not told that a `ref` it
@@ -17,7 +22,8 @@ What a project must act on when it takes a new version of this plugin.
   `gh issue view` (#439). The script gives the comments of the accounts tied to the
   repository (its owner, a member of its organization, a collaborator). It counts the other
   comments and names their accounts, without their text, and says when the issue's own
-  author is not tied to the repository. Before, a comment by any account reached the agent
+  author is not tied to the repository. Each comment says how its author is tied to it.
+  Before, a comment by any account reached the agent
   beside the owner's answers.
   To take it: an answer posted by a bot, or by an account that is not a collaborator, is no
   longer read; the owner writes it in the thread.
