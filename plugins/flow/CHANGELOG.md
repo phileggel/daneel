@@ -2,7 +2,7 @@
 
 What a project must act on when it takes a new version of this plugin.
 
-## Unreleased
+## flow 0.18.0 — 2026-12-27
 
 - The guard refuses three second ways to what it already refused, and one merge (#432):
   `gh api` that writes `git/refs/heads/main` or publishes a release; any `git config` that
