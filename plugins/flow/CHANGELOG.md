@@ -4,6 +4,12 @@ What a project must act on when it takes a new version of this plugin.
 
 ## Unreleased
 
+- The guard refuses three second ways to what it already refused, and one merge (#432):
+  `gh api` that moves `main` or publishes a release; `git config core.hooksPath`, set or
+  unset, except to a folder of the checkout that holds its hooks; `gh pr merge --admin`,
+  which merges past the required checks. Every other `gh api` call passes.
+  To take it: a clone's setup that sets `core.hooksPath` names the hooks folder by its path
+  from the checkout's root (`.githooks`) and runs there.
 - A new optional setting, `plan-batch.target`, fixes a batch's size in points (S 1, M 2, L 4,
   XL 8) (#444). `/flow:plan-batch` takes the Ready items by priority and stops around it; with
   fewer useful items it proposes them all. The board prints it beside the points of the last

@@ -6,12 +6,17 @@ Claude Code runs it on every `Bash`, `Edit`, `Write` and `MultiEdit` call of a p
 enables `flow` (`hooks/hooks.json`), the call on stdin as JSON. It refuses:
 
   git commit or git push with --no-verify   (git commit -n too), and git -c core.hooksPath
+  git config that sets core.hooksPath       or unsets it, except to a folder of the checkout
+                                            that holds the project's hooks: a clone's setup
   git push to main                          a refspec naming main, --all, --mirror, or
                                             no refspec or HEAD while main is checked out
   git push --force, -f, --force-with-lease  and a refspec starting with +; the push and
                                             landing scripts push with lease from their
                                             own process, which this hook does not see
   gh release create without --draft         and gh release edit --draft=false
+  gh api that does one of the two           a write of `git/refs/heads/main`; a release made
+                                            without `draft=true`, or edited with `draft=false`
+  gh pr merge --admin                       it merges past the required checks
   Edit or Write on .claude/settings.json    the owner edits it
   git reset --hard <commit>                 onto a commit other than HEAD while tracked
                                             files are changed: the move would discard
@@ -26,7 +31,7 @@ sent to the background (`cd x && y &`) is still followed. After a `cd` it cannot
 follow (`cd $FOLDER`, `cd -`, a folder that does not exist), a push is judged in the call's folder and a reset passes,
 except one whose `git -C` gives a whole path. A redirection is not read as an argument. It guards
 against a mistake, not a sandbox: a command hidden in `bash -c`, `$(...)` or a script is
-not read.
+not read, nor is a file `gh api --input` sends. Every other `gh api` call passes.
 
 Exit: 0 allowed · 1 the call could not be read (Claude Code goes on and shows the message)
       · 2 refused (Claude Code blocks the call and gives the agent the message)
@@ -54,11 +59,20 @@ COMMIT_VALUED = {"-m", "-F", "-C", "-c", "-t", "--message", "--file", "--author"
                  "--template", "--reuse-message", "--reedit-message", "--fixup", "--squash",
                  "--trailer", "--cleanup", "--pathspec-from-file"}
 COMMIT_VALUED_SHORT = set("mFCct")
+# `gh api` options that take the next word as their value; the ones that give a field, and
+# so make a call with no method a POST.
+API_FIELDS = {"-f", "--raw-field", "-F", "--field"}
+API_VALUED = API_FIELDS | {"-X", "--method", "-H", "--header", "-q", "--jq", "-t", "--template", "--input",
+                           "--hostname", "-p", "--preview", "--cache"}
+MAIN_REF = re.compile(rf"repos/[^/]+/[^/]+/git/refs/heads/{MAIN}")
+RELEASES = re.compile(r"repos/[^/]+/[^/]+/releases(?P<one>/\d+)?")
+# `git config` options that take the next word as their value.
+CONFIG_VALUED = {"-f", "--file", "--blob", "--type", "--default", "--comment", "--value", "--url"}
 SHOWN = 5  # the changed files a refusal names
 
 
 class Mistake(str):
-    """A refusal that keeps work from being lost; no line of method § 4 forbids the call."""
+    """A refusal of a call that no line of method § 4 names."""
 
 
 def parts(command: str) -> list[list[str] | str]:
@@ -76,9 +90,11 @@ def parts(command: str) -> list[list[str] | str]:
     target = False  # the next word is a redirection's target
     # shlex gives `)>` or `<(` as one word: each parenthesis is read apart.
     for word in (piece for word in words
-                 for piece in (re.findall(r"[()]|[^()]+", word) if set(word) <= set("&|;()<>") else [word])):
+                 for piece in (re.findall(r"[()]|[^()]+", word) if word and set(word) <= set("&|;()<>") else [word])):
         if target and word != "(":  # `<(`: a command follows, no target
             target = False
+        elif not word:  # an empty argument, `''`
+            current.append(word)
         elif word in OPERATORS or set(word) <= set("&|;()"):
             target = False
             if current:
@@ -173,6 +189,8 @@ def git_refusal(words: list[str], cwd: Path, known: bool = True) -> str | None:
         return "a hook is never bypassed: no `--no-verify`"
     if sub == "commit":
         return commit_refusal(args)
+    if sub == "config":
+        return config_refusal(args, folder)
     if sub == "push":
         return push_refusal(args, folder)
     if sub == "reset" and known:
@@ -197,6 +215,32 @@ def commit_refusal(args: list[str]) -> str | None:
                     skip = at == len(arg) - 2  # its value is the next word
                     break
     return None
+
+
+def config_refusal(args: list[str], folder: Path) -> str | None:
+    positional, options, skip = [], set(), False
+    for arg in args:
+        if skip:
+            skip = False
+        elif arg.startswith("-"):
+            options.add(arg)
+            skip = arg in CONFIG_VALUED
+        else:
+            positional.append(arg)
+    verb = positional.pop(0) if positional and positional[0] in ("get", "set", "unset", "list") else ""
+    if not positional or positional[0].lower() != "core.hookspath" or verb in ("get", "list"):
+        return None
+    if verb == "unset" or options & {"--unset", "--unset-all"}:
+        return "a hook is never bypassed: `core.hooksPath` is not unset"
+    if len(positional) < 2 or any(option.startswith("--get") for option in options):
+        return None  # a read
+    try:
+        top, value = folder.resolve(), Path(positional[1])
+        hooks = (top / value).resolve()
+        own = not value.is_absolute() and top in hooks.parents and ".git" not in hooks.parts and any(hooks.iterdir())
+    except OSError:  # no such folder
+        own = False
+    return None if own else "a hook is never bypassed: `core.hooksPath` is set only to the checkout's own hooks folder"
 
 
 def push_refusal(args: list[str], folder: Path) -> str | None:
@@ -245,7 +289,45 @@ def reset_refusal(args: list[str], folder: Path) -> str | None:
         " discard them, `git reset --hard` first")
 
 
+def api_refusal(args: list[str]) -> str | None:
+    """A `gh api` call that moves `main` or publishes a release."""
+    path, method, fields, body, at = "", "", {}, False, 0
+    while at < len(args):
+        arg, value = args[at], None
+        if arg.startswith("--") and "=" in arg:
+            arg, value = arg.split("=", 1)
+        elif re.match(r"-[XfFHqtp].", arg) and not arg.startswith("--"):
+            arg, value = arg[:2], arg[2:].removeprefix("=")
+        if value is None and arg in API_VALUED:
+            at += 1
+            value = args[at] if at < len(args) else ""
+        if arg in ("-X", "--method"):
+            method = (value or "").upper()
+        elif arg in API_FIELDS:
+            key, _, held = (value or "").partition("=")
+            fields[key] = held.lower()
+        elif arg == "--input":
+            body = True
+        elif not arg.startswith("-") and not path:
+            path = re.sub(r"^(https://api\.github\.com)?/", "", arg).split("?", 1)[0].rstrip("/")
+        at += 1
+    if (method or ("POST" if fields or body else "GET")) == "GET":
+        return None
+    if MAIN_REF.fullmatch(path):
+        return f"the agent never moves `{MAIN}`, by `gh api` either: land the branch through its PR"
+    release = RELEASES.fullmatch(path)
+    if release and method != "DELETE":
+        draft = fields.get("draft")
+        if draft in ("false", "0") or not release["one"] and draft != "true":
+            return "a release is published by the owner alone, by `gh api` either"
+    return None
+
+
 def gh_refusal(words: list[str]) -> str | None:
+    if words[1:2] == ["api"]:
+        return api_refusal(words[2:])
+    if words[1:3] == ["pr", "merge"] and {"--admin", "--admin=true"} & set(words[3:]):
+        return Mistake("nothing merges past the required checks: no `gh pr merge --admin`")
     published = {"--draft=false", "--draft=0"}
     if words[1:3] == ["release", "create"] and not any(
             word in ("--draft", "-d") or word.startswith("--draft=") and word not in published

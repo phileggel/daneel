@@ -63,6 +63,20 @@ class Guard(unittest.TestCase):
                         "git rebase --no-verify main"):
             self.assert_refused(command)
 
+    def test_the_hooks_path_is_set_only_to_the_checkout_s_own_folder(self):
+        for name in (".githooks", "empty"):
+            (self.repo / name).mkdir(exist_ok=True)
+        (self.repo / ".githooks/pre-commit").write_text("#!/bin/sh\n")
+        for command in ("git config core.hooksPath /dev/null", "git config --local core.hookspath nowhere", "git config core.hooksPath empty",
+                        "git config core.hooksPath ''", "git config core.hooksPath .git/hooks", "git config core.hooksPath ../elsewhere",
+                        "git config --global core.hooksPath /tmp", "git config set core.hooksPath /dev/null",
+                        "git config --unset core.hooksPath", "git config unset core.hooksPath", "git add . && git config core.hooksPath /dev/null"):
+            self.assert_refused(command)
+        for command in ("git config core.hooksPath .githooks", "git config --local core.hooksPath ./.githooks", "git config set core.hooksPath .githooks",
+                        "git config core.hooksPath", "git config --get core.hooksPath", "git config get core.hooksPath",
+                        "git config user.name core.hooksPath", "git config --list"):
+            self.assert_allowed(command)
+
     def test_a_commit_s_own_options_pass(self):
         for command in ("git commit -m 'fix: no n here'", "git commit -am x", "git commit -m -n",
                         "git commit --fixup abc123", "git commit -F body.txt"):
@@ -74,6 +88,28 @@ class Guard(unittest.TestCase):
                         "git push origin feat/12-thing:refs/heads/main", "git push --all origin",
                         "git push --mirror origin"):
             self.assert_refused(command)
+
+    def test_gh_api_neither_moves_main_nor_publishes_a_release(self):
+        for command in ("gh api -X PATCH repos/acme/app/git/refs/heads/main -f sha=abc", "gh api repos/acme/app/git/refs/heads/main -f sha=abc",
+                        "gh api --method=PATCH /repos/{owner}/{repo}/git/refs/heads/main --input body.json",
+                        "gh api -XDELETE https://api.github.com/repos/acme/app/git/refs/heads/main",
+                        "gh api -X PATCH repos/acme/app/releases/1 -F draft=false", "gh api repos/acme/app/releases/1 -X PATCH -fdraft=false",
+                        "gh api repos/acme/app/releases -f tag_name=v1", "gh api repos/acme/app/releases -f tag_name=v1 -F draft=false"):
+            self.assert_refused(command)
+
+    def test_every_other_gh_api_call_passes(self):
+        for command in ("gh api repos/acme/app/git/refs/heads/main", "gh api -X GET repos/acme/app/releases -f per_page=5",
+                        "gh api repos/acme/app/releases/1 --jq .draft", "gh api -X PATCH repos/acme/app/releases/1 -f body=notes",
+                        "gh api repos/acme/app/releases -f tag_name=v1 -F draft=true", "gh api repos/acme/app/releases/generate-notes -f tag_name=v1",
+                        "gh api -X DELETE repos/acme/app/releases/1", "gh api -X PATCH repos/acme/app/git/refs/heads/feat/main -f sha=abc",
+                        "gh api graphql -f query='{viewer{login}}'", "gh api repos/acme/app/issues/1/comments -f body='draft=false'",
+                        "gh api -X PUT repos/acme/app/rulesets/1 --input rules.json"):
+            self.assert_allowed(command)
+
+    def test_a_merge_past_the_required_checks_is_refused(self):
+        self.assert_refused("gh pr merge 12 --squash --admin")
+        self.assertIn("guard (flow): nothing merges past", self.bash("gh pr merge --admin 12").stderr)
+        self.assert_allowed("gh pr merge 12 --squash")
 
     def test_a_push_from_main_is_refused_when_it_names_no_branch(self):
         self.on("main")
