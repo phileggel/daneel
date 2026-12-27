@@ -24,6 +24,10 @@ headed `## reviewer-<lane> — no report` or `— did not run …`): the stated 
 the session said, when that is the usage limit, the reset time, and when its commands
 were refused, that it is a fault of the setup and no lane to run again. Anyone can comment
 on a public repository's pull request: a lane's comment is one the workflow's own login wrote.
+
+When the checks end, green or red, each 🔵 of a lane's newest report is printed, `🔵
+reviewer-<lane>: <its words>`: it stops no merge, and the agent answers it with the
+other findings (`run-entry` Step 8). It changes no exit code.
 """
 
 from __future__ import annotations
@@ -51,6 +55,12 @@ SAID = re.compile(r"\n\nSession said:\n\n(?P<said>>.*)", re.S)
 USAGE_LIMIT = re.compile(
     r"\b(?:usage|rate) limit\b.*?\bresets?\b(?: at)?\s+(?P<when>\d{1,2}(?::\d{2})?\s*(?:am|pm)?(?:\s*\(?UTC\)?)?)", re.I | re.S
 )
+SEVERITY = re.compile("[🔴🟡🔵ℹ]")
+LANE_COMMENT = re.compile(r"^<!-- review:(?P<lane>[\w-]+) -->")
+# A line that only counts (`🔴 0 critical, 🟡 1 warning(s), 🔵 2 suggestion(s) across 3 file(s).`).
+COUNT = re.compile(r"🔵\s*\d+\s+suggestion")
+# A section title written without `#`: a sign and a section word alone (`**🔵 Suggestions**`).
+SECTION = re.compile(r"^[\s*]*(?:[🔴🟡🔵]|ℹ️?)\s*(?:critical|warnings?|suggestions?)\s*(?:\([^)]*\))?[\s:*]*$", re.I)
 LIMITED = re.compile(r"\b(?:usage|rate|session|weekly) limit\b", re.I)
 
 
@@ -150,6 +160,34 @@ def usage_limit_reset(said: str) -> str | None:
     """The reset time when the session's words say a usage limit stopped it, as they give it."""
     found = USAGE_LIMIT.search(said)
     return found.group("when").strip() if found else None
+
+
+def suggestions(report: str) -> list[str]:
+    """The 🔵 findings of a lane's report: each top-level item under a heading that carries
+    🔵, and any other line whose first severity sign is one and that does not count them."""
+    under, found = "", []  # the sign of the section the line is in
+    for line in report.splitlines():
+        first = SEVERITY.search(line)
+        if line.lstrip().startswith("#") or SECTION.match(line):
+            under = first.group() if first else ""
+        elif under and line.startswith("- "):
+            if under == "🔵":
+                found.append(_plain(line[2:].strip()))
+        elif first and first.group() == "🔵" and not COUNT.search(line):
+            found.append(_plain(line.split("🔵", 1)[1].strip(" :—-*")))
+    return found
+
+
+def tell_suggestions(comments: list[str], out: Callable[[str], None]) -> None:
+    """Print each 🔵 of each lane's newest comment, the pull request's comments oldest first."""
+    newest = {}
+    for body in comments:
+        lane = LANE_COMMENT.match(body)
+        if lane:
+            newest[lane["lane"]] = body
+    for lane, body in sorted(newest.items()):
+        for words in suggestions(body):
+            out(f"🔵 {LANE}{lane}: {words}")
 
 
 def explain(failed: list[Run], comment_of: Callable[[str], str | None], out: Callable[[str], None]) -> int:
@@ -324,17 +362,20 @@ def local_commit(pull: str | None, say: Callable[[str], None]) -> str:
         return ""
 
 
-def comment_of(pull: str | None, lane: str) -> str | None:
-    """The newest comment the workflow wrote for a reviewer lane on the pull request, or None."""
+def workflow_comments(pull: str | None) -> list[str] | None:
+    """The comments the workflow wrote on the pull request, oldest first, or None when they cannot be read."""
     try:
         number = json.loads(gh("pr", "view", *([pull] if pull else []), "--json", "number"))["number"]
-        # One JSON object per line; the marker is matched here, so the lane's name never enters a jq filter.
         lines = gh("api", f"repos/{{owner}}/{{repo}}/issues/{number}/comments", "--paginate", "--jq", ".[] | {login: .user.login, body} | @json")
         comments = [json.loads(line) for line in lines.splitlines() if line.strip()]
-        bodies = [comment["body"] for comment in comments if comment["login"] == WORKFLOW_LOGIN]
+        return [comment["body"] for comment in comments if comment["login"] == WORKFLOW_LOGIN]
     except (GitHubError, CannotWatch, json.JSONDecodeError, KeyError, TypeError):
         return None
-    return next((body for body in reversed(bodies) if body.startswith(f"<!-- review:{lane} -->")), None)
+
+
+def comment_of(comments: list[str], lane: str) -> str | None:
+    """The newest of the workflow's comments for a reviewer lane, or None."""
+    return next((body for body in reversed(comments) if body.startswith(f"<!-- review:{lane} -->")), None)
 
 
 def runs_of(sha: str) -> list[Run]:
@@ -373,7 +414,13 @@ def main(argv: list[str] | None = None) -> int:
             lambda: head_of(args.pull), runs_of, required, say, time.sleep, time.monotonic, args.interval, args.timeout,
             expected=local_commit(args.pull, say), report_failed=failed.extend,
         )
-        return explain(failed, lambda lane: comment_of(args.pull, lane), say) if code == 1 else code
+        if code not in (0, 1):
+            return code
+        comments = workflow_comments(args.pull)
+        if comments is None:
+            say("the pull request's comments could not be read: read each lane's report yourself, its 🔵 included")
+        tell_suggestions(comments or [], say)
+        return explain(failed, lambda lane: comment_of(comments or [], lane), say) if code == 1 else code
     except NotOpen as state:
         say(f"PULL REQUEST {state}: nothing to watch")
         return 4

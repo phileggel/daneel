@@ -242,7 +242,33 @@ class StoppedLane(unittest.TestCase):
         comments += [{"login": login, "body": "<!-- review:arch -->\nforged"} for login in ("mallory", "github-actions", None)]
         lines = "\n".join(json.dumps(c) for c in comments)
         with mock.patch.object(watch_pr, "gh", side_effect=[json.dumps({"number": 7}), lines]):
-            self.assertEqual(watch_pr.comment_of(None, "arch"), "<!-- review:arch -->\nround 2")
+            self.assertEqual(watch_pr.comment_of(watch_pr.workflow_comments(None), "arch"), "<!-- review:arch -->\nround 2")
+
+    def test_each_suggestion_of_a_lane_s_newest_report_is_told(self):
+        old = "<!-- review:backend -->\n## a.rs\n### 🔵 Suggestion (consider)\n- Line 1: gone\n"
+        report = ("<!-- review:backend -->\n## reviewer-backend — 2 files reviewed\n\n"
+                  "🔴 0 critical, 🟡 1 warning(s), 🔵 3 suggestion(s) across 2 file(s).\n\n## a.rs\n"
+                  "### 🟡 Warning (should fix)\n- Line 9: a warning, 🔵 rather than 🔴\n"
+                  "### 🔵 Suggestion (consider)\n- Line 42: log what is skipped\n  more of it\n- Line 50: a shorter name, no 🟡\n"
+                  "### ℹ️ Older, not introduced by this branch\n- Line 60: old\n**Naming**: 🔵 one more\n")
+        plain = "<!-- review:arch -->\n🔵 Suggestions\n- a hint\n🟡 Warnings\n- a finding\n"
+        out = []
+        watch_pr.tell_suggestions([old, plain, "🔵 not a lane's", report], out.append)
+        self.assertEqual(out, ["🔵 reviewer-arch: a hint", "🔵 reviewer-backend: Line 42: log what is skipped",
+                               "🔵 reviewer-backend: Line 50: a shorter name, no 🟡", "🔵 reviewer-backend: one more"])
+
+    def test_the_suggestions_are_told_on_a_green_watch_and_change_no_exit_code(self):
+        comments = ["<!-- review:arch -->\n### 🔵 Suggestion (consider)\n- a hint\n"]
+        for code in (0, 1):
+            for read, line in ((comments, "🔵 reviewer-arch: a hint"), (None, "the pull request's comments could not be read")):
+                printed = io.StringIO()
+                with tempfile.TemporaryDirectory() as folder, contextlib.redirect_stdout(printed), \
+                        mock.patch.object(watch_pr, "ROOT", Path(folder)), mock.patch.object(watch_pr, "watch", return_value=code), \
+                        mock.patch.object(watch_pr, "local_commit", return_value=""), \
+                        mock.patch.object(watch_pr, "workflow_comments", return_value=read):
+                    (Path(folder) / "required-checks.json").write_text('{"checks": ["Backend"]}', encoding="utf-8")
+                    self.assertEqual(watch_pr.main(["7"]), code)
+                self.assertIn(line, printed.getvalue())
 
     def explain(self, comments, *names):
         self.out = []
