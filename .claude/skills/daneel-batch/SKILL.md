@@ -40,9 +40,9 @@ For each issue, in order:
 1. Read the issue and its comments: the Decision says yes to the form the challenge
    reduced, not to the first text. An owner's request made during the batch is written on
    the issue it changes.
-2. Set it In progress. Branch from `main`, or from one in review, then rebase and push after
-   its merge. Issues that change the same text share a pull request. Commit before running a script that
-   changes checkouts.
+2. Set it In progress. Branch from `main`, or from one in review: kept local until its merge,
+   then rebased. Issues that change the same text share a pull request. Commit before
+   running a script that changes checkouts.
 3. Open the pull request: `Closes #<n>`, what changes, what is tested and what is not. A
    goal left partial is refused.
 4. Wait in the background until neither `validate` nor `review` is pending on the head, and
