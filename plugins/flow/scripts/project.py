@@ -5,8 +5,8 @@ builds those commands, or looks up their ids, by hand.
   project.py board
       where the Project stands, for `/flow:plan-batch`: its items by Status (the Done
       ones counted), the `needs-owner` issues, the open issues not on the Project, the
-      open Dependabot PRs, every open PR with its checks, the sizes of the last two
-      batches and the last two `batch-audit` issues. A part GitHub did not give says
+      open Dependabot PRs, every open PR with its checks, the points and sizes of the last
+      two batches beside `plan-batch.target`, and the last two `batch-audit` issues. A part GitHub did not give says
       `unknown`, never none.
   project.py batch [--name]
       the batch, for `/app:run-batch`: every item that holds the Batch of the Queued
@@ -40,7 +40,8 @@ builds those commands, or looks up their ids, by hand.
       batch's tag takes its Batch, so one name is one batch.
 
 The Project is the project's: `.claude/daneel.json`, key `plan-batch`, gives its `owner`
-and `number` (and `workflow`, which `/flow:plan-batch` reads). Its fields are the
+and `number` (and `workflow`, which `/flow:plan-batch` reads). Its optional `target` is a
+batch's size in points (S 1, M 2, L 4, XL 8, no size 2): the board prints it. Its fields are the
 method's: Status, with the options the command needs, and Batch.
 
 `--dry-run` reads as usual and prints each command that would write, running none.
@@ -52,7 +53,7 @@ stops it there: what was written before stays written, each done step is printed
 running the same command again does the whole of it again, to the same end.
 
 Exit codes: 0 done, or what was asked printed; 1 refused, the reason printed (no
-Project set, a parent or an issue sent back that is not on the Project, a field missing,
+Project set, a `target` that is no whole number above 0, a parent or an issue sent back that is not on the Project, a field missing,
 a Batch that names an ended batch, a `gh` call that failed);
 2 usage error.
 """
@@ -66,7 +67,9 @@ import sys
 from collections import Counter
 from pathlib import Path
 
-SETTINGS = {"owner", "number", "workflow"}  # what a piece reads under `plan-batch`
+SETTINGS = {"owner", "number", "workflow", "target"}  # what a piece reads under `plan-batch`
+WEIGHTS = {"size:S": 1, "size:M": 2, "size:L": 4, "size:XL": 8}  # `method.md` § 3, as `backlog.py` weighs an issue
+NO_SIZE = 2
 STATUSES = ("Inbox", "Ready", "Queued", "In progress", "In review", "Done")
 BATCH = re.compile(r"\d{4}-\d{2}-\d{2}(\.\d|[a-z])?")  # a second batch that day: `.2`, or a letter
 ITEM = re.compile(r"(?:#?(\d+)|pr:(\d+))", re.IGNORECASE)
@@ -123,8 +126,8 @@ def read(*args: str) -> object:
         raise Refused(f"{told(args)} did not answer in JSON: {error}") from error
 
 
-def settings(root: Path) -> tuple[str, str]:
-    """The Project's owner and number, from the project's `.claude/daneel.json`."""
+def settings(root: Path) -> tuple[str, str, int | None]:
+    """The Project's owner and number, and a batch's target if one is set, from the project's `.claude/daneel.json`."""
     path = root / ".claude" / "daneel.json"
     try:
         own = json.loads(path.read_text(encoding="utf-8")).get("plan-batch", {}) if path.exists() else {}
@@ -135,14 +138,17 @@ def settings(root: Path) -> tuple[str, str]:
         raise Refused(f"unknown plan-batch settings in {path}: {', '.join(sorted(unknown))}")
     if not own.get("owner") or not own.get("number"):
         raise NoProject(f"no Project set: `plan-batch.owner` and `plan-batch.number` in {path} (`/flow:init` sets them)")
-    return str(own["owner"]), str(own["number"])
+    target = own.get("target")
+    if target is not None and (type(target) is not int or target < 1):
+        raise Refused(f"`plan-batch.target` in {path} is {target!r}: a batch's size is a whole number of points above 0")
+    return str(own["owner"]), str(own["number"]), target
 
 
 class Project:
     """The Project as GitHub gives it, each part read once, when first asked for."""
 
-    def __init__(self, owner: str, number: str, dry: bool = False):
-        self.owner, self.number, self.dry = owner, number, dry
+    def __init__(self, owner: str, number: str, target: int | None = None, dry: bool = False):
+        self.owner, self.number, self.target, self.dry = owner, number, target, dry
         self._board = self._refused = self._repository = None
 
     def board(self) -> dict:
@@ -315,6 +321,10 @@ def checks(pull: dict) -> str:
     return ", ".join(f"{count} {end}" for end, count in sorted(ends.items())) or "no check"
 
 
+def points(item: dict) -> int:
+    return next((WEIGHTS[label] for label in item.get("labels") or [] if label in WEIGHTS), NO_SIZE)
+
+
 def show_board(project: Project) -> list[str]:
     out = []
 
@@ -366,11 +376,11 @@ def show_board(project: Project) -> list[str]:
                 if "dependabot" not in (pull.get("author") or {}).get("login", "")]
 
     def last_batches() -> list[str]:
-        rows = []
+        rows = [f"Target: {project.target} points (`plan-batch.target`)"] if project.target else []
         for batch in sorted({item["batch"] for item in project.items if item.get("batch")}, reverse=True)[:2]:
             held = [item for item in project.items if item.get("batch") == batch]
             sizes = Counter(label for item in held for label in item.get("labels") or [] if label.startswith("size:"))
-            rows.append(f"Batch {batch}: {len(held)} items" + (", " + ", ".join(f"{count} {size}" for size, count in sorted(sizes.items())) if sizes else ", no size label"))
+            rows.append(f"Batch {batch}: {len(held)} items, {sum(map(points, held))} points" + (", " + ", ".join(f"{count} {size}" for size, count in sorted(sizes.items())) if sizes else ", no size label"))
         return rows
 
     def audits() -> list[str]:

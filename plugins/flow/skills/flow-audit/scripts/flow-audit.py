@@ -766,13 +766,16 @@ def collect_records(pull_requests: list[dict], since: datetime, until: datetime)
         search_issues(f"label:{NOT_WORK}"), key=lambda i: i["createdAt"], reverse=True
     )
     pulls, issues = collect_pull_request_records(merged), issues_in_window(window, since, until)
-    left_out = [account for item in (*pulls, *issues) for account in item["left_out"]]
+    flow = search_issues("is:open label:flow")
+    # Over every issue read, each once: one that only a left-out account discussed is in no list.
+    read = {issue["number"]: issue for issue in (*window, *audits[:2], *flow)}
+    left_out = [account for item in (*pulls, *read.values()) for account in item["left_out"]]
     return {
         "pull_requests": pulls,
         "issues": issues,
         "left_out": {"comments": len(left_out), "accounts": sorted(set(left_out))},
         "batch_audits": audits[:2],
-        "open_flow": search_issues("is:open label:flow"),
+        "open_flow": flow,
     }
 
 

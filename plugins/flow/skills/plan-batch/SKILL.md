@@ -23,10 +23,10 @@ not the version the project pins; stop with its lines. Exit 2: say why and go on
 
 `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/project.py board` prints where the Project stands (`plan-batch.owner`, `.number` in `.claude/daneel.json`): the items by
 Status, the `needs-owner` issues, open issues not on the Project, open Dependabot PRs,
-open PRs and checks, the last two batches' sizes and `batch-audit` issues. A part
+open PRs and checks, the last two batches' points beside `plan-batch.target`, `batch-audit` issues. A part
 it marks `unknown` is reported as unknown, never as none. Exit 1: refused, the reason
 printed (no `owner` or `number`: `/flow:init` sets them); stop.
-An issue's text: `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/issue.py 123`
+An issue: `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/issue.py 123`
 (exit 1: say why).
 
 ## Step 2 — Check what is not Ready
@@ -51,8 +51,8 @@ propose its first slice as a sub-issue.
 ## Step 4 — Propose
 
 1. **Needs you** — the decisions and drafts of Steps 2 and 3, one line each.
-2. **In flight** — open PRs and their checks. The sum of the proposal's `size:`
-   labels beside the sums of the last batches, the proposal stopping at the latter.
+2. **In flight** — open PRs and their checks. The proposal's points beside
+   the target the board prints, else the last batches', where it stops (method § 2).
 3. **Proposed batch** — in the method's order: each line `#123`, a
    concise summary, at most a clause on why it sits there; where two ordering rules
    disagree, one line says so. Nothing waiting on the owner is in it.

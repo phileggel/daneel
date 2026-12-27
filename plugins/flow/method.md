@@ -23,8 +23,7 @@ its release); where the two disagree on what is here, this file is the rule.
 The owner is not the QA: no issue waits for the owner to check by hand that what was
 built works. A Done-when clause the agent cannot run becomes a test of the harness, or,
 when that test is larger than the issue, a `task` issue that asks for it, and the issue
-closes on what the harness proves. What the owner notices while using the product is
-welcome and no gate.
+closes on what the harness proves.
 
 ## 2. Issues and the Project
 
@@ -51,8 +50,8 @@ closes the issue.
   `/flow:plan-batch` proposes it and the owner confirms it.
 - **What waits on the owner** is a comment on the issue and the `needs-owner` label; the
   owner answers in the thread and the label goes once nothing is open. A feature or bug
-  the agent files waits for the owner to confirm its User value. The agent does not
-  change, without asking, what the owner confirmed.
+  the agent files waits in the Inbox, with no comment or `needs-owner`, until the owner
+  confirms its User value. Without asking, the agent changes nothing the owner confirmed.
 - **A bug is always filed**, even when fixed in the same session: its PR closes
   it. A chat request that is not a bug needs no issue: the PR is its record. An issue
   someone else opens is given its label, its form's fields and its size.
@@ -114,9 +113,9 @@ closes the issue.
   addition). A cut during a batch is the owner's.
 - **What enters**: the Ready items by priority, highest first, where the project marks
   one; an item much alike one that enters (the same files, the same screen) comes with it.
-- **Sized by its work**, not its number of items: the sum of the proposal's sizes stops
-  at what the last batches merged (their `batch-audit` issues), both figures said. About
-  a third of it goes to tasks. A programme enters as its first slice.
+- **Sized by its work**, not its number of items: the sum of the proposal's sizes
+  (§ 3's weights) stops around `plan-batch.target`, else at what the last batches merged,
+  both figures said. With fewer useful items, it takes all and adds none. The size the owner asks for a batch wins. A programme enters as its first slice.
 - **The order**: first what the owner asked for next; then by kind: dependency updates
   and the tasks on the harness or on how the work moves, which serve the rest of the
   batch; bugs, ahead of any cut; other tasks; features. Inside a kind: an item with an
@@ -153,8 +152,9 @@ marks every issue it files (`agent-filed`, or `backlog.coder_mark`).
 - The same gate failing three times on one task → open question, stop.
 - A test that fails for a reason the change cannot explain is flaky. It is never accepted,
   by a re-run or a skip: a `task` issue labelled `flaky` is filed with the failure
-  text and the run's link, and its own PR fixes the cause and closes the issue before
-  the task goes on.
+  text and the run's link, and its own PR fixes the cause, proves the fix by
+  repeated runs where the test failed (in CI if it failed there), and closes the issue
+  before the task goes on.
 - **Never:**
   - do what the project's core rules forbid;
   - change the batch without the owner's yes, except by a slice (§ 2);
@@ -187,8 +187,6 @@ checked again on what it changed.
 - **A release the owner holds** (a known vulnerability in what ships) is not cut: the
   vulnerability's issue is queued first in the next batch.
 
-A batch is named by its dates, never by a version number, and ends at its tag.
-
 ## 6. The flow audit
 
 After a batch ends, `/flow:flow-audit` audits it once, on its `batch-audit` issue, and
@@ -204,8 +202,7 @@ dropped; the next audit says if the problem came back.
 ## 7. Conventions
 
 - **Tools the flow needs** are added for good — a script with its tests, a recipe —
-  never rewritten in a session's scratch folder. Each is judged again at the audit that
-  follows a batch: keep, fold or remove.
+  never rewritten in a session's scratch folder.
 - **The usage log** (optional): `logs/usage.log`, local, never committed, one line per
   run of a project script or recipe, emptied once its figures are in the batch's audit
   (its format: `audit.md`, What the project provides). Nothing is logged in CI. Skills
@@ -249,7 +246,8 @@ The checklist `/flow:init` sets up.
 - **`logs/`**, gitignored; `logs/usage.log` optional (§ 7).
 - **`.claude/daneel.json`**, the project's own part, one key per piece:
   - `plan-batch.owner`, `plan-batch.number` — the Project's owner and number, and
-    optionally `plan-batch.workflow` — the project's rules document, its additions to this method;
+    optionally `plan-batch.workflow` — the project's rules document, its additions to this
+    method — and `plan-batch.target`, a batch's size in points (§ 2);
   - `backlog.coder_mark`, `backlog.waived`, `backlog.target` — optional (§ 3);
   - `flow-audit.round_workflow`, `.commit_types`, `.guides`, `.records`, `.path_roots` —
     optional, each replacing its default (`audit.md`).

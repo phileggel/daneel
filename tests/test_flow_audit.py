@@ -1190,6 +1190,13 @@ class RecordsTest(unittest.TestCase):
         self.assertEqual(records["left_out"], {"comments": 2, "accounts": ["mallory"]})
         self.assertNotIn("forged", json.dumps(records))
 
+    def test_an_old_issue_only_a_left_out_account_discussed_is_counted(self):
+        old = flow_audit.shape_issue(issue_node(1, "2026-09-01T08:00:00Z", comments=[comment("2026-10-04T10:00:00Z", "x", "mallory", "NONE")]))
+        with mock.patch.object(flow_audit, "collect_pull_request_records", return_value=[]), \
+                mock.patch.object(flow_audit, "search_issues", return_value=[old]):
+            records = flow_audit.collect_records([], SINCE, UNTIL)
+        self.assertEqual((records["issues"], records["left_out"]["comments"]), ([], 1))
+
     def test_the_queries_ask_who_wrote_each_text(self):
         for record, texts in ((flow_audit.PULL_REQUEST_RECORD, 2), (flow_audit.ISSUE_RECORD, 2)):
             self.assertEqual(record.count("author { __typename login } authorAssociation"), texts)

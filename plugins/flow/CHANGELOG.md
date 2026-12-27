@@ -4,6 +4,20 @@ What a project must act on when it takes a new version of this plugin.
 
 ## Unreleased
 
+- A new optional setting, `plan-batch.target`, fixes a batch's size in points (S 1, M 2, L 4,
+  XL 8) (#444). `/flow:plan-batch` takes the Ready items by priority and stops around it; with
+  fewer useful items it proposes them all. The board prints it beside the points of the last
+  two batches, which stay the measure without the setting. The rule that gave a third of a
+  batch to tasks is gone: the priority decides.
+  To take it: set `plan-batch.target` in `.claude/daneel.json` if you want a fixed size.
+- The fix of a flaky test is proved by repeated runs where the test failed, in CI if
+  it failed there, before its issue closes (#442). Before, a proof made on another machine closed it.
+  To take it: a project with no CI job that repeats one test needs one when a test is flaky.
+- A feature or bug the agent files waits in the Inbox for the owner to confirm its User
+  value, with no comment and no `needs-owner` label (#445): the label stays for an open question.
+  To take it: remove `needs-owner` from an issue that carries it for this reason alone.
+- `/flow:flow-audit` counts the comments left out over every issue it read, and reads a
+  thread it lacks by `issue.py`. To take it: nothing.
 - `/flow:flow-audit` reads the comments and reviews of the workflow and of the accounts tied
   to the repository alone (#440), in its records and in the lanes' figures. `left_out` counts
   the others and names their accounts, and `author_tied` is false on an issue filed by such

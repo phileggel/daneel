@@ -4,6 +4,12 @@ What a project must act on when it takes a new version of this plugin.
 
 ## Unreleased
 
+- The batch sweep's record, which opens the `batch-audit` issue, names each finding with its
+  place and its verdict (#443). Before, a count for each lane was enough, and nobody could
+  check later what had been decided. To take it: nothing.
+- After a CI review, the fix of a 🔵 and the `FP` comment of any false finding go in only with
+  another push of the branch, and a fault the agent finds when reading a Dependabot pull
+  request goes to the owner before `merge.py` (#435, #437). To take it: nothing.
 - `watch-pr.py` prints each 🔵 of the lanes' reports when the checks end, green or red, and
   `/app:run-entry` answers them in the comment that grades the other findings (#437). Before,
   nothing showed a 🔵 to the agent, and it was merged unread. A 🔵 still stops no merge.

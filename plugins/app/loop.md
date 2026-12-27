@@ -11,8 +11,7 @@ mocks live, its release steps.
 
 A task — a Queued item, an issue the owner names, or a chat request (its record is the
 PR body) — lands on `main` through a PR with every check green. `/app:run-entry` holds
-its steps, in order, with their commands. Here, the rules of those steps that the skill
-does not state:
+its steps, in order, with their commands. Here, what the skill does not state:
 
 - **The questions** come first (the method's decision scan), with two readings the code
   an issue changes does not show:
@@ -101,10 +100,8 @@ code rules (`review.rules`), which win where they differ.
 - **Ubiquitous language** in every identifier (`review.glossary`).
 - **No private data** in logs, commits, fixtures or PR text.
 - **Surgical:** touch the file set the task needs; boyscout inside it, never beyond.
-- **Read the gold first.** Before changing a pattern with a named reference, read it; it
-  wins over the design in mind.
-- **Check the ADRs before writing "cannot".** Before stating that something cannot be
-  done, grep the ADRs: a solved constraint is recorded there.
+- **Read the gold first**: a pattern's named reference wins over the design in mind.
+- **Check the ADRs before writing "cannot"**: a solved constraint is recorded there.
 - **A moved or removed symbol** is searched by its bare name and by every re-export, not its
   canonical path alone.
 
@@ -131,8 +128,9 @@ A CI 🔴 or 🟡's line quotes its opening words; `merge.py` refuses without it
   owner's decision. A measurement may be made on the branch; its code may still show a
   finding factually wrong, quoting the line.
 - **(c) one-off** false positive → inline comment `<reviewer> FP: <reason> — see PR #NN`.
-- **In CI**, once graded, a lane's check passes on the next push or a re-run of its job. A false 🔴, security aside: its grade, then the re-run; that
-  comment only with another push.
+- **In CI**, once graded, a lane's check passes on the next push or a re-run of its job. A false
+  🔴, security aside: its grade, then the re-run. A 🔵's fix, or the `FP` comment of a false
+  finding, goes in only with another push.
 - **(c) pattern** → a "not a finding" rule in the lane's rules document (`review.rules`;
   a lane without one, an issue on daneel), at its gate (§ 2); until the owner's yes,
   (c) one-off. A reviewer ignores a rule the branch adds, so it applies from the next PR.
@@ -190,7 +188,8 @@ A Dependabot PR's green reviewer checks are skips, not reviews. Once queued, the
 checks each pinned commit against the upstream tag it names; runs run-entry's `merge.py` on its
 branch. When it rebases, its push runs the reviewers for real: grade that review (a warning is
 not merged past), then `merge.py` again once green. When the branch is already current,
-no lane runs: that reading is the review.
+no lane runs: that reading is the review, and a fault it finds goes to the owner before
+`merge.py`.
 
 ### Batch sweep
 
@@ -212,21 +211,20 @@ Then the dead code:
 Exit 1: each line is a finding; a kept item is named in `dead-code.keep`, with why. Exit 2:
 it could not run; say why.
 What they find is listed for the owner, not fixed: each with evidence and a verdict
-(file, or drop and why), bugs first; no missing test or spec's wording. Except (method
+(file, fold, or drop and why), bugs first; no missing test or spec's wording. Except (method
 § 5): users at risk; a waived finding, filed at once. Items the owner adds after it get a
-second sweep before the batch ends, on what merged since (`<tag>` the commit the first
+second sweep, on what merged since (`<tag>` the commit the first
 read up to).
 
 The batch's `batch-audit` issue opens with the sweep's record: each lane run, its
-`## Files read`, and `dead-code.py`'s exit.
+`## Files read`, each finding with its place and its verdict, and `dead-code.py`'s exit.
 
 ### Shell calls
 
 Every shell call is one command that a line of the skill's `allowed-tools` or of the
-project's allow list (`.claude/settings.json`) names, so no permission is asked in
-chat, nor refused in CI:
+project's allow list (`.claude/settings.json`) names, so neither chat nor CI stops it:
 
-- no `cd … &&`, no `&&`, `||`, `;` or `$(...)` chain, in a prompt as in a call (the allow
+- no `cd … &&`, `&&`, `||`, `;` or `$(...)` chain, in a prompt as in a call (the allow
   list matches a literal prefix): `git -C <path>` reaches another directory, a multi-line
   edit goes through `python3 - <<'EOF'`, more logic into a script by name;
 - a message or a body goes in a file (`gh pr create --body-file`), never on the command
