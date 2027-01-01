@@ -1,16 +1,15 @@
 # Backend rules
 
-The rules of a Tauri app's Rust backend (`src-tauri/`). The project's backend rules add
+The rules of a Tauri app's Rust backend (`src-tauri/`). The project's rules add
 to them and state each exception as `except`; the project's win. An
 ID never changes.
 
-Where these rules say nothing of a mechanism, read the project's docs (ADRs, error
-model, architecture), then the code of the nearest context; if neither answers,
-ask the owner.
+Where these rules are silent, read the project's docs (ADRs, error model,
+architecture), then the nearest context's code, then ask the owner.
 
 A rule that ends with a name in parentheses is checked by that script or lint: its
-failure says what to fix. The reviewer judges every other rule, and a
-checked one until the project runs its check.
+failure says what to fix. A reviewer judges the other rules,
+what a `for` leaves out, and a lint the project does not run.
 
 ## Structure
 
@@ -43,7 +42,8 @@ checked one until the project runs its check.
 - **BE-2** A context imports no other context and no use case. Outside a context, import
   `crate::context::<context>::<Item>`, never a path inside it (arch-check).
 - **BE-3** A use case imports contexts, never another use case. A use case that imports
-  one context only is misplaced: its work is that context's service's (arch-check).
+  one context only is misplaced: its work is that context's service's (arch-check, for
+  the import).
 - **BE-4** Tauri lives only in the crate's `app` feature: the `api.rs` adapters, `app.rs`
   and the command registry. The contexts, the use cases and persistence build without it:
   the project's checks build the crate with the feature off.
@@ -60,7 +60,8 @@ checked one until the project runs its check.
   `#[serde(deny_unknown_fields)]`, except a unit-only enum.
 - **BE-8** A command returns `Result<T, E>` with `E` a typed error whose `code` the
   frontend reads: its context's error enum, or its use case's error, built as the
-  project's error model says. Never `Result<T, String>` or `anyhow::Result` (arch-check).
+  project's error model says. Never `Result<T, String>` or `anyhow::Result` (arch-check,
+  for both).
 
 ## Domain
 
@@ -150,7 +151,7 @@ checked one until the project runs its check.
 
 ## Size
 
-- **BE-36** A production file has 600 lines at most, every line counted, except a test
+- **BE-36** A production file has 600 lines at most, except a test
   file or one the owner exempts. Any other file over it is frozen: no change makes it
   longer (size-check).
 - **BE-37** A change that would pass the ceiling splits the file first, in commits of

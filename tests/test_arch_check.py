@@ -194,6 +194,18 @@ class ArchCheck(unittest.TestCase):
             f"{API}:1: a command returns `Result<_, String>`: return its context's typed error (BE-8)",
             f"{API}:2: a command returns `Result<_, String>`: return its context's typed error (BE-8)")   # the inner one
 
+    def test_be_8_a_command_returns_no_anyhow_error(self):
+        self.write(API, "use anyhow::{Context, Result};\n"
+                        "pub async fn cancel_order(id: String) -> anyhow::Result<Order> {\n"
+                        "pub async fn list_orders() -> Result<Vec<Order>, anyhow::Error> {\n"
+                        "fn path_text(path: anyhow::Result<PathBuf>) -> Result<String, OrderError> {\n"   # taken, not returned
+                        "use anyhow::Context;\n"
+                        "    .map_err(|_| anyhow::anyhow!(\"no such order\"))\n")
+        self.assert_fails(
+            f"{API}:1: a command returns `anyhow::Result`: return its context's typed error (BE-8)",
+            f"{API}:2: a command returns `anyhow::Result`: return its context's typed error (BE-8)",
+            f"{API}:3: a command returns `Result<_, anyhow::Error>`: return its context's typed error (BE-8)")
+
     def test_fe_3_a_feature_imports_no_sibling_feature(self):
         self.write(HOOK, 'import { listOrders } from "../gateway";\n'
                          'import { Badge } from "@/ui/components/Badge";\n'

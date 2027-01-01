@@ -11,7 +11,8 @@
   BE-2   a file of `src-tauri/src/context/<context>/` names another context or a use case
   BE-3   a file of `src-tauri/src/use_cases/<use case>/` names another use case
          (`use_cases/shared/` is none)
-  BE-8   an `api.rs` returns `Result<_, String>`
+  BE-8   an `api.rs` returns `Result<_, String>`, `Result<_, anyhow::Error>` or
+         `anyhow::Result`, imported or not; one it takes as a parameter is no failure
   BE-19  a file of `use_cases/`, or of a context's `application/`, names `sqlx`,
          `SqlitePool` or a concrete repository: a type that implements a trait whose
          name holds `Repository`; or reaches a context's infrastructure by its module
@@ -292,8 +293,11 @@ def be_33(path: str, text: str, settings: dict) -> list[Place]:
             for number, line in production_lines(text) if clock.search(without_strings(line))]
 
 
-def returns_string_error(line: str) -> bool:
-    """A `Result<…>` of the line has `String` as its outermost error type."""
+def untyped_error(line: str) -> str | None:
+    """What the line returns with no typed error: a `Result<…>` whose outermost error type is
+    `String` or `anyhow::Error`, or anyhow's own `Result`, imported or as a return type."""
+    if re.search(r"->\s*anyhow::Result\b|^\s*use anyhow::(?:Result\b|\{[^}]*\bResult\b)", line):
+        return "anyhow::Result"
     for match in re.finditer(r"\bResult<", line):
         depth = 1
         index = match.end()
@@ -307,16 +311,17 @@ def returns_string_error(line: str) -> bool:
             elif char == "," and depth == 1:
                 last_comma = index
             index += 1
-        if depth == 0 and last_comma is not None and line[last_comma + 1:index - 1].strip() == "String":
-            return True
-    return False
+        error = line[last_comma + 1:index - 1].strip() if depth == 0 and last_comma is not None else None
+        if error in ("String", "anyhow::Error"):
+            return f"Result<_, {error}>"
+    return None
 
 
 def be_8(path: str, text: str, settings: dict) -> list[Place]:
     if not (is_rust(path) and posixpath.basename(path) == "api.rs"):
         return []
-    return [(number, "a command returns `Result<_, String>`: return its context's typed error", line)
-            for number, line in code_lines(text) if returns_string_error(line)]
+    return [(number, f"a command returns `{untyped}`: return its context's typed error", line)
+            for number, line in code_lines(text) if (untyped := untyped_error(line))]
 
 
 def fe_3(path: str, text: str, settings: dict) -> list[Place]:

@@ -8,8 +8,8 @@ error model, its architecture), then the code of the nearest tests; if neither a
 ask the owner rather than invent.
 
 A rule that ends with a name in parentheses is checked by that script or lint: its
-failure says what to fix. Every other rule is judged by the reviewer. Until a project runs
-that script or lint, the reviewer judges its rule too.
+failure says what to fix. A reviewer judges the other rules,
+what a `for` leaves out, and a lint the project does not run.
 
 ## Every test
 
@@ -76,7 +76,7 @@ that script or lint, the reviewer judges its rule too.
   found by its position.
 - **TE-14** The gateway is mocked at module level (`vi.mock`, with `vi.hoisted` for a mock
   a setup reads), before the code under test is imported. A rendered `ui/` component is
-  never mocked (arch-check).
+  never mocked (arch-check, for the component).
 - **TE-15** `renderHook` creates no object or function inside its callback: a new
   reference at each render, read by an effect, loops until memory runs out.
 - **TE-16** A `beforeEach` takes a block body: Vitest runs what it returns as a teardown
