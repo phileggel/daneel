@@ -254,8 +254,8 @@ class StoppedLane(unittest.TestCase):
         plain = "<!-- review:security -->\n🔵 Suggestions\n- a hint\n🟡 Warnings\n- a finding\n"
         out = []
         watch_pr.tell_suggestions([old, plain, "🔵 not a lane's", report], out.append)
-        self.assertEqual(out, ["🔵 reviewer-security: a hint", "🔵 reviewer-backend: Line 42: log what is skipped",
-                               "🔵 reviewer-backend: Line 50: a shorter name, no 🟡", "🔵 reviewer-backend: one more"])
+        self.assertEqual(out, ["🔵 reviewer-backend: Line 42: log what is skipped", "🔵 reviewer-backend: Line 50: a shorter name, no 🟡",
+                               "🔵 reviewer-backend: one more", "🔵 reviewer-security: a hint"])
 
     def test_the_suggestions_are_told_on_a_green_watch_and_change_no_exit_code(self):
         comments = ["<!-- review:security -->\n### 🔵 Suggestion (consider)\n- a hint\n"]
