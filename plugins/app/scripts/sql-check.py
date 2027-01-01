@@ -263,8 +263,11 @@ def read(text: str) -> tuple[list[str], list[str]]:
             if change.group(1):
                 parts = clauses(change.group(2))
                 columns = {bare(one) for _, item in split(parts["SET"], ",") for one in re.findall(NAME, item.split("=", 1)[0])}
-                if not re.search(r"\bOR\b", parts["WHERE"], re.I) and all(
-                    re.search(rf"\b{re.escape(one)}\b[\"`\]]?\s+IS\s+NULL\b", parts["WHERE"], re.I) for one in columns
+                where = parts["WHERE"]
+                while (flat := re.sub(r"\([^()]*\)", " ", where)) != where:      # a condition inside parentheses is none of its own
+                    where = flat
+                if not re.search(r"\bOR\b|(?<!\bIS )\bNOT\b", " ".join(where.split()), re.I) and all(
+                    re.search(rf"\b{re.escape(one)}\b[\"`\]]?\s+IS\s+NULL\b", where, re.I) for one in columns
                 ):
                     continue
             table = bare(change.group(1) or change.group(3))

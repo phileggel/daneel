@@ -80,7 +80,7 @@ def named(guide: str, text: str, tops: set[str]) -> list[tuple[int, str, str]]:
                 found.append((number, "path", path))
         for target in LINK.findall(line):
             path = target.lstrip("/") if target.startswith("/") else posixpath.normpath(posixpath.join(posixpath.dirname(guide), target))
-            if not path.startswith("../"):
+            if path != "." and not path.startswith(".."):
                 found.append((number, "path", path))
         found += [(number, "recipe", recipe) for recipe in RECIPE.findall(line)]
     return [one for one in found if not NO_PATH.search(one[2])]
