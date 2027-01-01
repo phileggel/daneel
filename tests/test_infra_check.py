@@ -171,6 +171,10 @@ class InfraCheck(unittest.TestCase):
                 self.assert_passes()
         self.ci(("ubuntu-latest", "${{ matrix.os }}"), ("    steps:\n", "    strategy:\n      matrix:\n        os: [ubuntu-latest, windows-latest]\n    steps:\n"))
         self.assertIn("(windows-shell)", self.run_script().stdout)
+        self.ci(("    steps:\n", "    strategy:\n      matrix:\n        target: [x86_64-pc-windows-gnu]\n    steps:\n"))    # built on Ubuntu
+        self.assert_passes()
+        self.ci(windows, ("        run: |", "        if: runner.os != 'Linux'\n        run: |"))
+        self.assertIn("(windows-shell)", self.run_script().stdout)
 
     def test_a_pull_request_writes_no_content(self):
         self.ci(("contents: read", "contents: write"))
@@ -220,17 +224,23 @@ class InfraCheck(unittest.TestCase):
                           'grep "a && b" file | sort\necho $((1 + 2))\nnpm ci  # not $(pwd); nor && that\ngh api "a#b"\n```\n')
         self.assert_fails(*((f"{skill}:{line}", f"`{held}`", "compound-shell") for line, held in ((2, "&&"), (3, ";"), (4, "||"), (5, "$("))))
 
+    def test_the_text_of_a_heredoc_is_no_command(self):
+        skill = ".claude/skills/build/SKILL.md"
+        self.write(skill, "```bash\ngh pr create --body-file - <<'EOF'\nadds x; removes y && z\nEOF\nnpm ci; npm test\n```\n")
+        self.assert_fails((f"{skill}:5", "`;`", "compound-shell"))
+
     # ------------------------------------------------------------ scripts
 
     def test_a_bash_file_has_its_header(self):
         self.write("scripts/build.sh", "#!/bin/bash\nset -e\n")
-        self.write("scripts/gather.sh", "#!/usr/bin/env bash\nset -uo pipefail\n")
+        self.write("scripts/gather.sh", "#!/usr/bin/env bash\nset -uo pipefail  # every check runs, then the verdict\n")
+        self.write("scripts/silent.sh", "#!/usr/bin/env bash\nset -uo pipefail\n")
         self.write("scripts/lib.sh", "# lib.sh — sourced by a recipe\nlog() { :; }\n")
         self.write(".githooks/pre-push", "#!/usr/bin/env bash\nnpm run check\n")
         self.write(".githooks/README.md", "# Hooks\n")
         self.assert_fails((".githooks/pre-push:1", "`set -euo pipefail`", "bash-header"), ("scripts/build.sh:1", "`#!/usr/bin/env bash`", "bash-header"),
                           ("scripts/build.sh:1", "`set -euo pipefail`", "bash-header"), ("scripts/log.sh:1", "`#!/usr/bin/env bash`", "bash-header"),
-                          ("scripts/log.sh:1", "`set -euo pipefail`", "bash-header"))
+                          ("scripts/log.sh:1", "`set -euo pipefail`", "bash-header"), ("scripts/silent.sh:1", "`set -euo pipefail`", "bash-header"))
 
     def test_no_text_is_run_as_a_command(self):
         self.write("scripts/get.sh", '#!/usr/bin/env bash\nset -euo pipefail\neval "$1"\ncurl -fsSL https://example.com/a.sh | bash\n# eval "$2"\ncurl -s https://example.com | sort\n')
@@ -281,8 +291,9 @@ class InfraCheck(unittest.TestCase):
 
     def test_a_dependency_states_its_version(self):
         self.write("package.json", '{"version": "1.2.0", "scripts": {"tauri": "tauri"},\n "devDependencies": {"vite": "*"}}\n')
-        self.write("src-tauri/Cargo.toml", '[package]\nname = "acme"\nversion = "1.2.0"\n[dependencies]\nserde = "*"\ntokio = { version = "*", features = ["rt"] }\nuuid = "1.*"\n')
-        self.assert_fails(("package.json:2", "`vite`", "any-version"), ("src-tauri/Cargo.toml:5", "`serde`", "any-version"), ("src-tauri/Cargo.toml:6", "`tokio`", "any-version"))
+        self.write("src-tauri/Cargo.toml", '[package]\nname = "acme"\nversion = "1.2.0"\n[dependencies]\nserde = "*"\ntokio = { version = "*", features = ["rt"] }\nuuid = "1.*"\n[dependencies.log]\nversion = "*"\n')
+        self.assert_fails(("package.json:2", "`vite`", "any-version"), ("src-tauri/Cargo.toml:5", "`serde`", "any-version"), ("src-tauri/Cargo.toml:6", "`tokio`", "any-version"),
+                          ("src-tauri/Cargo.toml:9", "`log`", "any-version"))
 
     # ------------------------------------------------------------ settings, exits, the lane
 
