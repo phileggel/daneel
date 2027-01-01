@@ -462,6 +462,14 @@ class MeasureBacklogTest(unittest.TestCase):
                      self.issue("2026-10-04T00:00:00Z", labels=["size:S", "owner-asked"])], SINCE, UNTIL)
                 self.assertEqual((backlog["at_end"], backlog["ceiling"], backlog["room"]), (1, 1, 0))
 
+    def test_a_programme_sliced_during_the_batch_leaves_room_for_its_slices(self):
+        """It was no parent at the batch's start: the agent that slices it stays under the ceiling."""
+        cut = "2026-10-04T00:00:00Z"
+        backlog = flow_audit.backlog.measure_backlog(
+            [self.issue("2026-10-01T00:00:00Z", labels=["size:XL"], subs=[(cut, None)]),
+             self.issue(cut, labels=["size:L", "agent-filed"])], SINCE, UNTIL)
+        self.assertEqual((backlog["at_start"], backlog["at_end"], backlog["ceiling"]), (8, 4, 8))
+
     def test_a_programme_with_no_slice_yet_weighs_its_size(self):
         backlog = flow_audit.backlog.measure_backlog(
             [self.issue("2026-10-01T00:00:00Z", labels=["size:XL"])], SINCE, UNTIL)
