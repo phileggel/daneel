@@ -1,7 +1,7 @@
 name: Checks of the common rules
 description: >-
-  Runs every check of daneel's common rules that a script decides: the size ceiling and
-  the architecture rules. It fails a pull request that breaks a rule more than its base
+  Runs every check of daneel's common rules that a script decides: the size ceiling,
+  the architecture rules and what is mechanical in the tooling. It fails a pull request that breaks a rule more than its base
   branch does. The settings are the base branch's.
 
 # Use, in a job of the project's workflow, after a checkout of the pull request with its

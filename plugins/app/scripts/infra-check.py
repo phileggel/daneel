@@ -41,8 +41,9 @@
                          hold one version; a file that states none is not compared
     bundle               in `tauri.conf.json`: `bundle.active` is not `true`, `targets` is
                          `all`, an installer's icon is missing (`.ico` for Windows, `.icns` for
-                         macOS, `.png` for Linux), the updater has no `pubkey` or no `endpoints`, a window has no
-                         `minWidth` or `minHeight`; or `package.json` has no `tauri` script
+                         macOS, `.png` for Linux), the updater has no `pubkey` or no
+                         `endpoints`, a window has no `minWidth` or `minHeight`; or
+                         `package.json` has no `tauri` script
     wide-capability      a capability grants `*` or `allow-*`, or names the window `*`
                          where `tauri.conf.json` has more than one
     any-version          a dependency's version is `*`
@@ -181,11 +182,12 @@ def workflows(files: Files) -> list[tuple[str, str]]:
 def pinned_action(files: Files, settings: dict) -> Found:
     found = []
     for path, text in workflows(files):
-        for number, line in workflow(text)[0]:
-            named = re.match(r"\s*(?:- )?uses:\s*[\"']?([^\s\"'#]+)", line)
-            if not named or named[1].startswith(("./", "$/", "docker://")):
+        used = [block(lines, "uses", indent(lines[0][1])) for _, _, body, steps in workflow(text)[1] for lines in (body, *steps) if lines]
+        for number, line in [under[0] for under in used if under]:
+            named = re.split(r"\s", line.strip("\"'"))[0].strip("\"'")
+            if named.startswith(("./", "$/", "docker://")):
                 continue
-            action, _, ref = named[1].partition("@")
+            action, _, ref = named.partition("@")
             if not re.fullmatch(r"[0-9a-f]{40}", ref) and not any(fnmatch.fnmatchcase(action, name) for name in settings["unpinned"]):
                 found.append((path, (number, f"`{action}` is at `{ref}`: pin it to the commit, the version in a comment", line)))
     return found
@@ -305,8 +307,7 @@ def scripts(files: Files, kind: str) -> list[tuple[str, str]]:
 
 def bash_header(files: Files, settings: dict) -> Found:
     bash = scripts(files, "bash")
-    sourced = {posixpath.basename(name.strip("\"'")) for _, text in files.items()
-               for name in re.findall(r"(?:^|[\s;&{(])(?:source|\.)\s+(\S+\.sh[\"']?)", text)}
+    sourced = {name for text in files.values() for name in re.findall(r"(?:^|[;&{(])\s*(?:source|\.)\s[^;&|\n]*?([\w.-]+\.sh)\b", text, re.M)}
     found = []
     for path, text in bash:
         if posixpath.basename(path) in sourced or re.search(r"^#.*\bsourced\b", text, re.M):
@@ -389,9 +390,9 @@ def version(files: Files, settings: dict) -> Found:
 
 
 def bundle(files: Files, settings: dict) -> Found:
-    if CONF not in files:
-        return []
-    conf, text, found = parsed(files, CONF), files[CONF], []
+    conf, text, found = parsed(files, CONF), files.get(CONF, ""), []
+    if not conf:
+        return []       # none, or one that is not read as JSON
 
     def wrong(message: str, needle: str) -> None:
         found.append((CONF, (at(text, needle), message, message)))
@@ -416,7 +417,8 @@ def bundle(files: Files, settings: dict) -> Found:
         for name in ("minWidth", "minHeight"):
             if isinstance(window, dict) and name not in window:
                 wrong(f"the window {window.get('label', index)} has no `{name}`", '"windows"')
-    if "package.json" in files and "tauri" not in part(parsed(files, "package.json"), "scripts"):
+    package = parsed(files, "package.json")
+    if package and "tauri" not in part(package, "scripts"):
         found.append(("package.json", (at(files["package.json"], '"scripts"'), "there is no `tauri` script to run the CLI", "tauri")))
     return found
 
