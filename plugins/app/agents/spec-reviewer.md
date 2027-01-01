@@ -33,6 +33,7 @@ finding, reported as it is, except one the README contradicts.
 **A — Structure**
 
 - 🔴 Prose not in English.
+- 🟡 Where the README's format of a rule is not `**ID — Title (scope)**: description`, a rule not in it.
 - 🟡 No `## UX Draft` while frontend rules exist, unless the README drops it.
 
 **B — Rule quality**

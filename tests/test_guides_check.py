@@ -46,6 +46,13 @@ class GuidesCheck(Checked, unittest.TestCase):
         self.on_main(GUIDE, "Read `docs/gone.md`.\n")
         self.assertEqual(self.check("Now, read `docs/gone.md`, and `docs/lost.md`.\n"), [f"{GUIDE}:1: `docs/lost.md` does not exist"])
 
+    def test_a_link_that_a_move_breaks_is_the_change_s(self):
+        self.on_main(GUIDE, "See [the rules](rules.md).\n" + "A line of the workflow.\n" * 9)
+        (self.repo / "docs/sub").mkdir()
+        (self.repo / GUIDE).rename(self.repo / "docs/sub/workflow.md")
+        self.commit("move it")
+        self.assertEqual(self.run_script("docs/sub/workflow.md").stdout, "docs/sub/workflow.md:1: `docs/sub/rules.md` does not exist\n")
+
     def test_recipes_are_left_when_they_cannot_all_be_known(self):
         self.write("justfile", "import 'more.just'\n\ncheck:\n    cargo test\n")
         self.assertEqual(self.check("Run `just ship`.\n"), ["No finding."])

@@ -111,7 +111,7 @@ def main() -> int:
         text = project.read(guide)
         if text is None:
             continue
-        had = {one[1:] for one in named(guide, (base.read(guide) or b"").decode(errors="replace"), tops)}
+        had = {one[1:] for one in named(base.old_path(guide), (base.read(guide) or b"").decode(errors="replace"), tops)}
         gone = [one for one in named(guide, text, tops) if one[1:] not in had and missing(*one[1:])]
         lines += [f"{guide}:{number}: {'the recipe ' if kind == 'recipe' else ''}`{name}` does not exist" for number, kind, name in dict.fromkeys(gone)]
     print("\n".join(lines or ["No finding."]))

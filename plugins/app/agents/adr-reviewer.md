@@ -22,7 +22,7 @@ the index against the files, so add none of those. An ADR it lists as not read i
 
 **A — Structure**
 
-- 🔴 A filename or line the README requires, missing or wrong (default `{NNN}-{slug}.md`,
+- 🔴 A filename, title format or line the README requires, missing or wrong (default `{NNN}-{slug}.md`,
   a `YYYY-MM-DD` `Date`, a `Status`).
 - 🟡 A slug not reflecting the title.
 
