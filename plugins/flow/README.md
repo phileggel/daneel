@@ -35,7 +35,7 @@ plugin than the installed one, since a session keeps the plugins it loaded when 
 version of its own plugin only. Exit codes: 0 all the same, or no `ref`; 1 a version
 differs; 2 it could not check, and the skill goes on.
 
-`flow-audit` ships its scripts (`scripts/flow-audit.py`,
+`flow-audit` ships its scripts (`scripts/flow-audit.py`, `scripts/session_tokens.py`,
 `scripts/batch-ends.sh`) and its method (`audit.md`, which also says what the project provides and the settings of
 `.claude/daneel.json`). What one kind of project shares, and others do not, is an addon
 beside `flow` (`app`). See the repository's `README.md` for enabling the plugin.

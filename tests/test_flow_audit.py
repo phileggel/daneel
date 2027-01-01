@@ -8,6 +8,7 @@ import os
 import subprocess
 import tempfile
 import unittest
+from datetime import datetime, timezone
 from pathlib import Path
 from unittest import mock
 
@@ -1128,21 +1129,75 @@ class LeftoversTest(unittest.TestCase):
         self.assertIn("cannot be read", self.run_leftovers(items=unreadable)["project"]["unknown"])
 
 
-class CollectReleaseTest(unittest.TestCase):
-    """Daneel ticket #13: the draft release is audited, its publishing never."""
+class SessionTokensTest(unittest.TestCase):
+    """Daneel ticket #468: the tokens of a batch, from invented records of Claude Code."""
 
-    def test_a_release_is_read_as_made_and_its_publishing_is_left_out(self):
-        draft = {"tagName": "v1.2.0", "name": "v1.2.0", "isDraft": True, "createdAt": "2026-10-20T10:00:00Z",
-                 "body": "## Fixed", "assets": [{"name": "app.msi"}], "url": "u"}
-        with mock.patch.object(flow_audit, "_gh_json", return_value=draft):
-            release = flow_audit.collect_release("v1.2.0")
-        self.assertEqual(release["assets"], ["app.msi"])
-        self.assertNotIn("isDraft", release)
+    DAY, BEFORE = (datetime(2026, 10, 4, tzinfo=timezone.utc), datetime(2026, 10, 5, tzinfo=timezone.utc)), \
+        (datetime(2026, 10, 3, tzinfo=timezone.utc), datetime(2026, 10, 4, tzinfo=timezone.utc))
 
-    def test_a_batch_tag_has_no_release(self):
-        with mock.patch.object(flow_audit, "_gh_json") as gh:
-            self.assertIsNone(flow_audit.collect_release("batch/2026-10-20"))
-        gh.assert_not_called()
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.folder = Path(temp.name)
+
+    def line(self, identifier, at, output, model="opus", **more):
+        return json.dumps({"type": "assistant", "timestamp": at, "message": {
+            "id": identifier, "model": model, "content": [{"type": "text", "text": "a private word"}],
+            "usage": {"input_tokens": 1, "cache_creation_input_tokens": 20, "cache_read_input_tokens": 300,
+                      "output_tokens": output, **more}}})
+
+    def write(self, name, *lines, kind=None):
+        file = self.folder / name
+        file.parent.mkdir(parents=True, exist_ok=True)
+        file.write_text("\n".join(lines) + "\n", encoding="utf-8")
+        if kind:
+            file.with_suffix(".meta.json").write_text(json.dumps({"agentType": kind}), encoding="utf-8")
+
+    def measure(self, *windows):
+        return flow_audit.session_tokens.measure(self.folder, windows or (self.DAY,))
+
+    def test_a_message_on_several_lines_counts_once_with_its_last_figures(self):
+        self.write("one.jsonl", json.dumps({"type": "user", "message": "assistant"}), self.line("m1", "2026-10-04T10:00:00.5Z", 5),
+                   self.line("m1", "2026-10-04T10:00:01.5Z", 40), self.line("m2", "2026-10-04T11:00:00Z", 2))
+        self.assertEqual(self.measure(), [{"by_kind": [
+            {"kind": "main session", "model": "opus", "runs": 1, "input": 2, "cache_written": 40, "cache_read": 600, "output": 42}],
+            "partial_from": "2026-10-04T10:00:01.500000+00:00"}])
+
+    def test_two_sessions_and_their_agents_are_told_apart_by_kind_and_model(self):
+        for name in ("one", "two"):
+            self.write(f"{name}.jsonl", self.line(name, "2026-10-04T10:00:00Z", 100))
+        self.write("one/subagents/agent-a.jsonl", self.line("a", "2026-10-04T10:00:00Z", 30, "sonnet"), kind="app:reviewer-arch")
+        self.write("two/subagents/agent-b.jsonl", self.line("b", "2026-10-04T10:00:00Z", 20, "sonnet"), kind="app:reviewer-arch")
+        self.write("two/subagents/agent-c.jsonl", self.line("c", "2026-10-04T10:00:00Z", 10, "sonnet"))
+        self.assertEqual([(row["kind"], row["model"], row["runs"], row["output"]) for row in self.measure()[0]["by_kind"]],
+                         [("main session", "opus", 2, 200), ("app:reviewer-arch", "sonnet", 2, 50), ("unknown kind", "sonnet", 1, 10)])
+
+    def test_a_resumed_session_s_repeated_messages_count_once(self):
+        first = self.line("m1", "2026-10-04T10:00:00Z", 100)
+        self.write("one.jsonl", first)
+        self.write("two.jsonl", first, self.line("m2", "2026-10-04T11:00:00Z", 1))
+        self.assertEqual(self.measure()[0]["by_kind"][0]["output"], 101)
+
+    def test_a_session_over_two_batches_is_cut_by_date(self):
+        self.write("one.jsonl", self.line("m1", "2026-10-03T10:00:00Z", 7), self.line("m2", "2026-10-04T10:00:00Z", 9))
+        now, before = self.measure(self.DAY, self.BEFORE)
+        self.assertEqual((now["by_kind"][0]["output"], before["by_kind"][0]["output"]), (9, 7))
+        self.assertNotIn("partial_from", now)
+        self.assertEqual(before["partial_from"], "2026-10-03T10:00:00+00:00")
+
+    def test_records_that_are_missing_or_read_as_nothing_are_unknown_never_zero(self):
+        self.assertIn("no session record of this window", self.measure()[0]["unknown"])
+        self.write("one.jsonl", "not json", '{"type": "assistant"}', '["assistant"]', json.dumps({"type": "assistant", "message": None}),
+                   self.line("m1", "2026-10-04T10:00:00Z", "many"), self.line("m2", "no date", 3))
+        self.assertEqual(list(self.measure()[0]), ["unknown"])
+
+    def test_only_counts_leave_the_records(self):
+        self.write("one.jsonl", self.line("m1", "2026-10-04T10:00:00Z", 5))
+        self.assertNotIn("private", json.dumps(self.measure()))
+
+    def test_the_folder_is_the_checkout_s_in_claude_code_s_own(self):
+        with mock.patch.dict(os.environ, {"CLAUDE_CONFIG_DIR": "/c"}):
+            self.assertEqual(flow_audit.session_tokens.records_folder(Path("/home/me/my.app_2")), Path("/c/projects/-home-me-my-app-2"))
 
 
 def connection(nodes, total=None):
@@ -1318,8 +1373,8 @@ class OutputTest(unittest.TestCase):
         moment = flow_audit.parse_moment("2026-10-04T00:00:00Z")
         quiet = {name: mock.DEFAULT for name in (
             "ensure_ends_in_order", "collect_reruns", "measure", "measure_open", "dependabot_pull_requests",
-            "collect_records", "collect_release", "measure_lanes", "collect_leftovers", "measure_repository",
-            "backlog", "emit",
+            "collect_records", "measure_lanes", "collect_leftovers", "measure_repository",
+            "backlog", "session_tokens", "emit",
         )}
         with mock.patch.multiple(flow_audit, **quiet) as made, \
                 mock.patch.object(flow_audit, "batch_end_moment", return_value=moment), \
@@ -1327,11 +1382,17 @@ class OutputTest(unittest.TestCase):
                 mock.patch.object(flow_audit, "_gh_json", return_value=[]), \
                 mock.patch.object(flow_audit, "truncated", return_value=[]):
             made["backlog"].load_settings.return_value = {"coder_mark": "", "waived": [], "target": None}
-            code = flow_audit.main(["batch/2026-10-03", "batch/2026-10-04", "--pretty", "--out", "logs/flow-audit.json"])
+            made["collect_records"].return_value = {"pull_requests": []}
+            made["measure"].side_effect = lambda *_: {}
+            made["session_tokens"].measure.return_value = ["this batch's", "the batch's before"]
+            code = flow_audit.main(["batch/2026-10-03", "batch/2026-10-04", "--previous", "batch/2026-10-02",
+                                    "--pretty", "--out", "logs/flow-audit.json"])
         self.assertEqual(code, 0)
         (report, pretty, out), _ = made["emit"].call_args
         self.assertEqual((pretty, out), (True, Path("logs/flow-audit.json")))
         self.assertEqual(report["truncated"], [])
+        self.assertEqual((report["current"]["tokens"], report["previous"]["tokens"]), ("this batch's", "the batch's before"))
+        self.assertEqual(report["records"], {"pull_requests": []})  # no record of a release: daneel ticket #461
 
     def test_the_skill_asks_the_script_for_the_file_and_redirects_nowhere(self):
         skill = (Path(__file__).resolve().parents[1] / "plugins/flow/skills/flow-audit/SKILL.md").read_text(encoding="utf-8")
