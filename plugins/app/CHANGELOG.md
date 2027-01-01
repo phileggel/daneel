@@ -4,6 +4,11 @@ What a project must act on when it takes a new version of this plugin.
 
 ## Unreleased
 
+- A new common rule, FE-29 (#470): the button that sends a form stays active except while
+  the form is being sent, and a refusal shows every field to correct at once, each under its
+  field. BE-21 adds that a refusal of typed fields names every invalid one in one answer.
+  To take it: list in your frontend rules the forms that do not follow yet; each follows
+  when a task changes it. A rule of your own that says the same keeps only that list.
 - A rule of a spec says what must be true, never how the code does it (#465):
   `/app:spec-proposal` writes it so, and `app:spec-reviewer` reports a 🟡 on one that names a
   class, a function, a component or an event. It no longer asks for an event's name.

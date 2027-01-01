@@ -1,12 +1,12 @@
 # Frontend rules
 
 The rules of a Tauri app's React frontend (`src/`). The project's frontend rules add to
-them and state each exception as `except`; where the two differ, the project's win. An ID
+them and state each exception as `except`; they win. An ID
 never changes.
 
-Where these rules say nothing of a mechanism, read the project's docs (its ADRs, its
-error model, its architecture), then the code of the nearest feature; if neither answers,
-ask the owner rather than invent.
+Where these rules say nothing of a mechanism, read the project's docs (ADRs, error
+model, architecture), then the code of the nearest feature; if neither answers,
+ask the owner.
 
 A rule that ends with a name in parentheses is checked by that script or lint: its
 failure says what to fix. Every other rule is judged by the reviewer. Until a project runs
@@ -40,9 +40,9 @@ that script or lint, the reviewer judges its rule too.
 - **FE-4** Navigation between features goes through the router, never by rendering another
   feature's page.
 - **FE-5** The frontend makes no business decision: it validates no business rule and
-  computes no figure the spec defines, such as a total or a balance. The backend does,
+  computes no figure the spec defines. The backend does,
   through a command or a query. Formatting, and a sort or a filter only the window needs,
-  are display: a hook's or a presenter's.
+  are display.
 
 ## Gateway
 
@@ -73,7 +73,7 @@ that script or lint, the reviewer judges its rule too.
   cache is computed while rendering, never kept in `useState` and synced by an effect.
 - **FE-14** An effect removes its listeners in its cleanup and ignores a result that
   arrives after it: a local `let active = true` per effect, never a shared `useRef`.
-- **FE-15** The frontend never emits a Tauri event; the backend does.
+- **FE-15** The frontend never emits a Tauri event.
 - **FE-16** A generic `ui/` component is never changed for one use: no prop, variant or
   branch that one feature alone needs. The feature wraps it in a component of its own.
 
@@ -84,7 +84,7 @@ that script or lint, the reviewer judges its rule too.
   attributes).
 - **FE-18** A key says what its text is for, never the text. Its first segment is the
   domain: the feature's, or `common` for what every feature shows. Its segments are in
-  snake_case, except one that holds a backend value (an enum variant, an error code),
+  snake_case, except one that holds a backend value,
   spelled as the backend does. One key per meaning. Every locale file has the same keys.
 
 ## Elements and styles
@@ -104,6 +104,9 @@ that script or lint, the reviewer judges its rule too.
 - **FE-22** Colours, spacing and type come from the project's design system tokens; no raw
   colour in a component.
 - **FE-23** An element that may truncate its text carries the full text in `title`.
+- **FE-29** The button that sends a form is disabled only while it is sent. A
+  refusal shows every field to correct at once (FE-11, for each reason). An older form
+  follows when a task changes it; the project lists those left.
 
 ## Logs, dependencies, changes
 
@@ -118,8 +121,7 @@ that script or lint, the reviewer judges its rule too.
   generated and locale files, and a file the owner exempts. Any other file over it is
   frozen: no change makes it longer (size-check).
 - **FE-28** A change that would pass the ceiling splits the file first, in commits of
-  their own that only move code: a component extracts sub-components into its folder, a
-  hook extracts hooks, a presenter is split by subject.
+  their own that only move code: a component extracts sub-components into its folder.
 
 ## Tests
 
