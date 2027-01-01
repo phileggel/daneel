@@ -49,8 +49,8 @@ what a `for` leaves out, and a lint the project does not run.
 
 ## Backend
 
-- **TE-8** A file's tests are in a sibling `<file>_tests.rs`, declared at the end of the
-  file so that they reach private items; `mod.rs` has `mod_tests.rs` (arch-check):
+- **TE-8** A file's tests are in a sibling `<file>_tests.rs`, or
+  `<file>_<subject>_tests.rs`, declared at its end (arch-check):
 
   ```rust
   #[cfg(test)]
