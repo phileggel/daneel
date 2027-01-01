@@ -40,8 +40,11 @@
 #   adr only               `adr-check.py` of this plugin, both spellings: the same for
 #                          the folder of ADRs. It takes the README's path and `--all`,
 #                          reads the folder and git, and writes nothing.
+#   guides only            `guides-check.py` of this plugin, both spellings: the same for
+#                          a guide. It takes paths and `--base`, reads the project and
+#                          git, and writes nothing.
 # No interpreter, test runner or build tool: once one runs, this list constrains nothing.
-# `python3` is granted on those three scripts of the release only, each for its lane,
+# `python3` is granted on those four scripts of the release only, each for its lane,
 # never on a file of the pull request.
 set -euo pipefail
 
@@ -86,6 +89,9 @@ if [ "$lane" = sql ]; then
 fi
 if [ "$lane" = adr ]; then
     tools+=("Bash(python3 $relative/scripts/adr-check.py *)" "Bash(python3 $plugin/scripts/adr-check.py *)")
+fi
+if [ "$lane" = guides ]; then
+    tools+=("Bash(python3 $relative/scripts/guides-check.py *)" "Bash(python3 $plugin/scripts/guides-check.py *)")
 fi
 
 line=""

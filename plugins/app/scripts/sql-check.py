@@ -13,8 +13,7 @@
         Foreign keys    a `REFERENCES` column with no index in the same migration 🟡
         Type affinity   `BOOLEAN`, `DATETIME`, `DATE`, `TIMESTAMP` 🟡; `VARCHAR(n)` 🔵
         Primary keys    a table without one 🔴
-        NOT NULL        a column `name`, `created_at` or `status` of a new table that may
-                        be null 🟡
+        NOT NULL        a new column `name`, `created_at` or `status` that may be null 🟡
       then, for the reviewer to judge: each `DROP TABLE`, `DROP COLUMN` and `RENAME
       COLUMN` of a migration that holds no `-- IRREVERSIBLE:` comment, and each key other
       than `id TEXT PRIMARY KEY`.
@@ -178,6 +177,10 @@ def read(text: str) -> tuple[list[str], list[str]]:
             if shape.match(kind):
                 found.append(f"{sign} line {at} — `{table}.{name}` is `{kind.upper()}` ({why})")
 
+    def nullable(at: int, table: str, name: str, rest: str) -> None:
+        if name in REQUIRED and not re.search(r"\bNOT\s+NULL\b|\bPRIMARY\s+KEY\b|\bAS\s*\(", rest, re.I):
+            found.append(f"🟡 line {at} — `{table}.{name}` may be null: `NOT NULL`")
+
     for offset, statement in statements(sql):
         start = offset + len(statement) - len(statement.lstrip())
         at = line(start)
@@ -195,6 +198,7 @@ def read(text: str) -> tuple[list[str], list[str]]:
             table = bare(add.group(1))
             name, kind, rest = column(add.group(2))
             added.add((table, name))
+            nullable(at, table, name, rest)
             typed(at, table, name, kind)
             if re.search(r"\bREFERENCES\b", rest, re.I) and not re.search(r"\b(UNIQUE|PRIMARY\s+KEY)\b", rest, re.I):
                 foreign.append((at, table, name))
@@ -224,8 +228,7 @@ def read(text: str) -> tuple[list[str], list[str]]:
                     continue
                 col, kind, rest = column(item)
                 typed(here, name, col, kind)
-                if col in REQUIRED and not re.search(r"\bNOT\s+NULL\b|\bPRIMARY\s+KEY\b|\bAS\s*\(", rest, re.I):
-                    found.append(f"🟡 line {here} — `{name}.{col}` may be null: `NOT NULL`")
+                nullable(here, name, col, rest)
                 if re.search(r"\b(PRIMARY\s+KEY|UNIQUE)\b", rest, re.I):
                     indexed.add((name, col))
                 if re.search(r"\bPRIMARY\s+KEY\b", rest, re.I):
@@ -243,7 +246,11 @@ def read(text: str) -> tuple[list[str], list[str]]:
             if change.group(1):
                 columns = {bare(one) for _, item in split(re.split(r"\bWHERE\b|\bFROM\b", change.group(2), flags=re.I)[0], ",")
                            for one in re.findall(NAME, item.split("=", 1)[0])}
-                if all(re.search(rf"\b{re.escape(one)}\b[\"`\]]?\s+IS\s+NULL\b", change.group(2), re.I) for one in columns):
+                depth, where = 0, ""        # the statement's own `WHERE`, not one inside parentheses
+                for piece in re.split(r"([()]|\bWHERE\b)", change.group(2), flags=re.I):
+                    depth += {"(": 1, ")": -1}.get(piece, 0)
+                    where = " " if piece.upper() == "WHERE" and not depth else where and where + piece
+                if not re.search(r"\bOR\b", where, re.I) and all(re.search(rf"\b{re.escape(one)}\b[\"`\]]?\s+IS\s+NULL\b", where, re.I) for one in columns):
                     continue
             changes.append((at, bare(change.group(1) or change.group(3)), columns))
         for hit in DESTRUCTIVE.finditer(statement):

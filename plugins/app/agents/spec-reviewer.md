@@ -28,7 +28,7 @@ First what a script decides:
 `--id` or `--scopes` where the README has others than `Context,Business Rules`,
 `[A-Z]{3}-\d{3}` and `frontend,backend,frontend + backend` (`--scopes ""`: no scope), and `--readme` where the README is not
 beside the spec. Each line it prints under a group is a
-finding, reported as it is.
+finding, reported as it is, except one the README contradicts.
 
 **A — Structure**
 
