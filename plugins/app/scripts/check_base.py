@@ -63,6 +63,22 @@ def at_base(root: Path, base: str, path: str) -> bytes | None:
     return shown.stdout if shown.returncode == 0 else None
 
 
+def files_at(root: Path, commit: str, wanted) -> dict[str, str]:
+    """Path → text, for each file of the commit whose path is `wanted`, read by one git."""
+    listed = git(root, "ls-tree", "-r", "-z", commit).stdout.decode(errors="surrogateescape").split("\0")
+    entries = [(line.split("\t", 1)[1], line.split()[2]) for line in listed if line and line.split()[1] == "blob"]
+    entries = [(path, blob) for path, blob in entries if wanted(path)]
+    asked = "".join(f"{blob}\n" for _, blob in entries).encode()
+    given = subprocess.run(["git", "cat-file", "--batch"], cwd=root, input=asked, capture_output=True, check=True).stdout
+    files, start = {}, 0
+    for path, _ in entries:
+        end = given.index(b"\n", start)
+        size = int(given[start:end].split()[2])
+        files[path] = given[end + 1:end + 1 + size].decode(errors="replace")
+        start = end + size + 2
+    return files
+
+
 def tracked(root: Path, *folders: str) -> list[str]:
     """The files of those folders that git tracks or would track, and that exist."""
     listed = git(root, "ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", *folders)
@@ -84,14 +100,17 @@ class Base:
     def __init__(self, root: Path, commit: str):
         self.root, self.commit, self.moves, self.read_once = root, commit, None, {}
 
+    def old_path(self, path: str) -> str:
+        """The path the base has the file at; the same one when git reads no rename."""
+        if self.moves is None:
+            self.moves = renamed(self.root, self.commit)
+        return self.moves.get(path, path)
+
     def read(self, path: str) -> bytes | None:
         if path not in self.read_once:
             before = at_base(self.root, self.commit, path)
-            if before is None:
-                if self.moves is None:
-                    self.moves = renamed(self.root, self.commit)
-                if path in self.moves:
-                    before = at_base(self.root, self.commit, self.moves[path])
+            if before is None and self.old_path(path) != path:
+                before = at_base(self.root, self.commit, self.old_path(path))
             self.read_once[path] = before
         return self.read_once[path]
 

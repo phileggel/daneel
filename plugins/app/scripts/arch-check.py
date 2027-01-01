@@ -8,11 +8,13 @@
       failure is one line per place the base does not have, the path and its line first.
       A missing `id` (FE-19) is stricter: a file the branch changes fails on each one.
 
+  BE-1   a context has no `application/`, `domain/` or `infrastructure/` folder
   BE-2   a file of `src-tauri/src/context/<context>/` names another context or a use
          case; any other file names a module inside a context
          (`crate::context::orders::domain::…`), except `app.rs`
   BE-3   a file of `src-tauri/src/use_cases/<use case>/` names another use case
-         (`use_cases/shared/` is none)
+         (`use_cases/shared/` is none); or all the files of a use case import one
+         context only
   BE-8   an `api.rs` returns `Result<_, String>`, `Result<_, anyhow::Error>` or
          `anyhow::Result`, imported or not; what it takes as a parameter is not read
   BE-19  a file of `use_cases/`, or of a context's `application/`, names `sqlx`,
@@ -24,18 +26,30 @@
          (`Utc::now()`, `Local::now()`, `SystemTime::now()`, `Instant::now()`,
          `OffsetDateTime::now_utc()`, jiff's `Zoned::now()`, `ZonedDateTime::now()` and
          `Timestamp::now()`)
+  BE-40  an `allow(clippy::…)` states no reason: no `reason = "…"`, and no comment on its
+         line or the line above
   FE-3   a file of `src/features/<feature>/` imports from another feature
   FE-6   `commands.` outside a `gateway.ts` or a `store.ts`, or a file named as one
          (`orderGateway.ts`, `orderStore.ts`)
   FE-8   a `gateway.ts`, or a file named as one, holds a `throw`
   FE-10  a `presenter.ts`, or a file named as one, imports React or i18next
-  FE-17  feature code holds a literal `aria-label`, `placeholder`, `title` or `label`
+  FE-15  a file that imports from `@tauri-apps/` calls `emit(` or `emitTo(`
+  FE-17  feature code holds a literal `aria-label`, `placeholder`, `title` or `label`, or
+         a text of two letters or more between two tags
+  FE-18  of the files `locales/<language>.json`, or `locales/<language>/<name>.json`, of
+         `src/`: one lacks a key that another language has, plural endings apart; or
+         nothing in `src/` nor in `src-tauri/src/` uses a key. A key is used when the code
+         holds it whole, its first segments, or the fixed start or end of a template that
+         builds it
   FE-19  feature code renders a raw `<button>`, `<input>`, `<select>`, `<textarea>` or
          `<a>`; or, in feature code and in `src/ui/`, a `<button>`, `<input>` (not a
          hidden one), `<select>`, `<textarea>`, `<dialog>`, `<form>` or a `ui/`
          component that takes an `id` has none
   FE-20  in feature code, a `<button>` or a `ui/` component that takes an `id` has
          `type="submit"` and no `form=`
+  FE-22  a frontend file holds a colour: `#…`, `rgb(`, `hsl(` or `oklch(` in a string, or
+         a class of Tailwind's palette (`bg-red-100`); or a `style={{…}}` whose values
+         are all literals
   TE-8   a production Rust file holds a test module (`#[cfg(test)]`, then `mod … {`)
          where a sibling `<file>_tests.rs`, or `<file>_<subject>_tests.rs`, is asked;
          declares `mod tests;` or a `#[path]` of another name; or declares it before code
@@ -87,6 +101,7 @@ or no base to compare with.
 
 import argparse
 import fnmatch
+import json
 import posixpath
 import re
 import sys
@@ -94,7 +109,7 @@ from collections import Counter
 from pathlib import Path
 
 from check_base import (
-    Base, Place, Stop, base_commit, code_lines, guarded, key, load_settings, new_places, production_lines, project_root, tracked,
+    Base, Place, Stop, base_commit, code_lines, files_at, guarded, key, load_settings, new_places, production_lines, project_root, tracked,
     without_comments, without_strings,
 )
 
@@ -111,6 +126,7 @@ RAW_INTERACTIVE = re.compile(r"<(button|input|select|textarea|a)(?=[\s>/]|$)")
 WITH_AN_ID = ["button", "input", "select", "textarea", "dialog", "form"]
 UI = "src/ui/"
 LITERAL_ATTRIBUTE = re.compile(r'(?<![\w-])(aria-label|placeholder|title|label)="[^"]*[A-Za-z]{3,}')
+BETWEEN_TAGS = re.compile(r"(?<![=\-])>([^<>{}=;()|&]*[^\W\d_]{2,}[^<>{}=;()|&]*)</[A-Za-z]")
 IMPORT = re.compile(r"""(?:from\s+|import\(\s*)["']([^"']+)["']""")
 
 
@@ -124,7 +140,7 @@ def settings_of(root: Path, base: str) -> dict:
         isinstance(paths, list) and all(isinstance(path, str) for path in paths) for paths in exempt.values()
     ):
         raise Stop("arch-check.exempt in .claude/daneel.json is not an object of rule to paths")
-    unknown = set(exempt) - set(RULES)
+    unknown = set(exempt) - set(RULES) - set(TOGETHER)
     if unknown:
         raise Stop(f"arch-check.exempt in .claude/daneel.json names a rule this script does not check: {', '.join(sorted(unknown))}")
     settings["exempt"] = {**SETTINGS["exempt"], **exempt}
@@ -389,6 +405,47 @@ def fe_17(path: str, text: str, settings: dict) -> list[Place]:
         match = LITERAL_ATTRIBUTE.search(line)
         if match:
             places.append((number, f"a literal `{match.group(1)}`: pass it through `t()`", line))
+    code = "\n".join(without_comments(line) for line in text.splitlines())
+    for found in BETWEEN_TAGS.finditer(code):
+        words = " ".join(found[1].split())
+        places.append((code.count("\n", 0, found.start(1) + len(found[1]) - len(found[1].lstrip())) + 1, f"a literal text `{words}`: pass it through `t()`", words))
+    return places
+
+
+def be_40(path: str, text: str, settings: dict) -> list[Place]:
+    if not (is_rust(path) or is_rust_test(path)):
+        return []
+    lines = text.splitlines()
+    return [(index + 1, "an `allow(clippy::…)` states no reason: add `reason = \"…\"`, or a comment above", line)
+            for index, line in enumerate(lines)
+            if re.match(r"\s*#!?\[(?:cfg_attr\(.*)?allow\(.*clippy::", line) and "reason" not in line and "//" not in line
+            and not (index and lines[index - 1].lstrip().startswith("//"))]
+
+
+def fe_15(path: str, text: str, settings: dict) -> list[Place]:
+    if not is_frontend(path) or "@tauri-apps/" not in text:
+        return []
+    return [(number, "the frontend emits a Tauri event: call a command of the backend", line)
+            for number, line in code_lines(text) if re.search(r"\bemit(?:To)?\(", without_strings(line))]
+
+
+COLOUR = re.compile(r"""(?<=["'`\[ ])\#(?:[0-9a-fA-F]{8}|[0-9a-fA-F]{6}|[0-9a-fA-F]{3,4})(?=["'`\] ;,])|\b(?:rgba?|hsla?|oklch)\((?=[\d.\s])|"""
+                    r"(?<![\w-])(?:bg|text|border(?:-[trblxyse])?|ring|fill|stroke|from|to|via|outline|shadow|divide|accent|decoration|placeholder|caret)-"
+                    r"(?:slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)-"
+                    r"(?:50|[1-9]00|950)\b")
+FIXED_STYLE = re.compile(r"""(?<![\w-])style=\{\{\s*(?:["']?[\w-]+["']?\s*:\s*(?:"[^"]*"|'[^']*'|-?[\d.]+)\s*,?\s*)+\}\}""")
+
+
+def fe_22(path: str, text: str, settings: dict) -> list[Place]:
+    if not is_frontend(path):
+        return []
+    places = []
+    for number, line in code_lines(text):
+        strings = " ".join(re.findall(r""""[^"]*"|'[^']*'|`[^`]*(?:`|$)""", line))
+        places += [(number, f"`{colour}` is a raw colour: use the design system's token", line) for colour in COLOUR.findall(strings)]
+    code = "\n".join(without_comments(line) for line in text.splitlines())
+    places += [(code.count("\n", 0, found.start()) + 1, "a `style` whose values never change: use the design system's classes", found[0])
+               for found in FIXED_STYLE.finditer(code)]
     return places
 
 
@@ -414,6 +471,93 @@ def fe_20(path: str, text: str, settings: dict) -> list[Place]:
     return [(number, f"the submit `<{name}>` names no form: add `form=\"<the form's id>\"`", tag)
             for number, name, tag in opening_tags(text, ["button", *settings["components"]])
             if re.search(r"""\btype=(?:["']submit["']|\{\s*["']submit["']\s*\})""", tag) and not re.search(r"\bform=", tag) and "{..." not in tag]
+
+
+# ------------------------------------------------- rules on several files at once
+
+Found = list[tuple[str, Place]]
+
+
+def read_together(path: str) -> bool:
+    return (is_rust(path) or (is_frontend(path) and path != "src/bindings.ts")
+            or (path.startswith("src/") and path.endswith(".json") and LOCALE.fullmatch(path) is not None))
+
+
+def be_1(files: dict[str, str]) -> Found:
+    contexts = {path[len(CONTEXTS):].split("/")[0] for path in files if path.startswith(CONTEXTS) and "/" in path[len(CONTEXTS):]}
+    return [(f"{CONTEXTS}{context}/mod.rs", (1, f"the context has no `{layer}/` folder: every context has the three, even with an empty `mod.rs`", layer))
+            for context in sorted(contexts) for layer in ("application", "domain", "infrastructure")
+            if not any(path.startswith(f"{CONTEXTS}{context}/{layer}/") for path in files)]
+
+
+def be_3_alone(files: dict[str, str]) -> Found:
+    imported: dict[str, set[str]] = {}
+    for path, text in files.items():
+        use_case, _, rest = path[len(USE_CASES):].partition("/")
+        if path.startswith(USE_CASES) and rest and use_case != "shared":
+            named = [context for _, _, paths in named_paths(text) for found in paths for context in re.findall(r"\bcrate::context::(\w+)", found)]
+            imported.setdefault(use_case, set()).update(named)
+    return [(f"{USE_CASES}{use_case}/mod.rs", (1, f"the use case `{use_case}` imports the context `{min(contexts)}` only: its work is that context's service's", use_case))
+            for use_case, contexts in sorted(imported.items()) if len(contexts) == 1]
+
+
+LOCALE = re.compile(r"(src/(?:.*/)?locales?)/([a-z]{2,3}(?:-\w+)?)(?:/(.+))?\.json")
+PLURAL = re.compile(r"_(?:zero|one|two|few|many|other)$")
+
+
+def locale_keys(text: str) -> dict[str, int]:
+    """Each key of a locale file, its plural ending removed, with its line; none when the
+    file is no JSON object."""
+    def leaves(value: dict, before: str = ""):
+        for name, held in value.items():
+            if isinstance(held, dict):
+                yield from leaves(held, f"{before}{name}.")
+            else:
+                yield before + name
+
+    try:
+        value = json.loads(text)
+    except json.JSONDecodeError:
+        return {}
+    names = list(leaves(value)) if isinstance(value, dict) else []
+    found = {}
+    for name in names:
+        stem = PLURAL.sub("", name)
+        last = text.find(f'"{name.rpartition(".")[2]}"')
+        found.setdefault(stem if f"{stem}_other" in names else name, text.count("\n", 0, max(last, 0)) + 1)
+    return found
+
+
+def fe_18(files: dict[str, str]) -> Found:
+    tables: dict[tuple[str, str | None], dict[str, str]] = {}
+    for path in files:
+        if locale := LOCALE.fullmatch(path):
+            tables.setdefault((locale[1], locale[3]), {})[locale[2]] = path
+    if not tables:
+        return []
+    code = "\n".join(text for path, text in files.items() if not path.endswith(".json"))
+    words = set(re.findall(r"[\w.-]+", code))
+    starts = tuple({*re.findall(r"""[`:]([\w.-]+[._-])\$\{""", code), *re.findall(r"""["']([\w.-]+[._-])["']\s*\+""", code)})
+    ends = tuple(re.findall(r"\}([._-][\w.-]+)`", code))
+    inner = re.findall(r"""keyPrefix:\s*["']([\w.-]+)["']""", code)
+
+    def used(name: str) -> bool:
+        parts = name.split(".")
+        return (name in words or name.startswith(starts) or name.endswith(ends) or name.rpartition("_")[0] in words
+                or any(".".join(parts[:size]) in words for size in range(2, len(parts)))
+                or any(name.startswith(prefix + ".") and name[len(prefix) + 1:] in words for prefix in inner))
+
+    found = []
+    for (folder, name), paths in sorted(tables.items(), key=str):
+        keys = {language: locale_keys(files[path]) for language, path in paths.items()}
+        every = {held for names in keys.values() for held in names}
+        for language, path in sorted(paths.items()):
+            found += [(path, (1, f"`{held}` is missing here, and another language has it", held)) for held in sorted(every - set(keys[language]))]
+            found += [(path, (line, f"nothing uses `{held}`: delete it from every language", held)) for held, line in keys[language].items() if not used(held)]
+    return found
+
+
+TOGETHER = {"BE-1": be_1, "BE-3": be_3_alone, "FE-18": fe_18}
 
 
 def te_8(path: str, text: str, settings: dict) -> list[Place]:
@@ -476,8 +620,9 @@ def te_14(path: str, text: str, settings: dict) -> list[Place]:
     return places
 
 
-RULES = {"BE-2": be_2, "BE-3": be_3, "BE-8": be_8, "BE-19": be_19, "BE-33": be_33, "FE-3": fe_3, "FE-6": fe_6, "FE-8": fe_8,
-         "FE-10": fe_10, "FE-17": fe_17, "FE-19": fe_19, "FE-20": fe_20, "TE-8": te_8, "TE-12": te_12, "TE-14": te_14, "TE-16": te_16}
+RULES = {"BE-2": be_2, "BE-3": be_3, "BE-8": be_8, "BE-19": be_19, "BE-33": be_33, "BE-40": be_40, "FE-3": fe_3, "FE-6": fe_6,
+         "FE-8": fe_8, "FE-10": fe_10, "FE-15": fe_15, "FE-17": fe_17, "FE-19": fe_19, "FE-20": fe_20, "FE-22": fe_22, "TE-8": te_8,
+         "TE-12": te_12, "TE-14": te_14, "TE-16": te_16}
 # What a file the branch changes may not keep, even where the base has it.
 CLEARED = {"FE-19": fe_19_ids}
 
@@ -555,6 +700,21 @@ def check(root: Path, base: str, settings: dict) -> tuple[list[str], int, int, i
                 failures.append(f"{path}:{number}: {message} ({rule})")
             if before is not None:
                 failures.append(f"{path}: the branch changes this file, so it leaves it with no missing `id` ({rule})")
+    now = {path: (root / path).read_text(encoding="utf-8", errors="replace") for path in paths if read_together(path)}
+    found = {rule: places_of(now) for rule, places_of in TOGETHER.items()}
+    then = files_at(root, base, read_together) if any(found.values()) else {}
+    for rule, places in found.items():
+        before: dict[str, list[Place]] = {}
+        for path, place in TOGETHER[rule](then) if places else []:
+            before.setdefault(path, []).append(place)
+        for path in sorted({path for path, _ in places}):
+            if exempt(path, rule, settings):
+                continue
+            here = [place for held, place in places if held == path]
+            new = new_places(here, before.get(before_of.old_path(path), []))
+            kept += len(here) - len(new)
+            added += len(new)
+            failures += [f"{path}:{number}: {message} ({rule})" for number, message, _ in new]
     return failures, files, kept, added
 
 
