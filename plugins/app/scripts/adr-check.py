@@ -4,7 +4,7 @@
   adr-check.py [<readme>] [--sections <a,b>] [--statuses <a,b>] [--all]
       the findings of `app:adr-reviewer` that need no judgement, one per line, against
       ADR numbers, under the reviewer's own groups:
-        A  a first line that is not `# ADR {NNN} — {Title}` 🔴; a section missing 🔴; a
+        A  a first line that is not `# ADR {NNN} — {Title}` (or `ADR-{NNN}:`) 🔴; a section missing 🔴; a
            number no ADR has, below the last one, that the README does not name 🟡
         C  a status that is none of those allowed 🔴; a supersedes link, in either direction, naming an ADR that does not exist or
            whose status does not point back 🔴; a `Date` in the future, or before the
@@ -101,7 +101,7 @@ def findings(files: dict[str, str], readme: str, today: str, sections: list[str]
                 adr["status"] = status.group(1).strip()
         adrs[int(match.group(1))] = adr
         first = next((line for line in files[name].splitlines() if line.strip()), "")
-        if not re.match(rf"# ADR[ -]{match.group(1)} — \S", first):
+        if not re.match(rf"# ADR[ -]{match.group(1)}(?: —|:) \S", first):
             a.append(f"🔴 {label(int(match.group(1)))} — its first line is not `# ADR {match.group(1)} — {{Title}}`")
         for section in sections:
             if not re.search(rf"^##\s+{re.escape(section)}\s*$", files[name], re.M | re.I):

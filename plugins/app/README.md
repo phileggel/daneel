@@ -41,14 +41,15 @@ its pages are written, for a machine whose browser cannot read the scratchpad.
 `scripts/branch.sh` and `scripts/review-path.sh` are what the reviewers run, always on
 the project of the working directory; `scripts/spec-check.py` decides what needs no
 judgement about a spec (`lint`, for `app:spec-reviewer`: a section, the trigram, an ID's
-pattern, a scenario's form and rules, the rules no scenario names, the rules left alone
+pattern, a rule's title and scope, a scenario's form and rules, the rules no scenario names, the rules left alone
 that cite a changed one; `scenarios`, for
 `/app:spec-proposal`: how many scenarios a change adds or changes, over all its specs; `tests`, for
 `app:spec-checker`: the places that name each rule and scenario), `scripts/sql-check.py` about a migration
 (for `app:reviewer-sql`: what a `-- no-transaction` migration runs outside its own transaction,
 `IF NOT EXISTS`, a foreign key's index, type affinity, a missing
-key, a migration of `main` edited) and `scripts/adr-check.py` about the folder of ADRs
-(for `app:adr-reviewer`: supersedes links, dates, the index against the files);
+key, a required column that may be null, a data change with no way back, a migration of `main` edited) and `scripts/adr-check.py` about the folder of ADRs
+(for `app:adr-reviewer`: title, sections, statuses, numbering, supersedes links, dates, the index against the files); `scripts/guides-check.py` prints what a guide names and
+the project does not have (for `app:reviewer-guides`: a path, a link, a `just` recipe);
 `scripts/checks.py` runs the checks a script decides, `size-check.py`, `arch-check.py`, `infra-check.py` and
 `security-check.py`
 (§ The checks of the common rules);
@@ -326,8 +327,8 @@ an interpreter (`bash`, `sh`, `python3`, `cargo`, `npm`…), whatever the workfl
 its input `restrict_untrusted_prs`, on by default (read in v1.0.290 on 2026-12-13). The
 session therefore runs `branch.sh` and `review-path.sh` as programs, with no `bash` before
 them; they are the release's scripts, which the action copies into `.daneel/`, never the
-pull request's. Still denied there: `spec-check.py`, `sql-check.py` and `adr-check.py`,
-which run after `python3`, and any command a project adds for a lane that starts with such
+pull request's. Still denied there: `spec-check.py`, `sql-check.py`, `adr-check.py` and
+`guides-check.py`, which run after `python3`, and any command a project adds for a lane that starts with such
 a name. A session whose commands were refused posts `did not run (commands refused)`: a
 fault of the setup, not a finding and not a lane to run again.
 

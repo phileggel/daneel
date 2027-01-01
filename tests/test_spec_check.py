@@ -87,6 +87,21 @@ class Lint(Check):
     def add(self, *rows):
         self.edit("| ORD-S1 |", "".join(rows) + "| ORD-S1 |")
 
+    def test_a_rule_has_a_title_a_text_and_a_scope(self):
+        for title, said in (("**ORD-020 — Refund**", "🔴 ORD-020 — its title ends with no scope the README allows: `(frontend)`, `(backend)`, `(frontend + backend)`"),
+                            ("**ORD-020 — Refund (server)**", "🔴 ORD-020 — its title ends with no scope"),
+                            ("**ORD-020 — Refund (backend + frontend)**", None), ("**ORD-020 (R2) — Refund (backend)**", None),
+                            ("**ORD-020** — removed: no refund", None), ("**ORD-020: Refund (backend)**", "🟡 ORD-020 — its bold title is not `ORD-020 — Title`")):
+            with self.subTest(title):
+                self.write("docs/spec/orders.md", SPEC.replace("**ORD-020 — Refund (backend)**", title))
+                out = self.run_script("lint", "docs/spec/orders.md").stdout
+                (self.assertIn(said, out) if said else self.assertNotIn("ORD-020 — ", out))
+        self.write("docs/spec/orders.md", SPEC.replace(" (backend)**", "**"))
+        self.assertIn("B — Rule quality", self.run_script("lint", "docs/spec/orders.md").stdout)
+        self.assertNotIn("no scope", self.run_script("lint", "docs/spec/orders.md", "--scopes", "").stdout)
+        self.write("docs/spec/orders.md", SPEC.replace("A customer cancels an order until it ships.\n", ""))
+        self.assertIn("🟡 ORD-010 — nothing after its title says what must be true", self.run_script("lint", "docs/spec/orders.md").stdout)
+
     def test_a_spec_with_nothing_to_report_says_so(self):
         self.assertEqual(self.lint(), "No finding.\n")
 

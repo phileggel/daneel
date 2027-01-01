@@ -60,6 +60,23 @@ class SqlCheck(unittest.TestCase):
         """A comment's and a quoted string's words are not SQL; an indexed foreign key is fine."""
         self.assertEqual(self.check(CLEAN), "No finding.\n")
 
+    def test_a_required_column_that_may_be_null_is_a_warning(self):
+        out = self.check("CREATE TABLE IF NOT EXISTS a (\n    id TEXT PRIMARY KEY,\n    name TEXT,\n    created_at TEXT NOT NULL,\n    status TEXT DEFAULT 'new',\n    note TEXT\n);\n")
+        self.assertEqual(out, f"{ONE}\n- 🟡 line 3 — `a.name` may be null: `NOT NULL`\n- 🟡 line 5 — `a.status` may be null: `NOT NULL`\n")
+
+    def test_a_data_change_with_no_way_back_says_so(self):
+        loses = "- 🟡 line {} — `{}` on `orders` loses what it held, and no `-- IRREVERSIBLE: <reason>` comment\n"
+        add = "ALTER TABLE orders ADD COLUMN total INTEGER;\n"
+        for sql, kind in (("UPDATE orders SET paid = 1, total = 0 WHERE id = 'a';", "UPDATE"), ("DELETE FROM orders WHERE paid = 0;", "DELETE"),
+                          ("WITH old AS (SELECT id FROM orders) DELETE FROM orders;", "DELETE"), ("UPDATE OR IGNORE \"orders\" SET (total, paid) = (1, 2);", "UPDATE")):
+            with self.subTest(sql):
+                self.assertEqual(self.check(add + sql + "\n"), f"{ONE}\n" + loses.format(2, kind))
+                self.assertEqual(self.check("-- IRREVERSIBLE: paid twice\n" + add + sql + "\n"), "No finding.\n")
+        for sql in ("UPDATE orders SET total = (SELECT 1 WHERE paid = 1);", "UPDATE orders SET paid = 0 WHERE paid IS NULL;",
+                    "CREATE TABLE IF NOT EXISTS b (id TEXT PRIMARY KEY);\nDELETE FROM b;"):
+            with self.subTest(sql):
+                self.assertEqual(self.check(add + sql + "\n"), "No finding.\n")
+
     def test_a_table_or_an_index_without_if_not_exists_is_a_warning(self):
         out = self.check(CLEAN.replace("TABLE IF NOT EXISTS", "TABLE").replace("INDEX IF NOT EXISTS", "INDEX"))
         self.assertEqual(out, f"{ONE}\n- 🟡 line 2 — `CREATE TABLE orders` without `IF NOT EXISTS`\n"
@@ -104,7 +121,7 @@ class SqlCheck(unittest.TestCase):
 
     def test_one_statement_alone_or_a_migration_sqlx_wraps_is_not(self):
         self.assertEqual(self.check("-- no-transaction\nVACUUM;\n"), "No finding.\n")
-        self.assertEqual(self.check("DELETE FROM carts;\nDELETE FROM orders;\n"), "No finding.\n")
+        self.assertEqual(self.check("-- IRREVERSIBLE: old carts\nDELETE FROM carts;\nDELETE FROM orders;\n"), "No finding.\n")
 
     def test_only_a_table_created_then_renamed_in_its_transaction_goes_without_if_not_exists(self):
         table = "CREATE TABLE {} (\n    id TEXT PRIMARY KEY\n);\n"

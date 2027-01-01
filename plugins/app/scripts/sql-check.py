@@ -22,7 +22,8 @@
 A column is indexed when it is the primary key, is `UNIQUE`, or comes first in a composite
 primary key, in a `UNIQUE (...)` constraint or in a `CREATE INDEX` of the same migration,
 on the table's name or on the name an `ALTER TABLE ... RENAME TO` of the migration gives
-it. An `UPDATE` loses nothing when each column it sets is one the migration adds, nor do an
+it. An `UPDATE` loses nothing when each column it sets is one the migration adds, or one its
+`WHERE` says `IS NULL`; nor do an
 `UPDATE` and a `DELETE` on a table the migration creates. A column that is always required under another name, an
 `INSERT OR REPLACE`, and a statement inside a trigger are not seen. A temporary table and a `CREATE TABLE ... AS SELECT` have no column read. Comments
 and quoted strings are not read as SQL.
@@ -242,6 +243,8 @@ def read(text: str) -> tuple[list[str], list[str]]:
             if change.group(1):
                 columns = {bare(one) for _, item in split(re.split(r"\bWHERE\b|\bFROM\b", change.group(2), flags=re.I)[0], ",")
                            for one in re.findall(NAME, item.split("=", 1)[0])}
+                if all(re.search(rf"\b{re.escape(one)}\b[\"`\]]?\s+IS\s+NULL\b", change.group(2), re.I) for one in columns):
+                    continue
             changes.append((at, bare(change.group(1) or change.group(3)), columns))
         for hit in DESTRUCTIVE.finditer(statement):
             if not IRREVERSIBLE.search(text):
