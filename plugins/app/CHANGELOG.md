@@ -8,8 +8,7 @@ What a project must act on when it takes a new version of this plugin.
   pull request (#460). Before, GitHub sent the author a notification for each "No issues
   found". A report with a 🔴, 🟡, 🔵 or an older fault (ℹ️), and a lane that wrote no report,
   are posted as before. Where the label cannot be set, the clean report is posted too.
-  To take it: create one label per lane your review workflow runs, as
-  `gh label create reviewed:backend`: the workflow's token may not create one. Take
+  To take it: nothing in the workflow, whose `pull-requests: write` creates the label. Take
   `flow`'s next version with it: an older `flow-audit` does not count these reviews.
 
 ## app 0.32.0 — 2026-12-27
