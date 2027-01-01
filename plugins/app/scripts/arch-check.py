@@ -8,11 +8,13 @@
       failure is one line per place the base does not have, the path and its line first.
       A missing `id` (FE-19) is stricter: a file the branch changes fails on each one.
 
-  BE-2   a file of `src-tauri/src/context/<context>/` names another context or a use case
+  BE-2   a file of `src-tauri/src/context/<context>/` names another context or a use
+         case; any other file names a module inside a context
+         (`crate::context::orders::domain::…`), except `app.rs`
   BE-3   a file of `src-tauri/src/use_cases/<use case>/` names another use case
          (`use_cases/shared/` is none)
   BE-8   an `api.rs` returns `Result<_, String>`, `Result<_, anyhow::Error>` or
-         `anyhow::Result`, imported or not; one it takes as a parameter is no failure
+         `anyhow::Result`, imported or not; what it takes as a parameter is not read
   BE-19  a file of `use_cases/`, or of a context's `application/`, names `sqlx`,
          `SqlitePool` or a concrete repository: a type that implements a trait whose
          name holds `Repository`; or reaches a context's infrastructure by its module
@@ -35,7 +37,8 @@
   FE-20  in feature code, a `<button>` or a `ui/` component that takes an `id` has
          `type="submit"` and no `form=`
   TE-8   a production Rust file holds a test module (`#[cfg(test)]`, then `mod … {`)
-         where a sibling `<file>_tests.rs` is asked
+         where a sibling `<file>_tests.rs`, or `<file>_<subject>_tests.rs`, is asked;
+         declares `mod tests;` or a `#[path]` of another name; or declares it before code
   TE-12  a Rust line holds an `assert!`, `assert_eq!` or `assert_ne!` with an
          `.unwrap()` or an `.expect(` inside
   TE-14  a frontend test mocks (`vi.mock`) a component of `src/ui/`: a module whose
@@ -63,7 +66,8 @@ What differs between projects is read from `.claude/daneel.json` as the base has
                 (default `{"FE-3": ["src/features/shell/*"]}`: the feature that hosts
                 the others; a rule named here replaces its default)
 
-It reads lines, not syntax. What it does not see: a `Result<…, String>` written over
+It reads lines, not syntax. What it does not see: a test module
+of another name than `tests` with no `#[path]` (TE-8); a `Result<…, String>` written over
 several lines (BE-8); a test gate other than a bare `#[cfg(test)]` line (BE-2); an import
 whose path is built at run time (FE-3); a tag that takes its props by a spread, whose
 `id` may come through it (FE-19); an `id` a component does not pass on to its element
@@ -215,8 +219,15 @@ def opening_tags(text: str, names: list[str]):
 # -------------------------------------------------------------------- rules
 
 def be_2(path: str, text: str, settings: dict) -> list[Place]:
-    if not (is_rust(path) and path.startswith(CONTEXTS)):
+    if not is_rust(path):
         return []
+    if not path.startswith(CONTEXTS):
+        if path == "src-tauri/src/app.rs":     # the composition root
+            return []
+        inside = re.compile(r"\bcrate::context::(\w+)::([a-z_]\w*)::")
+        return [(number, f"`crate::context::{context}::{module}::…` is a path inside the context: import what `{context}` shows at its root", line)
+                for number, line, paths in named_paths(text) for context, module in sorted({pair for found in paths for pair in inside.findall(found)})
+                if not (module == "infrastructure" and path.startswith(USE_CASES))]     # BE-19 says it
     context = path[len(CONTEXTS):].split("/")[0]
     places = []
     for number, line in production_lines(text):
@@ -260,28 +271,36 @@ USE = re.compile(r"\s*(?:pub(?:\([^)]*\))?\s+)?use\s")
 INFRASTRUCTURE = re.compile(r"\bcontext::(\w+)::infrastructure\b")
 
 
+def named_paths(text: str):
+    """(line number, line, the paths it names): a `use` read whole, its group over several lines
+    included, at its first line; any other line as it is, without its strings."""
+    statement, first = "", (0, "")
+    for number, line in production_lines(text):
+        code = without_strings(line)
+        if not (statement or USE.match(code)):
+            yield number, line, [code]
+            continue
+        first = first if statement else (number, line)
+        statement += code
+        if ";" in code:
+            yield *first, use_paths("".join(USE.sub("", statement, count=1).split(";")[0].split()))
+            statement = ""
+
+
 def be_19(path: str, text: str, settings: dict) -> list[Place]:
     if not is_rust(path) or not (path.startswith(USE_CASES) or (path.startswith(CONTEXTS) and "/application/" in path)):
         return []
     places = []
-    statement, first = "", (0, "")
     for number, line in production_lines(text):
         code = without_strings(line)
         if re.search(r"\bsqlx\b|\bSqlitePool\b", code):
             places.append((number, "an orchestrator or a service names sqlx: depend on a service, a repository trait or a unit of work trait", line))
         for name in sorted(set(re.findall(r"\b[A-Z]\w*", code)) & settings["repositories"]):
             places.append((number, f"an orchestrator or a service names the concrete repository `{name}`: depend on its trait", line))
-        if statement or USE.match(code):     # a `use`, read whole: its group may span lines
-            first = first if statement else (number, line)
-            statement += code
-            if ";" not in code:
-                continue
-            paths, statement = use_paths("".join(USE.sub("", statement, count=1).split(";")[0].split())), ""
-        else:
-            paths, first = [code], (number, line)
+    for number, line, paths in named_paths(text):
         for context in sorted({context for found in paths for context in INFRASTRUCTURE.findall(found)}):
-            places.append((first[0], f"an orchestrator or a service reaches the infrastructure of the context `{context}` by its "
-                                     "module path: depend on its service, a repository trait or a domain type", first[1]))
+            places.append((number, f"an orchestrator or a service reaches the infrastructure of the context `{context}` by its "
+                                     "module path: depend on its service, a repository trait or a domain type", line))
     return places
 
 
@@ -298,6 +317,7 @@ def untyped_error(line: str) -> str | None:
     `String` or `anyhow::Error`, or anyhow's own `Result`, imported or as a return type."""
     if re.search(r"->\s*anyhow::Result\b|^\s*use anyhow::(?:Result\b|\{[^}]*\bResult\b)", line):
         return "anyhow::Result"
+    line = line.rpartition("->")[2] if re.search(r"\bfn\b", line) else line
     for match in re.finditer(r"\bResult<", line):
         depth = 1
         index = match.end()
@@ -401,15 +421,24 @@ def te_8(path: str, text: str, settings: dict) -> list[Place]:
     if not is_rust(path):
         return []
     lines = text.splitlines()
+    name = posixpath.basename(path)[:-3]
+    production = [number for number, line in production_lines(text) if line.strip()]
     places = []
     for index, line in enumerate(lines):
         if line.strip() != "#[cfg(test)]":
             continue
-        after = index + 1
+        after, file = index + 1, None
         while after < len(lines) and lines[after].lstrip().startswith("#["):
+            named = re.match(r'\s*#\[path\s*=\s*"([^"]+)"', lines[after])
+            file = named[1] if named else file
             after += 1
+        declared = re.match(r"\s*(?:pub(?:\([\w:]+\))?\s+)?mod\s+(\w+)\s*;", lines[after]) if after < len(lines) else None
+        if declared and (file or declared[1] == "tests"):
+            if not re.fullmatch(rf"{name}(?:_\w+)?_tests\.rs", file or ""):
+                places.append((after + 1, f"the tests of `{name}.rs` are in `{name}_tests.rs` beside it, or `{name}_<subject>_tests.rs`, declared with `#[path]`", lines[after]))
+            elif production and production[-1] > after:
+                places.append((after + 1, "a test file is declared at the end of its file, after the code", lines[after]))
         if after < len(lines) and re.match(r"\s*(?:pub(?:\([\w:]+\))?\s+)?mod\s+\w+\s*\{", lines[after]):
-            name = posixpath.basename(path)[:-3]
             places.append((after + 1, f"a test module written in the file: move it to `{name}_tests.rs` beside it, declared with `#[path]`", lines[after]))
     return places
 

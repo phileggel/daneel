@@ -4,7 +4,7 @@ The rules of a Tauri app's Rust backend (`src-tauri/`). The project's rules add
 to them and state each exception as `except`; the project's win. An
 ID never changes.
 
-Where these rules are silent, read the project's docs (ADRs, error model,
+Where these rules are silent, read the project's docs (ADRs,
 architecture), then the nearest context's code, then ask the owner.
 
 A rule that ends with a name in parentheses is checked by that script or lint: its
@@ -40,7 +40,8 @@ what a `for` leaves out, and a lint the project does not run.
 
   Every context has the three layer folders, even when a layer's `mod.rs` is empty.
 - **BE-2** A context imports no other context and no use case. Outside a context, import
-  `crate::context::<context>::<Item>`, never a path inside it (arch-check).
+  `crate::context::<context>::<Item>`, never a path inside it, except from
+  `app.rs` (arch-check).
 - **BE-3** A use case imports contexts, never another use case. A use case that imports
   one context only is misplaced: its work is that context's service's (arch-check, for
   the import).

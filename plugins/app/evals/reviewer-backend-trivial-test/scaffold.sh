@@ -26,18 +26,26 @@ impl Quantity {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
+#[path = "quantity_tests.rs"]
+mod tests;
+EOF
+cat > src-tauri/src/context/order/domain/quantity_tests.rs <<'EOF'
+use super::*;
 
-    #[test]
-    fn a_quantity_of_zero_is_refused() {
-        assert!(Quantity::new(0).is_none());
-    }
+#[test]
+fn a_quantity_of_zero_is_refused() {
+    assert!(Quantity::new(0).is_none());
+}
 
-    #[test]
-    fn a_quantity_of_one_thousand_is_refused() {
-        assert!(Quantity::new(1000).is_none());
-    }
+#[test]
+fn a_quantity_of_one_thousand_is_refused() {
+    assert!(Quantity::new(1000).is_none());
+}
+
+#[test]
+fn a_quantity_gives_back_its_value() {
+    assert_eq!(Quantity(7).value(), 7);
 }
 EOF
-git commit -q -am "feat: a quantity is between 1 and 999"
+git add -A
+git commit -q -m "feat: a quantity is between 1 and 999"
