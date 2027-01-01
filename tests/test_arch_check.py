@@ -234,12 +234,13 @@ class ArchCheck(unittest.TestCase):
         folder = "src-tauri/src/context/order/"
         plain, strict = "#[derive(Debug, Deserialize)]\n", "#[derive(Deserialize)]\n#[serde(rename_all = \"camelCase\", deny_unknown_fields)]\n"
         self.write(API, "#[tauri::command]\n#[specta::specta]\npub async fn cancel_order(\n    state: State<'_, OrderService>,\n    order: CancelOrder,\n"
-                        "    kind: Kind,\n    id: OrderId,\n) -> Result<Order, OrderError> {\n}\n\nfn local(row: Row) {}\n")
+                        "    kind: Kind,\n    id: OrderId,\n    page: Page,\n) -> Result<Order, OrderError> {\n}\n\nfn local(row: Row) {}\n")
         self.write(folder + "dto.rs", strict + "pub struct CancelOrder {\n    pub lines: Vec<Line>,\n    pub reason: Option<Reason>,\n}\n"
                                       + plain + "pub struct Line {\n    pub count: u32,\n}\n"                       # 8: at depth
                                       + plain + "pub enum Reason {\n    Late { days: u32 },\n    Other,\n}\n"      # 12: with data
                                       + plain + "pub enum Kind {\n    One,\n    Two,\n}\n"
                                       + plain + "pub struct OrderId(String);\n"
+                                      + plain + "pub struct Page {\n    #[serde(flatten)]\n    pub kind: Kind,\n}\n"
                                       + plain + "pub struct Row {\n    pub id: u32,\n}\n"                         # no command takes it
                                       + "#[derive(Serialize)]\npub struct Order {\n    pub id: u32,\n}\n")
         self.write("src-tauri/src/context/stock/dto.rs", plain + "pub struct Line {\n    pub id: u32,\n}\n")     # another context's

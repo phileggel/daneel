@@ -17,7 +17,8 @@
          context only
   BE-7   a struct, or an enum with data, that a `#[tauri::command]` takes, or that one it
          takes holds at any depth, derives `Deserialize` without
-         `#[serde(deny_unknown_fields)]`; a tuple struct has no field to name
+         `#[serde(deny_unknown_fields)]`; a tuple struct has no field to name,
+         and serde refuses the two together on a type that has a `flatten` field
   BE-8   an `api.rs` returns `Result<_, String>`, `Result<_, anyhow::Error>` or
          `anyhow::Result`, imported or not; what it takes as a parameter is not read
   BE-19  a file of `use_cases/`, or of a context's `application/`, names `sqlx`,
@@ -608,7 +609,7 @@ def be_7(files: dict[str, str]) -> Found:
             seen.add((name, path))
             asked += [(held, path) for held in re.findall(r"\b[A-Z]\w*", body)]
             with_data = opening == "{" and (kind == "struct" or re.search(r"[({]", re.sub(r"#\[.*?\]", "", body)))
-            if with_data and "deny_unknown_fields" not in attributes:
+            if with_data and "deny_unknown_fields" not in attributes and not re.search(r"serde\([^)]*\bflatten\b", body):
                 found.append((path, (number, f"a command reads `{name}`: add `#[serde(deny_unknown_fields)]`", name)))
     return sorted(found)
 
