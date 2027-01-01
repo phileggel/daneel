@@ -77,7 +77,7 @@ import re
 import sys
 from pathlib import Path
 
-from check_base import Place, Stop, base_commit, git, guarded, load_settings, new_places, project_root, renamed, tracked
+from check_base import Place, Stop, base_commit, files_at, guarded, load_settings, new_places, project_root, renamed, tracked
 
 SETTINGS = {"exempt": {}, "unpinned": ["actions/*", "github/*"]}
 WORKFLOWS = ".github/workflows/"
@@ -513,11 +513,6 @@ def files_now(root: Path) -> Files:
     return {path: (root / path).read_text(encoding="utf-8", errors="replace") for path in tracked(root) if read_by_this_script(path)}
 
 
-def files_then(root: Path, base: str) -> Files:
-    listed = git(root, "ls-tree", "-r", "-z", "--name-only", base).stdout.decode(errors="surrogateescape").split("\0")
-    return {path: git(root, "show", f"{base}:{path}").stdout.decode(errors="replace") for path in listed if path and read_by_this_script(path)}
-
-
 def places_by_file(files: Files, check, settings: dict) -> dict[str, list[Place]]:
     found: dict[str, list[Place]] = {}
     for path, place in check(files, settings):
@@ -532,7 +527,7 @@ def main() -> int:
     root = project_root()
     base = base_commit(root, args.base)
     settings = settings_of(root, base)
-    now, then, moves = files_now(root), files_then(root, base), renamed(root, base)
+    now, then, moves = files_now(root), files_at(root, base, read_by_this_script), renamed(root, base)
     failures = []
     kept = added = 0
     for name, check in CHECKS.items():

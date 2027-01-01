@@ -4,6 +4,14 @@ What a project must act on when it takes a new version of this plugin.
 
 ## Unreleased
 
+- `arch-check.py` decides more, and the reviewers no longer judge it (#486): a context
+  without its three folders (BE-1); a use case that imports one context only (BE-3); an
+  `allow(clippy::…)` with no reason (BE-40); an event the frontend emits (FE-15); a literal
+  text between two tags (FE-17); a key that a language lacks, or that nothing uses (FE-18); a
+  raw colour, or a `style` whose values never change (FE-22). What the base branch has stays.
+  To take it: a page that is no part of the application, such as a showcase of the design
+  system, goes under `arch-check.exempt` for FE-17; a project whose contexts have another
+  layout puts them there for BE-1.
 - `infra-check.py` is new, and `checks.py` runs it (#485): it decides what was mechanical in
   `app:reviewer-infra`, which no longer judges it. Its header lists the checks: actions at a
   commit, `timeout-minutes`, the checkout's token where an agent runs, `shell:` on Windows,

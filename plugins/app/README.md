@@ -338,7 +338,7 @@ reviewer has to. `scripts/checks.py` runs them all, in one command:
 | Script | Rules | Fails on |
 | --- | --- | --- |
 | `size-check.py` | BE-36, FE-27 | a production file over its ceiling (600 lines in Rust, 300 in the frontend) that is new, or longer than on the base branch; an exemption that names no production file |
-| `arch-check.py` | BE-2, BE-3, BE-8, BE-19, BE-33, FE-3, FE-6, FE-8, FE-10, FE-17, FE-19, FE-20, TE-8, TE-12, TE-14, TE-16 | a file that breaks a rule more often than on the base branch |
+| `arch-check.py` | BE-1, BE-2, BE-3, BE-8, BE-19, BE-33, BE-40, FE-3, FE-6, FE-8, FE-10, FE-15, FE-17, FE-18, FE-19, FE-20, FE-22, TE-8, TE-12, TE-14, TE-16 | a file that breaks a rule more often than on the base branch |
 | `infra-check.py` | none: what is mechanical in the workflows, the agent's settings, the prompts, the scripts, `tauri.conf.json`, the capabilities and the versions | a file that breaks a check more often than on the base branch |
 
 Each script's header says what it reads, what it leaves out and what it cannot see.
@@ -411,7 +411,11 @@ before it takes the check.
 
 Counted on 2027-01-01 on the same three projects' `main`: 2, 0 and 117 paths inside a
 context named from outside it (BE-2); 1, 0 and 0 test files
-with another name than their file's, and none declared before code (TE-8).
+with another name than their file's, and none declared before code (TE-8). For what was added the next day: 2, 3 and 4 contexts without
+their three folders (BE-1); no use case of one context (BE-3); 13, 0 and 0 `allow(clippy::…)`
+with no reason (BE-40); no event emitted (FE-15); the places between two tags are 46, 43
+and 0, all but three in a page that shows the design system (FE-17); 60, 0 and 0 unused
+keys, and no missing one (FE-18); 12, 0 and 0 raw colours (FE-22).
 
 For FE-19, counted the same day with each project's own `components`: 43, 41 and 23 raw
 elements in feature code; 135, 113 and 0 missing ids in feature code, 49 of each of the

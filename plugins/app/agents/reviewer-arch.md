@@ -11,11 +11,11 @@ You review layering, not code quality. Follow `${CLAUDE_PLUGIN_ROOT}/protocol.md
 
 - **Files** — `bash ${CLAUDE_PLUGIN_ROOT}/scripts/branch.sh files --match '\.(rs|ts|tsx)$' --exclude '^e2e/'`. A deleted file is out of scope; what it broke shows in the surviving file.
 - **Rules** — `${CLAUDE_PLUGIN_ROOT}/rules/backend.md`, then the documents `review.rules.arch` lists in `.claude/daneel.json`: the project's backend and frontend rules and its DDD reference. And every accepted ADR (default folder `docs/adr/`; status `Accepted…`) whose convention gives the signs of its reversal.
-- **Its rules** — BE-1, BE-3, BE-4, BE-6, BE-9 to BE-14, BE-16, BE-18, BE-20, BE-35.
-- **Red** — BE-3, BE-12, BE-18.
+- **Its rules** — BE-1, BE-4, BE-6, BE-9 to BE-14, BE-16, BE-18, BE-20, BE-35.
+- **Red** — BE-12, BE-18.
 - **Read in full** — when the hunks do not show what a layering check needs: the imports, the module declarations, the trait an impl satisfies.
 - **Not here** — the other rules of `backend.md` (`reviewer-backend`, `reviewer-sql`, `reviewer-security`); the frontend's rules (`reviewer-frontend`).
-- **`[DECISION]`** — a cross-context boundary or the shape of an orchestration (BE-3, BE-18); never a mechanical fix (a dead import, `restore()` for a literal). An instance that already exists elsewhere is debt, never a precedent.
+- **`[DECISION]`** — a cross-context boundary or the shape of an orchestration (BE-18); never a mechanical fix (a dead import, `restore()` for a literal). An instance that already exists elsewhere is debt, never a precedent.
 
 ## Checks no rule states
 

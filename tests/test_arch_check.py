@@ -61,6 +61,8 @@ class ArchCheck(unittest.TestCase):
         self.write(LIST, CLEAN_LIST)
         self.write(HOOK, 'import { listOrders } from "../gateway";\n\nexport function useOrderList() {}\n')
         self.write("src/features/order/gateway.ts", 'import { commands } from "@/bindings";\n\nexport const listOrders = () => commands.listOrders();\n')
+        for layer in ("domain", "infrastructure"):
+            self.write(f"src-tauri/src/context/order/{layer}/mod.rs", "")
         self.commit("start")
         git(self.repo, "checkout", "-q", "-b", "feat/1-orders")
 
@@ -100,7 +102,7 @@ class ArchCheck(unittest.TestCase):
     # ------------------------------------------------------------ the ratchet
 
     def test_a_project_that_follows_the_rules_passes(self):
-        self.assertEqual(self.assert_passes(), "arch-check: no failure. 5 files read, 0 places kept from the base and none added.\n")
+        self.assertEqual(self.assert_passes(), "arch-check: no failure. 7 files read, 0 places kept from the base and none added.\n")
 
     def test_a_place_the_base_has_is_kept_and_one_it_does_not_have_fails(self):
         self.on_main(HOOK, 'import { format } from "@/features/invoice/shared/presenter";\n')
@@ -110,7 +112,7 @@ class ArchCheck(unittest.TestCase):
             f"{HOOK}:2: the feature `order` imports `@/features/invoice/shared/types`: move the piece to `ui/` or `infra/`, "
             "or re-cut the features (FE-3)",
             f"{HOOK}: FE-3 is broken 2 times here, 1 on the base: never more than on the base")
-        self.assertTrue(out.endswith("arch-check: 1 places to fix, in 5 files read.\n"))
+        self.assertTrue(out.endswith("arch-check: 1 places to fix, in 7 files read.\n"))
 
     def test_a_place_that_only_moved_down_the_file_is_not_a_new_one(self):
         self.on_main(HOOK, 'import { format } from "@/features/invoice/shared/presenter";\n')
@@ -349,7 +351,7 @@ class ArchCheck(unittest.TestCase):
         self.assertIn("2 places kept from the base and none added", self.assert_passes())
         self.write(LIST, "// sorted by date\n" + old)
         out = self.assert_fails(f"{LIST}:4: `<Button>` has no `id` (FE-19)", f"{LIST}: {CHANGED}")
-        self.assertTrue(out.endswith("arch-check: 1 places to fix, in 5 files read.\n"))
+        self.assertTrue(out.endswith("arch-check: 1 places to fix, in 7 files read.\n"))
         self.write(LIST, "// sorted by date\n" + old.replace("<Button />", '<Button id="order-list-save" />'))
         self.assertIn("1 places kept from the base and none added", self.assert_passes())
 
@@ -364,7 +366,7 @@ class ArchCheck(unittest.TestCase):
 
     def test_be_3_a_use_case_names_no_other_use_case(self):
         orchestrator = "src-tauri/src/use_cases/checkout/orchestrator.rs"
-        self.write(orchestrator, "use crate::context::order::OrderService;\nuse crate::use_cases::checkout::Cart;\n"
+        self.write(orchestrator, "use crate::context::{order::OrderService, stock::StockService};\nuse crate::use_cases::checkout::Cart;\n"
                                  "use crate::use_cases::shared::Clock;\nuse crate::use_cases::refund::RefundOrchestrator;\n"
                                  "// use crate::use_cases::refund::Other;\n"
                                  "#[cfg(test)]\nuse crate::use_cases::refund::fake;\n")
@@ -377,7 +379,7 @@ class ArchCheck(unittest.TestCase):
         self.write("src-tauri/src/context/order/infrastructure/sqlite_order_repository.rs",
                    "use sqlx::SqlitePool;\n\npub struct SqliteOrderRepository(SqlitePool);\n\n"
                    "impl OrderRepository for SqliteOrderRepository {}\n")                          # where sqlx belongs
-        self.write(orchestrator, "use crate::context::order::{OrderRepository, OrderService};\n"
+        self.write(orchestrator, "use crate::context::{order::{OrderRepository, OrderService}, stock::StockService};\n"
                                  "use sqlx::Transaction;\n"
                                  "fn build(pool: &SqlitePool) -> SqliteOrderRepository { todo!() }\n"
                                  'const NOTE: &str = "sqlx and SqliteOrderRepository";\n'
@@ -422,6 +424,98 @@ class ArchCheck(unittest.TestCase):
         self.settings(exempt={"BE-19": ["src-tauri/src/use_cases/*/sqlx_uow.rs"]})
         self.write("src-tauri/src/use_cases/checkout/sqlx_uow.rs", "use sqlx::SqlitePool;\n")
         self.assert_passes()
+
+    def test_be_1_a_context_has_its_three_folders(self):
+        invoice = "src-tauri/src/context/invoice/"
+        self.write(invoice + "mod.rs", "mod domain;\n")
+        self.write(invoice + "domain/mod.rs", "")
+        self.write("src-tauri/src/context/mod.rs", "pub mod invoice;\n")
+        missing = invoice + "mod.rs:1: the context has no `{}/` folder: every context has the three, even with an empty `mod.rs` (BE-1)"
+        self.assert_fails(missing.format("application"), missing.format("infrastructure"))
+        self.on_main(invoice + "mod.rs", "mod domain;\n")
+        self.write(invoice + "domain/mod.rs", "")
+        self.assertIn("places kept from the base and none added", self.assert_passes())
+
+    def test_be_3_a_use_case_of_one_context_is_misplaced(self):
+        folder = "src-tauri/src/use_cases/"
+        self.write(folder + "checkout/orchestrator.rs", "use crate::context::{order::OrderService, stock::StockService};\n")
+        self.write(folder + "refund/orchestrator.rs", "use crate::context::order::OrderService;\n#[cfg(test)]\nuse crate::context::stock::fake;\n")
+        self.write(folder + "refund/api.rs", "use crate::context::order::OrderError;\n")
+        self.write(folder + "backup/orchestrator.rs", "use crate::shared::infrastructure::Folder;\n")   # no context
+        self.write(folder + "shared/clock.rs", "use crate::context::order::Clock;\n")                   # no use case
+        self.assert_fails(f"{folder}refund/mod.rs:1: the use case `refund` imports the context `order` only: its work is that context's service's (BE-3)")
+
+    def test_be_40_an_allow_states_its_reason(self):
+        self.write(SERVICE, "#![allow(clippy::unreachable)]\n\n"
+                            '#[allow(clippy::too_many_arguments, reason = "a factory")]\nfn a() {}\n'
+                            "#[allow(clippy::too_many_arguments)] // a factory\nfn b() {}\n"
+                            "// a factory\n#[allow(clippy::too_many_arguments)]\nfn c() {}\n"
+                            "#[allow(dead_code)]\nfn d() {}\n"
+                            "/// Builds an order.\n#[allow(clippy::too_many_arguments)]\nfn g() {}\n"
+                            "#[allow(clippy::unwrap_used)]\nfn e() {}\n"
+                            "#[cfg(test)]\n#[allow(clippy::unwrap_used)]\nfn f() {}\n")
+        message = "an `allow(clippy::…)` states no reason: add `reason = \"…\"`, or a comment above (BE-40)"
+        self.assert_fails(f"{SERVICE}:1: {message}", f"{SERVICE}:13: {message}", f"{SERVICE}:15: {message}")
+
+    def test_fe_15_the_frontend_emits_no_event(self):
+        self.write(HOOK, 'import { emit, listen } from "@tauri-apps/api/event";\n\nawait emit("order-saved");\nlisten("emit(", () => {});\n'
+                         'getCurrentWindow().emitTo("main", "a");\n// emit("x")\n')
+        self.write("src/features/order/order_list/useBus.ts", 'import { bus } from "./bus";\n\nbus.emit("own");\n')   # no Tauri event
+        message = "the frontend emits a Tauri event: call a command of the backend (FE-15)"
+        self.assert_fails(f"{HOOK}:3: {message}", f"{HOOK}:5: {message}")
+
+    def test_fe_17_a_text_between_two_tags_goes_through_t(self):
+        self.write(LIST, "export const OrderList = () => (\n  <>\n    <h1>Your orders</h1>\n    <p>\n      No order yet.\n    </p>\n    <b>{t(\"order.total\")}</b>\n"
+                         "    <i>×</i>\n    <i>{count} / {total}</i>\n    {/* <p>A comment</p> */}\n  </>\n);\n"
+                         "const f = (a: number): Map<string, number> => a > 2 ? g(a) : h<Row>(a);\n")
+        self.write("src/ui/Title.tsx", "export const Title = () => <h1>Title</h1>;\n")   # no feature code
+        literal = "a literal text `{}`: pass it through `t()` (FE-17)"
+        self.assert_fails(f"{LIST}:3: " + literal.format("Your orders"), f"{LIST}:5: " + literal.format("No order yet."))
+
+    def locales(self, **languages):
+        for language, keys in languages.items():
+            self.write(f"src/infra/i18n/locales/{language}.json", json.dumps(keys, indent=2) + "\n")
+
+    def test_fe_18_every_language_has_the_same_keys(self):
+        self.write(HOOK, 't("order.title");\nt("order.count", { count });\nt("order.empty");\n')
+        self.locales(en={"order": {"title": "Orders", "count_one": "1", "count_other": "n", "empty": "None"}},
+                     fr={"order": {"title": "Commandes", "count_one": "1", "count_many": "n", "count_other": "n"}})
+        self.assert_fails("src/infra/i18n/locales/fr.json:1: `order.empty` is missing here, and another language has it (FE-18)")
+
+    def test_fe_18_a_key_is_used(self):
+        self.write(HOOK, 't("order.title");\nt(`order.status.${status}`);\nt(`${kind}.added`);\nt("order.steps", { returnObjects: true });\n'
+                         't("orders:order.named");\nt("order.field_" + name);\nt("order.greet", { context: "late" });\n')
+        self.write("src/features/order/order_form/useForm.ts", 'const { t } = useTranslation("orders", { keyPrefix: "form" });\nt("save");\n')
+        self.write(SERVICE, 'const KEY: &str = "order.from_backend";\n')
+        self.write("src/features/order/order_list/useOrderList.test.ts", 't("order.only_tested");\n')
+        self.locales(en={"order": {"title": "a", "status": {"open": "a"}, "steps": {"one": {"text": "a"}}, "named": "a", "field_name": "a", "greet_late": "a",
+                                   "from_backend": "a", "only_tested": "a", "gone": "a"}, "stock": {"added": "a"}, "form": {"save": "a", "gone": "b"}})
+        unused = "src/infra/i18n/locales/en.json:{}: nothing uses `{}`: delete it from every language (FE-18)"
+        self.assert_fails(unused.format(16, "order.only_tested"), unused.format(17, "order.gone"), unused.format(24, "form.gone"))
+
+    def test_fe_18_reads_a_folder_per_language_and_keeps_what_the_base_has(self):
+        folder = "src/i18n/locales/"
+        self.on_main(folder + "en/order.json", '{"gone": "a", "title": "b"}\n')
+        self.write(HOOK, 't("title");\n')
+        self.assertIn("1 places kept", self.assert_passes())
+        self.write(folder + "fr/order.json", '{"title": "b"}\n')
+        self.write(folder + "fr/stock.json", "no json")
+        self.assert_fails(f"{folder}fr/order.json:1: `gone` is missing here, and another language has it (FE-18)")
+
+    def test_a_change_that_leaves_a_key_with_no_use_fails(self):
+        self.locales(en={"order": {"title": "a"}})
+        self.on_main(HOOK, 't("order.title");\n')
+        self.assert_passes()
+        self.write(HOOK, "export {};\n")
+        self.assert_fails("src/infra/i18n/locales/en.json:3: nothing uses `order.title`: delete it from every language (FE-18)")
+
+    def test_fe_22_a_colour_is_a_token(self):
+        self.write(LIST, 'const a = "#ff0000";\nconst b = "bg-red-100 text-primary-60 text-neutral-60";\nconst c = "rgba(0, 0, 0, 0.5)";\n'
+                         'const d = "w-[#abc] text-[#abcdef]";\n// #ff0000\nconst e = "see #864";\nconst f = "text-white #section";\n'
+                         "const g = <p style={{ left: place.left }} />;\nconst h = <p style={{ color: \"red\", width: 3 }} />;\nconst i = `flex\n  hover:bg-sky-50/20\n`;\n")
+        raw, fixed = "`{}` is a raw colour: use the design system's token (FE-22)", "a `style` whose values never change: use the design system's classes (FE-22)"
+        self.assert_fails(f"{LIST}:1: " + raw.format("#ff0000"), f"{LIST}:2: " + raw.format("bg-red-100"), f"{LIST}:3: " + raw.format("rgba("),
+                          f"{LIST}:4: " + raw.format("#abc"), f"{LIST}:4: " + raw.format("#abcdef"), f"{LIST}:11: " + raw.format("bg-sky-50"), f"{LIST}:9: {fixed}")
 
     def test_fe_8_a_gateway_never_throws(self):
         self.write("src/features/order/gateway.ts", 'import { commands } from "@/bindings";\n\n'

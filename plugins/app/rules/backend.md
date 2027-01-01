@@ -38,13 +38,12 @@ what a `for` leaves out, and a lint the project does not run.
       └── orchestrator.rs     its coordination
   ```
 
-  Every context has the three layer folders, even when a layer's `mod.rs` is empty.
+  Every context has the three layer folders, even empty (arch-check, for the folders).
 - **BE-2** A context imports no other context and no use case. Outside a context, import
   `crate::context::<context>::<Item>`, never a path inside it, except from
   `app.rs` (arch-check).
 - **BE-3** A use case imports contexts, never another use case. A use case that imports
-  one context only is misplaced: its work is that context's service's (arch-check, for
-  the import).
+  one context only is misplaced: its work is that context's service's (arch-check).
 - **BE-4** Tauri lives only in the crate's `app` feature: the `api.rs` adapters, `app.rs`
   and the command registry. The contexts, the use cases and persistence build without it:
   the project's checks build the crate with the feature off.
@@ -153,7 +152,7 @@ what a `for` leaves out, and a lint the project does not run.
 ## Size
 
 - **BE-36** A production file has 600 lines at most, except a test
-  file or one the owner exempts. Any other file over it is frozen: no change makes it
+  file or one the owner exempts. Any other over it is frozen: no change makes it
   longer (size-check).
 - **BE-37** A change that would pass the ceiling splits the file first, in commits of
   their own. A commit that moves code changes no behaviour and rewrites no test, and an
@@ -168,10 +167,11 @@ what a `for` leaves out, and a lint the project does not run.
      `order/shipping.rs`;
   4. a service's reads go to `queries.rs`, a second `impl` block of the same service.
 - **BE-39** BE-37 splits every production file except an `api.rs` and an error enum: one
-  that would pass the ceiling means its context holds too much. Do not split it: stop, and
-  ask the owner how to cut the context.
+  that would pass the ceiling means its context holds too much. Stop, and ask the owner
+  how to cut the context.
 - **BE-40** A function passes Clippy's `too_many_lines`. `#[allow(clippy::too_many_arguments)]`
   is for a factory or a constructor only; a test helper with many arguments is a builder.
+  Every `allow(clippy::…)` states its reason (arch-check, for it).
 
 ## Tests
 
