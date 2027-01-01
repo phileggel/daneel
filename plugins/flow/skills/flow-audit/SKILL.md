@@ -23,7 +23,7 @@ python3 ${CLAUDE_SKILL_DIR}/scripts/flow-audit.py <start> <end> --previous <prev
 
 `<end>`, `<start>`, `<previous>`: the lines `batch-ends.sh` prints, in that order. With
 two lines, drop `--previous`. With one, the first batch, `<start>` is the repository's first
-commit (`git rev-list --max-parents=0 HEAD`), with no batch before to compare;
+commit (`git rev-list --max-parents=0 HEAD`);
 `${CLAUDE_SKILL_DIR}/scripts/flow-audit.py` says what each figure is. If it fails, stop
 at once and reply with its message: hand-gathered figures are not comparable. Never wait
 for a release or a CI run, never retry and never publish anything; whether a release is published is never a finding. A
@@ -58,7 +58,8 @@ State a count only when you counted it; otherwise write "not counted".
 - The defects the reviewers found before merge, each in a few words; the claims a PR
   body rejected with a source; the criticals only CI found; per lane, `lanes`' grades
   beside the audit before's.
-- `tokens`, beside the batch before's: which kind of agent grew (CI's are not in them).
+- `tokens`, beside the batch before's: which kind of agent grew. Say
+  that CI's are not in them; compare nothing `unknown` or `partial_from`.
 - The owner's answers given during the batch, and which the reading before the work
   should have asked earlier.
 - Every statement in a guide that a PR shows to be false or contradicted and,
@@ -95,7 +96,7 @@ cost — and never softened.
   `gh issue close`. This batch's stays open, for the owner's answers.
 - A finding for another repository, not filed yet: file it there (method § 2).
 - The proposal creates no issue: the owner's yes does.
-- Then empty `logs/usage.log` (local): its figures are recorded.
+- Then empty `logs/usage.log` (local).
 
 Reply with the audit's link and its last three sections: the session that called you asks
 the owner. Nothing is committed.
