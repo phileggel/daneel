@@ -57,7 +57,7 @@ what a `for` leaves out, and a lint the project does not run.
   and no coordination. A new command is added to the command registry, the one file that
   registers them.
 - **BE-7** A type a command deserializes, at any depth, carries
-  `#[serde(deny_unknown_fields)]`, except a unit-only enum.
+  `#[serde(deny_unknown_fields)]`, except a unit-only enum (arch-check).
 - **BE-8** A command returns `Result<T, E>` with `E` a typed error whose `code` the
   frontend reads: its context's error enum, or its use case's error, built as the
   project's error model says. Never `Result<T, String>` or `anyhow::Result` (arch-check,
@@ -152,8 +152,8 @@ what a `for` leaves out, and a lint the project does not run.
 ## Size
 
 - **BE-36** A production file has 600 lines at most, except a test
-  file or one the owner exempts. Any other over it is frozen: no change makes it
-  longer (size-check).
+  file or one the owner exempts. Any other over it is frozen: no change lengthens
+  it (size-check).
 - **BE-37** A change that would pass the ceiling splits the file first, in commits of
   their own. A commit that moves code changes no behaviour and rewrites no test, and an
   item that stays in its module keeps its public path through a re-export. Logic that

@@ -14,7 +14,7 @@ You review Rust code quality. Follow `${CLAUDE_PLUGIN_ROOT}/protocol.md`; this f
 - **Its rules** — BE-5, BE-8, BE-15, BE-17, BE-21 to BE-25, BE-28 to BE-30, BE-34, BE-37 to BE-40; TE-1 to TE-7, TE-9 to TE-11.
 - **Red** — BE-8, BE-17, BE-23, BE-24. **Blue** — TE-11.
 - **Read in full** — when a changed line depends on a type, a trait or a signature defined elsewhere in the file.
-- **Not here** — BE-1, BE-4, BE-6, BE-9 to BE-14, BE-16, BE-18, BE-20, BE-35 (`reviewer-arch`); BE-27 (`reviewer-sql`); BE-7, BE-31, BE-32 (`reviewer-security`); what `cargo clippy` catches (the harness).
+- **Not here** — BE-1, BE-4, BE-6, BE-9 to BE-14, BE-16, BE-18, BE-20, BE-35 (`reviewer-arch`); BE-27 (`reviewer-sql`); BE-31, BE-32 (`reviewer-security`); what `cargo clippy` catches (the harness).
 
 ## Checks no rule states
 

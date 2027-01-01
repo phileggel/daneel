@@ -1,5 +1,5 @@
-"""check_base.py — what `size-check.py`, `arch-check.py`, `infra-check.py` and `outline.py`
-share: the checkout, the base the checks compare with, their settings, how a line is read and how a
+"""check_base.py — what `size-check.py`, `arch-check.py`, `infra-check.py`,
+`security-check.py` and `outline.py` share: the checkout, the base the checks compare with, their settings, how a line is read and how a
 file's size is counted. A module, not a command: the scripts import it from their own
 folder.
 
@@ -8,6 +8,7 @@ touch is never a failure. Settings are read from that commit's `.claude/daneel.j
 a branch cannot loosen its own gate: a change to them counts once merged.
 """
 
+import argparse
 import fnmatch
 import json
 import re
@@ -162,6 +163,69 @@ def new_places(places: list[Place], old: list[Place]) -> list[Place]:
         else:
             new.append(place)
     return new
+
+
+# ------------------------------------------------------- checks that each have a name
+
+Files = dict[str, str]
+Found = list[tuple[str, Place]]
+
+
+def exempt_of(settings: dict, section: str, names) -> dict:
+    """The `exempt` of the section, once it is check → paths and names checks that exist."""
+    exempt = settings["exempt"]
+    if not isinstance(exempt, dict) or not all(
+        isinstance(paths, list) and all(isinstance(path, str) for path in paths) for paths in exempt.values()
+    ):
+        raise Stop(f"{section}.exempt in .claude/daneel.json is not an object of check to paths")
+    unknown = set(exempt) - set(names)
+    if unknown:
+        raise Stop(f"{section}.exempt in .claude/daneel.json names no check of this script: {', '.join(sorted(unknown))}")
+    return exempt
+
+
+def places_by_file(found: Found) -> dict[str, list[Place]]:
+    places: dict[str, list[Place]] = {}
+    for path, place in found:
+        places.setdefault(path, []).append(place)
+    return places
+
+
+def run_named_checks(name: str, about: str, checks: dict, wanted, settings_of) -> int:
+    """A script whose checks each read the files they want together, `(files, settings) ->
+    Found`, and compare with the base: its command line, its failures, its exit code."""
+    parser = argparse.ArgumentParser(prog=f"{name}.py", description=about)
+    parser.add_argument("--base", metavar="<ref>", help="the base branch (default `origin/main`, else `main`)")
+    args = parser.parse_args()
+    root = project_root()
+    base = base_commit(root, args.base)
+    settings = settings_of(root, base)
+    exempt = exempt_of(settings, name, checks)
+    now = {path: (root / path).read_text(encoding="utf-8", errors="replace") for path in tracked(root) if wanted(path)}
+    found = {check: places_by_file(check_files(now, settings)) for check, check_files in checks.items()}
+    then = files_at(root, base, wanted) if any(found.values()) else {}
+    moves = renamed(root, base)
+    failures = []
+    kept = added = 0
+    for check, places_now in found.items():
+        try:
+            before = places_by_file(checks[check](then, settings)) if places_now else {}
+        except Stop:        # a file the base has unreadable, which the branch mends
+            before = {}
+        for path, places in sorted(places_now.items()):
+            if any(fnmatch.fnmatchcase(path, pattern) for pattern in exempt.get(check, [])):
+                continue
+            new = new_places(places, before.get(moves.get(path, path), []))
+            kept += len(places) - len(new)
+            added += len(new)
+            failures += [f"{path}:{number}: {message} ({check})" for number, message, _ in new]
+    for failure in failures:
+        print(failure)
+    if failures:
+        print(f"{name}: {added} places to fix, in {len(now)} files read.")
+        return 1
+    print(f"{name}: no failure. {len(now)} files read, {kept} places kept from the base and none added.")
+    return 0
 
 
 # ------------------------------------------------------------------ a file's size

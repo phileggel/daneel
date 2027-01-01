@@ -230,6 +230,23 @@ class ArchCheck(unittest.TestCase):
             f"{orchestrator}:4: " + inside.format("api"),
             f"{orchestrator}:1: the use case `checkout` names the use case `refund`: a use case imports contexts, never another use case (BE-3)")
 
+    def test_be_7_a_type_a_command_reads_refuses_unknown_fields(self):
+        folder = "src-tauri/src/context/order/"
+        plain, strict = "#[derive(Debug, Deserialize)]\n", "#[derive(Deserialize)]\n#[serde(rename_all = \"camelCase\", deny_unknown_fields)]\n"
+        self.write(API, "#[tauri::command]\n#[specta::specta]\npub async fn cancel_order(\n    state: State<'_, OrderService>,\n    order: CancelOrder,\n"
+                        "    kind: Kind,\n    id: OrderId,\n) -> Result<Order, OrderError> {\n}\n\nfn local(row: Row) {}\n")
+        self.write(folder + "dto.rs", strict + "pub struct CancelOrder {\n    pub lines: Vec<Line>,\n    pub reason: Option<Reason>,\n}\n"
+                                      + plain + "pub struct Line {\n    pub count: u32,\n}\n"                       # 8: at depth
+                                      + plain + "pub enum Reason {\n    Late { days: u32 },\n    Other,\n}\n"      # 12: with data
+                                      + plain + "pub enum Kind {\n    One,\n    Two,\n}\n"
+                                      + plain + "pub struct OrderId(String);\n"
+                                      + plain + "pub struct Row {\n    pub id: u32,\n}\n"                         # no command takes it
+                                      + "#[derive(Serialize)]\npub struct Order {\n    pub id: u32,\n}\n")
+        self.write("src-tauri/src/context/stock/dto.rs", plain + "pub struct Line {\n    pub id: u32,\n}\n")     # another context's
+        message = folder + "dto.rs:{}: a command reads `{}`: add `#[serde(deny_unknown_fields)]` (BE-7)"
+        result = self.run_script().stdout.splitlines()
+        self.assertEqual([line for line in result if "(BE-7)" in line], [message.format(8, "Line"), message.format(12, "Reason")])
+
     def test_be_8_a_command_returns_no_string_error(self):
         self.write(API, "pub async fn cancel_order(id: String) -> Result<Order, String> {\n"
                         "pub async fn list_orders() -> Result<Vec<Result<Order, String>>, OrderError> {\n"
@@ -517,6 +534,23 @@ class ArchCheck(unittest.TestCase):
         self.assert_fails(f"{LIST}:1: " + raw.format("#ff0000"), f"{LIST}:2: " + raw.format("bg-red-100"), f"{LIST}:3: " + raw.format("rgba("),
                           f"{LIST}:4: " + raw.format("#abc"), f"{LIST}:4: " + raw.format("#abcdef"), f"{LIST}:11: " + raw.format("bg-sky-50"), f"{LIST}:9: {fixed}")
 
+    def test_the_e2e_rules(self):
+        test, helper = "e2e/order/order.test.ts", "e2e/helpers/react.ts"
+        self.write(test, 'await $("button=Save").click();\nawait $(\'[aria-label="Close"]\').click();\nawait $(`td=${NAME}`).click();\n'
+                         'await $("button[type=\\"submit\\"][form=\\"order-form\\"]").click();\nawait input.setValue("a");\nawait browser.url("/");\n'
+                         "await browser.pause(500);\nawait row.waitForDisplayed();\nawait row.waitForDisplayed({ timeout: 5000 });\n"
+                         "await browser.waitUntil(async () => (await rows()).length > 1, {\n  timeout: 5000,\n});\n"
+                         "await browser.waitUntil(async () => shown(1));\nawait browser.waitUntil(shown, LONG);\nawait row.waitForExist(WAIT);\n"
+                         '// browser.url("/")\nawait $("//button[text()=\'Save\']").click();\n')
+        self.write(helper, "await browser.pause(50);\nawait element.setValue(text);\n")
+        text = "an element is found by its text or its `aria-label`, which change with the language: use its `id` (EE-1)"
+        value = "`setValue()` does not reach React's state: fill the input through the project's helper (EE-2)"
+        self.assert_fails(
+            f"{helper}:2: {value}", f"{test}:1: {text}", f"{test}:2: {text}", f"{test}:17: {text}", f"{test}:5: {value}",
+            f"{test}:6: `browser.url()` breaks the loaded window: navigate by clicking (EE-3)",
+            f"{test}:7: a test waits for a time, not for a state: wait for what it expects, with a timeout (EE-5)",
+            f"{test}:8: `waitForDisplayed` states no `timeout` (EE-5)", f"{test}:13: `waitUntil` states no `timeout` (EE-5)")
+
     def test_fe_8_a_gateway_never_throws(self):
         self.write("src/features/order/gateway.ts", 'import { commands } from "@/bindings";\n\n'
                    "export const listOrders = async () => {\n  const result = await commands.listOrders();\n"
@@ -715,7 +749,7 @@ class ArchCheck(unittest.TestCase):
     def test_checks_runs_the_size_ceiling_then_the_architecture_rules(self):
         result = self.run_script(script=CHECKS)
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual([line.split(":")[0] for line in result.stdout.splitlines()], ["size-check", "arch-check", "infra-check"])
+        self.assertEqual([line.split(":")[0] for line in result.stdout.splitlines()], ["size-check", "arch-check", "infra-check", "security-check"])
 
     def test_checks_fails_when_one_check_fails_and_still_runs_the_other(self):
         self.write(HOOK, "const rows = commands.listOrders();\n")
@@ -762,7 +796,7 @@ class ArchCheck(unittest.TestCase):
         self.assertIn("KeyError: 'a bug'", said)
         self.assertIn("arch-check: it stopped on the error above", said)
         self.assertIn("arch-check: no base", said)
-        for script in (SCRIPT, APP / "scripts/size-check.py", APP / "scripts/infra-check.py"):
+        for script in (SCRIPT, APP / "scripts/size-check.py", APP / "scripts/infra-check.py", APP / "scripts/security-check.py"):
             self.assertIn('sys.exit(guarded("', script.read_text(encoding="utf-8"))
 
     def test_a_check_killed_by_a_signal_did_not_run(self):
@@ -777,7 +811,7 @@ class ArchCheck(unittest.TestCase):
 
     def test_checks_runs_every_check_this_plugin_ships(self):
         named = sorted(path.name for path in (APP / "scripts").glob("*.py") if "from check_base import" in path.read_text(encoding="utf-8"))
-        self.assertEqual(named, ["arch-check.py", "infra-check.py", "outline.py", "size-check.py"])
+        self.assertEqual(named, ["arch-check.py", "infra-check.py", "outline.py", "security-check.py", "size-check.py"])
         text = CHECKS.read_text(encoding="utf-8")
         for name in named:
             # `outline.py` shares their reading and is a report: it fails nothing, so it is no check.

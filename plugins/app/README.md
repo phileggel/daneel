@@ -49,7 +49,8 @@ that cite a changed one; `scenarios`, for
 `IF NOT EXISTS`, a foreign key's index, type affinity, a missing
 key, a migration of `main` edited) and `scripts/adr-check.py` about the folder of ADRs
 (for `app:adr-reviewer`: supersedes links, dates, the index against the files);
-`scripts/checks.py` runs the checks a script decides, `size-check.py`, `arch-check.py` and `infra-check.py`
+`scripts/checks.py` runs the checks a script decides, `size-check.py`, `arch-check.py`, `infra-check.py` and
+`security-check.py`
 (§ The checks of the common rules);
 `scripts/dead-code.py` lists, once a batch at the batch sweep, the commands no frontend
 code calls and the Rust items with no production caller (§ Dead code);
@@ -338,8 +339,9 @@ reviewer has to. `scripts/checks.py` runs them all, in one command:
 | Script | Rules | Fails on |
 | --- | --- | --- |
 | `size-check.py` | BE-36, FE-27 | a production file over its ceiling (600 lines in Rust, 300 in the frontend) that is new, or longer than on the base branch; an exemption that names no production file |
-| `arch-check.py` | BE-1, BE-2, BE-3, BE-8, BE-19, BE-33, BE-40, FE-3, FE-6, FE-8, FE-10, FE-15, FE-17, FE-18, FE-19, FE-20, FE-22, TE-8, TE-12, TE-14, TE-16 | a file that breaks a rule more often than on the base branch |
+| `arch-check.py` | BE-1, BE-2, BE-3, BE-7, BE-8, BE-19, BE-33, BE-40, FE-3, FE-6, FE-8, FE-10, FE-15, FE-17, FE-18, FE-19, FE-20, FE-22, TE-8, TE-12, TE-14, TE-16, EE-1, EE-2, EE-3, EE-5 | a file that breaks a rule more often than on the base branch |
 | `infra-check.py` | none: what is mechanical in the workflows, the agent's settings, the prompts, the scripts, `tauri.conf.json`, the capabilities and the versions | a file that breaks a check more often than on the base branch |
+| `security-check.py` | none: a call that runs text as code or HTML, a secret by its form, a committed `.env`, a capability open to every program or host | the same |
 
 Each script's header says what it reads, what it leaves out and what it cannot see.
 
@@ -365,6 +367,7 @@ A project sets in `.claude/daneel.json` only what differs:
 | `arch-check.components` | the `ui/` components that take an `id` (FE-19, FE-20) | `Button`, `IconButton`, `FAB`, `TextField`, `DateField` |
 | `arch-check.exempt` | per rule, the paths it does not read; `*` allowed; a rule named here replaces its default | `{"FE-3": ["src/features/shell/*"]}` |
 | `infra-check.exempt` | per check, the paths it does not read; `*` allowed | `{}` |
+| `security-check.exempt` | per check, the paths it does not read; `*` allowed | `{}` |
 | `infra-check.unpinned` | the actions that may go without a commit; `*` allowed | `actions/*`, `github/*` |
 | `dead-code.keep` | the items `dead-code.py` leaves out, each with the reason it stays: an item only an integration test uses, a command reached another way | none |
 | `dead-code.cargo` | the arguments it adds to `cargo check --lib` | none |
@@ -415,7 +418,9 @@ with another name than their file's, and none declared before code (TE-8). For w
 their three folders (BE-1); no use case of one context (BE-3); 13, 0 and 0 `allow(clippy::…)`
 with no reason (BE-40); no event emitted (FE-15); the places between two tags are 46, 43
 and 0, all but three in a page that shows the design system (FE-17); 60, 0 and 0 unused
-keys, and no missing one (FE-18); 12, 0 and 0 raw colours (FE-22).
+keys, and no missing one (FE-18); 12, 0 and 0 raw colours (FE-22); 27, 0 and 0 types a command reads that take unknown fields
+(BE-7); 1, 0 and 0 places of EE-1, none of EE-2, EE-3 and EE-5, in 66 files of two projects;
+no place of `security-check.py`.
 
 For FE-19, counted the same day with each project's own `components`: 43, 41 and 23 raw
 elements in feature code; 135, 113 and 0 missing ids in feature code, 49 of each of the
