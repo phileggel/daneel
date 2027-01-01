@@ -416,6 +416,13 @@ class ArchCheck(unittest.TestCase):
         message = "`domain/` and `application/` never read the clock: take the time as a parameter or an injected clock (BE-33)"
         self.assert_fails(f"{SERVICE}:2: {message}", f"{order}:2: {message}")
 
+    def test_be_33_knows_jiff_s_clock(self):
+        """Daneel ticket #462."""
+        calls = ("jiff::Zoned::now().date()", "jiff::ZonedDateTime::now().date()", "Timestamp::now()")
+        self.write(SERVICE, "pub fn stamps() {\n" + "".join(f"    keep({call});\n" for call in calls) + "}\n")
+        message = "`domain/` and `application/` never read the clock: take the time as a parameter or an injected clock (BE-33)"
+        self.assert_fails(*(f"{SERVICE}:{line}: {message}" for line in (2, 3, 4)))
+
     def test_te_8_a_file_s_tests_are_in_a_sibling_file(self):
         order = "src-tauri/src/context/order/domain/order.rs"
         self.write(order, "pub struct Order;\n\n#[cfg(test)]\n#[allow(clippy::unwrap_used)]\nmod tests {\n    use super::*;\n}\n")

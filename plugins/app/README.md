@@ -45,7 +45,8 @@ pattern, a scenario's form and rules, the rules no scenario names, the rules lef
 that cite a changed one; `scenarios`, for
 `/app:spec-proposal`: how many scenarios a change adds or changes, over all its specs; `tests`, for
 `app:spec-checker`: the places that name each rule and scenario), `scripts/sql-check.py` about a migration
-(for `app:reviewer-sql`: `IF NOT EXISTS`, a foreign key's index, type affinity, a missing
+(for `app:reviewer-sql`: what a `-- no-transaction` migration runs outside its own transaction,
+`IF NOT EXISTS`, a foreign key's index, type affinity, a missing
 key, a migration of `main` edited) and `scripts/adr-check.py` about the folder of ADRs
 (for `app:adr-reviewer`: supersedes links, dates, the index against the files);
 `scripts/checks.py` runs the checks of the common rules, `size-check.py` and `arch-check.py`
