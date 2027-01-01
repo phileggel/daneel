@@ -185,7 +185,8 @@ def main(argv: list[str]) -> int:
         if nothing_to_read(text) and label(number, lane):
             print(f"reviewer-{lane}: nothing found, label `reviewed:{lane}` set. The report:")
             for written in text.splitlines():
-                print(f"  | {written}")  # never at a line's start: the runner obeys a line that begins with `::`
+                # The runner obeys `::` at a line's start, and its older `##[` anywhere in one.
+                print("  | " + written.replace("##[", "## ["))
             return CLEAN
         body = f"<!-- review:{lane} -->\n{text[:LIMIT].rstrip()}\n\n[run]({url})\n"
     if not post(number, body):
