@@ -124,6 +124,14 @@ class ArchCheck(unittest.TestCase):
         self.write(HOOK, 'import { Row } from "@/features/invoice/shared/types";\n')
         self.assert_passes()
 
+    def test_tests_that_move_to_a_subject_s_file_keep_their_places(self):
+        folder = "src-tauri/src/context/order/domain/"
+        held = "    #[test]\n    fn a_line_is_split() {\n        assert_eq!(split().unwrap(), 2);\n    }\n"
+        self.on_main(folder + "order_line.rs", "pub struct Line;\n#[cfg(test)]\nmod tests {\n" + held + "}\n")
+        self.write(folder + "order_line.rs", 'pub struct Line;\n#[cfg(test)]\n#[path = "order_line_split_tests.rs"]\nmod split;\n')
+        self.write(folder + "order_line_split_tests.rs", held)
+        self.assertIn("1 places kept from the base and none added", self.assert_passes())
+
     def test_a_new_file_keeps_nothing(self):
         self.write("src/features/order/order_form/useOrderForm.ts", 'import { commands } from "@/bindings";\n\nconst save = () => commands.saveOrder();\n')
         self.assert_fails(
@@ -200,6 +208,25 @@ class ArchCheck(unittest.TestCase):
         self.assert_fails("src-tauri/src/changes.rs:1: " + inside.format("order").replace("domain", "infrastructure"),
                           f"{ship}:2: " + inside.format("order"), f"{ship}:3: " + inside.format("stock"),
                           f"{ship}:10: " + inside.format("billing"))
+
+    def test_be_2_and_be_3_read_a_group_an_alias_and_a_module_named_whole(self):
+        orchestrator = "src-tauri/src/use_cases/checkout/orchestrator.rs"
+        self.write(SERVICE, "use crate::context::{billing::Invoice, order::Order};\n"
+                            "use crate::{\n    context::stock::Stock,\n    use_cases::{checkout::Cart},\n};\n"
+                            "use crate::context::order::domain as own;\n")
+        self.write(orchestrator, "use crate::use_cases::{checkout::Cart, refund::Refund};\n"
+                                 "use crate::context::order::domain as orders;\n"
+                                 "use crate::context::order::{load_order, OrderService as Orders};\n"
+                                 "use crate::context::{order::api, stock::Stock};\n")
+        other = "the context `order` names the context `{}`: a use case coordinates them (BE-2)"
+        inside = "`crate::context::order::{}::…` is a path inside the context: import what `order` shows at its root (BE-2)"
+        self.assert_fails(
+            f"{SERVICE}:1: " + other.format("billing"),
+            f"{SERVICE}:2: " + other.format("stock"),
+            f"{SERVICE}:2: the context `order` names a use case: a use case imports contexts, never the reverse (BE-2)",
+            f"{orchestrator}:2: " + inside.format("domain"),
+            f"{orchestrator}:4: " + inside.format("api"),
+            f"{orchestrator}:1: the use case `checkout` names the use case `refund`: a use case imports contexts, never another use case (BE-3)")
 
     def test_be_8_a_command_returns_no_string_error(self):
         self.write(API, "pub async fn cancel_order(id: String) -> Result<Order, String> {\n"
@@ -471,10 +498,12 @@ class ArchCheck(unittest.TestCase):
         self.write(folder + "price.rs", "pub struct Price;\n" + module.format("price_test.rs", "tests"))
         self.write(folder + "total.rs", "pub struct Total;\n#[cfg(test)]\nmod tests;\n")
         self.write(folder + "tax.rs", "#[cfg(test)]\nmod test_support;\n" + module.format("tax_tests.rs", "tests") + "\n// the code\npub struct Tax;\n")
+        self.write(folder + "unit.rs", 'pub struct Unit;\n#[path = "unit_tests.rs"]\n#[cfg(test)]\nmod tests;\n')
+        self.write(folder + "vat.rs", 'pub struct Vat;\n#[path = "vat_test.rs"]\n#[cfg(test)]\nmod rates;\n')
         named = "the tests of `{0}.rs` are in `{0}_tests.rs` beside it, or `{0}_<subject>_tests.rs`, declared with `#[path]` (TE-8)"
         self.assert_fails(f"{folder}price.rs:4: " + named.format("price"),
                           f"{folder}tax.rs:5: a test file is declared at the end of its file, after the code (TE-8)",
-                          f"{folder}total.rs:3: " + named.format("total"))
+                          f"{folder}total.rs:3: " + named.format("total"), f"{folder}vat.rs:4: " + named.format("vat"))
 
     def test_te_12_an_assertion_holds_no_unwrap(self):
         tests = "src-tauri/src/context/order/domain/order_tests.rs"

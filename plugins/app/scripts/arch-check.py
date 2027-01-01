@@ -53,7 +53,8 @@ item under `#[cfg(test)]` is read by TE-8 and TE-12 only. `src/bindings.ts`, a
 
 The ratchet is the base: no list of today's places is kept. A file may break a rule as
 often as on the base, never more; a new file, never. A file git reads as renamed is
-compared with its old path, and a `<file>_tests.rs` also keeps the places `<file>.rs`
+compared with its old path, and a `<file>_tests.rs`, or a
+`<file>_<subject>_tests.rs`, also keeps the places `<file>.rs`
 had on the base and no longer has: tests that move there (TE-8) are not rewritten
 (BE-37). Except a missing `id`: a file that differs from the base is
 left with none, and a file the branch does not change keeps those it has.
@@ -224,17 +225,17 @@ def be_2(path: str, text: str, settings: dict) -> list[Place]:
     if not path.startswith(CONTEXTS):
         if path == "src-tauri/src/app.rs":     # the composition root
             return []
-        inside = re.compile(r"\bcrate::context::(\w+)::([a-z_]\w*)::")
+        inside = re.compile(r"\bcrate::context::(\w+)::((?:domain|application|infrastructure|api)\b|[a-z_]\w*(?=::))")
         return [(number, f"`crate::context::{context}::{module}::…` is a path inside the context: import what `{context}` shows at its root", line)
                 for number, line, paths in named_paths(text) for context, module in sorted({pair for found in paths for pair in inside.findall(found)})
                 if not (module == "infrastructure" and path.startswith(USE_CASES))]     # BE-19 says it
     context = path[len(CONTEXTS):].split("/")[0]
     places = []
-    for number, line in production_lines(text):
-        for other in re.findall(r"crate::context::(\w+)", line):
+    for number, line, paths in named_paths(text):
+        for other in [other for found in paths for other in re.findall(r"\bcrate::context::(\w+)", found)]:
             if other != context:
                 places.append((number, f"the context `{context}` names the context `{other}`: a use case coordinates them", line))
-        if re.search(r"crate::use_cases::\w+", line):
+        if any(re.search(r"\bcrate::use_cases\b", found) for found in paths):
             places.append((number, f"the context `{context}` names a use case: a use case imports contexts, never the reverse", line))
     return places
 
@@ -244,8 +245,8 @@ def be_3(path: str, text: str, settings: dict) -> list[Place]:
         return []
     use_case = path[len(USE_CASES):].split("/")[0]
     places = []
-    for number, line in production_lines(text):
-        for other in re.findall(r"crate::use_cases::(\w+)", without_strings(line)):
+    for number, line, paths in named_paths(text):
+        for other in [other for found in paths for other in re.findall(r"\bcrate::use_cases::(\w+)", found)]:
             if other not in (use_case, "shared"):
                 places.append((number, f"the use case `{use_case}` names the use case `{other}`: a use case imports contexts, never another use case", line))
     return places
@@ -281,9 +282,10 @@ def named_paths(text: str):
             yield number, line, [code]
             continue
         first = first if statement else (number, line)
-        statement += code
+        statement += code + " "
         if ";" in code:
-            yield *first, use_paths("".join(USE.sub("", statement, count=1).split(";")[0].split()))
+            named = re.sub(r"\s+as\s+\w+", "", USE.sub("", statement, count=1).split(";")[0])
+            yield *first, use_paths("".join(named.split()))
             statement = ""
 
 
@@ -427,11 +429,13 @@ def te_8(path: str, text: str, settings: dict) -> list[Place]:
     for index, line in enumerate(lines):
         if line.strip() != "#[cfg(test)]":
             continue
-        after, file = index + 1, None
+        first, after = index, index + 1
+        while first > 0 and lines[first - 1].lstrip().startswith("#["):
+            first -= 1
         while after < len(lines) and lines[after].lstrip().startswith("#["):
-            named = re.match(r'\s*#\[path\s*=\s*"([^"]+)"', lines[after])
-            file = named[1] if named else file
             after += 1
+        named = re.search(r'^\s*#\[path\s*=\s*"([^"]+)"', "\n".join(lines[first:after]), re.M)
+        file = named[1] if named else None
         declared = re.match(r"\s*(?:pub(?:\([\w:]+\))?\s+)?mod\s+(\w+)\s*;", lines[after]) if after < len(lines) else None
         if declared and (file or declared[1] == "tests"):
             if not re.fullmatch(rf"{name}(?:_\w+)?_tests\.rs", file or ""):
@@ -493,12 +497,14 @@ def exempt(path: str, rule: str, settings: dict) -> bool:
 
 
 def left_the_sibling(root: Path, path: str, places_of, before_of: "Base", settings: dict) -> list[Place]:
-    """For a `<file>_tests.rs`: the places `<file>.rs` had on the base and no longer has.
-    Tests that move to their sibling file keep them."""
+    """For a `<file>_tests.rs` or a `<file>_<subject>_tests.rs`: the places `<file>.rs` had on
+    the base and no longer has. Tests that move to their sibling file keep them."""
     if not (path.startswith("src-tauri/src/") and path.endswith("_tests.rs")):
         return []
-    sibling = path[:-len("_tests.rs")] + ".rs"
-    before = before_of.read(sibling)
+    stem = path[:-len("_tests.rs")]
+    while (before := before_of.read(stem + ".rs")) is None and "_" in posixpath.basename(stem):
+        stem = stem.rpartition("_")[0]
+    sibling = stem + ".rs"
     if before is None:
         return []
     now = (root / sibling).read_text(encoding="utf-8", errors="replace") if (root / sibling).is_file() else ""
