@@ -29,7 +29,8 @@
     compound-shell       a `bash` or `sh` block holds `&&`, `||`, `;`, `$(…)`
   Scripts (`scripts/`, `.githooks/`)
     bash-header          a bash file has no `#!/usr/bin/env bash`, or no
-                         `set -euo pipefail` (`-uo`, where it goes on after a failure); one that another file sources, or whose comment
+                         `set -euo pipefail` (`-uo` with a comment on the line, where it
+                         goes on after a failure); one that another file sources, or whose comment
                          says it is `sourced`, is not read
     bash-eval            an `eval` on a variable, or a download piped into a shell
     python-header        a Python command (it has `__main__`, and is no test) has no
@@ -224,14 +225,17 @@ def windows_shell(files: Files, settings: dict) -> Found:
         lines, jobs = workflow(text)
         for key, _, body, steps in jobs:
             column = indent(body[0][1]) if body else 0
-            system = " ".join(line for name in ("runs-on", "strategy") for _, line in block(body, name, column) or [])
+            system = " ".join(line for _, line in block(body, "runs-on", column) or [])
+            strategy = [line for _, line in block(body, "strategy", column) or []]
+            for axis in re.findall(r"matrix\.([\w-]+)", system):
+                system += " ".join(held for held in strategy if re.search(rf"\b{axis}:", held) or held.lstrip().startswith("- "))
             given = [line for where in (block(lines, "defaults", 0), block(body, "defaults", column)) for _, line in where or []]
             if "windows" not in system.lower() or any("shell:" in line for line in given):
                 continue
             for step in steps:
                 if block(step, "run", indent(step[0][1])) is None or step_value(step, "shell"):
                     continue
-                if re.search(r"linux|macos|ubuntu|!=\s*'windows", step_value(step, "if"), re.I):
+                if re.search(r"==\s*'(?:linux|macos|ubuntu)|!=\s*'windows", step_value(step, "if"), re.I):
                     continue
                 found.append((path, (step[0][0], f"a `run:` of the job `{key}`, on Windows, names no `shell:`", step[0][1])))
     return found
@@ -293,14 +297,20 @@ def compound_shell(files: Files, settings: dict) -> Found:
     for path, text in files.items():
         if not path.endswith(".md"):
             continue
-        fence = None
+        fence = until = None
         for number, line in enumerate(text.splitlines(), 1):
             opened = re.match(r"\s*(```+|~~~+)\s*(\w*)", line)
             if opened:
                 fence = None if fence is not None else opened[2]
                 continue
             if fence not in ("bash", "sh", "shell"):
+                until = None
                 continue
+            if until:       # the text of a heredoc is no command
+                until = None if line.strip() == until else until
+                continue
+            heredoc = re.search(r"<<-?\s*[\"']?(\w+)", line)
+            until = heredoc[1] if heredoc else None
             code = re.sub(r"'[^']*'", "''", line)
             code = re.sub(r'("(?:[^"\\]|\\.)*")|(?:^|(?<=\s))#.*', lambda found: found[1] or "", code)
             bare = re.sub(r'"(?:[^"\\]|\\.)*"', '""', code)
@@ -329,8 +339,8 @@ def bash_header(files: Files, settings: dict) -> Found:
             continue
         if not text.startswith("#!/usr/bin/env bash"):
             found.append((path, (1, "a bash file starts with `#!/usr/bin/env bash`", "shebang")))
-        if not re.search(r"^\s*set -E?e?uo pipefail\b", text, re.M):
-            found.append((path, (1, "a bash file sets `set -euo pipefail`, or `set -uo pipefail` where it goes on after a failure", "set")))
+        if not re.search(r"^\s*set -(?:E?euo pipefail\b|E?uo pipefail\b.*#)", text, re.M):
+            found.append((path, (1, "a bash file sets `set -euo pipefail`, or `set -uo pipefail` with a comment on that line saying why it goes on after a failure", "set")))
     return found
 
 
@@ -467,7 +477,9 @@ def any_version(files: Files, settings: dict) -> Found:
         section = header[1] if header else section
         named = re.match(r'\s*([\w-]+)\s*=\s*(?:"\*"|\{.*\bversion\s*=\s*"\*")', line)
         if named and "dependencies" in section:
-            found.append((CARGO, (number, f"`{named[1]}` takes any version: give one", named[1])))
+            table = section.partition("dependencies.")[2]       # `[dependencies.serde]`
+            crate = table if table and named[1] == "version" else named[1]
+            found.append((CARGO, (number, f"`{crate}` takes any version: give one", crate)))
     return found
 
 
