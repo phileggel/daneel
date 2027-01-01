@@ -35,13 +35,40 @@ def entry(lane: str, name: str) -> str:
     return found[1] if found else ""
 
 
+def by_script() -> dict[str, str]:
+    """Each rule that one of this plugin's scripts checks, with what its `for` names, or nothing
+    when the script decides the whole rule. A lint the project owns is none."""
+    found = {}
+    for doc in sorted(RULES.glob("*.md")):
+        for rule, text in re.findall(r"^- \*\*([A-Z]{2}-\d+)\*\*(.*?)(?=^- \*\*|^#|\Z)", doc.read_text(encoding="utf-8"), re.M | re.S):
+            named = re.search(r"\((?:arch|size|sql)-check(?:,\s+for\s+([^)]+))?\)", text)
+            if named:
+                found[rule] = named[1] or ""
+    return found
+
+
 class RuleLanes(unittest.TestCase):
+    def test_no_lane_judges_a_rule_that_a_script_decides(self):
+        """Daneel ticket #484: only what a script does not see is left to a lane."""
+        whole = {rule for rule, part in by_script().items() if not part}
+        self.assertEqual(len(whole), 10)
+        for lane in LANES:
+            for name in ("Its rules", "Red", "Blue", "Not here"):
+                with self.subTest(lane=lane, entry=name):
+                    self.assertEqual(sorted(whole & ids(entry(lane, name))), [])
+
+    def test_a_rule_names_its_script_when_arch_check_reads_it(self):
+        source = (ROOT / "plugins/app/scripts/arch-check.py").read_text(encoding="utf-8")
+        table = re.search(r"^RULES = \{(.*?)\}", source, re.M | re.S)[1]
+        self.assertEqual(sorted(set(re.findall(r'"([A-Z]{2}-\d+)"', table)) - set(by_script())), [])
+
     def test_every_rule_has_a_lane_and_one_only(self):
         owners: dict[str, list[str]] = {}
         for lane in LANES:
             for rule in ids(entry(lane, "Its rules")):
                 owners.setdefault(rule, []).append(lane)
-        elsewhere = ids(entry("reviewer-backend", "Not here")) - set(owners)
+        whole = {rule for rule, part in by_script().items() if not part}
+        elsewhere = (ids(entry("reviewer-backend", "Not here")) | whole) - set(owners)
         self.assertEqual(sorted(base_ids() - set(owners) - elsewhere), [], "a rule no lane judges")
         self.assertEqual(sorted((set(owners) | elsewhere) - base_ids()), [], "a lane names a rule the base lacks")
         twice = {rule: lanes for rule, lanes in owners.items() if len(lanes) > 1 and not rule.startswith(SHARED)}

@@ -4,6 +4,16 @@ What a project must act on when it takes a new version of this plugin.
 
 ## Unreleased
 
+- No reviewer judges a rule that one of this plugin's scripts decides whole (#484): BE-2,
+  BE-19, BE-26, BE-33, BE-36, FE-6, FE-27, TE-8, TE-12 and TE-16. Of a rule a script decides in
+  part, the rule says which (`arch-check, for the import`) and the reviewer judges the rest.
+  Before, a reviewer judged these rules until the project ran the script. To take it: call
+  `actions/checks` from a job that is required; a project without it has no check of these
+  rules in CI, except BE-26, which `app:reviewer-sql` still reports from `sql-check.py`.
+- `arch-check.py` reads the whole of these rules (#484): a file outside a context that names
+  a module inside it (BE-2); a test file with another name than its file's, or declared
+  before code (TE-8); an `anyhow::Result` or an `anyhow::Error` that an `api.rs` returns (BE-8). To take it: a place of the base branch
+  stays, a new one fails the check.
 - A new common rule, FE-29 (#470): the button that sends a form stays active except while
   the form is being sent, and a refusal shows every field to correct at once, each under its
   field. BE-21 adds that a refusal of typed fields names every invalid one in one answer.

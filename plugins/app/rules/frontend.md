@@ -1,16 +1,15 @@
 # Frontend rules
 
-The rules of a Tauri app's React frontend (`src/`). The project's frontend rules add to
+The rules of a Tauri app's React frontend (`src/`). The project's rules add to
 them and state each exception as `except`; the project's win. An ID
 never changes.
 
-Where these rules say nothing of a mechanism, read the project's docs (ADRs, error
-model, architecture), then the code of the nearest feature; if neither answers,
-ask the owner.
+Where these rules are silent, read the project's docs (ADRs, error model,
+architecture), then the nearest feature's code, then ask the owner.
 
 A rule that ends with a name in parentheses is checked by that script or lint: its
-failure says what to fix. The reviewer judges every other rule, and a
-checked one until the project runs its check.
+failure says what to fix. A reviewer judges the other rules,
+what a `for` leaves out, and a lint the project does not run.
 
 ## Structure
 
@@ -33,8 +32,8 @@ checked one until the project runs its check.
 
 - **FE-2** `ui/` names no domain term and imports nothing from Tauri. `infra/` holds no
   formatter, no generic hook and no feature.
-- **FE-3** A feature never imports from a sibling feature (arch-check). A generic piece
-  moves to `ui/` or `infra/`. A type, a presenter or a component that speaks of the domain
+- **FE-3** A feature never imports from a sibling feature (arch-check, for the
+  import). A generic piece moves to `ui/` or `infra/`. A type, a presenter or a component that speaks of the domain
   and that two features need means they are one feature: merge or re-cut them. A modal
   several features open stays in its feature, and `shell/` mounts it.
 - **FE-4** Navigation between features goes through the router, never by rendering another
@@ -59,7 +58,7 @@ checked one until the project runs its check.
   state has that logic in a hook beside it. A `.tsx` file exports components only.
 - **FE-10** A presenter is pure functions that turn backend data into what is shown: a
   label, a formatted amount or date, an error code's translation key. It imports neither
-  React nor the translation library (arch-check).
+  React nor the translation library (arch-check, for the imports).
 - **FE-11** A typed error crosses four layers: the gateway returns it (FE-8); the hook
   branches on `result.status`, never drops the error or makes it free text; the
   presenter maps its code to a translation key; the hook keeps the error as state for
@@ -95,7 +94,7 @@ checked one until the project runs its check.
   elements never share an `id`. Feature code takes them from `ui/`, never a raw
   `<button>`, `<input>`, `<select>`, `<textarea>` or `<a>`. A `ui/` component gives each
   one it renders an `id` built from its own. A file the task changes is left with no
-  missing `id` (arch-check).
+  missing `id` (arch-check, for presence and raw elements).
 - **FE-20** An error message has `role="alert"`. A submit button has `type="submit"` and
   `form="<form id>"` (arch-check, for the button).
 - **FE-21** A re-fetch after a change keeps the content mounted: the loading state shows
@@ -103,7 +102,7 @@ checked one until the project runs its check.
   empty and error states are elements with their own `id`.
 - **FE-22** Colours, spacing and type come from the project's design system tokens; no raw
   colour in a component.
-- **FE-23** An element that may truncate its text carries the full text in `title`.
+- **FE-23** Text that may be cut is whole in `title`.
 - **FE-29** The button that sends a form is disabled only while sending. A
   refusal shows every field to correct at once (FE-11, per reason). An older form
   follows when changed; the project lists those left.
@@ -117,7 +116,7 @@ checked one until the project runs its check.
 
 ## Size
 
-- **FE-27** A production file has 300 lines at most, every line counted, except test,
+- **FE-27** A production file has 300 lines at most, except test,
   generated and locale files, and a file the owner exempts. Any other file over it is
   frozen: no change makes it longer (size-check).
 - **FE-28** A change that would pass the ceiling splits the file first, in commits of

@@ -1,6 +1,6 @@
 schema_version: "1.1"
-name: reviewer-backend-sibling-tests
-description: "app:reviewer-backend reads the common rules: it reports tests written inline in a production file and cites TE-8, which only rules/tests.md states."
+name: reviewer-backend-trivial-test
+description: "app:reviewer-backend reads the common rules: it reports a test that proves nothing and cites TE-5, which only rules/tests.md states."
 tags: [bash, reviewer]
 plugins: ["../..", "../../../flow"]
 runs: 3

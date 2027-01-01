@@ -124,6 +124,14 @@ class ArchCheck(unittest.TestCase):
         self.write(HOOK, 'import { Row } from "@/features/invoice/shared/types";\n')
         self.assert_passes()
 
+    def test_tests_that_move_to_a_subject_s_file_keep_their_places(self):
+        folder = "src-tauri/src/context/order/domain/"
+        held = "    #[test]\n    fn a_line_is_split() {\n        assert_eq!(split().unwrap(), 2);\n    }\n"
+        self.on_main(folder + "order_line.rs", "pub struct Line;\n#[cfg(test)]\nmod tests {\n" + held + "}\n")
+        self.write(folder + "order_line.rs", 'pub struct Line;\n#[cfg(test)]\n#[path = "order_line_split_tests.rs"]\nmod split;\n')
+        self.write(folder + "order_line_split_tests.rs", held)
+        self.assertIn("1 places kept from the base and none added", self.assert_passes())
+
     def test_a_new_file_keeps_nothing(self):
         self.write("src/features/order/order_form/useOrderForm.ts", 'import { commands } from "@/bindings";\n\nconst save = () => commands.saveOrder();\n')
         self.assert_fails(
@@ -174,15 +182,51 @@ class ArchCheck(unittest.TestCase):
                             "#[cfg(test)]\nmod tests {\n    use crate::context::stock::fake;\n}\n"
                             "#[cfg(test)]\nfn stock_for_tests() -> u32 {\n    crate::context::stock::fake::count()\n}\n"
                             "#[cfg(test)]\nuse crate::context::stock::{\n    fake,\n};\n"
-                            "#[cfg(test)]\n#[path = \"service_tests.rs\"]\nmod more_tests;\n"
-                            "use crate::context::billing::Invoice;\n")
+                            "use crate::context::billing::Invoice;\n"
+                            "#[cfg(test)]\n#[path = \"service_tests.rs\"]\nmod more_tests;\n")
         self.write("src-tauri/src/context/order/application/service_tests.rs", "use crate::context::stock::fake;\n")
         self.write("src-tauri/src/use_cases/ship_order/orchestrator.rs", "use crate::context::order::OrderService;\nuse crate::context::stock::StockService;\n")
         self.assert_fails(
             f"{SERVICE}:2: the context `order` names the context `stock`: a use case coordinates them (BE-2)",
             f"{SERVICE}:3: the context `order` names a use case: a use case imports contexts, never the reverse (BE-2)",
-            f"{SERVICE}:20: the context `order` names the context `billing`: a use case coordinates them (BE-2)",
+            f"{SERVICE}:17: the context `order` names the context `billing`: a use case coordinates them (BE-2)",
             f"{SERVICE}:6: " + INLINE.format("service"))
+
+    def test_be_2_no_file_outside_a_context_names_a_module_inside_it(self):
+        ship = "src-tauri/src/use_cases/ship_order/orchestrator.rs"
+        self.write(ship, "use crate::context::order::OrderService;\n"
+                         "use crate::context::order::domain::Order;\n"
+                         "use crate::context::stock::{\n    StockService,\n    domain::Stock,\n};\n"
+                         "// use crate::context::order::domain::Line;\n"
+                         "let order = crate::context::order::load(id);\n"
+                         "let service = crate::context::order::OrderService::new();\n"
+                         "crate::context::billing::domain::rate();\n"
+                         "#[cfg(test)]\nuse crate::context::order::domain::fake;\n")
+        self.write("src-tauri/src/app.rs", "use crate::context::order::domain::Order;\n")   # the composition root may
+        self.write("src-tauri/src/changes.rs", "use crate::context::order::infrastructure::rows::OrderRow;\n")
+        inside = "`crate::context::{0}::domain::…` is a path inside the context: import what `{0}` shows at its root (BE-2)"
+        self.assert_fails("src-tauri/src/changes.rs:1: " + inside.format("order").replace("domain", "infrastructure"),
+                          f"{ship}:2: " + inside.format("order"), f"{ship}:3: " + inside.format("stock"),
+                          f"{ship}:10: " + inside.format("billing"))
+
+    def test_be_2_and_be_3_read_a_group_an_alias_and_a_module_named_whole(self):
+        orchestrator = "src-tauri/src/use_cases/checkout/orchestrator.rs"
+        self.write(SERVICE, "use crate::context::{billing::Invoice, order::Order};\n"
+                            "use crate::{\n    context::stock::Stock,\n    use_cases::{checkout::Cart},\n};\n"
+                            "use crate::context::order::domain as own;\n")
+        self.write(orchestrator, "use crate::use_cases::{checkout::Cart, refund::Refund};\n"
+                                 "use crate::context::order::domain as orders;\n"
+                                 "use crate::context::order::{load_order, OrderService as Orders};\n"
+                                 "use crate::context::{order::api, stock::Stock};\n")
+        other = "the context `order` names the context `{}`: a use case coordinates them (BE-2)"
+        inside = "`crate::context::order::{}::…` is a path inside the context: import what `order` shows at its root (BE-2)"
+        self.assert_fails(
+            f"{SERVICE}:1: " + other.format("billing"),
+            f"{SERVICE}:2: " + other.format("stock"),
+            f"{SERVICE}:2: the context `order` names a use case: a use case imports contexts, never the reverse (BE-2)",
+            f"{orchestrator}:2: " + inside.format("domain"),
+            f"{orchestrator}:4: " + inside.format("api"),
+            f"{orchestrator}:1: the use case `checkout` names the use case `refund`: a use case imports contexts, never another use case (BE-3)")
 
     def test_be_8_a_command_returns_no_string_error(self):
         self.write(API, "pub async fn cancel_order(id: String) -> Result<Order, String> {\n"
@@ -193,6 +237,19 @@ class ArchCheck(unittest.TestCase):
         self.assert_fails(
             f"{API}:1: a command returns `Result<_, String>`: return its context's typed error (BE-8)",
             f"{API}:2: a command returns `Result<_, String>`: return its context's typed error (BE-8)")   # the inner one
+
+    def test_be_8_a_command_returns_no_anyhow_error(self):
+        self.write(API, "use anyhow::{Context, Result};\n"
+                        "pub async fn cancel_order(id: String) -> anyhow::Result<Order> {\n"
+                        "pub async fn list_orders() -> Result<Vec<Order>, anyhow::Error> {\n"
+                        "fn path_text(path: anyhow::Result<PathBuf>) -> Result<String, OrderError> {\n"   # taken, not returned
+                        "fn port_text(port: Result<u16, anyhow::Error>) -> Result<String, OrderError> {\n"
+                        "use anyhow::Context;\n"
+                        "    .map_err(|_| anyhow::anyhow!(\"no such order\"))\n")
+        self.assert_fails(
+            f"{API}:1: a command returns `anyhow::Result`: return its context's typed error (BE-8)",
+            f"{API}:2: a command returns `anyhow::Result`: return its context's typed error (BE-8)",
+            f"{API}:3: a command returns `Result<_, anyhow::Error>`: return its context's typed error (BE-8)")
 
     def test_fe_3_a_feature_imports_no_sibling_feature(self):
         self.write(HOOK, 'import { listOrders } from "../gateway";\n'
@@ -354,6 +411,8 @@ class ArchCheck(unittest.TestCase):
         self.write("src-tauri/src/context/order/application/service_tests.rs", "use crate::context::order::infrastructure::fake;\n")
         self.assert_fails(
             f"{SERVICE}:1: " + reached.format("order"),
+            f"{orchestrator}:8: `crate::context::order::infrastructure_notes::…` is a path inside the context: "
+            "import what `order` shows at its root (BE-2)",
             f"{orchestrator}:2: " + reached.format("order"),
             f"{orchestrator}:3: " + reached.format("order"),
             f"{orchestrator}:3: " + reached.format("stock"),
@@ -430,6 +489,21 @@ class ArchCheck(unittest.TestCase):
                    'pub struct Line;\n\n#[cfg(test)]\n#[path = "line_tests.rs"]\nmod tests;\n\n#[cfg(test)]\nfn sample() -> Line {\n    Line\n}\n')
         self.write("src-tauri/src/context/order/domain/line_tests.rs", "use super::*;\n\nmod grouped {\n}\n")
         self.assert_fails(f"{order}:5: " + INLINE.format("order"))
+
+    def test_te_8_a_test_file_has_its_file_s_name_and_is_declared_last(self):
+        folder = "src-tauri/src/context/order/domain/"
+        module = '#[cfg(test)]\n#[path = "{}"]\nmod {};\n'
+        self.write(folder + "line.rs", "pub struct Line;\n" + module.format("line_tests.rs", "tests") + module.format("line_split_tests.rs", "split"))
+        self.write(folder + "mod.rs", "pub mod line;\n" + module.format("mod_tests.rs", "tests"))
+        self.write(folder + "price.rs", "pub struct Price;\n" + module.format("price_test.rs", "tests"))
+        self.write(folder + "total.rs", "pub struct Total;\n#[cfg(test)]\nmod tests;\n")
+        self.write(folder + "tax.rs", "#[cfg(test)]\nmod test_support;\n" + module.format("tax_tests.rs", "tests") + "\n// the code\npub struct Tax;\n")
+        self.write(folder + "unit.rs", 'pub struct Unit;\n#[path = "unit_tests.rs"]\n#[cfg(test)]\nmod tests;\n')
+        self.write(folder + "vat.rs", 'pub struct Vat;\n#[path = "vat_test.rs"]\n#[cfg(test)]\nmod rates;\n')
+        named = "the tests of `{0}.rs` are in `{0}_tests.rs` beside it, or `{0}_<subject>_tests.rs`, declared with `#[path]` (TE-8)"
+        self.assert_fails(f"{folder}price.rs:4: " + named.format("price"),
+                          f"{folder}tax.rs:5: a test file is declared at the end of its file, after the code (TE-8)",
+                          f"{folder}total.rs:3: " + named.format("total"), f"{folder}vat.rs:4: " + named.format("vat"))
 
     def test_te_12_an_assertion_holds_no_unwrap(self):
         tests = "src-tauri/src/context/order/domain/order_tests.rs"
