@@ -46,8 +46,8 @@ finding, reported as it is.
 - 🟡 "should" or "may" for a rule.
 - 🟡 A frontend rule that reads or writes data with no backend rule.
 - 🟡 Terminology drift — one concept under two names.
-- 🟡 Runtime vocabulary in a rule (`command`, `request`, `payload`, `thread`,
-  `frontend store`): reword in behaviour terms ("the action is acknowledged synchronously").
+- 🟡 A rule, or a part of one, that says how the code does it (a class, function,
+  component or event name; `command`, `payload`, `thread`), not what must be true.
 
 **C — Completeness**
 
@@ -86,7 +86,7 @@ finding, reported as it is.
 - 🔴 Backend rules with none of the README's entity or computed-concept sections (default
   `## Entity Definition`, `## Computed Concepts`).
 - 🟡 A backend create, update or delete with no failure mode ("rejected if the {entity} is
-  unknown"); a state transition implying an event with no event name.
+  unknown").
 
 **H — Scenarios**
 

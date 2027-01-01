@@ -175,7 +175,7 @@ def read(text: str) -> tuple[list[str], list[str]]:
             renamed[bare(move.group(1))] = bare(move.group(2))
             if rebuilt := unguarded.pop(bare(move.group(1)), None):
                 found.remove(rebuilt)
-        elif CLOSE.match(statement.strip()):
+        elif BEGIN.match(statement.strip()) or CLOSE.match(statement.strip()):
             unguarded = {}
         elif index := INDEX.match(statement.strip()):
             if not index.group(1):

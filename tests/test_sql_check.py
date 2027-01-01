@@ -110,6 +110,8 @@ class SqlCheck(unittest.TestCase):
         table = "CREATE TABLE {} (\n    id TEXT PRIMARY KEY\n);\n"
         for name, sql in (("orders", "ALTER TABLE orders RENAME TO orders_old;\n" + table.format("orders")),
                           ("carts", self.REBUILD.replace("COMMIT;", table.format("carts") + "COMMIT;")),
+                          ("orders_new", "-- no-transaction\n" + table.format("orders_new")
+                                         + "BEGIN;\nALTER TABLE orders_new RENAME TO orders;\nCOMMIT;\n"),
                           ("orders_new", "-- no-transaction\nBEGIN;\n" + table.format("orders_new")
                                          + "COMMIT;\nBEGIN;\nALTER TABLE orders_new RENAME TO orders;\nCOMMIT;\n")):
             with self.subTest(name=name):
