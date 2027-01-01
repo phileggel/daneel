@@ -407,8 +407,8 @@ BE-33 0, 12, 0; TE-8 91, 174, 23 test modules written in a production file; TE-1
 before it takes the check.
 
 Counted on 2027-01-01 on the same three projects' `main`: 2, 0 and 117 paths inside a
-context named from outside it (BE-2); no test file with another name than its file's, nor
-declared before code (TE-8).
+context named from outside it (BE-2); 1, 0 and 0 test files
+with another name than their file's, and none declared before code (TE-8).
 
 For FE-19, counted the same day with each project's own `components`: 43, 41 and 23 raw
 elements in feature code; 135, 113 and 0 missing ids in feature code, 49 of each of the
