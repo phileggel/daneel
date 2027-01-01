@@ -35,7 +35,7 @@ Never a finding: what the header of `${CLAUDE_PLUGIN_ROOT}/scripts/security-chec
 - A credential in `localStorage` / `sessionStorage` 🔴; personal data there 🟡; a credential kept in React state longer than needed 🟡; `console.*` printing a credential or personal data 🟡.
 - An inline `<script>` in an HTML entry, or dynamic script with `app.security.csp` null 🔵.
 
-**Secrets** (any file) — a `password` / `secret` / `token` / `api_key` constant with a real value 🔴; a secret-looking value formatted into a log 🟡.
+**Secrets** (any file) — a `password` / `secret` / `token` / `api_key` constant, or a line of a committed `.env.*`, with a real value 🔴; a secret-looking value formatted into a log 🟡.
 
 **Capabilities** (`src-tauri/capabilities/*.json`) — a permission nothing in `src/` uses 🟡 (a plugin with no `src/` import is not unused when Rust calls it: grep `src-tauri/src` for `tauri_plugin_<name>::` before saying so); an `fs` scope wider than the app's reads and writes 🟡; a global clipboard write 🟡.
 

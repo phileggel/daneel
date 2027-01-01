@@ -234,7 +234,7 @@ class ArchCheck(unittest.TestCase):
         folder = "src-tauri/src/context/order/"
         plain, strict = "#[derive(Debug, Deserialize)]\n", "#[derive(Deserialize)]\n#[serde(rename_all = \"camelCase\", deny_unknown_fields)]\n"
         self.write(API, "#[tauri::command]\n#[specta::specta]\npub async fn cancel_order(\n    state: State<'_, OrderService>,\n    order: CancelOrder,\n"
-                        "    kind: Kind,\n    id: OrderId,\n    page: Page,\n) -> Result<Order, OrderError> {\n}\n\nfn local(row: Row) {}\n")
+                        "    kind: Kind,\n    id: OrderId,\n    page: Page,\n    notes: Notes,\n) -> Result<Order, OrderError> {\n}\n\nfn local(row: Row) {}\n")
         self.write(folder + "dto.rs", strict + "pub struct CancelOrder {\n    pub lines: Vec<Line>,\n    pub reason: Option<Reason>,\n}\n"
                                       + plain + "pub struct Line {\n    pub count: u32,\n}\n"                       # 8: at depth
                                       + plain + "pub enum Reason {\n    Late { days: u32 },\n    Other,\n}\n"      # 12: with data
@@ -243,10 +243,12 @@ class ArchCheck(unittest.TestCase):
                                       + plain + "pub struct Page {\n    #[serde(flatten)]\n    pub kind: Kind,\n}\n"
                                       + plain + "pub struct Row {\n    pub id: u32,\n}\n"                         # no command takes it
                                       + "#[derive(Serialize)]\npub struct Order {\n    pub id: u32,\n}\n")
+        self.write(folder + "notes.rs", plain + "pub struct Notes(pub Vec<Note>);\n" + plain + "pub struct Note {\n    pub text: String,\n}\n")
         self.write("src-tauri/src/context/stock/dto.rs", plain + "pub struct Line {\n    pub id: u32,\n}\n")     # another context's
         message = folder + "dto.rs:{}: a command reads `{}`: add `#[serde(deny_unknown_fields)]` (BE-7)"
         result = self.run_script().stdout.splitlines()
-        self.assertEqual([line for line in result if "(BE-7)" in line], [message.format(8, "Line"), message.format(12, "Reason")])
+        self.assertEqual([line for line in result if "(BE-7)" in line], [message.format(8, "Line"), message.format(12, "Reason"),
+                         message.format(4, "Note").replace("dto.rs", "notes.rs")])
 
     def test_be_8_a_command_returns_no_string_error(self):
         self.write(API, "pub async fn cancel_order(id: String) -> Result<Order, String> {\n"
@@ -542,7 +544,8 @@ class ArchCheck(unittest.TestCase):
                          "await browser.pause(500);\nawait row.waitForDisplayed();\nawait row.waitForDisplayed({ timeout: 5000 });\n"
                          "await browser.waitUntil(async () => (await rows()).length > 1, {\n  timeout: 5000,\n});\n"
                          "await browser.waitUntil(async () => shown(1));\nawait browser.waitUntil(shown, LONG);\nawait row.waitForExist(WAIT);\n"
-                         '// browser.url("/")\nawait $("//button[text()=\'Save\']").click();\n')
+                         '// browser.url("/")\nawait $("//button[text()=\'Save\']").click();\n'
+                         'await browser.waitUntil(shown, { timeoutMsg: "no timeout" });\nawait browser.waitUntil(shown);\n')
         self.write(helper, "await browser.pause(50);\nawait element.setValue(text);\n")
         text = "an element is found by its text or its `aria-label`, which change with the language: use its `id` (EE-1)"
         value = "`setValue()` does not reach React's state: fill the input through the project's helper (EE-2)"
@@ -550,7 +553,8 @@ class ArchCheck(unittest.TestCase):
             f"{helper}:2: {value}", f"{test}:1: {text}", f"{test}:2: {text}", f"{test}:17: {text}", f"{test}:5: {value}",
             f"{test}:6: `browser.url()` breaks the loaded window: navigate by clicking (EE-3)",
             f"{test}:7: a test waits for a time, not for a state: wait for what it expects, with a timeout (EE-5)",
-            f"{test}:8: `waitForDisplayed` states no `timeout` (EE-5)", f"{test}:13: `waitUntil` states no `timeout` (EE-5)")
+            f"{test}:8: `waitForDisplayed` states no `timeout` (EE-5)", f"{test}:13: `waitUntil` states no `timeout` (EE-5)",
+            f"{test}:18: `waitUntil` states no `timeout` (EE-5)", f"{test}:19: `waitUntil` states no `timeout` (EE-5)")
 
     def test_fe_8_a_gateway_never_throws(self):
         self.write("src/features/order/gateway.ts", 'import { commands } from "@/bindings";\n\n'
