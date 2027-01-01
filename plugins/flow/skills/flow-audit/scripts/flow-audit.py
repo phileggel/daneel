@@ -956,9 +956,9 @@ def board_items(owner: str, number: int) -> list[dict]:
 
 
 def parents_all_slices_closed(issues: list[dict]) -> list[int]:
-    """The open issues that have slices, every one of them closed: a parent weighs
-    nothing in the backlog while a slice is open, and its full size once the last one
-    closes. Each is closed, or what is left of it is written as a slice."""
+    """The open issues that have slices, every one of them closed. A parent weighs
+    nothing in the backlog, so nothing else shows it: it is closed, or what is left of it
+    is written as a slice."""
     return sorted(issue["number"] for issue in issues
                   if not issue.get("closedAt") and issue.get("subIssues")
                   and all(slice_.get("closedAt") for slice_ in issue["subIssues"]))

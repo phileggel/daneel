@@ -2,6 +2,14 @@
 
 What a project must act on when it takes a new version of this plugin.
 
+## Unreleased
+
+- A parent issue weighs nothing in the backlog, whether its slices are open or closed, and raises no
+  ceiling (#473). Before, a programme the owner filed with its slices gave the agent room
+  for 8 points of issues of its own, and a parent whose last slice was closed weighed its
+  full size. To take it: work written on a parent alone, its "Done when" included, goes
+  into a slice.
+
 ## flow 0.18.0 — 2026-12-27
 
 - The guard refuses three second ways to what it already refused, and one merge (#432):
