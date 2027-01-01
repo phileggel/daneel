@@ -451,10 +451,11 @@ class ArchCheck(unittest.TestCase):
                             "#[allow(clippy::too_many_arguments)] // a factory\nfn b() {}\n"
                             "// a factory\n#[allow(clippy::too_many_arguments)]\nfn c() {}\n"
                             "#[allow(dead_code)]\nfn d() {}\n"
+                            "/// Builds an order.\n#[allow(clippy::too_many_arguments)]\nfn g() {}\n"
                             "#[allow(clippy::unwrap_used)]\nfn e() {}\n"
                             "#[cfg(test)]\n#[allow(clippy::unwrap_used)]\nfn f() {}\n")
         message = "an `allow(clippy::…)` states no reason: add `reason = \"…\"`, or a comment above (BE-40)"
-        self.assert_fails(f"{SERVICE}:1: {message}", f"{SERVICE}:12: {message}")
+        self.assert_fails(f"{SERVICE}:1: {message}", f"{SERVICE}:13: {message}", f"{SERVICE}:15: {message}")
 
     def test_fe_15_the_frontend_emits_no_event(self):
         self.write(HOOK, 'import { emit, listen } from "@tauri-apps/api/event";\n\nawait emit("order-saved");\nlisten("emit(", () => {});\n'
@@ -511,10 +512,10 @@ class ArchCheck(unittest.TestCase):
     def test_fe_22_a_colour_is_a_token(self):
         self.write(LIST, 'const a = "#ff0000";\nconst b = "bg-red-100 text-primary-60 text-neutral-60";\nconst c = "rgba(0, 0, 0, 0.5)";\n'
                          'const d = "w-[#abc] text-[#abcdef]";\n// #ff0000\nconst e = "see #864";\nconst f = "text-white #section";\n'
-                         "const g = <p style={{ left: place.left }} />;\nconst h = <p style={{ color: \"red\", width: 3 }} />;\n")
+                         "const g = <p style={{ left: place.left }} />;\nconst h = <p style={{ color: \"red\", width: 3 }} />;\nconst i = `flex\n  hover:bg-sky-50/20\n`;\n")
         raw, fixed = "`{}` is a raw colour: use the design system's token (FE-22)", "a `style` whose values never change: use the design system's classes (FE-22)"
         self.assert_fails(f"{LIST}:1: " + raw.format("#ff0000"), f"{LIST}:2: " + raw.format("bg-red-100"), f"{LIST}:3: " + raw.format("rgba("),
-                          f"{LIST}:4: " + raw.format("#abc"), f"{LIST}:4: " + raw.format("#abcdef"), f"{LIST}:9: {fixed}")
+                          f"{LIST}:4: " + raw.format("#abc"), f"{LIST}:4: " + raw.format("#abcdef"), f"{LIST}:11: " + raw.format("bg-sky-50"), f"{LIST}:9: {fixed}")
 
     def test_fe_8_a_gateway_never_throws(self):
         self.write("src/features/order/gateway.ts", 'import { commands } from "@/bindings";\n\n'

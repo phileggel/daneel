@@ -412,7 +412,7 @@ before it takes the check.
 Counted on 2027-01-01 on the same three projects' `main`: 2, 0 and 117 paths inside a
 context named from outside it (BE-2); 1, 0 and 0 test files
 with another name than their file's, and none declared before code (TE-8). For what was added the next day: 2, 3 and 4 contexts without
-their three folders (BE-1); no use case of one context (BE-3); 1, 0 and 0 `allow(clippy::…)`
+their three folders (BE-1); no use case of one context (BE-3); 13, 0 and 0 `allow(clippy::…)`
 with no reason (BE-40); no event emitted (FE-15); the places between two tags are 46, 43
 and 0, all but three in a page that shows the design system (FE-17); 60, 0 and 0 unused
 keys, and no missing one (FE-18); 12, 0 and 0 raw colours (FE-22).

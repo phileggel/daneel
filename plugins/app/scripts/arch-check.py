@@ -27,7 +27,7 @@
          `OffsetDateTime::now_utc()`, jiff's `Zoned::now()`, `ZonedDateTime::now()` and
          `Timestamp::now()`)
   BE-40  an `allow(clippy::…)`, tests apart, states no reason: no `reason = "…"`, and no comment on its
-         line or the line above
+         line or the line above, a doc comment (`///`) being none
   FE-3   a file of `src/features/<feature>/` imports from another feature
   FE-6   `commands.` outside a `gateway.ts` or a `store.ts`, or a file named as one
          (`orderGateway.ts`, `orderStore.ts`)
@@ -94,7 +94,7 @@ them for a test only, or reaches it by a relative path (BE-3); a key a comment s
 item a context's `mod.rs` exports again, or reached by a relative path
 (`super::infrastructure`) (BE-19); a `ui/` component mocked through a file of another folder
 that exports it again (TE-14); a submit button whose `type` is not a literal (FE-20); an
-assertion written over several lines (TE-12); a clock read through a name the file
+assertion written over several lines (TE-12); an `allow` written over several lines (BE-40); a clock read through a name the file
 imports (`use chrono::Utc as Clock`) or another crate's call (BE-33).
 
 It reads the files and git, and writes nothing. Python 3.10 or later. Exit codes: 0 no
@@ -422,7 +422,7 @@ def be_40(path: str, text: str, settings: dict) -> list[Place]:
     return [(number, "an `allow(clippy::…)` states no reason: add `reason = \"…\"`, or a comment above", line)
             for number, line in production_lines(text)
             if re.match(r"\s*#!?\[allow\(.*clippy::", line) and "reason" not in line and "//" not in lines[number - 1]
-            and not (number > 1 and lines[number - 2].lstrip().startswith("//"))]
+            and not (number > 1 and re.match(r"\s*//(?![/!])", lines[number - 2]))]
 
 
 def fe_15(path: str, text: str, settings: dict) -> list[Place]:
@@ -432,8 +432,8 @@ def fe_15(path: str, text: str, settings: dict) -> list[Place]:
             for number, line in code_lines(text) if re.search(r"\bemit(?:To)?\(", without_strings(line))]
 
 
-COLOUR = re.compile(r"""(?<=["'`\[ ])(?<! (?=\#\d{3,4}\b))\#(?:[0-9a-fA-F]{8}|[0-9a-fA-F]{6}|[0-9a-fA-F]{3,4})(?=["'`\] ;,])|\b(?:rgba?|hsla?|oklch)\((?=[\d.\s])|"""
-                    r"(?<![\w-])(?:bg|text|border(?:-[trblxyse])?|ring|fill|stroke|from|to|via|outline|shadow|divide|accent|decoration|placeholder|caret)-"
+COLOUR = re.compile(r"""(?<=["'`\[ ])(?<! (?=\#\d{3,4}\b))\#(?:[0-9a-fA-F]{8}|[0-9a-fA-F]{6}|[0-9a-fA-F]{3,4})(?=["'`\] ;,])|\b(?:rgba?|hsla?|oklch)\((?=[\d.\s])""")
+PALETTE = re.compile(r"(?<![\w-])(?:bg|text|border(?:-[trblxyse])?|ring|fill|stroke|from|to|via|outline|shadow|divide|accent|decoration|placeholder|caret)-"
                     r"(?:slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)-"
                     r"(?:50|[1-9]00|950)\b")
 FIXED_STYLE = re.compile(r"""(?<![\w-])style=\{\{\s*(?:["']?[\w-]+["']?\s*:\s*(?:"[^"]*"|'[^']*'|-?[\d.]+)\s*,?\s*)+\}\}""")
@@ -445,7 +445,7 @@ def fe_22(path: str, text: str, settings: dict) -> list[Place]:
     places = []
     for number, line in code_lines(text):
         strings = " ".join(re.findall(r""""[^"]*"|'[^']*'|`[^`]*(?:`|$)""", line))
-        places += [(number, f"`{colour}` is a raw colour: use the design system's token", line) for colour in COLOUR.findall(strings)]
+        places += [(number, f"`{colour}` is a raw colour: use the design system's token", line) for colour in COLOUR.findall(strings) + PALETTE.findall(line)]
     code = "\n".join(without_comments(line) for line in text.splitlines())
     places += [(code.count("\n", 0, found.start()) + 1, "a `style` whose values never change: use the design system's classes", found[0])
                for found in FIXED_STYLE.finditer(code)]
