@@ -25,7 +25,7 @@ python3 ${CLAUDE_SKILL_DIR}/scripts/flow-audit.py <start> <end> --previous <prev
 two lines, drop `--previous`. With one, the first batch, `<start>` is the repository's first
 commit (`git rev-list --max-parents=0 HEAD`);
 `${CLAUDE_SKILL_DIR}/scripts/flow-audit.py` says what each figure is. If it fails, stop
-at once and reply with its message: hand-gathered figures are not comparable. Never wait
+at once and reply with its message. Never wait
 for a release or a CI run, never retry and never publish anything; whether a release is published is never a finding. A
 `truncated` list is said beside the oldest figures.
 
@@ -55,7 +55,8 @@ State a count only when you counted it; otherwise write "not counted".
 
 - What caused each CI round beyond the first: a rebase, a fix after a review or a
   failed check, a cancelled job — from the commits and the comments.
-- The defects the reviewers found before merge, each in a few words; the claims a PR
+- The defects found in the batch, each in a few words, and whether a script could have
+  found it (`audit.md`, Scripts); the claims a PR
   body rejected with a source; the criticals only CI found; per lane, `lanes`' grades
   beside the audit before's.
 - `tokens`, beside the batch before's: which kind of agent grew. Say
@@ -78,7 +79,7 @@ still open. Then the task to propose — the strongest alone (`audit.md`, Hard p
 where a figure moved the wrong way, a rule of the method or the project's guides was not
 followed, a guide was wrong, or the owner corrected the flow. A rule not followed is
 stated as plainly as a figure — who was to do what, which PR shows it, what it
-cost — and never softened.
+cost.
 
 ## Step 5 — Post
 
@@ -96,7 +97,7 @@ cost — and never softened.
   `gh issue close`. This batch's stays open, for the owner's answers.
 - A finding for another repository, not filed yet: file it there (method § 2).
 - The proposal creates no issue: the owner's yes does.
-- Then empty `logs/usage.log` (local).
+- Then empty `logs/usage.log`.
 
 Reply with the audit's link and its last three sections: the session that called you asks
 the owner. Nothing is committed.

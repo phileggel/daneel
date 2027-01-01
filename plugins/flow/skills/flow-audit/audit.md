@@ -1,45 +1,33 @@
 # The flow audit
 
-After a batch ends, at its `batch/<date>` tag, `/flow:flow-audit` audits it once,
-as a comment on that batch's `batch-audit` issue: quality first, weighed against speed
-and effort. Nothing of it runs during a batch.
+Quality first, weighed against speed and effort.
 
 - **Six questions**, asked of every batch: what would have avoided a conflict; where it
   waited, and what would shorten it without costing quality; what can be simplified;
   which script, recipe, skill or agent went unused (keep, fold or remove); where a guide
   was false, contradicted another, or grew without earning it; what was done by hand that
-  a tool should do, and which finding belongs to another repository.
+  a tool should do.
 - **Lanes** — a lane whose 🔴 and 🟡 are mostly graded (c), in this batch and the one
   before (its audit's figure), is named with a verdict: keep, narrow or remove.
+- **Scripts** — asked of each defect of the batch, whoever found it: would a script have
+  found it with no judgement? A rule of the project's own: its
+  script is a hard point. Any other: an issue on the plugins' repository (method § 2),
+  naming the script and the form it missed, or the check to write. So for a plugin's
+  script that refused good code. An open issue on that check takes the case as a comment. The example is invented: none of the project's code, data or specs.
 - **Hard points** — the strongest difficulty of the project's own is the one task the
-  report proposes (method § 6); the rest stay in the audit's text. Where nothing should
-  change, "keep" is a verdict said in the audit, and nothing is proposed.
-- **The ceiling** — the open backlog by size against its ceiling (method § 3). The
-  audit's Backlog block states it by size at both ends, the ceiling, what was added
-  (coder, owner, waived) and removed (done, folded, closed). A project that holds no
-  ceiling reads the figure and judges nothing from it.
+  report proposes (method § 6); the rest stay in the audit's text.
+- **The ceiling** — the open backlog by size against its ceiling (method § 3), at
+  both ends, with what was added (coder, owner, waived) and removed (done, folded,
+  closed). With no ceiling, judge nothing from it.
 
 ## What the project provides
 
-- What the method's checklist lists (`method.md`, What the project provides).
-- Optionally `logs/usage.log` (local, never committed): one line per run of a project
+- The method's checklist (`method.md`).
+- Optionally `logs/usage.log` (local): one line per run of a project
   script or recipe — `time<TAB>tool<TAB>duration<TAB>result`, the result `ok`, `started`
   for a recipe that runs no script, anything else a failure. A script counts as a tool
   when it calls `usage_log.start()` or sources `usage-log.sh`; a recipe when it depends on
   `(_used "<recipe>")`.
-- Optionally `.claude/daneel.json`, the project's own part:
-
-  ```json
-  {
-    "flow-audit": {
-      "round_workflow": "Quality",
-      "commit_types": ["feat", "fix", "refactor", "chore", "docs", "test", "ci"],
-      "guides": ["CLAUDE.md", "docs/workflow.md", ".claude/agents/*.md"],
-      "records": ["CHANGELOG.md", "docs/adr/"],
-      "path_roots": ["src/", "docs/", "scripts/"]
-    }
-  }
-  ```
-
-  Each key replaces its default (the `SETTINGS` of `scripts/flow-audit.py`); an unknown
-  key stops the audit.
+- Optionally `.claude/daneel.json`, key `flow-audit`: `round_workflow`, `commit_types`,
+  `guides`, `records`, `path_roots`. Each replaces its default, written in the same shape in
+  the `SETTINGS` of `scripts/flow-audit.py`; an unknown key stops the audit.
