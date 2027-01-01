@@ -4,6 +4,14 @@ What a project must act on when it takes a new version of this plugin.
 
 ## Unreleased
 
+- `/flow:flow-audit` shows the tokens of the batch by kind of agent and by model, beside
+  those of the batch before (#468): input, cache written, cache read and output, each apart.
+  It reads the records Claude Code keeps on the machine that ran the batch, so the
+  reviewers that run in CI are not in them, and says `unknown` where there is none.
+  To take it: nothing.
+- The audit no longer reads the batch's release (#461): `records.release` is gone. It was
+  empty in every project that tags its batches, and read as if there were no release.
+  To take it: nothing.
 - A parent issue weighs nothing in the backlog, whether its slices are open or closed, and raises no
   ceiling (#473). Before, a programme the owner filed with its slices gave the agent room
   for 8 points of issues of its own, and a parent whose last slice was closed weighed its

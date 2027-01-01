@@ -1420,7 +1420,7 @@ FIGURES = {
             {"number": 62, "title": "Batch 2026-10-03 to 2026-10-10", "createdAt": "2026-10-10T08:00:00Z", "closedAt": None,
              "stateReason": None, "labels": ["batch-audit"]},
         ],
-        "batch_audits": [], "open_flow": [], "release": None,
+        "batch_audits": [], "open_flow": [],
     },
     "lanes": {"by_lane": {"frontend": {"reports": 5, "findings": 3, "a": 2, "b": 0, "c": 1, "ungraded": 0}}, "cut": []},
     "leftovers": {"pull_requests": [], "branches": [], "draft_releases": [], "parents_all_slices_closed": [],
@@ -1663,7 +1663,7 @@ class TheReportPage(View):
         spec.loader.exec_module(measure)
         ends = {"batch/3": "2026-10-10T09:00:00+00:00", "batch/2": "2026-10-03T22:00:00+00:00", "batch/1": "2026-09-26T22:00:00+00:00"}
         nothing = {"collect": ([], []), "_gh_json": [], "_gh_json_lines": [], "collect_reruns": [], "search_issues": [],
-                   "collect_pull_request_records": [], "collect_release": None, "guide_lengths": {}, "_git": "",
+                   "collect_pull_request_records": [], "guide_lengths": {}, "_git": "",
                    "project_settings": None, "_comes_before": True}
         out = io.StringIO()
         with contextlib.ExitStack() as stack:

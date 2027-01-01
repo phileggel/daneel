@@ -5,7 +5,8 @@ Measures how work moved between two batch ends (releases or `batch/<date>` tags)
 took from opening to merging, the longest one waited for its first CI round, the CI rounds and what failed, the runs a push to `main`
 started that failed, how long each workflow
 runs, how long the batch took, how many issues and Dependabot pull requests
-were open at its start and at its end, the backlog by size against its ceiling — and prints them as one JSON document, beside the
+were open at its start and at its end, the backlog by size against its ceiling, the tokens spent by kind of agent and by
+model (`session_tokens.py`, read from this machine; the reviewers that run in CI are not in them) — and prints them as one JSON document, beside the
 same figures for the batch before when asked. It also reads the repository itself:
 which tools the usage log saw and which it never did, the paths the documents name that
 no longer exist, and the length of the documents and prompts the agent works from,
@@ -143,6 +144,11 @@ _ISSUE_PATH = Path(__file__).resolve().parents[3] / "scripts" / "issue.py"
 _spec = importlib.util.spec_from_file_location("issue", _ISSUE_PATH)
 issue_py = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(issue_py)
+# The tokens of the batch, read from the session's local records.
+_TOKENS_PATH = Path(__file__).resolve().parent / "session_tokens.py"
+_spec = importlib.util.spec_from_file_location("session_tokens", _TOKENS_PATH)
+session_tokens = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(session_tokens)
 PULL_REQUEST_LIMIT = 500
 ISSUE_LIMIT = 500
 RUN_LIMIT = 1000
@@ -989,27 +995,6 @@ def collect_leftovers(pull_requests: list[dict], batch_tag: str | None, issues: 
     )
 
 
-def collect_release(tag: str | None) -> dict | None:
-    """The batch's release as it was left — its notes and assets, draft or published; the
-    audit judges what was made, never whether the owner has published it. None for a
-    `batch/<date>` tag or an open window."""
-    if not tag or not tag.startswith("v"):
-        return None
-    release = _gh_json(
-        "release", "view", tag, "--json", "tagName,name,isDraft,createdAt,body,assets,url"
-    )
-    if not isinstance(release, dict):
-        return {"tag": tag, "missing": True}
-    return {
-        "tag": release.get("tagName", tag),
-        "name": release.get("name"),
-        "created_at": release.get("createdAt"),
-        "body": release.get("body"),
-        "assets": [asset.get("name") for asset in release.get("assets") or []],
-        "url": release.get("url"),
-    }
-
-
 def collect_reruns(earliest: datetime) -> list[dict]:
     """The runs re-run since `earliest`, each with the conclusions of its earlier attempts.
 
@@ -1191,7 +1176,6 @@ def main(argv: list[str] | None = None) -> int:
         own["target"],
     )
     report["records"] = collect_records(pull_requests, since, until)
-    report["records"]["release"] = collect_release(args.until)
     report["lanes"] = measure_lanes(report["records"]["pull_requests"])
     report["leftovers"] = collect_leftovers(pull_requests, args.until, every_issue)
     report["repository"] = measure_repository(
@@ -1199,6 +1183,10 @@ def main(argv: list[str] | None = None) -> int:
     )
     if args.previous:
         report["previous"] = measure(pull_requests, runs, earliest, since, reruns)
+    windows = [(since, until)] + ([(earliest, since)] if args.previous else [])
+    spent = session_tokens.measure(session_tokens.records_folder(ROOT), windows)
+    for batch, tokens in zip(("current", "previous"), spent):
+        report[batch]["tokens"] = tokens
     report["truncated"] = truncated(pull_requests, runs, issues, earliest)
     if report["truncated"]:
         print(
