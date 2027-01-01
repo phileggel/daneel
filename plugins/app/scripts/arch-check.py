@@ -19,7 +19,8 @@
          not, as in the code
   BE-33  a file of a `domain/` or an `application/` folder reads the clock
          (`Utc::now()`, `Local::now()`, `SystemTime::now()`, `Instant::now()`,
-         `OffsetDateTime::now_utc()`)
+         `OffsetDateTime::now_utc()`, jiff's `Zoned::now()`, `ZonedDateTime::now()` and
+         `Timestamp::now()`)
   FE-3   a file of `src/features/<feature>/` imports from another feature
   FE-6   `commands.` outside a `gateway.ts` or a `store.ts`, or a file named as one
          (`orderGateway.ts`, `orderStore.ts`)
@@ -286,7 +287,7 @@ def be_19(path: str, text: str, settings: dict) -> list[Place]:
 def be_33(path: str, text: str, settings: dict) -> list[Place]:
     if not (is_rust(path) and ("/domain/" in path or "/application/" in path)):
         return []
-    clock = re.compile(r"\b(?:Utc|Local|SystemTime|Instant)::now\(\)|\bOffsetDateTime::now_(?:utc|local)\(\)")
+    clock = re.compile(r"\b(?:Utc|Local|SystemTime|Instant|Zoned|ZonedDateTime|Timestamp)::now\(\)|\bOffsetDateTime::now_(?:utc|local)\(\)")
     return [(number, "`domain/` and `application/` never read the clock: take the time as a parameter or an injected clock", line)
             for number, line in production_lines(text) if clock.search(without_strings(line))]
 

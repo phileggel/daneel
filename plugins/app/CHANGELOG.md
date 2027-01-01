@@ -4,10 +4,19 @@ What a project must act on when it takes a new version of this plugin.
 
 ## Unreleased
 
+- The table rebuild that SQLite's documentation prescribes is no longer a finding of
+  `app:reviewer-sql` (#466): `PRAGMA foreign_keys` off before the transaction and on after
+  it, and a table created without `IF NOT EXISTS`, then renamed in the same transaction.
+  `sql-check.py` now decides the 🔴 on statements outside the transaction of a
+  `-- no-transaction` migration; before, the reviewer judged it. To take it: nothing.
+- `arch-check.py` sees jiff's clock in `domain/` and `application/` (BE-33) (#462):
+  `Zoned::now()`, `ZonedDateTime::now()` and `Timestamp::now()`.
+  To take it: a file of the base branch that reads it keeps its place until it is paid, as
+  any other; a new read fails the check.
 - A CI lane that finds nothing posts no comment: it sets the label `reviewed:<lane>` on the
   pull request (#460). Before, GitHub sent the author a notification for each "No issues
   found". A report with a 🔴, 🟡, 🔵 or an older fault (ℹ️), and a lane that wrote no report,
-  are posted as before. Where the label cannot be set, the clean report is posted too.
+  are posted as before. The clean report is printed in the job's log. Where the label cannot be set, the clean report is posted too.
   To take it: nothing in the workflow, whose `pull-requests: write` creates the label. Take
   `flow`'s next version with it: an older `flow-audit` does not count these reviews.
 

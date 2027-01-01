@@ -7,7 +7,8 @@ What a project must act on when it takes a new version of this plugin.
 - A parent issue weighs nothing in the backlog, whether its slices are open or closed, and raises no
   ceiling (#473). Before, a programme the owner filed with its slices gave the agent room
   for 8 points of issues of its own, and a parent whose last slice was closed weighed its
-  full size. To take it: work written on a parent alone, its "Done when" included, goes
+  full size. An issue sliced during a batch still weighs its size at that batch's start. To
+  take it: work written on a parent alone, its "Done when" included, goes
   into a slice.
 - `/flow:flow-audit` counts a review that left the label `reviewed:<lane>` and no comment
   (#460). To take it: nothing.

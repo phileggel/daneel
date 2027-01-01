@@ -4,6 +4,8 @@
   sql-check.py <migration>...
       the findings of `app:reviewer-sql` that need no judgement, under each file, one per
       line with its line number:
+        Transactions    a `-- no-transaction` migration with more than one statement
+                        outside its own `BEGIN; … COMMIT;` 🔴
         Idempotency     `CREATE TABLE` or `CREATE INDEX` without `IF NOT EXISTS` 🟡
         Destructive     a migration `main` already has, edited 🔴 `[DECISION]`
         Foreign keys    a `REFERENCES` column with no index in the same migration 🟡
@@ -18,6 +20,12 @@ primary key, in a `UNIQUE (...)` constraint or in a `CREATE INDEX` of the same m
 on the table's name or on the name an `ALTER TABLE ... RENAME TO` of the migration gives
 it. A temporary table and a `CREATE TABLE ... AS SELECT` have no column read. Comments
 and quoted strings are not read as SQL.
+
+The rebuild SQLite's documentation prescribes (https://www.sqlite.org/lang_altertable.html,
+"Making Other Kinds Of Table Schema Changes") is no finding: `PRAGMA foreign_keys` off
+before the transaction and on after it, when nothing else is outside; and a table created
+under another name, then renamed in the same transaction, without `IF NOT EXISTS`, which
+would fill a table left over a second time.
 
 Of a migration `main` already has, only the findings the edit brings are printed, after
 the edit itself. A path that is no file (a deleted migration) is skipped.
@@ -42,6 +50,9 @@ ADD = re.compile(rf"ALTER\s+TABLE\s+({NAME})\s+ADD\s+(?:COLUMN\s+)?(.*)", re.I |
 RENAME = re.compile(rf"ALTER\s+TABLE\s+({NAME})\s+RENAME\s+TO\s+({NAME})", re.I | re.S)
 DESTRUCTIVE = re.compile(rf"\b(DROP\s+TABLE(?:\s+IF\s+EXISTS)?\s+{NAME}|DROP\s+COLUMN\s+{NAME}|RENAME\s+COLUMN\s+{NAME})", re.I)
 TRIGGER = re.compile(r"\s*CREATE\s+(?:TEMP(?:ORARY)?\s+)?TRIGGER\b", re.I)
+BEGIN = re.compile(r"BEGIN(\s+(DEFERRED|IMMEDIATE|EXCLUSIVE))?(\s+TRANSACTION)?$", re.I)
+CLOSE = re.compile(r"(COMMIT|END|ROLLBACK)(\s+TRANSACTION)?$", re.I)
+KEYS_SWITCH = re.compile(r"PRAGMA\s+foreign_keys\b", re.I)
 CONSTRAINT = re.compile(r"(CONSTRAINT|PRIMARY|UNIQUE|FOREIGN|CHECK)\b", re.I)
 AFTER_TYPE = re.compile(r"\b(CONSTRAINT|PRIMARY|NOT|NULL|UNIQUE|CHECK|DEFAULT|COLLATE|REFERENCES|GENERATED|AS)\b", re.I)
 COLUMNS = re.compile(rf"\(\s*({NAME})")
@@ -126,12 +137,31 @@ def column(item: str) -> tuple[str, str, str]:
     return bare(name.group(1)), " ".join(kind.split()), rest[len(kind):]
 
 
+def outside(text: str, sql: str) -> list[tuple[int, str]]:
+    """The statements a `-- no-transaction` migration runs outside its own transaction, each
+    with its offset; none when nothing but `PRAGMA foreign_keys` is there, or a single one."""
+    if not text.startswith("-- no-transaction"):  # as SQLx reads it
+        return []
+    found, inside = [], False
+    for offset, statement in statements(sql):
+        words = statement.strip()
+        if BEGIN.match(words) or CLOSE.match(words):
+            inside = bool(BEGIN.match(words))
+        elif not inside:
+            found.append((offset + len(statement) - len(statement.lstrip()), words))
+    return found if len(found) > 1 and not all(KEYS_SWITCH.match(words) for _, words in found) else []
+
+
 def read(text: str) -> tuple[list[str], list[str]]:
     """One migration's findings and what is left to judge."""
     sql = masked(text)
     line = lambda offset: sql.count("\n", 0, offset) + 1  # noqa: E731
     found, judge = [], []
     renamed, indexed, foreign = {}, set(), []  # foreign: (line, table, column)
+    unguarded = {}  # the findings of the tables this transaction created, by name
+    if loose := outside(text, sql):
+        at = line(next(offset for offset, words in loose if not KEYS_SWITCH.match(words)))
+        found.append(f"🔴 line {at} — {len(loose)} statements of a `-- no-transaction` migration are outside its own `BEGIN; … COMMIT;`")
 
     def typed(at: int, table: str, name: str, kind: str) -> None:
         for shape, sign, why in AFFINITY:
@@ -143,6 +173,10 @@ def read(text: str) -> tuple[list[str], list[str]]:
         at = line(start)
         if move := RENAME.match(statement.strip()):
             renamed[bare(move.group(1))] = bare(move.group(2))
+            if rebuilt := unguarded.pop(bare(move.group(1)), None):
+                found.remove(rebuilt)
+        elif CLOSE.match(statement.strip()):
+            unguarded = {}
         elif index := INDEX.match(statement.strip()):
             if not index.group(1):
                 found.append(f"🟡 line {at} — `CREATE INDEX` without `IF NOT EXISTS`")
@@ -157,7 +191,8 @@ def read(text: str) -> tuple[list[str], list[str]]:
             temporary, guarded, name, body = table.groups()
             name = bare(name)
             if not guarded and not temporary:
-                found.append(f"🟡 line {at} — `CREATE TABLE {name}` without `IF NOT EXISTS`")
+                unguarded[name] = f"🟡 line {at} — `CREATE TABLE {name}` without `IF NOT EXISTS`"
+                found.append(unguarded[name])
             if temporary or not body:
                 continue
             inside = start + table.start(4) + 1

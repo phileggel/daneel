@@ -89,6 +89,32 @@ class SqlCheck(unittest.TestCase):
                          "ALTER TABLE orders_new RENAME TO orders;\nCREATE INDEX IF NOT EXISTS idx_orders_customer ON orders (customer_id);\n")
         self.assertEqual(out, "No finding.\n")
 
+    REBUILD = ("-- no-transaction\nPRAGMA foreign_keys = OFF;\nBEGIN;\nCREATE TABLE orders_new (\n    id TEXT PRIMARY KEY\n);\n"
+               "INSERT INTO orders_new SELECT id FROM orders;\nDROP TABLE orders; -- IRREVERSIBLE: the old column is gone\n"
+               "ALTER TABLE orders_new RENAME TO orders;\nCOMMIT;\nPRAGMA foreign_keys = ON;\n")
+
+    def test_the_rebuild_sqlite_prescribes_is_no_finding(self):
+        """Daneel ticket #466."""
+        self.assertEqual(self.check(self.REBUILD), "No finding.\n")
+
+    def test_another_statement_outside_the_transaction_is_critical(self):
+        self.assertEqual(self.check(self.REBUILD + "DELETE FROM carts;\n"),
+                         f"{ONE}\n- 🔴 line 12 — 3 statements of a `-- no-transaction` migration are outside its own `BEGIN; … COMMIT;`\n")
+        self.assertIn("🔴 line 2 — 2 statements", self.check("-- no-transaction\nDELETE FROM carts;\nDELETE FROM orders;\n"))
+
+    def test_one_statement_alone_or_a_migration_sqlx_wraps_is_not(self):
+        self.assertEqual(self.check("-- no-transaction\nVACUUM;\n"), "No finding.\n")
+        self.assertEqual(self.check("DELETE FROM carts;\nDELETE FROM orders;\n"), "No finding.\n")
+
+    def test_only_a_table_created_then_renamed_in_its_transaction_goes_without_if_not_exists(self):
+        table = "CREATE TABLE {} (\n    id TEXT PRIMARY KEY\n);\n"
+        for name, sql in (("orders", "ALTER TABLE orders RENAME TO orders_old;\n" + table.format("orders")),
+                          ("carts", self.REBUILD.replace("COMMIT;", table.format("carts") + "COMMIT;")),
+                          ("orders_new", "-- no-transaction\nBEGIN;\n" + table.format("orders_new")
+                                         + "COMMIT;\nBEGIN;\nALTER TABLE orders_new RENAME TO orders;\nCOMMIT;\n")):
+            with self.subTest(name=name):
+                self.assertIn(f"`CREATE TABLE {name}` without `IF NOT EXISTS`", self.check(sql))
+
     def test_the_types_sqlite_reads_as_numeric_are_warnings_and_varchar_a_suggestion(self):
         out = self.check("CREATE TABLE IF NOT EXISTS parcels (\n    id TEXT PRIMARY KEY,\n    sent BOOLEAN NOT NULL,\n    sent_on DATETIME,\n"
                          "    \"date\" TEXT,\n    label VARCHAR(40),\n    weight BIGINT\n);\nALTER TABLE parcels ADD due DATE;\n")
