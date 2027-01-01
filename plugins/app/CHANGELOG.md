@@ -4,6 +4,14 @@ What a project must act on when it takes a new version of this plugin.
 
 ## Unreleased
 
+- `app:reviewer-arch` is gone (#482). Its rules on contexts, the domain, writes and events go
+  to `app:reviewer-backend`; the chain from a component to its gateway goes to
+  `app:reviewer-frontend`; each checks the accepted ADRs and the English of its own files. To
+  take it: remove `arch` from your review workflow's matrix, `reviewer-arch` from
+  `required-checks.json` and from the branch's required checks, and `arch` from
+  `review.rules` and `review.lanes` in `.claude/daneel.json` (`review.lanes.arch` is now an
+  error). Move the documents `review.rules.arch` lists to `review.rules.backend` and
+  `review.rules.frontend`.
 - The document and migration reviewers leave more to their scripts (#488). `sql-check.py`:
   a data change with no `-- IRREVERSIBLE: <reason>`, a `name`, `created_at` or `status` that
   may be null. `spec-check.py lint`: a rule's title and scope (`--scopes`). `adr-check.py`:

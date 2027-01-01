@@ -3,7 +3,7 @@
 # working directory.
 #
 # Reads changed paths on stdin (one per line) and prints one lane per line, in this order:
-# backend, frontend, arch, sql, infra, security, e2e, spec, adr, guides. Nothing
+# backend, frontend, sql, infra, security, e2e, spec, adr, guides. Nothing
 # for a change no reviewer reads. `--json` prints {"backend":true,...} for CI.
 #
 # A lane fires only on files its reviewer takes (its `branch.sh files` filter, or the files
@@ -11,7 +11,6 @@
 # Tauri + React app:
 #   backend   any .rs                                       reviewer-backend
 #   frontend  src/**/*.ts(x)                                reviewer-frontend
-#   arch      backend or frontend                           reviewer-arch
 #   sql       (src-tauri/)migrations/**/*.sql               reviewer-sql
 #   infra     workflows, hooks, scripts/*.{sh,bat,py,mjs}, justfile, package.json,
 #             Cargo.toml, tauri.conf.json, capabilities, required-checks.json,
@@ -51,7 +50,7 @@
 # own reviewers off.
 set -euo pipefail
 
-LANES=(backend frontend arch sql infra security e2e spec adr guides)
+LANES=(backend frontend sql infra security e2e spec adr guides)
 
 usage() {
     echo "usage: <paths> | bash review-lanes.sh [--json] [--since <ref>]" >&2
@@ -125,8 +124,6 @@ fires() {
 NEVER='^$.'
 backend=$(fires backend '\.rs$')
 frontend=$(fires frontend '^src/.*\.(ts|tsx)$')
-arch=$(fires arch "$NEVER")
-if [[ "$backend" == true || "$frontend" == true ]]; then arch=true; fi
 sql=$(fires sql '^(src-tauri/)?migrations/.*\.sql$')
 infra=$(fires infra '^(\.github/workflows/[^/]*\.ya?ml|\.githooks/.*|scripts/[^/]*\.(sh|bat|py|mjs)|justfile|package\.json|required-checks\.json|arch-allowlist\.json|coverage-gates\.json|\.claude/settings\.json|src-tauri/Cargo\.toml|src-tauri/tauri\.conf\.json|src-tauri/capabilities/.*\.json)$')
 security=$(fires security '^src-tauri/(src/.*/api\.rs|src/(.*/)?specta_builder\.rs|capabilities/.*\.json)$')

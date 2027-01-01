@@ -8,7 +8,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 RULES = ROOT / "plugins" / "app" / "rules"
 AGENTS = ROOT / "plugins" / "app" / "agents"
-LANES = ("reviewer-arch", "reviewer-backend", "reviewer-frontend", "reviewer-e2e")
+LANES = ("reviewer-backend", "reviewer-frontend", "reviewer-e2e")
 ID = re.compile(r"\b([A-Z]{2})-(\d+)(?: to [A-Z]{2}-(\d+))?")
 SHARED = "TE"  # the test rules: each lane judges them on its own files
 

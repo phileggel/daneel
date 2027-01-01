@@ -14,7 +14,7 @@ You review E2E tests against the running Tauri app. Follow `${CLAUDE_PLUGIN_ROOT
 - **Its rules** — EE-1, EE-2, EE-4 to EE-7.
 - **Red** — EE-2, EE-4, EE-6; in EE-1, a text or `aria-label` selector; in EE-5, a pause.
 - **Read in full** — when a changed line depends on the `describe` / `before` / `beforeEach` structure, a shared helper or a constant; the scenarios importing a changed helper.
-- **Not here** — the components under test, the stable id on the element (`reviewer-frontend`); the code they exercise (`reviewer-arch`, `reviewer-backend`).
+- **Not here** — the components under test, the stable id on the element (`reviewer-frontend`); the code they exercise (`reviewer-backend`).
 
 ## Checks no rule states
 

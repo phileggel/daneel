@@ -163,13 +163,13 @@ class Watch(unittest.TestCase):
     def test_a_failure_that_keeps_required_checks_from_ever_reporting_ends_the_watch(self):
         # The job that starts the reviewer lanes failed, so the lanes never reported.
         failed = [run("Lanes touched by the diff", "failure", run_id=5), run("Backend")]
-        code = self.watch([SHA], [failed] * 10, required=["Backend", "reviewer-infra", "reviewer-arch"])
+        code = self.watch([SHA], [failed] * 10, required=["Backend", "reviewer-infra", "reviewer-security"])
         self.assertEqual(code, 1)
         self.assertEqual(
             self.out,
             [
                 "Lanes touched by the diff: failure — https://x/5",
-                "FINISHED WITH FAILURES on aaaaaaa (never reported: reviewer-infra, reviewer-arch):",
+                "FINISHED WITH FAILURES on aaaaaaa (never reported: reviewer-infra, reviewer-security):",
                 "  Lanes touched by the diff: failure — https://x/5",
             ],
         )
@@ -187,8 +187,8 @@ class Watch(unittest.TestCase):
         self.assertEqual(self.out, ["TIMED OUT after 60 s on aaaaaaa, still waiting on: Backend"])
 
 
-NO_REPORT = """<!-- review:arch -->
-## reviewer-arch — no report
+NO_REPORT = """<!-- review:security -->
+## reviewer-security — no report
 
 The reviewer produced no report in two tries ([run](https://x/run)); the check fails until it does. On the second try the session ended with `error_during_execution` after 1 turns (error: yes).
 
@@ -196,10 +196,10 @@ Session said:
 
 > You've hit your usage limit. Your limit resets 11:50am (UTC).
 """
-REPORT = "<!-- review:arch -->\n## reviewer-arch — 3 files reviewed\n\n🔴 1 critical\n"
+REPORT = "<!-- review:security -->\n## reviewer-security — 3 files reviewed\n\n🔴 1 critical\n"
 
-DID_NOT_RUN = """<!-- review:arch -->
-## reviewer-arch — did not run (usage limit)
+DID_NOT_RUN = """<!-- review:security -->
+## reviewer-security — did not run (usage limit)
 
 The reviewer's session was stopped by the usage limit before it read anything. Re-run the failed jobs once the limit has reset. ([run](https://x/run))
 
@@ -236,13 +236,13 @@ class StoppedLane(unittest.TestCase):
         self.assertIsNone(watch_pr.usage_limit_reset("usage limit reached, no time given"))
 
     def test_the_newest_round_s_comment_is_the_one_read(self):
-        bodies = ["<!-- review:arch -->\nround 1", "<!-- review:infra -->\nother", "<!-- review:arch -->\nround 2"]
+        bodies = ["<!-- review:security -->\nround 1", "<!-- review:infra -->\nother", "<!-- review:security -->\nround 2"]
         comments = [{"login": "github-actions[bot]", "body": body} for body in bodies]
         # Neither an account of any name nor one that takes the workflow's without its mark is the workflow.
-        comments += [{"login": login, "body": "<!-- review:arch -->\nforged"} for login in ("mallory", "github-actions", None)]
+        comments += [{"login": login, "body": "<!-- review:security -->\nforged"} for login in ("mallory", "github-actions", None)]
         lines = "\n".join(json.dumps(c) for c in comments)
         with mock.patch.object(watch_pr, "gh", side_effect=[json.dumps({"number": 7}), lines]):
-            self.assertEqual(watch_pr.comment_of(watch_pr.workflow_comments(None), "arch"), "<!-- review:arch -->\nround 2")
+            self.assertEqual(watch_pr.comment_of(watch_pr.workflow_comments(None), "security"), "<!-- review:security -->\nround 2")
 
     def test_each_suggestion_of_a_lane_s_newest_report_is_told(self):
         old = "<!-- review:backend -->\n## a.rs\n### 🔵 Suggestion (consider)\n- Line 1: gone\n"
@@ -251,16 +251,16 @@ class StoppedLane(unittest.TestCase):
                   "### 🟡 Warning (should fix)\n- Line 9: a warning, 🔵 rather than 🔴\n"
                   "### 🔵 Suggestion (consider)\n- Line 42: log what is skipped\n  more of it\n- Line 50: a shorter name, no 🟡\n"
                   "### ℹ️ Older, not introduced by this branch\n- Line 60: old\n**Naming**: 🔵 one more\n")
-        plain = "<!-- review:arch -->\n🔵 Suggestions\n- a hint\n🟡 Warnings\n- a finding\n"
+        plain = "<!-- review:security -->\n🔵 Suggestions\n- a hint\n🟡 Warnings\n- a finding\n"
         out = []
         watch_pr.tell_suggestions([old, plain, "🔵 not a lane's", report], out.append)
-        self.assertEqual(out, ["🔵 reviewer-arch: a hint", "🔵 reviewer-backend: Line 42: log what is skipped",
+        self.assertEqual(out, ["🔵 reviewer-security: a hint", "🔵 reviewer-backend: Line 42: log what is skipped",
                                "🔵 reviewer-backend: Line 50: a shorter name, no 🟡", "🔵 reviewer-backend: one more"])
 
     def test_the_suggestions_are_told_on_a_green_watch_and_change_no_exit_code(self):
-        comments = ["<!-- review:arch -->\n### 🔵 Suggestion (consider)\n- a hint\n"]
+        comments = ["<!-- review:security -->\n### 🔵 Suggestion (consider)\n- a hint\n"]
         for code in (0, 1):
-            for read, line in ((comments, "🔵 reviewer-arch: a hint"), (None, "the pull request's comments could not be read")):
+            for read, line in ((comments, "🔵 reviewer-security: a hint"), (None, "the pull request's comments could not be read")):
                 printed = io.StringIO()
                 with tempfile.TemporaryDirectory() as folder, contextlib.redirect_stdout(printed), \
                         mock.patch.object(watch_pr, "ROOT", Path(folder)), mock.patch.object(watch_pr, "watch", return_value=code), \
@@ -276,14 +276,14 @@ class StoppedLane(unittest.TestCase):
         return watch_pr.explain(failed, lambda lane: comments.get(lane), self.out.append)
 
     def test_a_lane_stopped_by_the_usage_limit_ends_the_watch_with_six_and_the_reset_time(self):
-        code = self.explain({"arch": NO_REPORT}, "reviewer-arch")
+        code = self.explain({"security": NO_REPORT}, "reviewer-security")
         self.assertEqual(code, 6)
         self.assertEqual(
             self.out,
             [
-                "reviewer-arch: no report — the session ended with `error_during_execution` after 1 turns (error: yes); "
+                "reviewer-security: no report — the session ended with `error_during_execution` after 1 turns (error: yes); "
                 "session said: You've hit your usage limit. Your limit resets 11:50am (UTC).",
-                "USAGE LIMIT: reviewer-arch resets 11:50am (UTC) — re-run that job then, nothing to fix",
+                "USAGE LIMIT: reviewer-security resets 11:50am (UTC) — re-run that job then, nothing to fix",
             ],
         )
 
@@ -297,28 +297,28 @@ class StoppedLane(unittest.TestCase):
                                       "changes nothing; say so to the owner")
 
     def test_another_failure_beside_the_stopped_lane_keeps_one_so_it_is_read_first(self):
-        self.assertEqual(self.explain({"arch": NO_REPORT}, "reviewer-arch", "Backend"), 1)
+        self.assertEqual(self.explain({"security": NO_REPORT}, "reviewer-security", "Backend"), 1)
         self.assertEqual(len(self.out), 2)
-        self.assertEqual(self.explain({"arch": NO_REPORT, "infra": REPORT}, "reviewer-arch", "reviewer-infra"), 1)
+        self.assertEqual(self.explain({"security": NO_REPORT, "infra": REPORT}, "reviewer-security", "reviewer-infra"), 1)
 
     def test_a_lane_that_failed_on_its_report_or_for_another_reason_keeps_one(self):
-        self.assertEqual(self.explain({"arch": REPORT}, "reviewer-arch"), 1)
+        self.assertEqual(self.explain({"security": REPORT}, "reviewer-security"), 1)
         self.assertEqual(self.out, [])
         other = NO_REPORT.replace("You've hit your usage limit. Your limit resets 11:50am (UTC).", "Error: a tool call failed")
-        self.assertEqual(self.explain({"arch": other}, "reviewer-arch"), 1)
+        self.assertEqual(self.explain({"security": other}, "reviewer-security"), 1)
         self.assertEqual(len(self.out), 1)
-        self.assertEqual(self.explain({}, "reviewer-arch"), 1)
-        self.assertEqual(self.out, ["reviewer-arch: no lane comment to read"])
+        self.assertEqual(self.explain({}, "reviewer-security"), 1)
+        self.assertEqual(self.out, ["reviewer-security: no lane comment to read"])
 
     def test_a_lane_that_did_not_run_for_the_usage_limit_ends_with_six_without_a_reset_time(self):
-        code = self.explain({"arch": DID_NOT_RUN}, "reviewer-arch")
+        code = self.explain({"security": DID_NOT_RUN}, "reviewer-security")
         self.assertEqual(code, 6)
         self.assertEqual(
             self.out,
             [
-                "reviewer-arch: did not run (usage limit) — the session ended with `error_during_execution` after 1 turns; "
+                "reviewer-security: did not run (usage limit) — the session ended with `error_during_execution` after 1 turns; "
                 "session said: You've hit your session limit.",
-                "USAGE LIMIT: reviewer-arch — re-run that job once the limit has reset, nothing to fix",
+                "USAGE LIMIT: reviewer-security — re-run that job once the limit has reset, nothing to fix",
             ],
         )
 

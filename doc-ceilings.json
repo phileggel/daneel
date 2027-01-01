@@ -1,12 +1,11 @@
 {
   "words": {
     "plugins/app/agents/adr-reviewer.md": 523,
-    "plugins/app/agents/reviewer-arch.md": 342,
     "plugins/app/agents/reviewer-backend.md": 289,
-    "plugins/app/agents/reviewer-e2e.md": 286,
+    "plugins/app/agents/reviewer-e2e.md": 285,
     "plugins/app/agents/reviewer-frontend.md": 365,
     "plugins/app/agents/reviewer-guides.md": 679,
-    "plugins/app/agents/reviewer-infra.md": 1345,
+    "plugins/app/agents/reviewer-infra.md": 1344,
     "plugins/app/agents/reviewer-security.md": 732,
     "plugins/app/agents/reviewer-sql.md": 365,
     "plugins/app/agents/spec-checker.md": 524,

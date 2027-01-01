@@ -268,7 +268,7 @@ class MeasureLanesTest(unittest.TestCase):
         finding = "### 🟡 Warning (should fix)\n- `src/order/service.rs:40` the total is computed twice\n"
         one = "- (a) `src/order/service.rs:40` the total is computed twice — computed once"
         pr = {"number": 10, "cut": [], "comments": [
-            lane_comment("arch", "2026-10-04T10:00:00Z", finding),
+            lane_comment("security", "2026-10-04T10:00:00Z", finding),
             lane_comment("backend", "2026-10-04T10:00:00Z", finding),
             grading("2026-10-04T11:00:00Z", one),
         ]}
@@ -305,9 +305,9 @@ class MeasureLanesTest(unittest.TestCase):
         """Daneel ticket #460: a lane that finds nothing posts no comment. One that wrote no
         report first, then found nothing, has both and made one review."""
         none = {"reports": 1, "findings": 0, "a": 0, "b": 0, "c": 0, "ungraded": 0}
-        pr = {"number": 1, "cut": [], "labels": ["reviewed:arch", "reviewed:sql", "dependencies"], "comments": [
-            lane_comment("arch", "2026-10-04T10:00:00Z", "## reviewer-arch — no report")]}
-        self.assertEqual(flow_audit.measure_lanes([pr])["by_lane"], {"arch": none, "sql": none})
+        pr = {"number": 1, "cut": [], "labels": ["reviewed:security", "reviewed:sql", "dependencies"], "comments": [
+            lane_comment("security", "2026-10-04T10:00:00Z", "## reviewer-security — no report")]}
+        self.assertEqual(flow_audit.measure_lanes([pr])["by_lane"], {"security": none, "sql": none})
 
     def test_a_project_without_lanes_has_none(self):
         pr = {"number": 3, "cut": [], "comments": [grading("2026-10-04T10:00:00Z", "LGTM (a)")]}
@@ -1166,11 +1166,11 @@ class SessionTokensTest(unittest.TestCase):
     def test_two_sessions_and_their_agents_are_told_apart_by_kind_and_model(self):
         for name in ("one", "two"):
             self.write(f"{name}.jsonl", self.line(name, "2026-10-04T10:00:00Z", 100))
-        self.write("one/subagents/agent-a.jsonl", self.line("a", "2026-10-04T10:00:00Z", 30, "sonnet"), kind="app:reviewer-arch")
-        self.write("two/subagents/agent-b.jsonl", self.line("b", "2026-10-04T10:00:00Z", 20, "sonnet"), kind="app:reviewer-arch")
+        self.write("one/subagents/agent-a.jsonl", self.line("a", "2026-10-04T10:00:00Z", 30, "sonnet"), kind="app:reviewer-security")
+        self.write("two/subagents/agent-b.jsonl", self.line("b", "2026-10-04T10:00:00Z", 20, "sonnet"), kind="app:reviewer-security")
         self.write("two/subagents/agent-c.jsonl", self.line("c", "2026-10-04T10:00:00Z", 10, "sonnet"))
         self.assertEqual([(row["kind"], row["model"], row["runs"], row["output"]) for row in self.measure()[0]["by_kind"]],
-                         [("main session", "opus", 2, 200), ("app:reviewer-arch", "sonnet", 2, 50), ("unknown kind", "sonnet", 1, 10)])
+                         [("main session", "opus", 2, 200), ("app:reviewer-security", "sonnet", 2, 50), ("unknown kind", "sonnet", 1, 10)])
 
     def test_a_resumed_session_s_repeated_messages_count_once(self):
         first = self.line("m1", "2026-10-04T10:00:00Z", 100)
@@ -1271,7 +1271,7 @@ class RecordsTest(unittest.TestCase):
 
     def test_only_the_workflow_and_the_accounts_tied_to_the_repository_are_read(self):
         at = "2026-10-04T09:30:00Z"
-        report = "<!-- review:arch -->\n### 🔴 Critical\n- `a.rs:1` a finding\n"
+        report = "<!-- review:security -->\n### 🔴 Critical\n- `a.rs:1` a finding\n"
         node = pull_request_node(7, comments=[
             comment(at, "yes"), comment(at, "report", "github-actions", "NONE", "Bot"),
             comment(at, report, "mallory", "NONE"), comment(at, report, "github-actions", "NONE"),

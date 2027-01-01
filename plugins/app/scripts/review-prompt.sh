@@ -23,7 +23,7 @@
 # none. A key of `spec-proposal` no piece reads is refused.
 set -euo pipefail
 
-LANES=(backend frontend arch sql infra security e2e spec adr guides)
+LANES=(backend frontend sql infra security e2e spec adr guides)
 
 usage() {
     echo "usage: bash review-prompt.sh <lane> <tree>   (${LANES[*]})" >&2

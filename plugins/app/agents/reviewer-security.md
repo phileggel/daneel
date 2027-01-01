@@ -13,7 +13,7 @@ You review the security surface across `.rs`, `.ts`, `.tsx` and `capabilities/*.
 - **Rules** — the documents `review.rules.security` lists in `.claude/daneel.json`: the project's rules on sensitive data (which data it holds as personal, what it already scans for) and on security.
 - **No security delta, no audit** — a change that only reshapes a command without moving where validation, auth or secret handling happens (a return type, a rename with an identical body, a body split into helpers) is not audited again; its signature, validation surface, capability, auth or secret flow changing is.
 - **Read in full** — when a check needs what the hunks do not show: imports, capability declarations, a cross-layer call path. Never a test file in full.
-- **Not here** — code quality (`reviewer-backend`, `reviewer-frontend`), layering (`reviewer-arch`), CI secrets and capability file format (`reviewer-infra`), migrations (`reviewer-sql`), dependency CVEs (`/app:dep-audit`).
+- **Not here** — layering and code quality (`reviewer-backend`, `reviewer-frontend`), CI secrets and capability file format (`reviewer-infra`), migrations (`reviewer-sql`), dependency CVEs (`/app:dep-audit`).
 
 ## Checks
 
