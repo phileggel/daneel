@@ -1,10 +1,10 @@
 {
   "words": {
     "plugins/app/agents/adr-reviewer.md": 537,
-    "plugins/app/agents/reviewer-arch.md": 345,
-    "plugins/app/agents/reviewer-backend.md": 296,
+    "plugins/app/agents/reviewer-arch.md": 342,
+    "plugins/app/agents/reviewer-backend.md": 290,
     "plugins/app/agents/reviewer-e2e.md": 291,
-    "plugins/app/agents/reviewer-frontend.md": 380,
+    "plugins/app/agents/reviewer-frontend.md": 365,
     "plugins/app/agents/reviewer-guides.md": 682,
     "plugins/app/agents/reviewer-infra.md": 1345,
     "plugins/app/agents/reviewer-security.md": 763,
@@ -13,7 +13,7 @@
     "plugins/app/agents/spec-reviewer.md": 991,
     "plugins/app/loop.md": 2273,
     "plugins/app/protocol.md": 1052,
-    "plugins/app/rules/backend.md": 1535,
+    "plugins/app/rules/backend.md": 1534,
     "plugins/app/rules/e2e.md": 250,
     "plugins/app/rules/frontend.md": 1134,
     "plugins/app/rules/tests.md": 786,

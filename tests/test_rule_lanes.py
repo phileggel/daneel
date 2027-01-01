@@ -51,7 +51,7 @@ class RuleLanes(unittest.TestCase):
     def test_no_lane_judges_a_rule_that_a_script_decides(self):
         """Daneel ticket #484: only what a script does not see is left to a lane."""
         whole = {rule for rule, part in by_script().items() if not part}
-        self.assertEqual(len(whole), 10)
+        self.assertEqual(len(whole), 12)
         for lane in LANES:
             for name in ("Its rules", "Red", "Blue", "Not here"):
                 with self.subTest(lane=lane, entry=name):
@@ -59,7 +59,7 @@ class RuleLanes(unittest.TestCase):
 
     def test_a_rule_names_its_script_when_arch_check_reads_it(self):
         source = (ROOT / "plugins/app/scripts/arch-check.py").read_text(encoding="utf-8")
-        table = re.search(r"^RULES = \{(.*?)\}", source, re.M | re.S)[1]
+        table = "".join(re.findall(r"^(?:RULES|TOGETHER) = \{(.*?)\}", source, re.M | re.S))
         self.assertEqual(sorted(set(re.findall(r'"([A-Z]{2}-\d+)"', table)) - set(by_script())), [])
 
     def test_every_rule_has_a_lane_and_one_only(self):

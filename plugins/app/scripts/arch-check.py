@@ -26,7 +26,7 @@
          (`Utc::now()`, `Local::now()`, `SystemTime::now()`, `Instant::now()`,
          `OffsetDateTime::now_utc()`, jiff's `Zoned::now()`, `ZonedDateTime::now()` and
          `Timestamp::now()`)
-  BE-40  an `allow(clippy::…)` states no reason: no `reason = "…"`, and no comment on its
+  BE-40  an `allow(clippy::…)`, tests apart, states no reason: no `reason = "…"`, and no comment on its
          line or the line above
   FE-3   a file of `src/features/<feature>/` imports from another feature
   FE-6   `commands.` outside a `gateway.ts` or a `store.ts`, or a file named as one
@@ -84,7 +84,10 @@ What differs between projects is read from `.claude/daneel.json` as the base has
 It reads lines, not syntax. What it does not see: a test module
 of another name than `tests` with no `#[path]` (TE-8); a `Result<…, String>` written over
 several lines (BE-8); a test gate other than a bare `#[cfg(test)]` line (BE-2); an import
-whose path is built at run time (FE-3); a tag that takes its props by a spread, whose
+whose path is built at run time (FE-3); a use case of several contexts that left one of
+them for a test only, or reaches it by a relative path (BE-3); a key a comment still names
+(FE-18); a colour in a CSS file, one of digits alone after a space (`1px solid #000`), or one held by a class of the project's own palette
+(FE-22); a text that holds a brace or one of `=;()|&` (FE-17); a tag that takes its props by a spread, whose
 `id` may come through it (FE-19); an `id` a component does not pass on to its element
 (FE-19); a repository whose trait is named otherwise, or implemented outside
 `src-tauri/src/`, unless it is reached by its `infrastructure` path; an infrastructure
@@ -413,13 +416,13 @@ def fe_17(path: str, text: str, settings: dict) -> list[Place]:
 
 
 def be_40(path: str, text: str, settings: dict) -> list[Place]:
-    if not (is_rust(path) or is_rust_test(path)):
+    if not is_rust(path):
         return []
     lines = text.splitlines()
-    return [(index + 1, "an `allow(clippy::…)` states no reason: add `reason = \"…\"`, or a comment above", line)
-            for index, line in enumerate(lines)
-            if re.match(r"\s*#!?\[(?:cfg_attr\(.*)?allow\(.*clippy::", line) and "reason" not in line and "//" not in line
-            and not (index and lines[index - 1].lstrip().startswith("//"))]
+    return [(number, "an `allow(clippy::…)` states no reason: add `reason = \"…\"`, or a comment above", line)
+            for number, line in production_lines(text)
+            if re.match(r"\s*#!?\[allow\(.*clippy::", line) and "reason" not in line and "//" not in lines[number - 1]
+            and not (number > 1 and lines[number - 2].lstrip().startswith("//"))]
 
 
 def fe_15(path: str, text: str, settings: dict) -> list[Place]:
@@ -429,7 +432,7 @@ def fe_15(path: str, text: str, settings: dict) -> list[Place]:
             for number, line in code_lines(text) if re.search(r"\bemit(?:To)?\(", without_strings(line))]
 
 
-COLOUR = re.compile(r"""(?<=["'`\[ ])\#(?:[0-9a-fA-F]{8}|[0-9a-fA-F]{6}|[0-9a-fA-F]{3,4})(?=["'`\] ;,])|\b(?:rgba?|hsla?|oklch)\((?=[\d.\s])|"""
+COLOUR = re.compile(r"""(?<=["'`\[ ])(?<! (?=\#\d{3,4}\b))\#(?:[0-9a-fA-F]{8}|[0-9a-fA-F]{6}|[0-9a-fA-F]{3,4})(?=["'`\] ;,])|\b(?:rgba?|hsla?|oklch)\((?=[\d.\s])|"""
                     r"(?<![\w-])(?:bg|text|border(?:-[trblxyse])?|ring|fill|stroke|from|to|via|outline|shadow|divide|accent|decoration|placeholder|caret)-"
                     r"(?:slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)-"
                     r"(?:50|[1-9]00|950)\b")
@@ -520,11 +523,12 @@ def locale_keys(text: str) -> dict[str, int]:
     except json.JSONDecodeError:
         return {}
     names = list(leaves(value)) if isinstance(value, dict) else []
-    found = {}
-    for name in names:
+    found, last, every = {}, 0, set(names)
+    for name in names:      # in the order of the text
         stem = PLURAL.sub("", name)
-        last = text.find(f'"{name.rpartition(".")[2]}"')
-        found.setdefault(stem if f"{stem}_other" in names else name, text.count("\n", 0, max(last, 0)) + 1)
+        last = max(last, text.find(f'"{name.rpartition(".")[2]}"', last))
+        found.setdefault(stem if f"{stem}_other" in every else name, text.count("\n", 0, last) + 1)
+        last += 1
     return found
 
 

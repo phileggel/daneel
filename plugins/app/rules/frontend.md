@@ -72,25 +72,25 @@ what a `for` leaves out, and a lint the project does not run.
   cache is computed while rendering, never kept in `useState` and synced by an effect.
 - **FE-14** An effect removes its listeners in its cleanup and ignores a result that
   arrives after it: a local `let active = true` per effect, never a shared `useRef`.
-- **FE-15** The frontend never emits a Tauri event.
+- **FE-15** The frontend never emits a Tauri event (arch-check).
 - **FE-16** A generic `ui/` component is never changed for one use: no prop, variant or
   branch that one feature alone needs. The feature wraps it in a component of its own.
 
 ## Texts
 
-- **FE-17** No text the user sees is a literal in the code: labels, messages and the
-  `aria-label`, `title` and `placeholder` attributes go through `t()` (arch-check, for the
-  attributes).
+- **FE-17** No text the user sees is a literal: labels, messages, `aria-label`, `title`
+  and `placeholder` go through `t()` (arch-check, for attributes and text between tags).
 - **FE-18** A key says what its text is for, never the text. Its first segment is the
   domain: the feature's, or `common` for what every feature shows. Its segments are in
   snake_case, except one that holds a backend value,
-  spelled as the backend does. One key per meaning. Every locale file has the same keys.
+  spelled as the backend does. One key per meaning. Every locale file has the same keys,
+  all used (arch-check, for the keys).
 
 ## Elements and styles
 
 - **FE-19** Every button, input, select, textarea, switch, checkbox, dialog and form has
   a stable `id`: `{feature}-{component}-{role}` in kebab-case, the role saying what the
-  element does (`order-list-delete`), with the row's key at the end inside a list. Two
+  element does (`order-list-delete`), then the row's key inside a list. Two
   elements never share an `id`. Feature code takes them from `ui/`, never a raw
   `<button>`, `<input>`, `<select>`, `<textarea>` or `<a>`. A `ui/` component gives each
   one it renders an `id` built from its own. A file the task changes is left with no
@@ -100,8 +100,8 @@ what a `for` leaves out, and a lint the project does not run.
 - **FE-21** A re-fetch after a change keeps the content mounted: the loading state shows
   for the first load and when the view shows another record, never for a refresh. Pending,
   empty and error states are elements with their own `id`.
-- **FE-22** Colours, spacing and type come from the project's design system tokens; no raw
-  colour in a component.
+- **FE-22** Colours, spacing and type come from the design system's tokens, never a raw
+  colour (arch-check, for the colours).
 - **FE-23** Text that may be cut is whole in `title`.
 - **FE-29** The button that sends a form is disabled only while sending. A
   refusal shows every field to correct at once (FE-11, per reason). An older form
@@ -117,7 +117,7 @@ what a `for` leaves out, and a lint the project does not run.
 ## Size
 
 - **FE-27** A production file has 300 lines at most, except test,
-  generated and locale files, and a file the owner exempts. Any other file over it is
+  generated and locale files, and one the owner exempts. Any other over it is
   frozen: no change makes it longer (size-check).
 - **FE-28** A change that would pass the ceiling splits the file first, in commits of
   their own that only move code: a component extracts sub-components into its folder, a
