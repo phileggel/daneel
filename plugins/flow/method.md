@@ -46,7 +46,7 @@ closes the issue.
   layer, nothing from the owner; **M**: any other single PR — several layers,
   a spec, an answer from the owner; **L**: two or three PRs, or mocks or a spec
   interview with the owner; **XL**: a programme, sliced into sub-issues before it is
-  queued. The agent sets it on a task; on a feature or a bug
+  queued; its only "Done when": they are closed. The agent sets it on a task; on a feature or a bug
   `/flow:plan-batch` proposes it and the owner confirms it.
 - **What waits on the owner** is a comment on the issue and the `needs-owner` label; the
   owner answers in the thread and the label goes once nothing is open. A feature or bug
@@ -129,8 +129,8 @@ closes the issue.
 
 ## 3. The backlog ceiling
 
-The open backlog is weighed by size: S 1, M 2, L 4, XL 8, no size 2, a parent with an
-open slice 0, a `batch-audit` issue none. The ceiling binds the coding agent alone; it
+The open backlog is weighed by size: S 1, M 2, L 4, XL 8, no size 2; a parent and a
+`batch-audit` issue 0. The ceiling binds the coding agent alone; it
 marks every issue it files (`agent-filed`, or `backlog.coder_mark`).
 
 - The ceiling is the backlog at the last batch end, raised by the owner's issues (every
@@ -139,8 +139,8 @@ marks every issue it files (`agent-filed`, or `backlog.coder_mark`).
 - **A healthy size** (`backlog.target`, optional): at or under it the agent files up to
   it; over it the ceiling only lets the backlog shrink back. Before the first batch end
   only the target holds; with no target every issue fits.
-- An issue that does not fit, an audit's proposal included, is dropped, when it is not
-  really important; else put to the owner. Never filed anyway.
+- An issue that does not fit, an audit's proposal included, is dropped, when not
+  really important; else put to the owner. Never filed.
 
 ## 4. Budget and stop rules
 

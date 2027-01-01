@@ -434,14 +434,30 @@ class MeasureBacklogTest(unittest.TestCase):
         backlog = flow_audit.backlog.measure_backlog(issues, SINCE, UNTIL)
         self.assertEqual((backlog["at_start"], backlog["at_end"]), (17, 17))
 
-    def test_a_parent_weighs_nothing_while_a_slice_is_open(self):
+    def test_a_parent_weighs_nothing_its_slices_open_or_closed(self):
+        """Daneel ticket #473: its last slice closed during the batch, it weighed 8."""
         parent = self.issue(
             "2026-10-01T00:00:00Z",
             labels=["size:XL"],
             subs=[("2026-10-01T00:00:00Z", "2026-10-04T00:00:00Z")],
         )
         backlog = flow_audit.backlog.measure_backlog([parent], SINCE, UNTIL)
-        self.assertEqual((backlog["at_start"], backlog["at_end"]), (0, 8))
+        self.assertEqual((backlog["at_start"], backlog["at_end"]), (0, 0))
+
+    def test_a_parent_the_owner_adds_raises_no_ceiling(self):
+        """Daneel ticket #473: an XL filed with its slices gave the agent room for 8."""
+        open_slice = [("2026-10-04T00:00:00Z", None)]
+        for labels in (["size:XL", "owner-asked"], ["size:XL", "security"]):
+            with self.subTest(labels=labels):
+                backlog = flow_audit.backlog.measure_backlog(
+                    [self.issue("2026-10-04T00:00:00Z", labels=labels, subs=open_slice),
+                     self.issue("2026-10-04T00:00:00Z", labels=["size:S", "owner-asked"])], SINCE, UNTIL)
+                self.assertEqual((backlog["at_end"], backlog["ceiling"], backlog["room"]), (1, 1, 0))
+
+    def test_a_programme_with_no_slice_yet_weighs_its_size(self):
+        backlog = flow_audit.backlog.measure_backlog(
+            [self.issue("2026-10-01T00:00:00Z", labels=["size:XL"])], SINCE, UNTIL)
+        self.assertEqual(backlog["at_end"], 8)
 
     def test_only_the_owner_s_additions_raise_the_ceiling(self):
         issues = [
@@ -998,6 +1014,13 @@ class BacklogBeforeTheFirstBatchEndTest(unittest.TestCase):
             finally:
                 os.chdir(here)
 
+    def test_a_parent_weighs_nothing_before_the_first_batch_end_either(self):
+        parent = {"number": 1, "createdAt": "2026-01-01T00:00:00Z", "closedAt": None, "labels": ["size:XL"],
+                  "subIssues": [{"createdAt": "2026-01-01T00:00:00Z", "closedAt": "2026-01-02T00:00:00Z"}]}
+        code, out = self.run_check("S", 1, [parent])
+        self.assertEqual(code, 0)
+        self.assertIn("backlog 0, ceiling 1", out)
+
     def test_without_a_target_a_ticket_fits(self):
         code, out = self.run_check("L", None, [])
         self.assertEqual(code, 0)
@@ -1018,7 +1041,7 @@ class LeftoversTest(unittest.TestCase):
         return {"content": {"type": "Issue", "number": number}, "status": status, "labels": list(labels)}
 
     def test_an_open_issue_whose_slices_are_all_closed_is_left(self):
-        """Its last slice closed, a parent weighs its full size in the backlog and nothing
+        """Its last slice closed, a parent stays open and nothing
         showed it (#383): it is closed, or what is left of it is written as a slice."""
         closed, still_open = {"closedAt": "2026-01-10T10:00:00Z"}, {"closedAt": None}
         issues = [{"number": 371, "closedAt": None, "subIssues": [closed, still_open]},
