@@ -4,6 +4,10 @@ What a project must act on when it takes a new version of this plugin.
 
 ## Unreleased
 
+- `/flow:flow-audit` asks of each defect of the batch whether a script could have found it
+  with no judgement (#489). If one of the plugins' scripts missed it, or refused good code,
+  or if none looks for it, the audit files an issue on the plugins' repository, or adds the
+  case to the open one. The example it gives is invented. To take it: nothing.
 - `/flow:flow-audit` shows the tokens of the batch by kind of agent and by model, beside
   those of the batch before (#468): input, cache written, cache read and output, each apart.
   It reads the records Claude Code keeps on the machine that ran the batch. The reviewers
