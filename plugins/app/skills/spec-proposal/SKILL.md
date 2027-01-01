@@ -1,6 +1,6 @@
 ---
 name: spec-proposal
-description: The spec gate, required before a task adds or changes a business rule — drafts the spec change with its scenarios, has `app:spec-reviewer` read it and shows the owner the scenarios; nothing is built before the owner's yes. Invoked as `/app:spec-proposal <id>`.
+description: The spec gate, required before a task adds or changes a business rule — drafts the spec change with its scenarios, has `app:spec-reviewer` read it and shows the owner the scenarios; nothing is built before the owner's yes.
 argument-hint: "[123 | slug]"
 allowed-tools:
   - Bash(python3 ${CLAUDE_PLUGIN_ROOT}/scripts/issue.py *)
@@ -25,8 +25,7 @@ The loop's spec gate (`${CLAUDE_SKILL_DIR}/../../loop.md` § 2).
 `{scenarios}` is the heading its README gives the section of a spec's scenarios (default `Scenarios`).
 
 Setting, optional: `spec-proposal.repo`, a repository (`owner/name`) holding only the
-spec. With it, `{folder}` is its clone, git-ignored, never edited by
-the agent; without, `{folder}` is the project's.
+spec. With it, `{folder}` is its clone, git-ignored, never edited; without, `{folder}` is the project's.
 
 ## Step 1 — With `repo`: the spec at hand
 
@@ -41,7 +40,7 @@ the agent; without, `{folder}` is the project's.
 
 `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/issue.py <id>` (exit 1: stop), or the chat request. List what it asks
 for and the rules and scenarios it adds or changes; with `repo`,
-not those its `validated` Spec names. None: say so; the task goes on.
+not those its `validated` Spec names. None: say so and go on.
 
 ## Step 3 — Draft
 
@@ -56,27 +55,27 @@ the spec of the view that shows them, else in the core's, as
     | ORD-S1 | **A late cancel**<br><br>1. Ana orders a book.<br>2. It ships.<br>Note: the order is `Shipped`.<br>3. Ana cancels. | `Too late to cancel.`<br>The **order** is still `Shipped`. | ORD-010, ORD-020 |
 
 - The ID is the spec's trigram, `-S`, a number. A scenario is a situation from start to
-  end, drawn from the change's specs read together, with invented data; a person is a
-  first name, no two alike.
+  end, drawn from the change's specs read together, with invented data; people are
+  first names, no two alike.
 - A scenario says what becomes of the data; the mock says what the screen displays. A
-  case whose result is a list of displayed elements goes to the mock or a test.
+  list of displayed elements goes to the mock or a test.
 - A person reads it at once: full sentences, one action per step, one idea per line, no
-  shorthand, no name from the code; a `Note: …` line only where what is seen on the way
-  helps. Two results to judge are two scenarios.
+  shorthand, no name from the code; a `Note: …` line only where it helps. Two results to judge are two scenarios.
 - Write every situation the owner judges (a loss of data first, the usual case, an
   ambiguity, a failure, a limit, a fallback), with no number in mind, never one per
-  rule; merge two only when they show the same thing. None:
-  say why. Each request of the task, and each choice a user would see, is in one, never in a rule alone.
+  rule; merge two only when they show the same. None:
+  say why. Each request of the task and each choice a user would see is in one.
 - A rule is written only when it gives a test that its scenarios and the mock do not: a
-  complete list, a limit, a computation, an order, a refusal no scenario plays.
+  complete list, a limit, a computation, an order, a refusal no scenario plays. It says
+  what must be true, never how the code does it: no class, function, component or event
+  name. An older rule does so once a task changes it.
 
 Then `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/spec-check.py lint <file> --readme <the draft's README>`
 on each drafted file: fix its lines about a scenario; its `To read` line: read
 each rule, change or leave it.
 
 A change with steps between parts, states, or several modules gets a diagram, no other: a
-Mermaid file (`.mmd`) where the README says (default `diagrams/`), linked from the spec,
-showing the change's shape.
+Mermaid file (`.mmd`) where the README says (default `diagrams/`), linked from the spec.
 
 ## Step 4 — Review
 

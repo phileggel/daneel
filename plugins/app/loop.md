@@ -26,7 +26,7 @@ its steps, in order, with their commands. Here, what the skill does not state:
   spec rule. Each scenario the task's spec change adds or changes (§ 2) becomes a test,
   its name carrying the scenario's ID.
 - **A fault met in production:** the input that shows it is asked for before any fix is
-  designed — a log says what failed, not why — and a failing test that reproduces it is
+  designed, and a failing test that reproduces it is
   the fix's acceptance test; when the input holds private data, the agent says what it
   needs from it and how little.
 - **Self-check:** the scoped recipes while working, then the harness (§ 3). A run is
@@ -96,7 +96,7 @@ touches, in `${CLAUDE_PLUGIN_ROOT}/rules/`: `backend.md` and `tests.md` for Rust
 code rules (`review.rules`), which win where they differ.
 
 - **Logic in Rust, the frontend renders** (FE-5).
-- **Gold layouts** for new code (the code rules' gold rules); bit by bit for existing code (§ 6).
+- **Gold layouts** for new code (the code rules' gold rules); bit by bit for existing (§ 6).
 - **Ubiquitous language** in every identifier (`review.glossary`).
 - **No private data** in logs, commits, fixtures or PR text.
 - **Surgical:** touch the file set the task needs; boyscout inside it, never beyond.
@@ -139,7 +139,7 @@ A CI 🔴 or 🟡's line quotes its opening words; `merge.py` refuses without it
   its options. The agent never clears it with a "not a finding" rule it writes itself.
 - **A 🔴 security finding that already exists on `main`**, outside the task: shown to the
   owner with three options — file it as a `task` issue and ship the scoped change (the
-  default), widen this PR, or block. Never deferred silently. A finding the
+  default), widen this PR, or block. A finding the
   PR introduces blocks.
 
 ## 6. Gold for new code, bit by bit for existing
@@ -150,9 +150,9 @@ hold:
 - **Size** — at most about 50 lines of conformance changes.
 - **Locality** — inside the files the task already touches.
 - **Mechanical** — a rename, an import, a signature or type swap; any design judgement
-  (which layer, what name) defers it.
+  defers it.
 
-Otherwise the touched code keeps its current standard; a mixed codebase is fine, a
+Else touched code keeps its current standard; a mixed codebase is fine, a
 half-migrated file is not. The deciding test is **two stories**: if a reviewer would read
 the PR as the task plus a migration, the migration is a separate issue.
 
@@ -170,7 +170,7 @@ its first push beside an open PR; the agent never force-pushes.
 
 ## 8. Where the loop runs
 
-In chat: `/app:run-entry #123`, or a plain request; `/app:run-batch` for a whole batch.
+In chat: `/app:run-entry #123`, or a plain request; `/app:run-batch` for a batch.
 
 ## Conventions
 
@@ -186,7 +186,7 @@ gate or in the glossary.
 
 A Dependabot PR's green reviewer checks are skips, not reviews. Once queued, the agent reads the diff and
 checks each pinned commit against the upstream tag it names; runs run-entry's `merge.py` on its
-branch. When it rebases, its push runs the reviewers for real: grade that review (a warning is
+branch. When it rebases, its push runs the reviewers: grade that review (a warning is
 not merged past), then `merge.py` again once green. When the branch is already current,
 no lane runs: that reading is the review, and a fault it finds goes to the owner before
 `merge.py`.
@@ -211,7 +211,9 @@ Then the dead code:
 Exit 1: each line is a finding; a kept item is named in `dead-code.keep`, with why. Exit 2:
 it could not run; say why.
 What they find is listed for the owner, not fixed: each with evidence and a verdict
-(file, fold, or drop and why), bugs first; no missing test or spec's wording. Except (method
+(file, fold, or drop and why), bugs first; no missing test or spec's wording. With them, each
+finding the batch's PRs left for the owner, its PR named. Each line is challenged before
+the owner sees it: read where it points, run where cheap. Except (method
 § 5): users at risk; a waived finding, filed at once. Items the owner adds after it get a
 second sweep, on what merged since (`<tag>` the commit the first
 read up to).
@@ -222,11 +224,11 @@ The batch's `batch-audit` issue opens with the sweep's record: each lane run, it
 ### Shell calls
 
 Every shell call is one command that a line of the skill's `allowed-tools` or of the
-project's allow list (`.claude/settings.json`) names, so neither chat nor CI stops it:
+project's allow list (`.claude/settings.json`) names:
 
 - no `cd … &&`, `&&`, `||`, `;` or `$(...)` chain, in a prompt as in a call (the allow
   list matches a literal prefix): `git -C <path>` reaches another directory, a multi-line
-  edit goes through `python3 - <<'EOF'`, more logic into a script by name;
+  edit goes through `python3 - <<'EOF'`, more logic into a script;
 - a message or a body goes in a file (`gh pr create --body-file`), never on the command
   line;
 - calls that depend on each other run one after another, never in one parallel batch:
