@@ -21,7 +21,7 @@ Never a finding: what the header of `${CLAUDE_PLUGIN_ROOT}/scripts/infra-check.p
 
 **Workflows**
 
-- A secret echoed or handed to an untrusted action 🔴; permissions wider than the job needs 🟡.
+- A secret echoed or handed to an untrusted action 🔴; `contents: write` on a fork's `pull_request` behind an `if:` that lets it through 🔴; permissions wider than the job needs 🟡.
 - A pin is judged against upstream, never a sibling file: where the session may reach the network, resolve the tag (`git ls-remote --tags https://github.com/<owner>/<action>`, the peeled `^{}` commit) and report only a mismatch observed.
 - An env variable used where it is not declared 🔴; a step using an earlier step's output without handling that step's failure 🔴; a matrix silently dropping a required platform 🔴; `gh cache delete` without `actions: write` 🔴 (in a reusable workflow, check every caller's grant); a cache key that ignores the lockfile 🟡; cleanup on `if: always()` when `if: failure()` is meant 🟡; a `choice` input without a `default` 🟡.
 - A required job (`required-checks.json`) that can end neither green nor skipped on a legitimate change 🔴.
@@ -38,6 +38,7 @@ Never a finding: what the header of `${CLAUDE_PLUGIN_ROOT}/scripts/infra-check.p
 **Prompts and settings**
 
 - A script, recipe, path or section a prompt names that does not exist 🟡; a subcommand, recipe or step the diff removes or changes while a prompt or the workflow document still tells the agent to use the old form 🔴 — search the name in every prompt, on the lines the diff did not touch too; so is a concept the diff widens (a release → any batch end) still named narrowly in a docstring, a help text or a reply template of the same piece.
+- An allow entry broader than one command family (`Bash(python3 *)`, `Bash(npx *)`) 🔴.
 - The deny list losing a prohibition the project's top-level rules state 🔴.
 
 **Scripts and hooks**

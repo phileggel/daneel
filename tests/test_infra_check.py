@@ -188,17 +188,36 @@ class InfraCheck(unittest.TestCase):
         self.write("required-checks.json", '{"checks": ["Quality", "shared / Audit", "review backend",\n  "Lint"]}\n')
         self.assert_fails(("required-checks.json:2", "`Lint` is the name of no job", "required-job"))
 
+    def test_a_matrix_job_is_required_with_its_values(self):
+        matrix = "    strategy:\n      matrix:\n        os: [linux, macos]\n"
+        self.ci(("    name: Quality\n", "    name: Quality\n" + matrix), ("  quality:\n", f"  shared:\n{matrix}    uses: acme/ci/.github/workflows/all.yml@{SHA}\n  plain:\n    timeout-minutes: 1\n  quality:\n"))
+        self.write("required-checks.json", '{"checks": ["Quality (linux)", "Quality", "shared (linux) / Audit",\n  "plain (linux)"]}\n')
+        self.assert_fails(("required-checks.json:2", "`plain (linux)` is the name of no job", "required-job"))
+
+    def test_a_list_of_required_checks_it_cannot_read_stops_it(self):
+        for text in ("{", "[]", "{}", '{"checks": "Quality"}', '{"checks": 1}', '{"checks": []}', '{"checks": ["Quality", 2]}'):
+            with self.subTest(text=text):
+                self.write("required-checks.json", text)
+                result = self.run_script()
+                self.assertEqual((result.returncode, result.stdout), (2, ""))
+                self.assertIn("required-checks.json holds no `checks`", result.stderr)
+
+    def test_a_branch_may_mend_the_list_the_base_has_unreadable(self):
+        self.on_main("required-checks.json", "{")
+        self.write("required-checks.json", '{"checks": ["Quality"]}')
+        self.assert_passes()
+
     # ------------------------------------------------------------ settings and prompts
 
     def test_an_allow_entry_names_a_command(self):
-        entries = ["Bash", "Bash(*)", "Bash(bash *)", "Bash(rm:*)", "Bash(curl *)", "Bash(bash scripts/build.sh *)", "Bash(npm *)"]
+        entries = ["Bash", "Bash(*)", "Bash(bash *)", "Bash(rm:*)", "Bash(curl *)", "Bash(bash scripts/build.sh *)", "Bash(npm *)", "Bash(rm -rf dist)"]
         self.write(".claude/settings.json", json.dumps({"permissions": {"allow": entries, "deny": ["Bash(sudo *)"]}}, indent=1))
         self.assert_fails(*((f".claude/settings.json:{line}", f"`{entry}` allows", "wide-allow") for line, entry in enumerate(entries[:5], 4)))
 
     def test_a_prompt_s_command_is_one_command(self):
         skill = ".claude/skills/build/SKILL.md"
         self.write(skill, '```bash\ncd src && npm ci\nnpm ci; npm test\nnpm ci || true\ngh pr view "$(git branch --show-current)"\nfind . -name a -exec rm {} \\;\n'
-                          'grep "a && b" file | sort\necho $((1 + 2))\n```\n')
+                          'grep "a && b" file | sort\necho $((1 + 2))\nnpm ci  # not $(pwd); nor && that\ngh api "a#b"\n```\n')
         self.assert_fails(*((f"{skill}:{line}", f"`{held}`", "compound-shell") for line, held in ((2, "&&"), (3, ";"), (4, "||"), (5, "$("))))
 
     # ------------------------------------------------------------ scripts
@@ -248,7 +267,8 @@ class InfraCheck(unittest.TestCase):
         self.assertEqual(len(result.stdout.splitlines()), 8, result.stdout)
         self.write("package.json", '{"version": "1.2.0", "scripts": {"tauri": "tauri"}}\n')
         self.write(CONF, conf(bundle={"active": True, "icon": ["a.ico"]}))
-        self.assert_fails((f"{CONF}:1", "`bundle.targets` is `all`", "bundle"))
+        self.assertEqual([line.split(": ")[1].split(" (")[0] for line in self.run_script().stdout.splitlines()[:-1]],
+                         ["`bundle.targets` is `all`", "`bundle.icon` has no `.icns`", "`bundle.icon` has no `.png`"])
 
     def test_a_capability_names_what_it_grants(self):
         path = "src-tauri/capabilities/default.json"

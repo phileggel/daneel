@@ -19,10 +19,12 @@
     write-on-pull-request  a workflow that runs on `pull_request` or `pull_request_target`
                          grants `contents: write`, at its top or to a job with no `if:`
     required-job         a name of `required-checks.json` is no job's `name:`, nor its
-                         key; `a / b` is the job `a` that calls a workflow
+                         key; a matrix job's may end with its values, `Build (linux)`;
+                         `a / b` is the job `a` that calls a workflow
   Settings (`.claude/settings.json`)
-    wide-allow           an allow entry is wider than a command: `Bash`, `Bash(*)`, or any
-                         command that starts with `bash`, `sh`, `rm`, `curl`, `wget`, `sudo`
+    wide-allow           an allow entry is `Bash`, `Bash(*)`, or `Bash(<name> *)` or
+                         `Bash(<name>:*)` with the name `bash`, `sh`, `rm`, `curl`, `wget`
+                         or `sudo`
   Prompts (`.claude/**/*.md`, `CLAUDE.md`)
     compound-shell       a `bash` or `sh` block holds `&&`, `||`, `;`, `$(…)`
   Scripts (`scripts/`, `.githooks/`)
@@ -62,7 +64,7 @@ Python function called by another name (`from os import system`).
 
 It reads the files and git, and writes nothing. Python 3.10 or later. Exit codes: 0 no
 failure; 1 at least one failure, each printed; 2 usage error, a setting it does not know,
-or no base to compare with.
+a `required-checks.json` it cannot read, or no base to compare with.
 """
 
 import argparse
@@ -254,15 +256,26 @@ def write_on_pull_request(files: Files, settings: dict) -> Found:
 
 def required_job(files: Files, settings: dict) -> Found:
     path = "required-checks.json"
-    listed = parsed(files, path).get("checks", [])
+    if path not in files:
+        return []
+    try:
+        listed = json.loads(files[path])["checks"]
+    except (json.JSONDecodeError, KeyError, TypeError):
+        listed = None
+    if not isinstance(listed, list) or not listed or not all(isinstance(name, str) and name for name in listed):
+        raise Stop(f"{path} holds no `checks`, a list of names that is not empty")
     names = []
     for _, text in workflows(files):
         for key, _, body, _ in workflow(text)[1]:
             column = indent(body[0][1]) if body else 0
-            pattern = re.escape(re.sub(r"\$\{\{.*?\}\}", "\0", value(body, "name", column) or key)).replace(re.escape("\0"), ".+")
+            stated = value(body, "name", column) or key
+            pattern = re.escape(re.sub(r"\$\{\{.*?\}\}", "\0", stated)).replace(re.escape("\0"), ".+")
+            strategy = block(body, "strategy", column) or []
+            if "${{" not in stated and any(re.match(r"\s*(?:\{\s*)?matrix:", line) for _, line in strategy):
+                pattern += r"(?: \(.+\))?"      # GitHub adds the matrix's values
             names.append(pattern + (r" / .+" if block(body, "uses", column) is not None else ""))
     return [(path, (at(files[path], json.dumps(name, ensure_ascii=False)), f"`{name}` is the name of no job: a pull request waits for it for ever", name))
-            for name in listed if isinstance(name, str) and not any(re.fullmatch(pattern, name) for pattern in names)]
+            for name in listed if not any(re.fullmatch(pattern, name) for pattern in names)]
 
 
 # ---------------------------------------------------------- settings and prompts
@@ -289,7 +302,8 @@ def compound_shell(files: Files, settings: dict) -> Found:
             if fence not in ("bash", "sh", "shell"):
                 continue
             code = re.sub(r"'[^']*'", "''", line)
-            bare = re.sub(r'"(?:[^"\\]|\\.)*"', '""', re.sub(r"(?:^|\s)#.*", "", code))
+            code = re.sub(r'("(?:[^"\\]|\\.)*")|(?:^|(?<=\s))#.*', lambda found: found[1] or "", code)
+            bare = re.sub(r'"(?:[^"\\]|\\.)*"', '""', code)
             held = re.search(r"&&|\|\||(?<!\\);", bare) or re.search(r"\$\((?!\()", code)
             if held:
                 found.append((path, (number, f"`{held[0]}` in a command to run: one command per call, or the allow list does not match it", line)))
@@ -407,7 +421,7 @@ def bundle(files: Files, settings: dict) -> Found:
     targets = held.get("targets", "all")
     targets = [targets] if isinstance(targets, str) else targets
     for ending, installers in ((".ico", {"nsis", "msi"}), (".icns", {"dmg", "app"}), (".png", {"deb", "rpm", "appimage"})):
-        if installers & set(targets) and not any(name.endswith(ending) for name in icons):
+        if (installers | {"all"}) & set(targets) and not any(name.endswith(ending) for name in icons):
             wrong(f"`bundle.icon` has no `{ending}`", '"icon"')
     updater = part(conf, "plugins", "updater")
     if updater or held.get("createUpdaterArtifacts"):
@@ -510,8 +524,12 @@ def main() -> int:
     failures = []
     kept = added = 0
     for name, check in CHECKS.items():
-        before = places_by_file(then, check, settings)
-        for path, places in sorted(places_by_file(now, check, settings).items()):
+        places_now = places_by_file(now, check, settings)
+        try:
+            before = places_by_file(then, check, settings)
+        except Stop:        # a file the base has unreadable, which the branch mends
+            before = {}
+        for path, places in sorted(places_now.items()):
             if any(fnmatch.fnmatchcase(path, pattern) for pattern in settings["exempt"].get(name, [])):
                 continue
             new = new_places(places, before.get(moves.get(path, path), []))
