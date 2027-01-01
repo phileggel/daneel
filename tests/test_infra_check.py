@@ -43,7 +43,9 @@ def git(repo, *args):
     subprocess.run(["git", "-C", str(repo), *args], check=True, capture_output=True)
 
 
-class InfraCheck(unittest.TestCase):
+class Checked:
+    """A throwaway repository for a script of named checks: `script`, and `start`, its files."""
+
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
@@ -51,17 +53,7 @@ class InfraCheck(unittest.TestCase):
         git(self.repo, "init", "-q", "-b", "main")
         git(self.repo, "config", "user.email", "test@example.com")
         git(self.repo, "config", "user.name", "test")
-        self.write(CI, CLEAN_CI)
-        self.write("required-checks.json", '{"checks": ["Quality"]}\n')
-        self.write("package.json", '{"version": "1.2.0", "scripts": {"tauri": "tauri"}, "dependencies": {"react": "^19.0.0"}}\n')
-        self.write("src-tauri/Cargo.toml", '[package]\nname = "acme"\nversion = "1.2.0"\n\n[dependencies]\nserde = "1"\n')
-        self.write(CONF, conf())
-        self.write("src-tauri/capabilities/default.json", '{"windows": ["main"], "permissions": ["core:default", "fs:allow-read-file"]}\n')
-        self.write("scripts/build.sh", '#!/usr/bin/env bash\nset -euo pipefail\n. "$(dirname "$0")/log.sh"\nnpm run build && echo done\n')
-        self.write("scripts/log.sh", "log() { echo \"$1\"; }\n")
-        self.write("scripts/count.py", '#!/usr/bin/env python3\nimport json\n\nif __name__ == "__main__":\n    print(json.load(open("a.json", encoding="utf-8")))\n')
-        self.write(".claude/settings.json", '{"permissions": {"allow": ["Bash(npm run check)", "Bash(git log *)", "Read"]}}\n')
-        self.write(".claude/skills/build/SKILL.md", "Run `a && b` never.\n\n```bash\nnpm run build -- --out 'a && b'  # then; look\n```\n\n```ts\nconst a = b && c;\n```\n")
+        self.start()
         self.commit("start")
         git(self.repo, "checkout", "-q", "-b", "feat/1-orders")
 
@@ -81,7 +73,7 @@ class InfraCheck(unittest.TestCase):
         git(self.repo, "checkout", "-q", "-B", "feat/1-orders", "main")
 
     def run_script(self, *args):
-        return subprocess.run([sys.executable, str(SCRIPT), *args], cwd=self.repo, capture_output=True, text=True)
+        return subprocess.run([sys.executable, str(self.script), *args], cwd=self.repo, capture_output=True, text=True)
 
     def assert_passes(self):
         result = self.run_script()
@@ -96,6 +88,23 @@ class InfraCheck(unittest.TestCase):
         self.assertEqual(len(lines), len(places), result.stdout)
         for line, (where, message, check) in zip(lines, places):
             self.assertTrue(line.startswith(where + ": ") and message in line and line.endswith(f"({check})"), f"{line}\n{where} {message} {check}")
+
+
+class InfraCheck(Checked, unittest.TestCase):
+    script = SCRIPT
+
+    def start(self):
+        self.write(CI, CLEAN_CI)
+        self.write("required-checks.json", '{"checks": ["Quality"]}\n')
+        self.write("package.json", '{"version": "1.2.0", "scripts": {"tauri": "tauri"}, "dependencies": {"react": "^19.0.0"}}\n')
+        self.write("src-tauri/Cargo.toml", '[package]\nname = "acme"\nversion = "1.2.0"\n\n[dependencies]\nserde = "1"\n')
+        self.write(CONF, conf())
+        self.write("src-tauri/capabilities/default.json", '{"windows": ["main"], "permissions": ["core:default", "fs:allow-read-file"]}\n')
+        self.write("scripts/build.sh", '#!/usr/bin/env bash\nset -euo pipefail\n. "$(dirname "$0")/log.sh"\nnpm run build && echo done\n')
+        self.write("scripts/log.sh", "log() { echo \"$1\"; }\n")
+        self.write("scripts/count.py", '#!/usr/bin/env python3\nimport json\n\nif __name__ == "__main__":\n    print(json.load(open("a.json", encoding="utf-8")))\n')
+        self.write(".claude/settings.json", '{"permissions": {"allow": ["Bash(npm run check)", "Bash(git log *)", "Read"]}}\n')
+        self.write(".claude/skills/build/SKILL.md", "Run `a && b` never.\n\n```bash\nnpm run build -- --out 'a && b'  # then; look\n```\n\n```ts\nconst a = b && c;\n```\n")
 
     def ci(self, *changes):
         text = CLEAN_CI

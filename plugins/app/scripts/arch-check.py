@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""arch-check.py — the rules of the common rules (`rules/backend.md`, `rules/frontend.md`) that a script can decide, so no agent decides them by reading.
+"""arch-check.py — the rules of the common rules (`rules/`) that a script can decide, so no agent decides them by reading.
 
   arch-check.py [--base <ref>]
       reads the source files of the checkout, each rule on the files it speaks of, and
@@ -15,6 +15,10 @@
   BE-3   a file of `src-tauri/src/use_cases/<use case>/` names another use case
          (`use_cases/shared/` is none); or all the files of a use case import one
          context only
+  BE-7   a struct, or an enum with data, that a `#[tauri::command]` takes, or that one it
+         takes holds at any depth, derives `Deserialize` without
+         `#[serde(deny_unknown_fields)]`; a tuple struct has no field to name,
+         and serde refuses the two together on a type that has a `flatten` field
   BE-8   an `api.rs` returns `Result<_, String>`, `Result<_, anyhow::Error>` or
          `anyhow::Result`, imported or not; what it takes as a parameter is not read
   BE-19  a file of `use_cases/`, or of a context's `application/`, names `sqlx`,
@@ -59,9 +63,15 @@
          name starts with a capital and does not end in `Store`, or a folder that
          holds one, its barrel included, which the mock replaces whole
   TE-16  a frontend test gives `beforeEach` an arrow function with no block body
+  EE-1   a file of `e2e/` finds an element by a literal text (`button=Save`) or by an
+         `aria-label`
+  EE-2   a file of `e2e/` calls `.setValue(`
+  EE-3   a file of `e2e/` calls `browser.url(`
+  EE-5   a file of `e2e/` waits (`waitUntil(`, `waitForDisplayed(`…) with no `timeout`; or a
+         test of `e2e/`, its helpers apart, calls `browser.pause(` or `setTimeout(`
 
 Feature code is `src/features/` and `src/shell/`. A test file (`*_tests.rs`, a file of
-`src-tauri/tests/`, `*.test.ts(x)`, `*.spec.ts(x)`) is read by the TE rules only. A Rust
+`src-tauri/tests/`, `*.test.ts(x)`, `*.spec.ts(x)`) is read by the TE rules only, a file of `e2e/` by the EE rules only. A Rust
 item under `#[cfg(test)]` is read by TE-8 and TE-12 only. `src/bindings.ts`, a
 `__preview__/` folder and a comment are not read.
 
@@ -87,7 +97,9 @@ several lines (BE-8); a test gate other than a bare `#[cfg(test)]` line (BE-2); 
 whose path is built at run time (FE-3); a use case of several contexts that left one of
 them for a test only, or reaches it by a relative path (BE-3); a key a comment still names
 (FE-18); a colour in a CSS file, one of digits alone after a space (`1px solid #000`), or one held by a class of the project's own palette
-(FE-22); a text that holds a brace or one of `=;()|&` (FE-17); a tag that takes its props by a spread, whose
+(FE-22); a text that holds a brace or one of `=;()|&` (FE-17); a
+type that derives `Deserialize` by hand, or through a macro (BE-7); a selector held by a
+variable (EE-1); a tag that takes its props by a spread, whose
 `id` may come through it (FE-19); an `id` a component does not pass on to its element
 (FE-19); a repository whose trait is named otherwise, or implemented outside
 `src-tauri/src/`, unless it is reached by its `infrastructure` path; an infrastructure
@@ -112,7 +124,7 @@ from collections import Counter
 from pathlib import Path
 
 from check_base import (
-    Base, Place, Stop, base_commit, code_lines, files_at, guarded, key, load_settings, new_places, production_lines, project_root, tracked,
+    Base, Found, Place, Stop, base_commit, code_lines, files_at, guarded, key, load_settings, new_places, production_lines, project_root, tracked,
     without_comments, without_strings,
 )
 
@@ -478,9 +490,6 @@ def fe_20(path: str, text: str, settings: dict) -> list[Place]:
 
 # ------------------------------------------------- rules on several files at once
 
-Found = list[tuple[str, Place]]
-
-
 def read_together(path: str) -> bool:
     return (is_rust(path) or (is_frontend(path) and path != "src/bindings.ts")
             or (path.startswith("src/") and path.endswith(".json") and LOCALE.fullmatch(path) is not None))
@@ -561,7 +570,51 @@ def fe_18(files: dict[str, str]) -> Found:
     return found
 
 
-TOGETHER = {"BE-1": be_1, "BE-3": be_3_alone, "FE-18": fe_18}
+# A type's definition: where it is, its attributes, its kind, what opens its body, its body.
+Type = tuple[str, int, str, str, str, str]
+DEFINITION = re.compile(r"((?:#\[(?:[^\[\]]|\[[^\]]*\])*\]\s*)+)(?:pub(?:\([^)]*\))?\s+)?(struct|enum)\s+(\w+)(?:<[^>{]*>)?\s*([{(;])")
+COMMAND = re.compile(r"#\[tauri::command[^\]]*\]\s*(?:#\[[^\]]*\]\s*)*(?:pub(?:\([^)]*\))?\s+)?(?:async\s+)?fn\s+\w+(?:<[^>]*>)?\s*\(")
+
+
+def closed(code: str, start: int, opening: str, closing: str) -> int:
+    """The index after what closes the bracket opened just before `start`."""
+    depth = 1
+    while start < len(code) and depth:
+        depth += {opening: 1, closing: -1}.get(code[start], 0)
+        start += 1
+    return start
+
+
+def be_7(files: dict[str, str]) -> Found:
+    types: dict[str, list[Type]] = {}
+    asked = []                                          # (a type's name, the file that names it)
+    for path, text in files.items():
+        if not is_rust(path):
+            continue
+        kept = dict(production_lines(text))
+        code = "\n".join(kept.get(number, "") for number in range(1, text.count("\n") + 2))
+        for held in DEFINITION.finditer(code):
+            end = closed(code, held.end(), held[4], {"{": "}", "(": ")"}[held[4]]) if held[4] != ";" else held.end()
+            types.setdefault(held[3], []).append((path, code.count("\n", 0, held.start(2)) + 1, held[1], held[2], held[4], code[held.end():end]))
+        for held in COMMAND.finditer(code):
+            arguments = code[held.end():closed(code, held.end(), "(", ")")]
+            asked += [(name, path) for name in re.findall(r"\b[A-Z]\w*", arguments)]
+    seen, found = set(), []
+    while asked:
+        name, asker = asked.pop()
+        known = types.get(name, [])
+        for path, number, attributes, kind, opening, body in [one for one in known if one[0].split("/")[:4] == asker.split("/")[:4]] or known:
+            if (name, path) in seen or "Deserialize" not in attributes:
+                continue
+            seen.add((name, path))
+            asked += [(held, path) for held in re.findall(r"\b[A-Z]\w*", body)]
+            with_data = opening == "{" and (kind == "struct" or re.search(r"[({]", re.sub(r"#\[.*?\]", "", body)))
+            if with_data and "deny_unknown_fields" not in attributes and not re.search(r"serde\([^)]*\bflatten\b", body):
+                found.append((path, (number, f"a command reads `{name}`: add `#[serde(deny_unknown_fields)]`", name)))
+    return sorted(found)
+
+
+TOGETHER = {"BE-1": be_1, "BE-3": be_3_alone, "BE-7": be_7, "FE-18": fe_18}
 
 
 def te_8(path: str, text: str, settings: dict) -> list[Place]:
@@ -624,9 +677,49 @@ def te_14(path: str, text: str, settings: dict) -> list[Place]:
     return places
 
 
+def is_e2e(path: str) -> bool:
+    return path.startswith("e2e/") and path.endswith(".ts")
+
+
+def called(path: str, text: str, pattern: str, message: str) -> list[Place]:
+    return [(number, message, line) for number, line in code_lines(text) if re.search(pattern, without_strings(line))] if is_e2e(path) else []
+
+
+def ee_1(path: str, text: str, settings: dict) -> list[Place]:
+    if not is_e2e(path):
+        return []
+    named = re.compile(r"""\$\$?\(\s*["'`](?:[\w.#-]*\*?=\s*[^\W\d_]|aria/|[^"`]*\[aria-label|[^`]*text\(\)\s*[=,]\s*["'][^\W\d_])""")
+    return [(number, "an element is found by its text or its `aria-label`, which change with the language: use its `id`", line)
+            for number, line in code_lines(text) if named.search(line)]
+
+
+def ee_2(path: str, text: str, settings: dict) -> list[Place]:
+    return called(path, text, r"\.setValue\(", "`setValue()` does not reach React's state: fill the input through the project's helper")
+
+
+def ee_3(path: str, text: str, settings: dict) -> list[Place]:
+    return called(path, text, r"\bbrowser\.url\(", "`browser.url()` breaks the loaded window: navigate by clicking")
+
+
+def ee_5(path: str, text: str, settings: dict) -> list[Place]:
+    places = []
+    if re.search(r"\.(?:test|spec)\.ts$", path):
+        places = called(path, text, r"\bbrowser\.pause\(|\bsetTimeout\(", "a test waits for a time, not for a state: wait for what it expects, with a timeout")
+    if is_e2e(path):
+        code = "\n".join(without_comments(line) for line in text.splitlines())
+        for held in re.finditer(r"\.(waitUntil|waitFor[A-Z]\w*)\(", code):
+            given = code[held.end():closed(code, held.end(), "(", ")") - 1].strip().rstrip(",")
+            read = "\n".join(without_strings(line) for line in given.splitlines())
+            # Options passed by name are trusted: `waitUntil(shown, LONG)`.
+            if not re.search(r"\btimeout\b", read) and not re.search(r",\s*[\w.]+$" if held[1] == "waitUntil" else r"^[\w.]+$", given):
+                places.append((code.count("\n", 0, held.start()) + 1, f"`{held[1]}` states no `timeout`", " ".join(given.split())))
+    return places
+
+
 RULES = {"BE-2": be_2, "BE-3": be_3, "BE-8": be_8, "BE-19": be_19, "BE-33": be_33, "BE-40": be_40, "FE-3": fe_3, "FE-6": fe_6,
          "FE-8": fe_8, "FE-10": fe_10, "FE-15": fe_15, "FE-17": fe_17, "FE-19": fe_19, "FE-20": fe_20, "FE-22": fe_22, "TE-8": te_8,
-         "TE-12": te_12, "TE-14": te_14, "TE-16": te_16}
+         "TE-12": te_12, "TE-14": te_14, "TE-16": te_16, "EE-1": ee_1, "EE-2": ee_2, "EE-3": ee_3,
+         "EE-5": ee_5}
 # What a file the branch changes may not keep, even where the base has it.
 CLEARED = {"FE-19": fe_19_ids}
 
@@ -665,10 +758,10 @@ def check(root: Path, base: str, settings: dict) -> tuple[list[str], int, int, i
     before_of = Base(root, base)
     failures = []
     files = kept = added = 0
-    paths = tracked(root, "src-tauri/src", "src-tauri/tests", "src")
+    paths = tracked(root, "src-tauri/src", "src-tauri/tests", "src", "e2e")
     settings = {**settings, "repositories": repositories(root, paths), "component_folders": component_folders(paths)}
     for path in paths:
-        if not (is_rust(path) or is_rust_test(path) or is_frontend(path) or is_frontend_test(path)):
+        if not (is_rust(path) or is_rust_test(path) or is_frontend(path) or is_frontend_test(path) or is_e2e(path)):
             continue
         files += 1
         text = (root / path).read_text(encoding="utf-8", errors="replace")

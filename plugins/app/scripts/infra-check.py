@@ -68,7 +68,6 @@ failure; 1 at least one failure, each printed; 2 usage error, a setting it does 
 a `required-checks.json` it cannot read, or no base to compare with.
 """
 
-import argparse
 import ast
 import fnmatch
 import json
@@ -77,16 +76,13 @@ import re
 import sys
 from pathlib import Path
 
-from check_base import Place, Stop, base_commit, files_at, guarded, load_settings, new_places, project_root, renamed, tracked
+from check_base import Files, Found, Stop, guarded, load_settings, run_named_checks
 
 SETTINGS = {"exempt": {}, "unpinned": ["actions/*", "github/*"]}
 WORKFLOWS = ".github/workflows/"
 CONF = "src-tauri/tauri.conf.json"
 CARGO = "src-tauri/Cargo.toml"
 AGENT = re.compile(r"claude-code-action|\bclaude\s+-p\b|CLAUDE_CODE_OAUTH_TOKEN|ANTHROPIC_API_KEY")
-
-Files = dict[str, str]
-Found = list[tuple[str, Place]]
 
 
 def read_by_this_script(path: str) -> bool:
@@ -496,60 +492,14 @@ CHECKS = {
 
 def settings_of(root: Path, base: str) -> dict:
     settings = load_settings(root, base, "infra-check", SETTINGS)
-    exempt, unpinned = settings["exempt"], settings["unpinned"]
-    if not isinstance(exempt, dict) or not all(
-        isinstance(paths, list) and all(isinstance(path, str) for path in paths) for paths in exempt.values()
-    ):
-        raise Stop("infra-check.exempt in .claude/daneel.json is not an object of check to paths")
-    unknown = set(exempt) - set(CHECKS)
-    if unknown:
-        raise Stop(f"infra-check.exempt in .claude/daneel.json names no check of this script: {', '.join(sorted(unknown))}")
+    unpinned = settings["unpinned"]
     if not isinstance(unpinned, list) or not all(isinstance(name, str) for name in unpinned):
         raise Stop("infra-check.unpinned in .claude/daneel.json is not a list of actions")
     return settings
 
 
-def files_now(root: Path) -> Files:
-    return {path: (root / path).read_text(encoding="utf-8", errors="replace") for path in tracked(root) if read_by_this_script(path)}
-
-
-def places_by_file(files: Files, check, settings: dict) -> dict[str, list[Place]]:
-    found: dict[str, list[Place]] = {}
-    for path, place in check(files, settings):
-        found.setdefault(path, []).append(place)
-    return found
-
-
 def main() -> int:
-    parser = argparse.ArgumentParser(prog="infra-check.py", description="What is mechanical in a project's tooling.")
-    parser.add_argument("--base", metavar="<ref>", help="the base branch (default `origin/main`, else `main`)")
-    args = parser.parse_args()
-    root = project_root()
-    base = base_commit(root, args.base)
-    settings = settings_of(root, base)
-    now, then, moves = files_now(root), files_at(root, base, read_by_this_script), renamed(root, base)
-    failures = []
-    kept = added = 0
-    for name, check in CHECKS.items():
-        places_now = places_by_file(now, check, settings)
-        try:
-            before = places_by_file(then, check, settings)
-        except Stop:        # a file the base has unreadable, which the branch mends
-            before = {}
-        for path, places in sorted(places_now.items()):
-            if any(fnmatch.fnmatchcase(path, pattern) for pattern in settings["exempt"].get(name, [])):
-                continue
-            new = new_places(places, before.get(moves.get(path, path), []))
-            kept += len(places) - len(new)
-            added += len(new)
-            failures += [f"{path}:{number}: {message} ({name})" for number, message, _ in new]
-    for failure in failures:
-        print(failure)
-    if failures:
-        print(f"infra-check: {added} places to fix, in {len(now)} files read.")
-        return 1
-    print(f"infra-check: no failure. {len(now)} files read, {kept} places kept from the base and none added.")
-    return 0
+    return run_named_checks("infra-check", "What is mechanical in a project's tooling.", CHECKS, read_by_this_script, settings_of)
 
 
 if __name__ == "__main__":

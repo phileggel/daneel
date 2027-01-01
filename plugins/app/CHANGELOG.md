@@ -4,6 +4,13 @@ What a project must act on when it takes a new version of this plugin.
 
 ## Unreleased
 
+- `security-check.py` is new, and `checks.py` runs it (#487): a call that runs text as code
+  or HTML, a secret by its form, a committed `.env`, a capability that opens every program
+  or every host. `arch-check.py` takes BE-7 (`deny_unknown_fields`), EE-3, EE-5, and what the
+  code spells of EE-1 and EE-2. `app:reviewer-security`, `app:reviewer-backend` and
+  `app:reviewer-e2e` no longer judge them. What the base branch has stays. To take it: call
+  `actions/checks` from a job that is required. A key in a test fixture goes under
+  `security-check.exempt` in `.claude/daneel.json`.
 - `arch-check.py` decides more, and the reviewers no longer judge it (#486): a context
   without its three folders (BE-1); a use case that imports one context only (BE-3); an
   `allow(clippy::…)` with no reason (BE-40); an event the frontend emits (FE-15); a literal
