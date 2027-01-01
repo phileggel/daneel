@@ -4,6 +4,16 @@ What a project must act on when it takes a new version of this plugin.
 
 ## Unreleased
 
+- `infra-check.py` is new, and `checks.py` runs it (#485): it decides what was mechanical in
+  `app:reviewer-infra`, which no longer judges it. Its header lists the checks: actions at a
+  commit, `timeout-minutes`, the checkout's token where an agent runs, `shell:` on Windows,
+  required checks with no job, wide allow entries, compound shell in a prompt, script
+  headers, `open()` with no encoding, one version, the bundle, wide capabilities. What the
+  base branch has stays; a new place fails the check, where some were only a 🟡.
+  To take it: call `actions/checks` from a job that is required; a project without it has no
+  check of these in CI. An action the project lets go unpinned goes
+  under `infra-check.unpinned` in `.claude/daneel.json`, no longer in its infra rules: the
+  list replaces the default, so keep `actions/*` and `github/*` in it.
 - No reviewer judges a rule that one of this plugin's scripts decides whole (#484): BE-2,
   BE-19, BE-26, BE-33, BE-36, FE-6, FE-27, TE-8, TE-12 and TE-16. Of a rule a script decides in
   part, the rule says which (`arch-check, for the import`) and the reviewer judges the rest.

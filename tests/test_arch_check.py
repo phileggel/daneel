@@ -621,7 +621,7 @@ class ArchCheck(unittest.TestCase):
     def test_checks_runs_the_size_ceiling_then_the_architecture_rules(self):
         result = self.run_script(script=CHECKS)
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual([line.split(":")[0] for line in result.stdout.splitlines()], ["size-check", "arch-check"])
+        self.assertEqual([line.split(":")[0] for line in result.stdout.splitlines()], ["size-check", "arch-check", "infra-check"])
 
     def test_checks_fails_when_one_check_fails_and_still_runs_the_other(self):
         self.write(HOOK, "const rows = commands.listOrders();\n")
@@ -668,7 +668,7 @@ class ArchCheck(unittest.TestCase):
         self.assertIn("KeyError: 'a bug'", said)
         self.assertIn("arch-check: it stopped on the error above", said)
         self.assertIn("arch-check: no base", said)
-        for script in (SCRIPT, APP / "scripts/size-check.py"):
+        for script in (SCRIPT, APP / "scripts/size-check.py", APP / "scripts/infra-check.py"):
             self.assertIn('sys.exit(guarded("', script.read_text(encoding="utf-8"))
 
     def test_a_check_killed_by_a_signal_did_not_run(self):
@@ -683,7 +683,7 @@ class ArchCheck(unittest.TestCase):
 
     def test_checks_runs_every_check_this_plugin_ships(self):
         named = sorted(path.name for path in (APP / "scripts").glob("*.py") if "from check_base import" in path.read_text(encoding="utf-8"))
-        self.assertEqual(named, ["arch-check.py", "outline.py", "size-check.py"])
+        self.assertEqual(named, ["arch-check.py", "infra-check.py", "outline.py", "size-check.py"])
         text = CHECKS.read_text(encoding="utf-8")
         for name in named:
             # `outline.py` shares their reading and is a report: it fails nothing, so it is no check.

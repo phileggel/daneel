@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""checks.py — every check of the common rules that a script decides, in one command.
+"""checks.py — every check of this plugin that a script decides, in one command.
 
   checks.py [--base <ref>]
-      runs `size-check.py` then `arch-check.py`, each with the arguments given, and
+      runs `size-check.py`, `arch-check.py` then `infra-check.py`, each with the arguments given, and
       prints what each prints. Their headers say what each checks; `--base` is theirs.
 
 One command, so that a skill and a workflow name it once: a check added to this plugin
@@ -17,7 +17,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-CHECKS = ("size-check.py", "arch-check.py")
+CHECKS = ("size-check.py", "arch-check.py", "infra-check.py")
 
 
 def run(check: Path, arguments: list[str]) -> int:

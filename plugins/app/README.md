@@ -49,7 +49,7 @@ that cite a changed one; `scenarios`, for
 `IF NOT EXISTS`, a foreign key's index, type affinity, a missing
 key, a migration of `main` edited) and `scripts/adr-check.py` about the folder of ADRs
 (for `app:adr-reviewer`: supersedes links, dates, the index against the files);
-`scripts/checks.py` runs the checks of the common rules, `size-check.py` and `arch-check.py`
+`scripts/checks.py` runs the checks a script decides, `size-check.py`, `arch-check.py` and `infra-check.py`
 (§ The checks of the common rules);
 `scripts/dead-code.py` lists, once a batch at the batch sweep, the commands no frontend
 code calls and the Rust items with no production caller (§ Dead code);
@@ -75,7 +75,7 @@ whose first path is that kind's README and whose folder its lane watches
 (`"backend": ["docs/backend-rules.md", "docs/error-model.md", "docs/test-rules.md"]`). A check
 such a document states for the lane is one of the lane's; a lane the key does not list
 runs on its own checks alone. The infra lane's documents also name the files and records the
-project adds to it, the actions it lets go unpinned and its deny list; the e2e lane's name
+project adds to it and its deny list; the e2e lane's name
 the helpers folder; the security lane's say which data the project holds as personal.
 
 Four lanes (`arch`, `backend`, `frontend`, `e2e`) first read the common rules (`rules/`).
@@ -339,6 +339,7 @@ reviewer has to. `scripts/checks.py` runs them all, in one command:
 | --- | --- | --- |
 | `size-check.py` | BE-36, FE-27 | a production file over its ceiling (600 lines in Rust, 300 in the frontend) that is new, or longer than on the base branch; an exemption that names no production file |
 | `arch-check.py` | BE-2, BE-3, BE-8, BE-19, BE-33, FE-3, FE-6, FE-8, FE-10, FE-17, FE-19, FE-20, TE-8, TE-12, TE-14, TE-16 | a file that breaks a rule more often than on the base branch |
+| `infra-check.py` | none: what is mechanical in the workflows, the agent's settings, the prompts, the scripts, `tauri.conf.json`, the capabilities and the versions | a file that breaks a check more often than on the base branch |
 
 Each script's header says what it reads, what it leaves out and what it cannot see.
 
@@ -363,6 +364,8 @@ A project sets in `.claude/daneel.json` only what differs:
 | `size-check.exempt` | each production file that has no ceiling, with the reason: a list that grows with each feature and gains no logic, such as a command registry. Only the owner adds one, in a pull request of its own merged before the change that needs it | none |
 | `arch-check.components` | the `ui/` components that take an `id` (FE-19, FE-20) | `Button`, `IconButton`, `FAB`, `TextField`, `DateField` |
 | `arch-check.exempt` | per rule, the paths it does not read; `*` allowed; a rule named here replaces its default | `{"FE-3": ["src/features/shell/*"]}` |
+| `infra-check.exempt` | per check, the paths it does not read; `*` allowed | `{}` |
+| `infra-check.unpinned` | the actions that may go without a commit; `*` allowed | `actions/*`, `github/*` |
 | `dead-code.keep` | the items `dead-code.py` leaves out, each with the reason it stays: an item only an integration test uses, a command reached another way | none |
 | `dead-code.cargo` | the arguments it adds to `cargo check --lib` | none |
 

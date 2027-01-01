@@ -94,8 +94,8 @@ from collections import Counter
 from pathlib import Path
 
 from check_base import (
-    Base, Stop, base_commit, code_lines, guarded, load_settings, production_lines, project_root, tracked, without_comments,
-    without_strings,
+    Base, Place, Stop, base_commit, code_lines, guarded, key, load_settings, new_places, production_lines, project_root, tracked,
+    without_comments, without_strings,
 )
 
 # What a project may set in `.claude/daneel.json` under `arch-check`, with its default.
@@ -112,9 +112,6 @@ WITH_AN_ID = ["button", "input", "select", "textarea", "dialog", "form"]
 UI = "src/ui/"
 LITERAL_ATTRIBUTE = re.compile(r'(?<![\w-])(aria-label|placeholder|title|label)="[^"]*[A-Za-z]{3,}')
 IMPORT = re.compile(r"""(?:from\s+|import\(\s*)["']([^"']+)["']""")
-
-# A place a rule is broken: its line, what to do, and the text that tells it from another.
-Place = tuple[int, str, str]
 
 
 def settings_of(root: Path, base: str) -> dict:
@@ -487,11 +484,6 @@ CLEARED = {"FE-19": fe_19_ids}
 
 # ------------------------------------------------------------------ the check
 
-def key(place: Place) -> tuple[str, str]:
-    """What tells a place from another when its line number moved."""
-    return place[1], " ".join(place[2].split())
-
-
 def exempt(path: str, rule: str, settings: dict) -> bool:
     return any(fnmatch.fnmatchcase(path, name) for name in settings["exempt"].get(rule, []))
 
@@ -540,17 +532,11 @@ def check(root: Path, base: str, settings: dict) -> tuple[list[str], int, int, i
             before = before_of.read(path)
             old = places_of(path, before.decode(errors="replace"), settings) if before is not None else []
             old += left_the_sibling(root, path, places_of, before_of, settings)
-            if len(places) <= len(old):
+            new = new_places(places, old)
+            if not new:
                 kept += len(places)
                 continue
             kept += len(old)
-            left = Counter(key(place) for place in old)
-            new = []
-            for place in places:
-                if left[key(place)]:
-                    left[key(place)] -= 1
-                else:
-                    new.append(place)
             added += len(new)
             for number, message, _ in new:
                 failures.append(f"{path}:{number}: {message} ({rule})")
