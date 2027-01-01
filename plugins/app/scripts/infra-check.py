@@ -27,9 +27,10 @@
     compound-shell       a `bash` or `sh` block holds `&&`, `||`, `;`, `$(…)`
   Scripts (`scripts/`, `.githooks/`)
     bash-header          a bash file has no `#!/usr/bin/env bash`, or no
-                         `set -euo pipefail`; one that another file sources is not read
+                         `set -euo pipefail` (`-uo`, where it goes on after a failure); one that another file sources, or whose comment
+                         says it is `sourced`, is not read
     bash-eval            an `eval` on a variable, or a download piped into a shell
-    python-header        a Python command (it has `__main__`) has no
+    python-header        a Python command (it has `__main__`, and is no test) has no
                          `#!/usr/bin/env python3`
     python-encoding      an `open()` in text mode has no `encoding`
     python-except        an `except:` names no exception
@@ -39,8 +40,8 @@
     version              `package.json`, `src-tauri/Cargo.toml` and `tauri.conf.json` do not
                          hold one version; a file that states none is not compared
     bundle               in `tauri.conf.json`: `bundle.active` is not `true`, `targets` is
-                         `all`, an `.ico`, an `.icns` or a `.png` icon is missing, the
-                         updater has no `pubkey` or no `endpoints`, a window has no
+                         `all`, an installer's icon is missing (`.ico` for Windows, `.icns` for
+                         macOS, `.png` for Linux), the updater has no `pubkey` or no `endpoints`, a window has no
                          `minWidth` or `minHeight`; or `package.json` has no `tauri` script
     wide-capability      a capability grants `*` or `allow-*`, or names the window `*`
                          where `tauri.conf.json` has more than one
@@ -182,7 +183,7 @@ def pinned_action(files: Files, settings: dict) -> Found:
     for path, text in workflows(files):
         for number, line in workflow(text)[0]:
             named = re.match(r"\s*(?:- )?uses:\s*[\"']?([^\s\"'#]+)", line)
-            if not named or named[1].startswith(("./", "docker://")):
+            if not named or named[1].startswith(("./", "$/", "docker://")):
                 continue
             action, _, ref = named[1].partition("@")
             if not re.fullmatch(r"[0-9a-f]{40}", ref) and not any(fnmatch.fnmatchcase(action, name) for name in settings["unpinned"]):
@@ -308,12 +309,12 @@ def bash_header(files: Files, settings: dict) -> Found:
                for name in re.findall(r"(?:^|[\s;&{(])(?:source|\.)\s+(\S+\.sh[\"']?)", text)}
     found = []
     for path, text in bash:
-        if posixpath.basename(path) in sourced:
+        if posixpath.basename(path) in sourced or re.search(r"^#.*\bsourced\b", text, re.M):
             continue
         if not text.startswith("#!/usr/bin/env bash"):
             found.append((path, (1, "a bash file starts with `#!/usr/bin/env bash`", "shebang")))
-        if not re.search(r"^\s*set -E?euo pipefail\b", text, re.M):
-            found.append((path, (1, "a bash file sets `set -euo pipefail`", "set")))
+        if not re.search(r"^\s*set -E?e?uo pipefail\b", text, re.M):
+            found.append((path, (1, "a bash file sets `set -euo pipefail`, or `set -uo pipefail` where it goes on after a failure", "set")))
     return found
 
 
@@ -325,7 +326,7 @@ def bash_eval(files: Files, settings: dict) -> Found:
 
 def python_header(files: Files, settings: dict) -> Found:
     return [(path, (1, "a Python command starts with `#!/usr/bin/env python3`", "shebang")) for path, text in scripts(files, "python")
-            if re.search(r"^if __name__ == [\"']__main__[\"']", text, re.M) and not text.startswith("#!/usr/bin/env python3")]
+            if not re.search(r"(?:^|/)(?:tests/|test_)|_test\.py$", path) and re.search(r"^if __name__ == [\"']__main__[\"']", text, re.M) and not text.startswith("#!/usr/bin/env python3")]
 
 
 def python_nodes(files: Files, kind) -> list[tuple[str, str, ast.AST]]:
@@ -401,8 +402,10 @@ def bundle(files: Files, settings: dict) -> Found:
     if held.get("targets", "all") == "all":
         wrong("`bundle.targets` is `all`: name the installers the release ships", '"targets"')
     icons = [name for name in held.get("icon", []) if isinstance(name, str)]
-    for ending in (".ico", ".icns", ".png"):
-        if not any(name.endswith(ending) for name in icons):
+    targets = held.get("targets", "all")
+    targets = [targets] if isinstance(targets, str) else targets
+    for ending, installers in ((".ico", {"nsis", "msi"}), (".icns", {"dmg", "app"}), (".png", {"deb", "rpm", "appimage"})):
+        if installers & set(targets) and not any(name.endswith(ending) for name in icons):
             wrong(f"`bundle.icon` has no `{ending}`", '"icon"')
     updater = part(conf, "plugins", "updater")
     if updater or held.get("createUpdaterArtifacts"):
