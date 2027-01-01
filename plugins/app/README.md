@@ -75,7 +75,7 @@ whose first path is that kind's README and whose folder its lane watches
 (`"backend": ["docs/backend-rules.md", "docs/error-model.md", "docs/test-rules.md"]`). A check
 such a document states for the lane is one of the lane's; a lane the key does not list
 runs on its own checks alone. The infra lane's documents also name the files and records the
-project adds to it, the actions it lets go unpinned and its deny list; the e2e lane's name
+project adds to it and its deny list; the e2e lane's name
 the helpers folder; the security lane's say which data the project holds as personal.
 
 Four lanes (`arch`, `backend`, `frontend`, `e2e`) first read the common rules (`rules/`).
