@@ -152,6 +152,9 @@ class TheCommand(unittest.TestCase):
             "    login = sys.argv[2].split('/')[-2]\n"
             "    sys.stdout.write(known.get(login, '') + '\\n')\n"
             "    sys.exit(0 if login in known else 1)\n"
+            "if sys.argv[2].endswith('/labels'):\n"
+            "    sys.stdout.write(os.environ.get('STUB_LABELS', ''))\n"
+            "    sys.exit(int(os.environ.get('STUB_LABELS_EXIT', '0')))\n"
             "sys.stderr.write(os.environ.get('STUB_ERR', ''))\n"
             "sys.stdout.write(os.environ.get('STUB_OUT', ''))\n"
             "sys.exit(int(os.environ.get('STUB_EXIT', '0')))\n", encoding="utf-8")
@@ -167,12 +170,29 @@ class TheCommand(unittest.TestCase):
         env.update({f"STUB_{key.upper()}": value for key, value in stub.items()})
         return subprocess.run([sys.executable, str(SCRIPT), *args], env=env, capture_output=True, text=True)
 
-    def test_it_reads_the_pull_request_s_comments_and_nothing_else(self):
+    def test_it_reads_the_pull_request_s_comments_then_its_labels(self):
         self.run_script("17", "backend")
         self.assertEqual([json.loads(line) for line in self.calls.read_text().splitlines()], [[
             "api", "repos/{owner}/{repo}/issues/17/comments", "--paginate",
             "--jq", ".[] | {body, created_at, updated_at, login: .user.login} | @json",
-        ]])
+        ], ["api", "repos/{owner}/{repo}/issues/17/labels", "--paginate", "--jq", ".[].name"]])
+
+    def test_the_label_of_a_clean_review_stands_for_its_report(self):
+        """Daneel ticket #460."""
+        labels = "feature\nreviewed:backend\n"
+        clean = self.run_script("17", "backend", labels=labels)
+        self.assertEqual(clean.returncode, 0)
+        self.assertIn("no second review", clean.stdout)
+        self.assertEqual(self.run_script("17", "frontend", labels=labels).returncode, 3)
+        stopped_first = self.run_script("17", "backend", labels=labels, comments=[comment(NO_REPORT, "2026-11-14T08:00:00Z")])
+        self.assertEqual(stopped_first.returncode, 0)
+
+    def test_the_label_answers_no_finding(self):
+        report = comment(BACKEND, "2026-11-14T08:00:00Z")
+        self.assertEqual(self.run_script("17", "backend", labels="reviewed:backend\n", comments=[report]).returncode, 1)
+
+    def test_labels_it_cannot_read_fail_the_job(self):
+        self.assertEqual(self.run_script("17", "backend", labels_exit="1").returncode, 2)
 
     def test_it_asks_each_account_s_permission_once_and_no_bot_s(self):
         report, grades = comment(BACKEND, "2026-11-14T08:00:00Z"), owner(GRADES, "2026-11-14T08:30:00Z")

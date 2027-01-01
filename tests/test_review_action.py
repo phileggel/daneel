@@ -95,11 +95,13 @@ class ThePostedReport(unittest.TestCase):
         self.calls = self.top / "calls"
         self.body = self.top / "body"
         gh = self.top / "bin/gh"
-        # Records its arguments and the body file; fails when GH_FAILS is set.
+        # Records its arguments and the body file; fails when GH_FAILS is set, and on a
+        # label alone when LABEL_FAILS is.
         gh.write_text(
             "#!/bin/sh\n"
             f'printf "%s\\n" "$*" >> "{self.calls}"\n'
             'if [ -n "$GH_FAILS" ]; then echo "HTTP 403" >&2; exit 1; fi\n'
+            'if [ "$1" = api ]; then [ -z "$LABEL_FAILS" ] && exit 0; echo "HTTP 403: no label" >&2; exit 1; fi\n'
             f'cp "$5" "{self.body}"\n'
         )
         gh.chmod(0o755)
@@ -114,11 +116,34 @@ class ThePostedReport(unittest.TestCase):
     def posted(self):
         return self.body.read_text(encoding="utf-8")
 
-    def test_a_clean_report_is_posted_as_a_new_lane_comment_and_passes(self):
+    def test_a_report_with_nothing_to_read_sets_a_label_and_posts_no_comment(self):
+        """Daneel ticket #460: each comment notifies the author."""
+        zero = "## reviewer-backend — 1 files reviewed\n\n🔴 0 critical, 🟡 0 warning(s), 🔵 0 suggestion(s) across 0 file(s).\n"
+        for text in (CLEAN, zero, "ℹ️ No backend files modified — review skipped.\n"):
+            with self.subTest(text=text):
+                self.calls.unlink(missing_ok=True)
+                self.write_report(text)
+                result = self.run_script("12", "backend", URL)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(self.calls.read_text().splitlines(),
+                                 ["api repos/{owner}/{repo}/issues/12/labels -f labels[]=reviewed:backend"])
+                self.assertFalse(self.body.exists())
+
+    def test_anything_to_read_is_posted_and_sets_no_label(self):
+        for text in (WARNINGS, CLEAN + "### 🔵 Suggestion (consider)\n- Line 4: a shorter name\n",
+                     CLEAN + "### ℹ️ Older, not introduced by this branch\n- Line 12: a claim\n"):
+            with self.subTest(text=text):
+                self.calls.unlink(missing_ok=True)
+                self.write_report(text)
+                self.assertEqual(self.run_script("12", "backend", URL).returncode, 0)
+                self.assertRegex(self.calls.read_text(), r"^pr comment 12 --body-file \S+\n$")
+
+    def test_a_clean_report_whose_label_is_refused_is_posted_as_a_lane_comment_and_passes(self):
         self.write_report(CLEAN)
-        result = self.run_script("12", "backend", URL)
+        result = self.run_script("12", "backend", URL, LABEL_FAILS="1")
         self.assertEqual(result.returncode, 0, result.stderr)
-        calls = self.calls.read_text().splitlines()
+        self.assertIn("HTTP 403: no label", result.stderr)
+        calls = self.calls.read_text().splitlines()[1:]
         self.assertEqual(len(calls), 1)
         self.assertRegex(calls[0], r"^pr comment 12 --body-file \S+comment\.md$")
         self.assertTrue(self.posted().startswith("<!-- review:backend -->\n## reviewer-backend — 2 files reviewed"))
@@ -139,17 +164,17 @@ class ThePostedReport(unittest.TestCase):
         self.write_report(CLEAN, "reviewer-backend-2026-01-05-02.md")
         self.write_report(FINDINGS, "reviewer-frontend-2026-01-05-03.md")
         os.utime(self.work / ".review/reviewer-backend-2026-01-05-01.md", (1, 1))
-        self.assertEqual(self.run_script("12", "backend", URL).returncode, 0)
+        self.assertEqual(self.run_script("12", "backend", URL, LABEL_FAILS="1").returncode, 0)
         self.assertIn("No issues found", self.posted())
 
     def test_a_long_report_keeps_its_head(self):
-        self.write_report(CLEAN + "x" * 70000)
+        self.write_report(WARNINGS + "x" * 70000)
         self.assertEqual(self.run_script("12", "backend", URL).returncode, 0)
         self.assertLess(len(self.posted()), 65536)
         self.assertIn(f"[run]({URL})", self.posted())
 
     def test_a_token_in_the_report_never_reaches_the_comment(self):
-        self.write_report(CLEAN + "\nit printed sk-ant-oat01-abcdefgh12345678 and the-exact-secret\n")
+        self.write_report(WARNINGS + "\nit printed sk-ant-oat01-abcdefgh12345678 and the-exact-secret\n")
         self.assertEqual(self.run_script("12", "backend", URL, SCRUB_1="the-exact-secret").returncode, 0)
         self.assertNotIn("abcdefgh12345678", self.posted())
         self.assertNotIn("the-exact-secret", self.posted())
@@ -203,7 +228,7 @@ class ThePostedReport(unittest.TestCase):
         self.assertIn("(no final message)", self.posted())
 
     def test_a_real_report_s_heading_is_no_note_about_the_run(self):
-        self.write_report(CLEAN)
+        self.write_report(WARNINGS)
         self.run_script("12", "backend", URL)
         self.assertIsNone(merge.reviewer_heading([self.posted()], "reviewer-backend"))
 
