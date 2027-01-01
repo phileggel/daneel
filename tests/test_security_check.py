@@ -27,7 +27,7 @@ class SecurityCheck(Checked, unittest.TestCase):
 
     def test_no_call_runs_text(self):
         bad = ["<p dangerouslySetInnerHTML={{ __html: a }} />", "eval(a)", 'new Function("a")', "setTimeout('go()', 1)", 'setInterval("go()", 1)',
-               '<a href="javascript:go()" />', "node.innerHTML = a", "node.outerHTML += a", "document.write(a)"]
+               '<a href="javascript:go()" />', "node.innerHTML = a", "node.outerHTML += a", "document.write(a)", "window.eval(a)", "globalThis.eval(a)"]
         good = ["setTimeout(() => go(), 1)", "model.eval(a)", "node.innerHTML === a", "// eval(a)", "retrieval(a)", "node.textContent = a"]
         self.write(VIEW, "\n".join(bad + good) + "\n")
         self.write("src/features/order/order_list/OrderList.test.tsx", "node.innerHTML = a\n")

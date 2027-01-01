@@ -8,7 +8,7 @@
       path and its line first, the check's name last. It never prints a secret.
 
     dangerous-call    a `.ts` or `.tsx` file of `src/`, tests apart, holds
-                      `dangerouslySetInnerHTML`, `eval(`, `new Function(`, a `setTimeout` or a
+                      `dangerouslySetInnerHTML`, `eval(` (the window's too), `new Function(`, a `setTimeout` or a
                       `setInterval` of a string, a `javascript:` URI, `document.write(`, or
                       sets `innerHTML` or `outerHTML`
     secret            any text file holds a secret by its form: a key `sk-…`, a GitHub token
@@ -43,7 +43,7 @@ NOT_TEXT = re.compile(r"\.(?:png|ico|icns|jpe?g|gif|webp|bmp|svg|pdf|db|sqlite3?
                       r"|(?:^|/)(?:package-lock\.json|pnpm-lock\.yaml)$", re.I)
 ENV_FILE = re.compile(r"\.env(?:\.(?:\w+\.)?local)?")
 DANGEROUS = re.compile(
-    r"(dangerouslySetInnerHTML)\b|(?<![\w.])(eval)\(|\bnew (Function)\(|\b(setTimeout|setInterval)\(\s*[\"'`]|[\"'`](javascript:)"
+    r"(dangerouslySetInnerHTML)\b|(?:(?<![\w.$])|\b(?:window|globalThis|self)\.)(eval)\(|\bnew (Function)\(|\b(setTimeout|setInterval)\(\s*[\"'`]|[\"'`](javascript:)"
     r"|\.(innerHTML|outerHTML)\s*\+?=(?!=)|\b(document\.write(?:ln)?)\("
 )
 SECRET = re.compile(

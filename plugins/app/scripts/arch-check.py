@@ -63,7 +63,7 @@
          name starts with a capital and does not end in `Store`, or a folder that
          holds one, its barrel included, which the mock replaces whole
   TE-16  a frontend test gives `beforeEach` an arrow function with no block body
-  EE-1   a test of `e2e/` finds an element by a literal text (`button=Save`) or by an
+  EE-1   a file of `e2e/` finds an element by a literal text (`button=Save`) or by an
          `aria-label`
   EE-2   a file of `e2e/` calls `.setValue(`
   EE-3   a file of `e2e/` calls `browser.url(`
@@ -594,7 +594,7 @@ def be_7(files: dict[str, str]) -> Found:
         kept = dict(production_lines(text))
         code = "\n".join(kept.get(number, "") for number in range(1, text.count("\n") + 2))
         for held in DEFINITION.finditer(code):
-            end = closed(code, held.end(), "{", "}") if held[4] == "{" else held.end()
+            end = closed(code, held.end(), held[4], {"{": "}", "(": ")"}[held[4]]) if held[4] != ";" else held.end()
             types.setdefault(held[3], []).append((path, code.count("\n", 0, held.start(2)) + 1, held[1], held[2], held[4], code[held.end():end]))
         for held in COMMAND.finditer(code):
             arguments = code[held.end():closed(code, held.end(), "(", ")")]
@@ -709,8 +709,9 @@ def ee_5(path: str, text: str, settings: dict) -> list[Place]:
         code = "\n".join(without_comments(line) for line in text.splitlines())
         for held in re.finditer(r"\.(waitUntil|waitFor[A-Z]\w*)\(", code):
             given = code[held.end():closed(code, held.end(), "(", ")") - 1].strip().rstrip(",")
+            read = "\n".join(without_strings(line) for line in given.splitlines())
             # Options passed by name are trusted: `waitUntil(shown, LONG)`.
-            if "timeout" not in given and not re.search(r"(?:^|,\s*)[\w.]+$" if held[1] == "waitUntil" else r"^[\w.]+$", given):
+            if not re.search(r"\btimeout\b", read) and not re.search(r",\s*[\w.]+$" if held[1] == "waitUntil" else r"^[\w.]+$", given):
                 places.append((code.count("\n", 0, held.start()) + 1, f"`{held[1]}` states no `timeout`", " ".join(given.split())))
     return places
 
