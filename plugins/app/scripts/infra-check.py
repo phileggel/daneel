@@ -57,7 +57,8 @@ What differs between projects is read from `.claude/daneel.json` as the base has
 It reads a workflow by its lines and their indentation. What it does not see: a workflow
 written in YAML's flow style, or through an anchor; a job on Windows whose system comes
 from another workflow's input; a required job whose `name:` is an expression, which it
-takes for any name; what a script it calls does; an `encoding` passed by `**`.
+takes for any name; what a script it calls does; a command written over several lines; a
+Python function called by another name (`from os import system`).
 
 It reads the files and git, and writes nothing. Python 3.10 or later. Exit codes: 0 no
 failure; 1 at least one failure, each printed; 2 usage error, a setting it does not know,
