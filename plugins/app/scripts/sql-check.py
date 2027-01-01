@@ -6,11 +6,15 @@
       line with its line number:
         Transactions    a `-- no-transaction` migration with more than one statement
                         outside its own `BEGIN; … COMMIT;` 🔴
-        Idempotency     `CREATE TABLE` or `CREATE INDEX` without `IF NOT EXISTS` 🟡
+        Idempotency     `CREATE TABLE` or `CREATE INDEX` without `IF NOT EXISTS` 🟡; an
+                        `UPDATE` or a `DELETE` that loses what a table held, with no
+                        `-- IRREVERSIBLE:` comment in the migration 🟡
         Destructive     a migration `main` already has, edited 🔴 `[DECISION]`
         Foreign keys    a `REFERENCES` column with no index in the same migration 🟡
         Type affinity   `BOOLEAN`, `DATETIME`, `DATE`, `TIMESTAMP` 🟡; `VARCHAR(n)` 🔵
         Primary keys    a table without one 🔴
+        NOT NULL        a column `name`, `created_at` or `status` of a new table that may
+                        be null 🟡
       then, for the reviewer to judge: each `DROP TABLE`, `DROP COLUMN` and `RENAME
       COLUMN` of a migration that holds no `-- IRREVERSIBLE:` comment, and each key other
       than `id TEXT PRIMARY KEY`.
@@ -18,7 +22,9 @@
 A column is indexed when it is the primary key, is `UNIQUE`, or comes first in a composite
 primary key, in a `UNIQUE (...)` constraint or in a `CREATE INDEX` of the same migration,
 on the table's name or on the name an `ALTER TABLE ... RENAME TO` of the migration gives
-it. A temporary table and a `CREATE TABLE ... AS SELECT` have no column read. Comments
+it. An `UPDATE` loses nothing when each column it sets is one the migration adds, nor do an
+`UPDATE` and a `DELETE` on a table the migration creates. A column that is always required under another name, an
+`INSERT OR REPLACE`, and a statement inside a trigger are not seen. A temporary table and a `CREATE TABLE ... AS SELECT` have no column read. Comments
 and quoted strings are not read as SQL.
 
 The rebuild SQLite's documentation prescribes (https://www.sqlite.org/lang_altertable.html,
@@ -61,6 +67,8 @@ AFFINITY = (
     (re.compile(r"(DATETIME|DATE|TIMESTAMP)$", re.I), "🟡", "NUMERIC affinity: `TEXT` ISO-8601"),
     (re.compile(r"VARCHAR\s*\(\s*\d+\s*\)$", re.I), "🔵", "the length is ignored: `TEXT`"),
 )
+REQUIRED = ("name", "created_at", "status")
+CHANGE = re.compile(rf"(?:WITH\b.*?\)\s*)?(?:UPDATE\s+(?:OR\s+\w+\s+)?({NAME})(?:\s+AS\s+\w+)?\s+SET\s+(.*)|DELETE\s+FROM\s+({NAME}))", re.I | re.S)
 IRREVERSIBLE = re.compile(r"--\s*IRREVERSIBLE:", re.I)
 
 
@@ -158,6 +166,7 @@ def read(text: str) -> tuple[list[str], list[str]]:
     line = lambda offset: sql.count("\n", 0, offset) + 1  # noqa: E731
     found, judge = [], []
     renamed, indexed, foreign = {}, set(), []  # foreign: (line, table, column)
+    created, added, changes = set(), set(), []  # changes: (line, table, columns set, or None for a DELETE)
     unguarded = {}  # the findings of the tables this transaction created, by name
     if loose := outside(text, sql):
         at = line(next(offset for offset, words in loose if not KEYS_SWITCH.match(words)))
@@ -184,12 +193,14 @@ def read(text: str) -> tuple[list[str], list[str]]:
         elif add := ADD.match(statement.strip()):
             table = bare(add.group(1))
             name, kind, rest = column(add.group(2))
+            added.add((table, name))
             typed(at, table, name, kind)
             if re.search(r"\bREFERENCES\b", rest, re.I) and not re.search(r"\b(UNIQUE|PRIMARY\s+KEY)\b", rest, re.I):
                 foreign.append((at, table, name))
         elif table := TABLE.match(statement.strip()):
             temporary, guarded, name, body = table.groups()
             name = bare(name)
+            created.add(name)
             if not guarded and not temporary:
                 unguarded[name] = f"🟡 line {at} — `CREATE TABLE {name}` without `IF NOT EXISTS`"
                 found.append(unguarded[name])
@@ -212,6 +223,8 @@ def read(text: str) -> tuple[list[str], list[str]]:
                     continue
                 col, kind, rest = column(item)
                 typed(here, name, col, kind)
+                if col in REQUIRED and not re.search(r"\bNOT\s+NULL\b|\bPRIMARY\s+KEY\b|\bAS\s*\(", rest, re.I):
+                    found.append(f"🟡 line {here} — `{name}.{col}` may be null: `NOT NULL`")
                 if re.search(r"\b(PRIMARY\s+KEY|UNIQUE)\b", rest, re.I):
                     indexed.add((name, col))
                 if re.search(r"\bPRIMARY\s+KEY\b", rest, re.I):
@@ -224,10 +237,21 @@ def read(text: str) -> tuple[list[str], list[str]]:
                 found.append(f"🔴 line {at} — `{name}` has no primary key")
             elif key[1]:
                 judge.append(f"line {key[0]} — `{name}`'s key is `{key[1]}`, not `id TEXT PRIMARY KEY`")
+        elif change := CHANGE.match(statement.strip()):
+            columns = None
+            if change.group(1):
+                columns = {bare(one) for _, item in split(re.split(r"\bWHERE\b|\bFROM\b", change.group(2), flags=re.I)[0], ",")
+                           for one in re.findall(NAME, item.split("=", 1)[0])}
+            changes.append((at, bare(change.group(1) or change.group(3)), columns))
         for hit in DESTRUCTIVE.finditer(statement):
             if not IRREVERSIBLE.search(text):
                 judge.append(f"line {line(offset + hit.start())} — `{' '.join(hit.group(1).split())}`, and no `-- IRREVERSIBLE:` comment in the migration")
 
+    created |= {renamed[name] for name in created if name in renamed}
+    for at, table, columns in changes:
+        new = table in created or (columns is not None and all((table, one) in added for one in columns))
+        if not new and not IRREVERSIBLE.search(text):
+            found.append(f"🟡 line {at} — `{'DELETE' if columns is None else 'UPDATE'}` on `{table}` loses what it held, and no `-- IRREVERSIBLE: <reason>` comment")
     for at, table, name in foreign:
         names = {table, renamed.get(table, table)}
         if not any((one, name) in indexed for one in names):
