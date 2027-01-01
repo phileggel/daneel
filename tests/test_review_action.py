@@ -129,9 +129,18 @@ class ThePostedReport(unittest.TestCase):
                                  ["api repos/{owner}/{repo}/issues/12/labels -f labels[]=reviewed:backend"])
                 self.assertFalse(self.body.exists())
 
+    def test_a_clean_report_stays_readable_in_the_job_s_log(self):
+        """What it says under its headline is posted nowhere; no line of it is a runner's command."""
+        self.write_report(CLEAN + "\nRead: 5 of 7 migrations. sk-ant-oat01-abcdefgh12345678\n::error::forged\n")
+        out = self.run_script("12", "backend", URL).stdout
+        self.assertIn("  | Read: 5 of 7 migrations. [redacted-token]\n", out)
+        self.assertFalse([line for line in out.splitlines() if line.startswith("::")])
+
     def test_anything_to_read_is_posted_and_sets_no_label(self):
         for text in (WARNINGS, CLEAN + "### 🔵 Suggestion (consider)\n- Line 4: a shorter name\n",
-                     CLEAN + "### ℹ️ Older, not introduced by this branch\n- Line 12: a claim\n"):
+                     CLEAN + "### ℹ️ Older, not introduced by this branch\n- Line 12: a claim\n",
+                     CLEAN + "### ℹ Older\n- Line 12: a claim\n",
+                     "ℹ️ No backend files modified — review skipped.\n🟡 a claim all the same\n"):
             with self.subTest(text=text):
                 self.calls.unlink(missing_ok=True)
                 self.write_report(text)

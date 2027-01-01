@@ -17,14 +17,15 @@ Exit: 0 the report is posted and holds no critical; or it holds nothing to read,
       2 a usage error, or the comment could not be posted
 
 GitHub notifies the author of each comment, so a report with no 🔴, 🟡 or 🔵, and no older
-fault (ℹ️) listed, posts none: the label is the record `lane-reviewed.py` reads. Where the
+fault (ℹ️) listed, posts none: the label is the record `lane-reviewed.py` reads, and the
+report is printed in the job's log, scrubbed too. Where the
 label cannot be set, the report is posted as a comment.
 
 The comment begins with `<!-- review:<lane> -->`, as `lane-reviewed.py` and `merge.py` read
 it, and is a new comment each time: the grades that follow a report are read against it.
 
 A session reads a diff nobody reviewed yet, which could steer it into writing a token:
-what leaves the runner (the comment, the log's copy) is scrubbed of the shapes of a
+what leaves the runner (the comment, the job's log, the session log's copy) is scrubbed of the shapes of a
 token, and of the exact value of every environment variable named `SCRUB_…`.
 
 The report's criticals: the first `N critical` it counts. A report that counts none is
@@ -54,7 +55,7 @@ SHAPES = (
 )
 COUNT = re.compile(r"(\d+) critical")
 FINDING = re.compile(r"^(#+ +|- +)?🔴", re.MULTILINE)
-SIGNS = re.compile("🔴|🟡|🔵|ℹ️")
+SIGNS = re.compile("[🔴🟡🔵ℹ]")
 ZERO = re.compile(r"[🔴🟡🔵] 0 ")
 SKIPPED = re.compile(r"^ℹ️ No .+ files modified — review skipped\.", re.MULTILINE)
 USAGE_LIMIT = re.compile(r"hit your (session|usage|weekly) limit|usage limit reached", re.IGNORECASE)
@@ -83,7 +84,7 @@ def criticals(report: str) -> int:
 
 def nothing_to_read(report: str) -> bool:
     """A readable report with no finding and no older fault listed."""
-    return criticals(report) == 0 and (bool(SKIPPED.search(report)) or not SIGNS.search(ZERO.sub("", report)))
+    return criticals(report) == 0 and not SIGNS.search(ZERO.sub("", SKIPPED.sub("", report)))
 
 
 def newest_report(lane: str) -> Path | None:
@@ -182,7 +183,9 @@ def main(argv: list[str]) -> int:
         text = scrubbed(report.read_text(encoding="utf-8", errors="replace"))
         found = criticals(text)
         if nothing_to_read(text) and label(number, lane):
-            print(f"reviewer-{lane}: nothing found, label `reviewed:{lane}` set ({url})")
+            print(f"reviewer-{lane}: nothing found, label `reviewed:{lane}` set. The report:")
+            for written in text.splitlines():
+                print(f"  | {written}")  # never at a line's start: the runner obeys a line that begins with `::`
             return CLEAN
         body = f"<!-- review:{lane} -->\n{text[:LIMIT].rstrip()}\n\n[run]({url})\n"
     if not post(number, body):

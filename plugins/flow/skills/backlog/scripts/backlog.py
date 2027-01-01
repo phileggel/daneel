@@ -111,8 +111,9 @@ def measure_backlog(
     target: int | None = SETTINGS["target"],
 ) -> dict:
     """The open backlog by size at both ends, the ceiling, and what was added and removed
-    in between. A parent weighs nothing (`is_work`) and is in none of these lists. Sizes are
-    today's labels, not the ones each ticket had then."""
+    in between. What is a parent at a moment (`is_work`) is in none of that
+    moment's figures; one that is a parent at the end was neither added nor removed. Sizes
+    are today's labels, not the ones each ticket had then."""
     work = [issue for issue in issues if is_work(issue, until)]
 
     def counted(moment: datetime) -> list[dict]:
