@@ -1,7 +1,7 @@
 # Backend rules
 
 The rules of a Tauri app's Rust backend (`src-tauri/`). The project's backend rules add
-to them and state each exception as `except`; they win. An
+to them and state each exception as `except`; the project's win. An
 ID never changes.
 
 Where these rules say nothing of a mechanism, read the project's docs (ADRs, error
@@ -9,8 +9,8 @@ model, architecture), then the code of the nearest context; if neither answers,
 ask the owner.
 
 A rule that ends with a name in parentheses is checked by that script or lint: its
-failure says what to fix. Every other rule is judged by the reviewer. Until a project runs
-that script or lint, the reviewer judges its rule too.
+failure says what to fix. The reviewer judges every other rule, and a
+checked one until the project runs its check.
 
 ## Structure
 
@@ -69,7 +69,8 @@ that script or lint, the reviewer judges its rule too.
   `order.cancel(reason)`, never `order.status = …` from outside.
 - **BE-10** A rejection that depends on an aggregate's state is the aggregate's, and
   returns the context's error: `cancel(self, …) -> Result<Self, OrderError>`, or
-  `ensure_<predicate>(&self)` before an action that returns no new state. Never an `if` on its state in a service.
+  `ensure_<predicate>(&self)` before an action that returns no new state, such as a
+  delete. Never an `if` on its state in a service.
 - **BE-11** An aggregate keeps only what must stay consistent in one transaction. A concept
   with no identity is a value object. A rule or a calculation that reads values and keeps
   none is a policy: a pure function in `domain/`. Aggregates name each other by ID.

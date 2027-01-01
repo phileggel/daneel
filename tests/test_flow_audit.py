@@ -1196,6 +1196,8 @@ class SessionTokensTest(unittest.TestCase):
                    self.line("m2", "2026-10-04T11:00:00Z", 6).replace("cache_read_input_tokens", "renamed"))
         row = self.measure()[0]["by_kind"][0]
         self.assertEqual((row["output"], row["cache_read"]), (11, "unknown"))
+        self.write("one/subagents/agent-a.jsonl", self.line("a", "2026-10-04T10:00:00Z", 9).replace("output_tokens", "renamed"))
+        self.assertEqual([row["output"] for row in self.measure()[0]["by_kind"]], [11, "unknown"])
 
     def test_only_counts_leave_the_records(self):
         self.write("one.jsonl", self.line("m1", "2026-10-04T10:00:00Z", 5))

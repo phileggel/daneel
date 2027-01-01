@@ -1,7 +1,7 @@
 # Frontend rules
 
 The rules of a Tauri app's React frontend (`src/`). The project's frontend rules add to
-them and state each exception as `except`; they win. An ID
+them and state each exception as `except`; the project's win. An ID
 never changes.
 
 Where these rules say nothing of a mechanism, read the project's docs (ADRs, error
@@ -9,8 +9,8 @@ model, architecture), then the code of the nearest feature; if neither answers,
 ask the owner.
 
 A rule that ends with a name in parentheses is checked by that script or lint: its
-failure says what to fix. Every other rule is judged by the reviewer. Until a project runs
-that script or lint, the reviewer judges its rule too.
+failure says what to fix. The reviewer judges every other rule, and a
+checked one until the project runs its check.
 
 ## Structure
 
@@ -42,7 +42,7 @@ that script or lint, the reviewer judges its rule too.
 - **FE-5** The frontend makes no business decision: it validates no business rule and
   computes no figure the spec defines. The backend does,
   through a command or a query. Formatting, and a sort or a filter only the window needs,
-  are display.
+  are display: a hook's or a presenter's.
 
 ## Gateway
 
@@ -68,7 +68,7 @@ that script or lint, the reviewer judges its rule too.
 - **FE-12** What a view shows of the backend's data follows the backend's events, except
   a form being filled in. A list that many views read lives in one app-wide cache, and a
   view keeps no copy of it; any other read may be the view's own, limited to what it
-  shows. The mechanism is the project's.
+  shows.
 - **FE-13** No derived state is stored: what can be computed from props, state or the
   cache is computed while rendering, never kept in `useState` and synced by an effect.
 - **FE-14** An effect removes its listeners in its cleanup and ignores a result that
@@ -104,9 +104,9 @@ that script or lint, the reviewer judges its rule too.
 - **FE-22** Colours, spacing and type come from the project's design system tokens; no raw
   colour in a component.
 - **FE-23** An element that may truncate its text carries the full text in `title`.
-- **FE-29** The button that sends a form is disabled only while it is sent. A
-  refusal shows every field to correct at once (FE-11, for each reason). An older form
-  follows when a task changes it; the project lists those left.
+- **FE-29** The button that sends a form is disabled only while sending. A
+  refusal shows every field to correct at once (FE-11, per reason). An older form
+  follows when changed; the project lists those left.
 
 ## Logs, dependencies, changes
 
@@ -121,7 +121,8 @@ that script or lint, the reviewer judges its rule too.
   generated and locale files, and a file the owner exempts. Any other file over it is
   frozen: no change makes it longer (size-check).
 - **FE-28** A change that would pass the ceiling splits the file first, in commits of
-  their own that only move code: a component extracts sub-components into its folder.
+  their own that only move code: a component extracts sub-components into its folder, a
+  hook extracts hooks, a presenter is split by subject.
 
 ## Tests
 
