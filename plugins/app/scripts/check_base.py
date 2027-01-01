@@ -1,5 +1,5 @@
-"""check_base.py — what `size-check.py`, `arch-check.py` and `outline.py` share: the
-checkout, the base the checks compare with, their settings, how a line is read and how a
+"""check_base.py — what `size-check.py`, `arch-check.py`, `infra-check.py` and `outline.py`
+share: the checkout, the base the checks compare with, their settings, how a line is read and how a
 file's size is counted. A module, not a command: the scripts import it from their own
 folder.
 
@@ -14,6 +14,7 @@ import re
 import subprocess
 import sys
 import traceback
+from collections import Counter
 from pathlib import Path
 
 
@@ -117,6 +118,31 @@ def settings_from(text: bytes | None, where: str, section: str, defaults: dict) 
     if unknown:
         raise Stop(f"unknown settings under {section} in .claude/daneel.json: {', '.join(sorted(unknown))}")
     return {**defaults, **own}
+
+
+# ------------------------------------------------------------ more than on the base
+
+# A place a rule is broken: its line, what to do, and the text that tells it from another.
+Place = tuple[int, str, str]
+
+
+def key(place: Place) -> tuple[str, str]:
+    """What tells a place from another when its line number moved."""
+    return place[1], " ".join(place[2].split())
+
+
+def new_places(places: list[Place], old: list[Place]) -> list[Place]:
+    """The places the base does not have; none while the file has no more than on the base."""
+    if len(places) <= len(old):
+        return []
+    left = Counter(key(place) for place in old)
+    new = []
+    for place in places:
+        if left[key(place)]:
+            left[key(place)] -= 1
+        else:
+            new.append(place)
+    return new
 
 
 # ------------------------------------------------------------------ a file's size
