@@ -214,8 +214,8 @@ What they find is listed for the owner, not fixed: each with evidence and a verd
 (file, fold, or drop and why), bugs first; no missing test or spec's wording. Except (method
 § 5): users at risk; a waived finding, filed at once. Listed with them: what the batch's
 PRs left for the owner (finding or task), each with its PR. Each line is challenged first:
-read where it points, run where cheap. Items the owner adds after it get a
-second sweep, on what merged since (`<tag>` the commit the first
+read where it points, run where cheap. Items the owner adds after the
+sweep get a second, on what merged since (`<tag>` the commit the first
 read up to).
 
 The batch's `batch-audit` issue opens with the sweep's record: each lane run, its

@@ -1,12 +1,12 @@
 # Backend rules
 
 The rules of a Tauri app's Rust backend (`src-tauri/`). The project's backend rules add
-to them and state each exception as `except`; where the two differ, the project's win. An
+to them and state each exception as `except`; they win. An
 ID never changes.
 
-Where these rules say nothing of a mechanism, read the project's docs (its ADRs, its
-error model, its architecture), then the code of the nearest context; if neither answers,
-ask the owner rather than invent.
+Where these rules say nothing of a mechanism, read the project's docs (ADRs, error
+model, architecture), then the code of the nearest context; if neither answers,
+ask the owner.
 
 A rule that ends with a name in parentheses is checked by that script or lint: its
 failure says what to fix. Every other rule is judged by the reviewer. Until a project runs
@@ -69,8 +69,7 @@ that script or lint, the reviewer judges its rule too.
   `order.cancel(reason)`, never `order.status = …` from outside.
 - **BE-10** A rejection that depends on an aggregate's state is the aggregate's, and
   returns the context's error: `cancel(self, …) -> Result<Self, OrderError>`, or
-  `ensure_<predicate>(&self)` before an action that returns no new state, such as a
-  delete. Never an `if` on its state in a service.
+  `ensure_<predicate>(&self)` before an action that returns no new state. Never an `if` on its state in a service.
 - **BE-11** An aggregate keeps only what must stay consistent in one transaction. A concept
   with no identity is a value object. A rule or a calculation that reads values and keeps
   none is a policy: a pure function in `domain/`. Aggregates name each other by ID.
@@ -111,7 +110,8 @@ that script or lint, the reviewer judges its rule too.
 ## Errors
 
 - **BE-21** Each context has one error enum, serialised with a `code`. A service returns
-  it typed; an orchestrator returns its use case's error (BE-8).
+  it typed; an orchestrator returns its use case's error (BE-8). A refusal
+  of typed fields names every invalid one in one answer.
 - **BE-22** A repository may return `anyhow::Error`. The service turns it into its
   context's error at the call site and logs the cause with `tracing::error!`.
 - **BE-23** No `unwrap()`, `expect()` or `panic!` outside tests (Clippy `unwrap_used`,

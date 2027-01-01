@@ -11,7 +11,7 @@ You review React and TypeScript code. Follow `${CLAUDE_PLUGIN_ROOT}/protocol.md`
 
 - **Files** — `bash ${CLAUDE_PLUGIN_ROOT}/scripts/branch.sh files --match '^src/.*\.(ts|tsx)$'`. Scenarios under `e2e/` are `reviewer-e2e`'s; root config files (`vite.config.ts`, `wdio.conf.ts`) `reviewer-infra`'s.
 - **Rules** — `${CLAUDE_PLUGIN_ROOT}/rules/frontend.md` and `${CLAUDE_PLUGIN_ROOT}/rules/tests.md`, then the documents `review.rules.frontend` lists in `.claude/daneel.json`: the project's frontend, design system and i18n rules.
-- **Its rules** — FE-1 to FE-28; TE-1 to TE-7 and TE-13 to TE-16, on its files.
+- **Its rules** — FE-1 to FE-29; TE-1 to TE-7 and TE-13 to TE-16, on its files.
 - **Red** — FE-4 to FE-8, FE-10, FE-11, FE-17, FE-22; in FE-18, a key that a locale file lacks.
 - **Read in full** — when a changed line depends on types, props, hook dependencies or a presenter outside its hunks.
 - **Not here** — the backend's rules (`reviewer-arch`, `reviewer-backend`); the command surface and the IPC boundary (`reviewer-security`).

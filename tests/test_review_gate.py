@@ -3,6 +3,7 @@ can be and nothing is critical, and a run with no usable verdict refuses too."""
 
 import importlib.util
 import json
+import re
 import tempfile
 import unittest
 from pathlib import Path
@@ -142,6 +143,16 @@ class Workflow(unittest.TestCase):
     def test_it_runs_from_main_so_a_branch_cannot_weaken_it(self):
         self.assertIn("pull_request_target:", WORKFLOW)
         self.assertNotIn("\n  pull_request:", WORKFLOW)
+
+    def test_a_fork_is_refused_before_anything_else(self):
+        """`pull_request_target` gives a fork's run the secrets: its first step refuses it,
+        before any checkout and any secret. Daneel ticket #472."""
+        self.assertIn("  HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}\n", WORKFLOW)
+        before, steps = WORKFLOW[WORKFLOW.index("\n  review:"):].split("\n    steps:\n", 1)
+        self.assertNotIn("secrets.", WORKFLOW[:WORKFLOW.index("\n  review:")] + before)
+        first = re.split(r"\n\s*\n(?=      - )", steps)[0]
+        self.assertEqual(first, "      - name: Refuse a fork, which gets no reviewer\n"
+                                '        run: test "$HEAD_REPO" = "$GITHUB_REPOSITORY"')
 
     def test_every_push_is_reviewed(self):
         self.assertIn("synchronize", WORKFLOW)

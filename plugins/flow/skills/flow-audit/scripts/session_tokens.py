@@ -28,6 +28,7 @@ from datetime import datetime
 from pathlib import Path
 
 SESSION = "main session"
+UNKNOWN = "unknown"
 FIGURES = {  # the four kinds billed differently, never added into one figure
     "input": "input_tokens",
     "cache_written": "cache_creation_input_tokens",
@@ -60,8 +61,10 @@ def messages(file: Path) -> dict[str, tuple[datetime, str, dict]]:
             try:
                 entry = json.loads(line)
                 message = entry["message"]
-                used = {name: int(message["usage"].get(key) or 0) for name, key in FIGURES.items()}
+                used = {name: message["usage"].get(key) for name, key in FIGURES.items()}
                 at = datetime.fromisoformat(entry["timestamp"].replace("Z", "+00:00"))
+                if any(value is not None and not isinstance(value, int) for value in used.values()):
+                    continue
                 if at.tzinfo and any(used.values()):  # a message Claude Code wrote itself used none
                     found[message["id"]] = (at, str(message["model"]), used)
             except (ValueError, KeyError, TypeError, AttributeError):
@@ -71,7 +74,7 @@ def messages(file: Path) -> dict[str, tuple[datetime, str, dict]]:
 
 def measure(folder: Path, windows: Sequence[tuple[datetime, datetime]]) -> list[dict]:
     """For each window, `by_kind`: one row per kind of agent and model, with the sessions or
-    agents it ran and its four figures; or `{"unknown": why}`."""
+    agents it ran and its four figures (one that a message lacks is `unknown`); or `{"unknown": why}`."""
     earliest = min(since for since, _ in windows)
     counted: dict[str, tuple[str, Path, datetime, str, dict]] = {}
     oldest: datetime | None = None
@@ -99,11 +102,12 @@ def window(counted, since: datetime, until: datetime, oldest: datetime | None, f
         row = rows.setdefault((kind, model), {"files": set(), **dict.fromkeys(FIGURES, 0)})
         row["files"].add(file)
         for name in FIGURES:
-            row[name] += used[name]
+            whole = row[name] != UNKNOWN and used[name] is not None
+            row[name] = row[name] + used[name] if whole else UNKNOWN
     if not rows:
         return {"unknown": f"no session record of this window in {folder}"}
     found = {"by_kind": [
         {"kind": kind, "model": model, "runs": len(row.pop("files")), **row}
-        for (kind, model), row in sorted(rows.items(), key=lambda item: -item[1]["output"])
+        for (kind, model), row in sorted(rows.items(), key=lambda item: item[1]["output"] if item[1]["output"] != UNKNOWN else 0, reverse=True)
     ]}
     return found | ({"partial_from": oldest.isoformat()} if oldest and oldest > since else {})

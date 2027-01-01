@@ -1191,6 +1191,12 @@ class SessionTokensTest(unittest.TestCase):
                    self.line("m1", "2026-10-04T10:00:00Z", "many"), self.line("m2", "no date", 3))
         self.assertEqual(list(self.measure()[0]), ["unknown"])
 
+    def test_a_figure_a_message_lacks_is_unknown_never_zero(self):
+        self.write("one.jsonl", self.line("m1", "2026-10-04T10:00:00Z", 5),
+                   self.line("m2", "2026-10-04T11:00:00Z", 6).replace("cache_read_input_tokens", "renamed"))
+        row = self.measure()[0]["by_kind"][0]
+        self.assertEqual((row["output"], row["cache_read"]), (11, "unknown"))
+
     def test_only_counts_leave_the_records(self):
         self.write("one.jsonl", self.line("m1", "2026-10-04T10:00:00Z", 5))
         self.assertNotIn("private", json.dumps(self.measure()))
