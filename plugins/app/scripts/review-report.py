@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Posts a lane's report on its pull request, and says whether the lane's check passes.
+"""Leaves a lane's report on its pull request, and says whether the lane's check passes.
 
 A lane's CI session writes its report under `.review/` (protocol.md § The report). After
 the session, the project's workflow, or this plugin's review action, runs this from the
@@ -9,11 +9,16 @@ Use:  python3 review-report.py <pull request number> <lane> <run url> [<session 
         <run url>      the workflow run, linked from the comment
         <session log>  the session's execution log, read to say why a lane wrote no report
         <copy>         where a copy of that log is written, scrubbed, for the workflow to keep
-Exit: 0 the report is posted and holds no critical
+Exit: 0 the report is posted and holds no critical; or it holds nothing to read, and the
+        label `reviewed:<lane>` is set in place of a comment
       1 the report is posted and holds a critical; or the lane wrote no report, and a
         comment says so (`no report`, `did not run (usage limit)`, or `did not run
         (commands refused)` when the session's log counts permission denials)
       2 a usage error, or the comment could not be posted
+
+GitHub notifies the author of each comment, so a report with no 🔴, 🟡 or 🔵, and no older
+fault (ℹ️) listed, posts none: the label is the record `lane-reviewed.py` reads. Where the
+label cannot be set, the report is posted as a comment.
 
 The comment begins with `<!-- review:<lane> -->`, as `lane-reviewed.py` and `merge.py` read
 it, and is a new comment each time: the grades that follow a report are read against it.
@@ -49,6 +54,8 @@ SHAPES = (
 )
 COUNT = re.compile(r"(\d+) critical")
 FINDING = re.compile(r"^(#+ +|- +)?🔴", re.MULTILINE)
+SIGNS = re.compile("🔴|🟡|🔵|ℹ️")
+ZERO = re.compile(r"[🔴🟡🔵] 0 ")
 SKIPPED = re.compile(r"^ℹ️ No .+ files modified — review skipped\.", re.MULTILINE)
 USAGE_LIMIT = re.compile(r"hit your (session|usage|weekly) limit|usage limit reached", re.IGNORECASE)
 
@@ -72,6 +79,11 @@ def criticals(report: str) -> int:
     if re.search("✅|🟡|🔵", report) or SKIPPED.search(report):
         return 0
     return 1
+
+
+def nothing_to_read(report: str) -> bool:
+    """A readable report with no finding and no older fault listed."""
+    return criticals(report) == 0 and (bool(SKIPPED.search(report)) or not SIGNS.search(ZERO.sub("", report)))
 
 
 def newest_report(lane: str) -> Path | None:
@@ -122,6 +134,20 @@ def no_report(lane: str, url: str, log: str) -> str:
             f"Why it stopped: {stopped}.\n\nThe session said:\n\n{quoted}\n")
 
 
+def label(number: str, lane: str) -> bool:
+    """Record a clean review as a label: lanes that end together each add their own."""
+    try:
+        result = subprocess.run(
+            ["gh", "api", f"repos/{{owner}}/{{repo}}/issues/{number}/labels", "-f", f"labels[]=reviewed:{lane}"],
+            capture_output=True, text=True, check=False, timeout=60)
+    except (OSError, subprocess.TimeoutExpired) as error:
+        print(f"review-report: the label `reviewed:{lane}` could not be set: {error}", file=sys.stderr)
+        return False
+    if result.returncode != 0:
+        print(f"review-report: the label `reviewed:{lane}` could not be set: {(result.stderr or result.stdout).strip()}", file=sys.stderr)
+    return result.returncode == 0
+
+
 def post(number: str, body: str) -> bool:
     with tempfile.TemporaryDirectory() as folder:
         file = Path(folder) / "comment.md"
@@ -155,6 +181,9 @@ def main(argv: list[str]) -> int:
     else:
         text = scrubbed(report.read_text(encoding="utf-8", errors="replace"))
         found = criticals(text)
+        if nothing_to_read(text) and label(number, lane):
+            print(f"reviewer-{lane}: nothing found, label `reviewed:{lane}` set ({url})")
+            return CLEAN
         body = f"<!-- review:{lane} -->\n{text[:LIMIT].rstrip()}\n\n[run]({url})\n"
     if not post(number, body):
         return UNPOSTED

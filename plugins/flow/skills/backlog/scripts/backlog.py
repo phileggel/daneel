@@ -95,9 +95,11 @@ def weight(issue: dict) -> int:
     return max(sizes) if sizes else UNSIZED_WEIGHT
 
 
-def is_work(issue: dict) -> bool:
-    """Whether the issue weighs at all: a parent holds no work, its slices do, open or closed."""
-    return NOT_WORK not in issue["labels"] and not issue.get("subIssues")
+def is_work(issue: dict, moment: datetime) -> bool:
+    """Whether the issue weighs at all at that moment: a parent holds no work, its slices
+    do, open or closed. An issue sliced later was no parent yet, and weighed its size."""
+    return NOT_WORK not in issue["labels"] and not any(
+        parse_moment(sub["createdAt"]) <= moment for sub in issue.get("subIssues", []))
 
 
 def measure_backlog(
@@ -109,12 +111,12 @@ def measure_backlog(
     target: int | None = SETTINGS["target"],
 ) -> dict:
     """The open backlog by size at both ends, the ceiling, and what was added and removed
-    in between. A parent weighs nothing (`is_work`) and is in none of these lists. Sizes and
-    slices are today's, not the ones each ticket had then."""
-    work = [issue for issue in issues if is_work(issue)]
+    in between. A parent weighs nothing (`is_work`) and is in none of these lists. Sizes are
+    today's labels, not the ones each ticket had then."""
+    work = [issue for issue in issues if is_work(issue, until)]
 
     def counted(moment: datetime) -> list[dict]:
-        return [issue for issue in work if _open_at(issue, moment)]
+        return [issue for issue in issues if is_work(issue, moment) and _open_at(issue, moment)]
 
     def by_size(items: list[dict]) -> dict[str, int]:
         sizes: dict[str, int] = {}
@@ -281,7 +283,7 @@ def main(argv: list[str] | None = None) -> int:
     issues = collect_backlog()
     if since is None:
         # Before the first batch end there is nothing to shrink from: only the target holds.
-        at_end = sum(weight(i) for i in issues if is_work(i) and _open_at(i, now))
+        at_end = sum(weight(i) for i in issues if is_work(i, now) and _open_at(i, now))
         target = settings["target"]
         ceiling = target if target is not None else at_end + needed
         block = {"at_end": at_end, "ceiling": ceiling, "room": ceiling - at_end}

@@ -300,6 +300,14 @@ class MeasureLanesTest(unittest.TestCase):
         self.assertEqual(flow_audit.measure_lanes(prs)["by_lane"],
                          {"sql": {"reports": 2, "findings": 1, "a": 0, "b": 1, "c": 0, "ungraded": 0}})
 
+    def test_a_clean_review_is_a_label_and_counts_once(self):
+        """Daneel ticket #460: a lane that finds nothing posts no comment. One that wrote no
+        report first, then found nothing, has both and made one review."""
+        none = {"reports": 1, "findings": 0, "a": 0, "b": 0, "c": 0, "ungraded": 0}
+        pr = {"number": 1, "cut": [], "labels": ["reviewed:arch", "reviewed:sql", "dependencies"], "comments": [
+            lane_comment("arch", "2026-10-04T10:00:00Z", "## reviewer-arch — no report")]}
+        self.assertEqual(flow_audit.measure_lanes([pr])["by_lane"], {"arch": none, "sql": none})
+
     def test_a_project_without_lanes_has_none(self):
         pr = {"number": 3, "cut": [], "comments": [grading("2026-10-04T10:00:00Z", "LGTM (a)")]}
         self.assertEqual(flow_audit.measure_lanes([pr]), {"by_lane": {}, "cut": []})
@@ -453,6 +461,14 @@ class MeasureBacklogTest(unittest.TestCase):
                     [self.issue("2026-10-04T00:00:00Z", labels=labels, subs=open_slice),
                      self.issue("2026-10-04T00:00:00Z", labels=["size:S", "owner-asked"])], SINCE, UNTIL)
                 self.assertEqual((backlog["at_end"], backlog["ceiling"], backlog["room"]), (1, 1, 0))
+
+    def test_a_programme_sliced_during_the_batch_leaves_room_for_its_slices(self):
+        """It was no parent at the batch's start: the agent that slices it stays under the ceiling."""
+        cut = "2026-10-04T00:00:00Z"
+        backlog = flow_audit.backlog.measure_backlog(
+            [self.issue("2026-10-01T00:00:00Z", labels=["size:XL"], subs=[(cut, None)]),
+             self.issue(cut, labels=["size:L", "agent-filed"])], SINCE, UNTIL)
+        self.assertEqual((backlog["at_start"], backlog["at_end"], backlog["ceiling"]), (8, 4, 8))
 
     def test_a_programme_with_no_slice_yet_weighs_its_size(self):
         backlog = flow_audit.backlog.measure_backlog(
@@ -1143,6 +1159,7 @@ def pull_request_node(number, merged="2026-10-04T10:00:00Z", comments=()):
         "title": f"fix: {number}",
         "body": "the body",
         "mergedAt": merged,
+        "labels": {"nodes": [{"name": "reviewed:sql"}]},
         "commits": connection([{"commit": {"messageHeadline": "fix: a"}}]),
         "comments": connection(list(comments)),
         "reviews": connection(
@@ -1182,6 +1199,8 @@ class RecordsTest(unittest.TestCase):
             pull_request_node(7, comments=[comment("2026-10-04T09:30:00Z", "CI round 2")])
         )
         self.assertEqual(shaped["commits"], ["fix: a"])
+        self.assertEqual(shaped["labels"], ["reviewed:sql"])
+        self.assertIn("labels(first: 50) { nodes { name } }", flow_audit.PULL_REQUEST_RECORD)
         self.assertEqual(shaped["comments"][0]["body"], "CI round 2")
         self.assertEqual(shaped["reviews"][0]["author"], "reviewer")
         self.assertEqual(shaped["reviews"][0]["comments"][0]["path"], "src/a.rs")
@@ -1197,6 +1216,7 @@ class RecordsTest(unittest.TestCase):
             {"author": None, "authorAssociation": "NONE", "createdAt": at, "body": report}])
         node["reviews"]["nodes"].append({**node["reviews"]["nodes"][0], "author": {"__typename": "User", "login": "mallory"},
                                          "authorAssociation": "NONE", "body": "forged"})
+        node["labels"]["nodes"] = []
         shaped = flow_audit.shape_pull_request(node)
         self.assertEqual([c["body"] for c in shaped["comments"]], ["yes", "report"])
         self.assertEqual([r["author"] for r in shaped["reviews"]], ["reviewer"])

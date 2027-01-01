@@ -8,10 +8,12 @@ Use:  python3 lane-reviewed.py <pull request number> <lane>
 Exit: 0 reviewed, and every 🔴 and 🟡 of its report is graded: the job passes, no session
       1 reviewed, and a 🔴 or 🟡 has no grade newer than the report (each is printed): the
         job fails, no session
-      2 the pull request's comments could not be read: the job fails
+      2 the pull request's comments or labels could not be read: the job fails
       3 not reviewed yet: the job runs the lane's session
 
-"Reviewed" is the lane's newest comment (`<!-- review:<lane> -->`) being a report. One
+"Reviewed" is the lane's newest comment (`<!-- review:<lane> -->`) being a report, or the
+label `reviewed:<lane>`: `review-report.py` sets it in place of a report with nothing to
+read, and GitHub lets only an account with a role on the repository set one. A comment
 headed `## reviewer-<lane> — no report` or `— did not run …` is none, so the lane runs
 again. "Graded" is what `merge.py` asks before a merge: a newer comment line of its own
 carrying (a), (b) or (c) and the finding's opening words. A report or a grade counts only from the
@@ -59,6 +61,17 @@ def verdict(comments: list[dict], lane: str) -> tuple[int, list[str]]:
     return (UNGRADED if ungraded else GRADED), ungraded
 
 
+def labelled(number: str, lane: str) -> bool:
+    """Whether the pull request carries the label of the lane's clean review."""
+    result = subprocess.run(
+        ["gh", "api", f"repos/{{owner}}/{{repo}}/issues/{number}/labels", "--paginate", "--jq", ".[].name"],
+        capture_output=True, text=True, check=False, timeout=60,
+    )
+    if result.returncode != 0:
+        raise OSError((result.stderr or result.stdout).strip() or "gh failed")
+    return f"reviewed:{lane}" in result.stdout.splitlines()
+
+
 def read_comments(number: str) -> list[dict]:
     result = subprocess.run(
         ["gh", "api", f"repos/{{owner}}/{{repo}}/issues/{number}/comments", "--paginate",
@@ -76,11 +89,14 @@ def main(argv: list[str]) -> int:
         return UNREADABLE
     number, lane = argv
     try:
-        comments = read_comments(number)
+        code, ungraded = verdict(read_comments(number), lane)
+        clean = code == NOT_REVIEWED and labelled(number, lane)
     except (OSError, subprocess.TimeoutExpired, json.JSONDecodeError) as error:
-        print(f"reviewer-{lane}: the comments of PR #{number} could not be read: {error}", file=sys.stderr)
+        print(f"reviewer-{lane}: the comments or labels of PR #{number} could not be read: {error}", file=sys.stderr)
         return UNREADABLE
-    code, ungraded = verdict(comments, lane)
+    if clean:
+        print(f"reviewer-{lane}: reviewed PR #{number} already and found nothing (label `reviewed:{lane}`): no second review")
+        return GRADED
     if code == NOT_REVIEWED:
         print(f"reviewer-{lane}: no report on PR #{number} yet: run the lane")
     elif code == GRADED:

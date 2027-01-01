@@ -618,6 +618,7 @@ AUTHOR = "author { __typename login } authorAssociation"
 AUTHORED = f"{AUTHOR} createdAt body"
 PULL_REQUEST_RECORD = f"""
   number title body mergedAt
+  labels(first: 50) {{ nodes {{ name }} }}
   commits(first: 100) {{ totalCount nodes {{ commit {{ messageHeadline }} }} }}
   comments(first: 100) {{ totalCount nodes {{ {AUTHORED} }} }}
   reviews(first: 100) {{ totalCount nodes {{ {AUTHOR} state submittedAt body
@@ -677,6 +678,7 @@ def shape_pull_request(node: dict) -> dict:
         "title": node["title"],
         "mergedAt": node["mergedAt"],
         "body": node.get("body") or "",
+        "labels": [label["name"] for label in node["labels"]["nodes"]],
         "commits": [c["commit"]["messageHeadline"] for c in node["commits"]["nodes"]],
         "comments": _authored(node["comments"]["nodes"]),
         "reviews": [
@@ -782,6 +784,8 @@ def collect_records(pull_requests: list[dict], since: datetime, until: datetime)
 # A reviewer lane's report on a pull request starts with this marker; a finding is graded in
 # a newer comment by a line carrying (a), (b) or (c) and the finding's opening words. The
 # shapes are those `app`'s reviewers and merge guard use; a project without them has no lane.
+# A report with nothing to read is this label on the pull request, and no comment.
+CLEAN_LABEL = "reviewed:"
 LANE_REPORT = re.compile(r"^<!-- review:(?P<lane>[\w-]+) -->")
 GRADE_LETTER = re.compile(r"\(([abc])\)")
 SEVERE_MARK = re.compile("[🔴🟡]")
@@ -838,9 +842,9 @@ def own_lines(findings: list[tuple[str, str]], grades: list[tuple[str, str]]) ->
 
 
 def measure_lanes(pull_requests: list[dict]) -> dict:
-    """Per reviewer lane, over the window's merged pull requests: the reports it posted, its
+    """Per reviewer lane, over the window's merged pull requests: the reviews it made, its
     🔴 and 🟡 findings, and how each was graded — (a) fixed, (b) folded, filed or dropped, (c)
-    rejected — or `ungraded`. A lane's newest report on a pull request counts; its grades are
+    rejected — or `ungraded`. A review is a report or the `reviewed:<lane>` label. A lane's newest report on a pull request counts; its grades are
     the lines of the newer comments, one line for one finding (`own_lines`). `cut` lists the
     pull requests whose comments GitHub gave in part, so their figures may be short."""
     lanes: dict[str, dict] = {}
@@ -858,7 +862,8 @@ def measure_lanes(pull_requests: list[dict]) -> dict:
         ]
         findings = [(lane, words, report.get("at") or "") for lane, report in newest.items()
                     for words in severe_findings(report["body"])]
-        for lane in newest:
+        clean = {label.removeprefix(CLEAN_LABEL) for label in pr.get("labels", []) if label.startswith(CLEAN_LABEL)}
+        for lane in {**newest, **dict.fromkeys(sorted(clean))}:
             lanes.setdefault(
                 lane, {"reports": 0, "findings": 0, "a": 0, "b": 0, "c": 0, "ungraded": 0}
             )["reports"] += 1

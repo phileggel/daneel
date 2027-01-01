@@ -140,7 +140,7 @@ marks every issue it files (`agent-filed`, or `backlog.coder_mark`).
   it; over it the ceiling only lets the backlog shrink back. Before the first batch end
   only the target holds; with no target every issue fits.
 - An issue that does not fit, an audit's proposal included, is dropped, when not
-  really important; else put to the owner. Never filed.
+  important; else put to the owner. Never filed anyway.
 
 ## 4. Budget and stop rules
 

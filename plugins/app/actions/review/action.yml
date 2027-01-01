@@ -21,7 +21,7 @@ description: >-
 #   3. `review-prompt.sh` and `review-tools.sh`, then the project's own lines and tools.
 #   4. The session, on the model and the turns the reviewers' evals measure.
 #   5. `review-report.py`: the report, scrubbed of tokens, is a comment on the pull
-#      request; the job fails on a critical, or when there is no report.
+#      request, or the label `reviewed:<lane>` when it holds nothing to read; the job fails on a critical, or when there is no report.
 # The plugin is put in `.daneel/` of the checkout, where the session reads its agents.
 # A project that keeps its spec in a repository of its own checks it out at the spec
 # folder before this action (`review-prepare.sh`, point 6).
