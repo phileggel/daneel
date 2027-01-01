@@ -64,16 +64,25 @@ class SqlCheck(unittest.TestCase):
         out = self.check("CREATE TABLE IF NOT EXISTS a (\n    id TEXT PRIMARY KEY,\n    name TEXT,\n    created_at TEXT NOT NULL,\n    status TEXT DEFAULT 'new',\n    note TEXT\n);\n")
         self.assertEqual(out, f"{ONE}\n- 🟡 line 3 — `a.name` may be null: `NOT NULL`\n- 🟡 line 5 — `a.status` may be null: `NOT NULL`\n")
 
+    def test_an_added_column_is_read_for_it_too(self):
+        out = self.check("ALTER TABLE a ADD COLUMN status TEXT;\nALTER TABLE a ADD COLUMN name TEXT NOT NULL DEFAULT '';\n")
+        self.assertEqual(out, f"{ONE}\n- 🟡 line 1 — `a.status` may be null: `NOT NULL`\n")
+
     def test_a_data_change_with_no_way_back_says_so(self):
         loses = "- 🟡 line {} — `{}` on `orders` loses what it held, and no `-- IRREVERSIBLE: <reason>` comment\n"
         add = "ALTER TABLE orders ADD COLUMN total INTEGER;\n"
         for sql, kind in (("UPDATE orders SET paid = 1, total = 0 WHERE id = 'a';", "UPDATE"), ("DELETE FROM orders WHERE paid = 0;", "DELETE"),
-                          ("WITH old AS (SELECT id FROM orders) DELETE FROM orders;", "DELETE"), ("UPDATE OR IGNORE \"orders\" SET (total, paid) = (1, 2);", "UPDATE")):
+                          ("WITH old AS (SELECT id FROM orders) DELETE FROM orders;", "DELETE"), ("UPDATE orders SET paid = CASE WHEN paid IS NULL THEN 0 ELSE 1 END;", "UPDATE"),
+                          ("UPDATE orders SET paid = (SELECT 1 WHERE paid IS NULL);", "UPDATE"), ("UPDATE orders SET paid = 0 WHERE paid IS NULL OR id = 'a';", "UPDATE"),
+                          ("UPDATE orders SET total = (SELECT SUM(x) FROM lines WHERE y = 1), paid = 0;", "UPDATE"),
+                          ("DELETE FROM orders WHERE paid = 0;\nCREATE TABLE IF NOT EXISTS n (id TEXT PRIMARY KEY);\nDROP TABLE old_lines;\nALTER TABLE n RENAME TO orders;", "DELETE"),
+                          ("UPDATE OR IGNORE \"orders\" SET (total, paid) = (1, 2);", "UPDATE")):
             with self.subTest(sql):
-                self.assertEqual(self.check(add + sql + "\n"), f"{ONE}\n" + loses.format(2, kind))
+                self.assertEqual(self.check(add + sql + "\n").split("\nTo judge")[0], f"{ONE}\n" + loses.format(2, kind))
                 self.assertEqual(self.check("-- IRREVERSIBLE: paid twice\n" + add + sql + "\n"), "No finding.\n")
         for sql in ("UPDATE orders SET total = (SELECT 1 WHERE paid = 1);", "UPDATE orders SET paid = 0 WHERE paid IS NULL;",
-                    "CREATE TABLE IF NOT EXISTS b (id TEXT PRIMARY KEY);\nDELETE FROM b;"):
+                    "CREATE TABLE IF NOT EXISTS b (id TEXT PRIMARY KEY);\nDELETE FROM b;",
+                    "CREATE TABLE IF NOT EXISTS n (id TEXT PRIMARY KEY);\nALTER TABLE n RENAME TO b;\nDELETE FROM b;"):
             with self.subTest(sql):
                 self.assertEqual(self.check(add + sql + "\n"), "No finding.\n")
 

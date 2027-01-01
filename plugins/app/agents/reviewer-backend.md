@@ -21,7 +21,9 @@ You review Rust: where each piece lives, then its quality. Follow `${CLAUDE_PLUG
 
 **ADR guard** — a changed line that does what an accepted ADR rejects 🔴 `[DECISION]`: name it. The fix never touches the ADR.
 
-**Errors** — a missing record answered with the error of a database failure instead of a variant of its own 🔴. `anyhow` without `.context(…)` in `infrastructure/` 🟡.
+**Errors** — a missing record answered as a database failure, not by a variant of its own 🔴. `anyhow` without `.context(…)` in `infrastructure/` 🟡.
+
+**Flow** — a repository that calls a service 🔴.
 
 **Async** — `.await` while holding a `Mutex` / `RwLock` guard 🔴; `tokio::spawn` inside domain logic 🟡; an `async fn` that never awaits 🟡.
 
