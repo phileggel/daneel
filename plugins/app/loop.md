@@ -211,10 +211,10 @@ Then the dead code:
 Exit 1: each line is a finding; a kept item is named in `dead-code.keep`, with why. Exit 2:
 it could not run; say why.
 What they find is listed for the owner, not fixed: each with evidence and a verdict
-(file, fold, or drop and why), bugs first; no missing test or spec's wording. With them, each
-finding the batch's PRs left for the owner, its PR named. Each line is challenged before
-the owner sees it: read where it points, run where cheap. Except (method
-§ 5): users at risk; a waived finding, filed at once. Items the owner adds after it get a
+(file, fold, or drop and why), bugs first; no missing test or spec's wording. Except (method
+§ 5): users at risk; a waived finding, filed at once. Listed with them: what the batch's
+PRs left for the owner (finding or task), each with its PR. Each line is challenged first:
+read where it points, run where cheap. Items the owner adds after it get a
 second sweep, on what merged since (`<tag>` the commit the first
 read up to).
 

@@ -9,7 +9,7 @@ What a project must act on when it takes a new version of this plugin.
   class, a function, a component or an event. It no longer asks for an event's name.
   To take it: nothing at once; an older rule is reworded when a task changes it.
 - The batch sweep also lists what the batch's pull requests left for the owner, and the
-  agent challenges each line before the owner sees it (#463). Before, a finding dropped with
+  agent challenges each line before the owner sees it (#463). Before, a finding or a task left with
   "shown to the owner at the batch's end" was gathered by no step. To take it: nothing.
 - The table rebuild that SQLite's documentation prescribes is no longer a finding of
   `app:reviewer-sql` (#466): `PRAGMA foreign_keys` off before the transaction and on after
