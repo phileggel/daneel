@@ -91,7 +91,8 @@ class Lint(Check):
         for title, said in (("**ORD-020 — Refund**", "🔴 ORD-020 — its title ends with no scope the README allows: `(frontend)`, `(backend)`, `(frontend + backend)`"),
                             ("**ORD-020 — Refund (server)**", "🔴 ORD-020 — its title ends with no scope"),
                             ("**ORD-020 — Refund (backend + frontend)**", None), ("**ORD-020 (R2) — Refund (backend)**", None),
-                            ("**ORD-020** — removed: no refund", None), ("**ORD-020 — Removed**", None), ("**ORD-020** — removed (#12)", None),
+                            ("**ORD-020** — removed: no refund", None), ("**ORD-020 — Removed**", None), ("**ORD-020** — removed (#12)", None), ("**ORD-020** — removed in #12, no refund", None), ("**ORD-020** — removed by ADR-003", None),
+                            ("**ORD-020 — Deleted-order retention**", "🔴 ORD-020 — its title ends with no scope"),
                             ("**ORD-020 — Deleted orders stay listed**", "🔴 ORD-020 — its title ends with no scope"), ("**ORD-020: Refund (backend)**", "🟡 ORD-020 — its bold title is not `ORD-020 — Title`")):
             with self.subTest(title):
                 self.write("docs/spec/orders.md", SPEC.replace("**ORD-020 — Refund (backend)**", title))

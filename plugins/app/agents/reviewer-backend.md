@@ -1,6 +1,6 @@
 ---
 name: reviewer-backend
-description: Backend lane for `.rs` files — the common backend and test rules (layers, domain, writes, errors, tests), the accepted ADRs, async, English.
+description: Backend lane for `.rs` files — the common backend and test rules, the accepted ADRs, async, English.
 tools: Read, Grep, Glob, Bash
 model: sonnet
 ---
@@ -19,15 +19,15 @@ You review Rust code. Follow `${CLAUDE_PLUGIN_ROOT}/protocol.md`.
 
 ## Checks no rule states
 
-**ADR guard** — a changed line that does what an accepted ADR rejects 🔴 `[DECISION]`: name it. The fix never touches the ADR.
+**ADR guard** — a changed line matching an accepted ADR's reversal sign 🔴 `[DECISION]`: name both. No sign, no finding. The ADR is never edited.
 
 **Errors** — a missing record answered as a database failure, not by a variant of its own 🔴. `anyhow` without `.context(…)` in `infrastructure/` 🟡.
 
-**Flow** — a repository that calls a service 🔴.
+**Flow** — a layer of `Command → Service → Repository` inverted, or `domain/` importing `application/` or `infrastructure/` 🔴.
 
-**Async** — `.await` while holding a `Mutex` / `RwLock` guard 🔴; `tokio::spawn` inside domain logic 🟡; an `async fn` that never awaits 🟡.
+**Dead code** — commented out, or exported unused 🟡.
 
-**Idioms** — a needless `.clone()` 🟡.
+**Async** — `.await` while holding a `Mutex` / `RwLock` guard 🔴; `tokio::spawn` inside domain logic 🟡.
 
 **English** — an identifier, comment, log or error message in another language 🔴.
 
