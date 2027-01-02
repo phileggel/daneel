@@ -17,7 +17,9 @@ owner's yes (loop § 2): when the branch creates or removes a rule of a rules do
 adds a line to what is not a finding, or adds or removes an ADR (`proposal-view.py rules --since
 <target> --keys` lists each one's key), the pull request's body holds, for each key, a
 line with that key, the word `validated` and the `#NNN` of the issue or pull request
-whose comment records the yes; a line that denies (`not validated yet`) does not count. When the rebase moved the tested tree (the target advanced), the
+whose comment records the yes; a line that denies (`not validated yet`) does not count.
+While the target is red, only the pull request that closes the issue citing the failed
+run lands (`main-state.py` says what red is). When the rebase moved the tested tree (the target advanced), the
 rebased branch is pushed and the merge stops until CI has run on it, unless the rebase
 changed record files only (`record_paths`) or nothing at all.
 
@@ -65,6 +67,7 @@ else:
 HERE = Path(__file__).resolve().parent
 VIEW = HERE.parents[2] / "proposal-view" / "proposal-view.py"
 RERUN = f"python3 {HERE / 'merge.py'}"
+STATE = HERE.parents[2] / "scripts" / "main-state.py"
 WATCH = f"python3 {HERE / 'watch-pr.py'}"
 
 # What a project may set in `.claude/daneel.json` under `run-entry`, with its default.
@@ -593,12 +596,22 @@ def ensure_rules_validated(number: int, target: str) -> None:
     print(f"{GREEN}✓ PR #{number}: the owner validated {', '.join(keys)}.{NC}", file=sys.stderr)
 
 
+def ensure_target_not_red(number: int, target: str) -> None:
+    """Refuse the merge while the target is red now, unless this pull request is the fix."""
+    state = subprocess.run(
+        [sys.executable, str(STATE), "--branch", target, "--fixed-by", str(number)], capture_output=True, text=True, check=False
+    )
+    if state.returncode != 0:
+        fail(f"PR #{number} is not merged.", *state.stderr.strip().splitlines(), f"Then re-run `{RERUN}`.")
+
+
 def land_guarded(branch: str, target: str, before: str, after: str, config: dict) -> int:
     """The merge guard, then the merge: green checks on exactly these commits, every
-    finding graded, every new rule and ADR validated; only then does GitHub merge."""
+    finding graded, every new rule and ADR validated, the target not red; only then does GitHub merge."""
     number, head = ensure_checks_green(branch, target, before, after, config)
     ensure_findings_graded(number)
     ensure_rules_validated(number, target)
+    ensure_target_not_red(number, target)
     land_by_github(number, head, target, before, branch)
     return number
 

@@ -48,7 +48,7 @@ creates none under it.
 
 ## Step 2 — Ask first
 
-For every remaining item, before any starts (method § 2), in this order:
+For every remaining item, before any starts (method § 2), in order:
 
 1. `/app:design-proposal` for each item that changes what the user sees and is not
    `validated`. None asks before one page shows every `{out}`:
@@ -77,9 +77,9 @@ findings listed. Then, on the final `main`:
 
     bash ${CLAUDE_SKILL_DIR}/scripts/batch-end.sh
 
-Exit 1: say why; no batch tag: skip to the release.
+Exit 1: say why. `main` red: do as it prints, then run it again; else no batch tag: skip to the release.
 
-Then write the sweep's record to `{record}`, a scratchpad file;
+Write the sweep's record to `{record}`, a scratchpad file;
 `<date>` the tag's:
 
     gh issue create --label batch-audit --title "Batch <date>" --body-file {record}
@@ -93,7 +93,7 @@ Then the release due:
 
     python3 ${CLAUDE_PLUGIN_ROOT}/skills/release/scripts/release.py --preview
 
-Exit 0: one is due, its version and changelog printed. Exit 3: none.
+Exit 0: one is due, printed. Exit 3: none.
 
 Then the repository, one call each:
 
@@ -103,8 +103,8 @@ Then the repository, one call each:
     git stash list
     git worktree list
 
-Clean is: nothing uncommitted or untracked, `main` checked out and even with
-`origin/main`, no branch but `main`, no stash, no worktree but the main one. Repair nothing.
+Clean: nothing uncommitted or untracked, `main` checked out and even with
+`origin/main`, no other branch, no stash, no other worktree. Repair nothing.
 
 ## Step 5 — The owner's answers, then the closing brief, last
 

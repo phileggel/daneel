@@ -551,7 +551,64 @@ class Bare(unittest.TestCase):
 
 
 class BatchEnd(Bare):
-    """batch-end.sh against the bare repository."""
+    """batch-end.sh against the bare repository. A stand-in `gh` first on PATH answers the
+    runs of `main` (`runs`) and, once `board` is called, the one read of the Project."""
+
+    def setUp(self):
+        super().setUp()
+        base = Path(self.folder.name)
+        (base / "bin").mkdir()
+        self.env["PATH"] = f"{base / 'bin'}{os.pathsep}{self.env['PATH']}"
+        self.calls = base / "gh.calls"
+        self.stand_in("exit 1")
+        workflow = self.work / ".github/workflows/quality.yml"
+        workflow.parent.mkdir(parents=True)
+        workflow.touch()
+        self.git(self.work, "add", ".github")
+        self.git(self.work, "commit", "-q", "-m", "ci: check")
+        self.git(self.work, "push", "-q", "origin", "main")
+        self.runs()
+
+    def stand_in(self, project):
+        base = Path(self.folder.name)
+        (base / "bin/gh").write_text(
+            f'#!/bin/sh\ncase "$2" in\n*/actions/runs*) cat "{base}/runs"; exit ;;\nesac\n'
+            f'echo "$1 $2" >> "{base}/gh.calls"\n{project}\n', encoding="utf-8")
+        (base / "bin/gh").chmod(0o755)
+
+    def runs(self, *conclusions):
+        """The runs of `main`, oldest first; None: not finished."""
+        (Path(self.folder.name) / "runs").write_text("".join(json.dumps({
+            "id": n, "name": "Quality", "path": ".github/workflows/quality.yml", "conclusion": conclusion,
+            "status": "completed" if conclusion else "in_progress", "head_sha": "abc12345",
+            "created_at": f"2026-01-17T0{n}:00:00Z", "html_url": f"https://github.com/acme/shop/actions/runs/{n}"}) + "\n"
+            for n, conclusion in enumerate(conclusions, 1)), encoding="utf-8")
+
+    def test_a_red_main_is_not_tagged(self):
+        self.runs("success", "failure")
+        ended = self.batch_end()
+        self.assertEqual((ended.returncode, ended.stdout), (1, ""))
+        self.assertIn("main is red: Quality failed on abc1234: https://github.com/acme/shop/actions/runs/2", ended.stderr)
+        self.assertIn("batch-end: nothing is tagged", ended.stderr)
+        self.assertEqual(self.git(self.origin, "tag").stdout, "")
+
+    def test_a_run_not_finished_is_named_and_the_batch_tagged(self):
+        self.runs("success", None)
+        ended = self.batch_end()
+        self.assertEqual(ended.returncode, 0)
+        self.assertIn("main: Quality is not finished on abc1234", ended.stderr)
+        self.assertEqual(len(self.git(self.origin, "tag").stdout.split()), 1)
+
+    def test_a_branch_that_deletes_the_failed_workflow_hides_nothing(self):
+        self.runs("failure")
+        (self.work / ".github/workflows/quality.yml").unlink()
+        state = subprocess.run(["python3", str(SKILLS.parent / "scripts/main-state.py")], cwd=self.work, capture_output=True, text=True, env=self.env)
+        self.assertEqual(state.returncode, 1)
+
+    def test_a_main_green_again_is_tagged(self):
+        self.runs("failure", "success")
+        self.assertEqual(self.batch_end().returncode, 0)
+        self.assertEqual(len(self.git(self.origin, "tag").stdout.split()), 1)
 
     def batch_end(self):
         return subprocess.run(["bash", str(SCRIPTS / "batch-end.sh")], cwd=self.work, capture_output=True, text=True, env=self.env)
@@ -617,12 +674,7 @@ class BatchEnd(Bare):
         (base / "answer.json").write_text(json.dumps({"data": {"repositoryOwner": {"projectV2": {
             "id": "P_1", "status": {"id": "F_status", "options": []}, "batch": {"id": "F_batch"},
             "items": {"pageInfo": {"hasNextPage": False, "endCursor": None}, "nodes": nodes}}}}}), encoding="utf-8")
-        (base / "bin").mkdir(exist_ok=True)
-        answer = f'cat "{base}/answer.json"' if answers else "echo 'HTTP 502' >&2\nexit 1"
-        (base / "bin/gh").write_text(f'#!/bin/sh\necho "$1 $2" >> "{base}/gh.calls"\n{answer}\n', encoding="utf-8")
-        (base / "bin/gh").chmod(0o755)
-        self.env["PATH"] = f"{base / 'bin'}{os.pathsep}{self.env['PATH']}"
-        self.calls = base / "gh.calls"
+        self.stand_in(f'cat "{base}/answer.json"' if answers else "echo 'HTTP 502' >&2\nexit 1")
 
     def test_the_tag_takes_the_batch_s_name_on_the_project(self):
         """One name for a batch, on the board and in its tag (#382), whatever the day it ends."""

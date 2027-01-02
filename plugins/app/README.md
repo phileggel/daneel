@@ -53,6 +53,8 @@ key, a migration of `main` edited) and `scripts/adr-check.py` about the folder o
 (§ The checks of the common rules);
 `scripts/dead-code.py` lists, once a batch at the batch sweep, the commands no frontend
 code calls and the Rust items with no production caller (§ Dead code);
+`scripts/main-state.py` says whether `main` is red now: `batch-end.sh` then refuses, and so
+does `merge.py`, except for the pull request that fixes it;
 `scripts/pin-check.py`, a link to `flow`'s script (its README describes it), checks the
 plugins' versions at the start of `/app:run-batch` and of `/app:run-entry` outside a batch;
 `scripts/review-lanes.sh` reads changed paths on

@@ -4,6 +4,12 @@ What a project must act on when it takes a new version of this plugin.
 
 ## Unreleased
 
+- While `main` is red, `merge.py` and `batch-end.sh` refuse (#424): the last finished run
+  that a push to `main` started has failed, for one of the workflows. Before, a batch went
+  on and was tagged with nobody reading it. The refusal gives the run's link; only the pull
+  request that closes an issue citing that link merges, and the others merge once `main` is
+  green. A failure followed by a green run stops nothing, and `batch-end.sh` names a run that is
+  not finished. To take it: nothing.
 - A new common rule, FE-29 (#470): the button that sends a form stays active except while
   the form is being sent, and a refusal shows every field to correct at once, each under its
   field. BE-21 adds that a refusal of typed fields names every invalid one in one answer.
