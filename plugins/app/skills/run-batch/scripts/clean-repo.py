@@ -114,7 +114,7 @@ def clean() -> list[str]:
         left.append(f"{MAIN} is not checked out: {here or 'no branch'} is")
     if MAIN in local and local[MAIN] != remote.get(MAIN):
         left.append(f"{MAIN} is not even with origin/{MAIN}")
-    changed = [entry for entry in read("git", "status", "--porcelain", "-z").split("\0") if entry]
+    changed = read("git", "status", "--porcelain", "--untracked-files=all").splitlines()
     if changed:
         left.append(f"uncommitted or untracked: {len(changed)} file(s)")
     left += [f"stash: {line}" for line in read("git", "stash", "list").splitlines()]

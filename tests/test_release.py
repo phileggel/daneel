@@ -859,8 +859,10 @@ print(json.dumps([pull for pull in json.load(open({str(base / 'pulls.json')!r}))
         self.git(self.work, "switch", "-q", "feat/12-cancel")
         (self.work / "a").write_text("x", encoding="utf-8")
         self.git(self.work, "stash", "-q", "-u", "-m", "mocks")
-        (self.work / "b").write_text("x", encoding="utf-8")
-        self.assertEqual(self.clean(3), ["left: main is not checked out: feat/12-cancel is", "left: uncommitted or untracked: 1 file(s)",
+        (self.work / "new").mkdir()
+        for name in ("b", "c"):
+            (self.work / "new" / name).write_text("x", encoding="utf-8")
+        self.assertEqual(self.clean(3), ["left: main is not checked out: feat/12-cancel is", "left: uncommitted or untracked: 2 file(s)",
                                          "left: stash: stash@{0}: On feat/12-cancel: mocks"])
         self.assertEqual(self.heads(self.work), ["feat/12-cancel", "main"])
 
