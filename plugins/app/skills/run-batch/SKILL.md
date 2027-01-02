@@ -34,13 +34,13 @@ loop, `${CLAUDE_SKILL_DIR}/../../loop.md`, § 1 and § 8). Settings (`.claude/da
 otherwise stop and report.
 
 `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/pin-check.py`. Exit 1: a plugin is
-not the version the project pins; stop and report its lines. Exit 2: it could not
+not at its pin; stop and report its lines. Exit 2: it could not
 check; say why and go on.
 
 ## Step 1 — Read the batch and show it
 
 `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/project.py batch`: the batch's items in row order, each
-with its Status (exit 1: refused; stop and report its reason).
+with its Status (exit 1: stop and report why).
 `TaskCreate` one task per item not Done, in order, then "Batch end", "Flow audit" and
 "Closing brief".
 Mark each task `in_progress` when it starts, `completed` once merged; `/app:run-entry`
@@ -48,14 +48,15 @@ creates none under it.
 
 ## Step 2 — Ask first
 
-For every remaining item, before any starts (method § 2), in order:
+Before any item starts (method § 2), in order:
 
 1. `/app:design-proposal` for each item that changes what the user sees and is not
    `validated`. None asks before one page shows every `{out}`:
    `python3 ${CLAUDE_PLUGIN_ROOT}/proposal-view/proposal-view.py mocks --out {page} {out}`.
 2. `/app:spec-proposal` for each item whose Spec is `needed`. None asks before one page
    shows every `{draft}`:
-   `python3 ${CLAUDE_PLUGIN_ROOT}/proposal-view/proposal-view.py diff --first {scenarios} --for 123,124 --out {page} {draft}`, plus `--images`.
+   `python3 ${CLAUDE_PLUGIN_ROOT}/proposal-view/proposal-view.py diff --first {scenarios} --for 123,124 --out {page} {draft123} {draft124}`,
+   drafts in the tickets' order, plus the skill's `--images <png>`.
 3. `/app:software-design` once, with every remaining item.
 4. What the decision scan leaves open, one question at a time.
 
@@ -64,8 +65,8 @@ Write each answer on its issue. An item not validated goes back to Ready
 
 ## Step 3 — Run the items
 
-For each remaining ready item, in order: `/app:run-entry #123` (the next may be
-prepared while one waits, loop § 7).
+For each remaining ready item, in order: `/app:run-entry #123` (prepare the
+next while one waits, loop § 7).
 
 Stop, and say where, when `/app:run-entry` stops by its own rules (method § 4). An item not ready is named and skipped.
 

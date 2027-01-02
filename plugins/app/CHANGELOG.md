@@ -8,8 +8,9 @@ What a project must act on when it takes a new version of this plugin.
   given to the owner as a private claude.ai artifact, whose comments the agent reads before
   it records the answer (#502). `proposal-view.py` prints it after each page; no setting
   turns it on or off, and a session without the artifact tools keeps the local page.
-  To take it: nothing. The mocks and the words of a spec then leave the machine, for a page
-  only its owner can open: they hold invented data alone, as before.
+  To take it: know that every page then leaves the machine, for one only its owner can
+  open: the mocks and the scenarios, which hold invented data alone, but also the folder
+  trees, the rules, the ADRs and the audit's report.
 - The scenarios page is ordered by ticket, each scenario one block, its steps on the left
   and its result on the right; what is not to review ends the page, folded (#502). `diff`
   takes `--images`, a mock's image shown above its ticket's scenarios. All the pages share
