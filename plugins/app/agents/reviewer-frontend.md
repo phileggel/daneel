@@ -18,7 +18,7 @@ You review React and TypeScript code. Follow `${CLAUDE_PLUGIN_ROOT}/protocol.md`
 
 ## Checks no rule states
 
-**ADR guard** — a changed line matching an accepted ADR's reversal sign 🔴 `[DECISION]`: name both. No sign, no finding. The ADR is never edited.
+**ADR guard** — a changed line matching an accepted ADR's reversal sign 🔴 `[DECISION]`: name the ADR and the sign. No sign, no finding. The fix never edits, waives or supersedes the ADR.
 
 **Dead code** — commented out, or exported unused 🟡.
 
