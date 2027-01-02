@@ -64,7 +64,7 @@ Write each answer on its issue. An item not validated goes back to Ready
 For each remaining ready item, in order: `/app:run-entry #123` (the next may be
 prepared while one waits, loop § 7).
 
-Stop, and say where, when `/app:run-entry` stops by its own rules (method § 4).
+Stop, and say where, when `/app:run-entry` stops (method § 4).
 
 ## Step 4 — End the batch
 
@@ -88,7 +88,7 @@ written, the last four empty when there is nothing:
 - `## What a user will notice`: `- **Theme**: what changes (PR #123)`, in the user's words; or "Nothing".
 - `## Repository`: the `left:` lines, each after `- `, or why they were not read.
 - `## To look at`: what went wrong.
-- `## Possible tickets`: one `- ` line per finding to file, the checks' or the audit's.
+- `## Possible tickets`: one `- ` line per finding to file.
 - `## Other questions`: the audit's others.
 
 Then `{page}`, another (exit 1: say why, go on):
@@ -103,10 +103,10 @@ Exit 0: one is due. Exit 3: none.
 
 ## Step 5 — The owner's answers, then the closing brief
 
-Ask once which of the checks' findings to file (method § 5). Then the audit's
+Ask once which checks' findings to file (method § 5). Then the audit's
 open questions and the yes for its proposed task, one at a time; that yes creates it,
-labelled `flow` and `owner-asked` (method § 2). Then the rules and
-ADRs changed: each one the owner refuses is filed, `owner-asked`, to put
+labelled `flow` and `owner-asked` (method § 2). Then the changed rules
+and ADRs: each the owner refuses is filed, `owner-asked`, to put
 the text back.
 
 Take the answered lines off `{summary}`, then run the page again. No page: the brief also
@@ -115,6 +115,8 @@ says what a user notices, the checks' findings and the `left:` lines.
 Empty this session's scratchpad, no other:
 
     python3 ${CLAUDE_SKILL_DIR}/scripts/clean-scratch.py {scratchpad} --keep {page}
+
+The brief gives its `left:` lines (exit 3) or error (exit 1).
 
 The run says last: each issue shipped with its PR, what was left — skipped,
 stopped or not ready — with why, the flow audit's verdict, and the release

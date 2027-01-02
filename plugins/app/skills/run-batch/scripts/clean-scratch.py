@@ -2,11 +2,14 @@
 """Empty the scratchpad of the session that ends a batch.
 
 Everything in it goes, repositories made there included, but what is listed under `left:`:
-- a repository with a remote that holds uncommitted or untracked work, a stash, or a commit
-  its remote lacks; a remote that is itself a folder of the scratchpad is none;
+- a repository with a remote, or a worktree of one, that holds uncommitted or untracked work, a
+  stash, or a commit its remote lacks, wherever it is, and with a worktree the repository that
+  holds its commits; a remote that is itself a folder of the scratchpad is none;
 - a worktree of a repository outside the scratchpad;
 - a repository git cannot read;
 - each `--keep <path>`.
+
+A bare repository goes: nothing in it tells a commit its remote lacks.
 
 Refused, nothing deleted: a path that is not a session's scratchpad (an absolute path to a
 folder named `scratchpad`, of this user, no link) or that holds the folder it is run from.
@@ -44,32 +47,36 @@ def made_here(repository: Path, url: str, scratchpad: Path) -> bool:
     return url.startswith(("/", ".", "file://")) and (repository / url.removeprefix("file://")).resolve().is_relative_to(scratchpad)
 
 
-def work_in(repository: Path, scratchpad: Path) -> str:
-    """What a repository holds that exists nowhere else; "": nothing."""
+def work_in(repository: Path, scratchpad: Path) -> tuple[str, Path]:
+    """(what a repository holds that exists nowhere else, "": nothing; the folder that holds its commits)."""
+    home = repository
     try:
-        if (repository / ".git").is_file():
+        if (repository / ".git").is_file():  # a worktree, a submodule
             common = (repository / git(repository, "rev-parse", "--git-common-dir").strip()).resolve()
-            return "" if common.is_relative_to(scratchpad) else "a worktree of a repository outside the scratchpad"
+            if not common.is_relative_to(scratchpad):
+                return "a worktree of a repository outside the scratchpad", home
+            home = common.parent if common.name == ".git" else common
         urls = [line.split("\t", 1)[1].rsplit(" ", 1)[0] for line in git(repository, "remote", "-v").splitlines()]
-        if all(made_here(repository, url, scratchpad) for url in urls):
-            return ""
-        if git(repository, "status", "--porcelain"):
-            return "uncommitted work"
+        if all(made_here(home, url, scratchpad) for url in urls):
+            return "", home
+        if git(repository, "status", "--porcelain", "--untracked-files=normal"):
+            return "uncommitted work", home
         if git(repository, "stash", "list"):
-            return "a stash"
+            return "a stash", home
         # An empty repository has no HEAD to read.
-        head = ["HEAD"] if git(repository, "for-each-ref", "--count=1") else []
-        return "a commit its remote lacks" if head and git(repository, "rev-list", "-1", *head, "--branches", "--not", "--remotes") else ""
+        if git(repository, "for-each-ref", "--count=1") and git(repository, "rev-list", "-1", "HEAD", "--branches", "--not", "--remotes"):
+            return "a commit its remote lacks", home
+        return "", home
     except Stop as stop:
-        return f"git cannot read it: {stop}"
+        return f"git cannot read it: {stop}", home
 
 
 def repositories(folder: Path):
-    """Each repository under a folder, one inside another apart; a link is not followed."""
+    """Each repository under a folder, the folder and one inside another included; a link is not followed."""
     for here, folders, files in os.walk(folder):
         if ".git" in folders or ".git" in files:
-            folders.clear()
             yield Path(here)
+        folders[:] = [name for name in folders if name != ".git"]
 
 
 def delete(path: Path, kept: set[Path]) -> None:
@@ -97,9 +104,13 @@ def empty(scratchpad: Path, keep: list[Path]) -> list[str]:
     scratchpad = scratchpad.resolve()
     if Path.cwd().is_relative_to(scratchpad):
         raise Stop("run it from the project's checkout, not from the scratchpad")
-    left = {repository: why for repository in repositories(scratchpad) if (why := work_in(repository, scratchpad))}
-    kept = set(left) | {path.resolve() for path in keep}
-    for held in list(scratchpad.iterdir()):
+    left, kept = {}, {path.resolve() for path in keep}
+    for repository in repositories(scratchpad):
+        why, home = work_in(repository, scratchpad)
+        if why:
+            left[repository] = why
+            kept |= {repository, home}
+    for held in [] if scratchpad in kept else list(scratchpad.iterdir()):
         try:
             delete(held, kept)
         except OSError as error:

@@ -85,6 +85,38 @@ class CleanScratch(unittest.TestCase):
         self.assertEqual(sorted(path.name for path in (self.pad / "deep").iterdir()), ["ahead", "broken", "changed", "detached", "new", "stashed", "tree"])
         self.assertEqual((new / "b").read_text(encoding="utf-8"), "y")
 
+    def test_a_worktree_of_a_clone_made_here_keeps_its_work_and_the_clone(self):
+        for name, work in (("edited", lambda tree: (tree / "a").write_text("y", encoding="utf-8")),
+                           ("detached", lambda tree: self.git(tree, "commit", "-q", "--allow-empty", "-m", "two"))):
+            clone, tree = self.clone(f"{name}/clone"), self.pad / name / "tree"
+            self.git(clone, "worktree", "add", "-q", "--detach", str(tree))
+            work(tree)
+        idle = self.clone("idle/clone")
+        self.git(idle, "worktree", "add", "-q", "--detach", str(self.pad / "idle/tree"))
+        self.assertEqual(self.clean(3), [f"left: {self.pad}/detached/tree: a commit its remote lacks", f"left: {self.pad}/edited/tree: uncommitted work",
+                                         "the scratchpad is emptied, all but that"])
+        self.assertEqual(sorted(str(path.relative_to(self.pad)) for path in self.pad.glob("*/*")), ["detached/clone", "detached/tree", "edited/clone", "edited/tree"])
+        self.git(self.pad / "detached/tree", "log", "-1")  # its commits are still read
+
+    def test_a_clone_inside_another_repository_is_checked_too(self):
+        outer = self.repository(self.pad / "trial")
+        inner = self.clone("trial/deep/inner")
+        self.git(inner, "commit", "-q", "--allow-empty", "-m", "two")
+        self.assertEqual(self.clean(3)[0], f"left: {inner}: a commit its remote lacks")
+        self.assertEqual((inner.exists(), (outer / "a").exists()), (True, False))
+
+    def test_a_scratchpad_that_is_itself_a_clone_with_work_is_left_whole(self):
+        self.git(self.pad, "clone", "-q", str(self.project), ".")
+        (self.pad / "b").write_text("x", encoding="utf-8")
+        self.assertEqual(self.clean(3)[0], f"left: {self.pad}: uncommitted work")
+        self.assertTrue((self.pad / "a").exists() and (self.pad / "b").exists())
+
+    def test_untracked_work_is_seen_whatever_the_user_s_settings(self):
+        clone = self.clone("spec")
+        self.git(clone, "config", "status.showUntrackedFiles", "no")
+        (clone / "b").write_text("x", encoding="utf-8")
+        self.assertEqual(self.clean(3)[0], f"left: {clone}: uncommitted work")
+
     def test_what_keep_names_stays(self):
         (self.pad / "pages").mkdir()
         for name in ("page.html", "other.html"):
