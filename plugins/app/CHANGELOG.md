@@ -2,6 +2,15 @@
 
 What a project must act on when it takes a new version of this plugin.
 
+## Unreleased
+
+- `push.py` fetches `main` before a branch's first push, and does not push a branch behind
+  it (#514): it prints the rebase to run. Before, the branch was rebased after its first
+  CI run, which then ran again. A `main` that moved by `run-entry.record_paths` alone holds
+  nothing. To take it: nothing.
+- `clean-scratch.py` also keeps and lists a repository with no remote that lies inside a
+  clone, unless it is empty. Before, its uncommitted work was deleted with the clone. To take it: nothing.
+
 ## app 0.33.0 — 2027-01-02
 
 - At the very end of a batch, `run-batch` empties its session's scratchpad (#510): builds,

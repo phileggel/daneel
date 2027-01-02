@@ -5,7 +5,7 @@ Everything in it goes, repositories made there included, but what is listed unde
 - a repository with a remote, or a worktree of one, that holds uncommitted or untracked work, a
   stash, or a commit its remote lacks, wherever it is, and with a worktree the repository that
   holds its commits; a remote that is a repository of the scratchpad counts only when it has
-  such a remote itself;
+  such a remote itself, and a repository inside one that has a remote counts as it does;
 - a bare repository with a remote: nothing in it tells a commit its remote lacks;
 - a worktree of a repository outside the scratchpad, a repository with a worktree outside it;
 - a repository that has a remote, and a setting of its own that git does not write when it
@@ -84,7 +84,9 @@ def work_in(repository: Path, scratchpad: Path) -> tuple[str, Path]:
         trees = [Path(line.removeprefix("worktree ")) for line in git(repository, "worktree", "list", "--porcelain").splitlines() if line.startswith("worktree ")]
         if any(tree.exists() and not tree.resolve().is_relative_to(scratchpad) for tree in trees):
             return "a worktree of it is outside the scratchpad", home
-        if not comes_from_outside(home, scratchpad):
+        # One inside a clone holds the clone's work, which the clone's own state does not show.
+        around = [above for above in repository.parents if above.is_relative_to(scratchpad) and (above / ".git").exists()]
+        if not any(comes_from_outside(one, scratchpad) for one in (home, *around)):
             return "", home
         if not (repository / ".git").exists():
             return "a bare repository, which cannot tell a commit its remote lacks", home

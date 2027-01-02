@@ -129,7 +129,7 @@ One commit (the commit rules): `git add <path>`, `git commit -m <title>`.
 
 ## Step 8 — PR and checks
 
-- Every push: `python3 ${CLAUDE_SKILL_DIR}/scripts/push.py` (exit 1: a PR is open; 2: not pushed; 3: `checks.py` failed; do as it prints). The body (loop § 1, The PR):
+- Every push: `python3 ${CLAUDE_SKILL_DIR}/scripts/push.py` (exit 1: PR open, `main` moved; 2: not pushed; 3: `checks.py` failed; do as it prints). The body (loop § 1, The PR):
   `python3 ${CLAUDE_SKILL_DIR}/scripts/grades.py <file>` until exit 0; `gh pr create --body-file <file>`.
 - `python3 ${CLAUDE_SKILL_DIR}/scripts/watch-pr.py` in background: exit 0 green, 1 a
   check failed, 2 GitHub unreachable, 3 timed out, 4 not open, 5 GitHub never reached the
