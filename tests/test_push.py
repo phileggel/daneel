@@ -20,11 +20,14 @@ SPEC = importlib.util.spec_from_file_location(
     "push", Path(__file__).resolve().parents[1] / "plugins/app/skills/run-entry/scripts/push.py"
 )
 push = importlib.util.module_from_spec(SPEC)
-SPEC.loader.exec_module(push)
+with mock.patch.object(sys, "path", [str(Path(SPEC.origin).parent), *sys.path]):  # as when it is run
+    SPEC.loader.exec_module(push)
 
 BRANCH = ["git", "branch", "--show-current"]
 ON_REMOTE = ["git", "ls-remote", "--exit-code", "origin", "refs/heads/feat/124-refund"]
 PULLS = ["gh", "pr", "list", "--state", "open", "--limit", "100", "--json", "number,title,headRefName,author"]
+FETCH = ["git", "fetch", "--quiet", "origin", "main"]
+MISSING = ["git", "rev-list", "--count", "HEAD..origin/main"]
 PUSH = ["git", "push", "-u", "origin", "HEAD"]
 CHECKS = [sys.executable, str(Path(__file__).resolve().parents[1] / "plugins/app/scripts/checks.py")]
 AGAIN = f"python3 {SPEC.origin}"
@@ -44,6 +47,8 @@ class Push(unittest.TestCase):
             tuple(BRANCH): (0, branch + "\n", ""),
             tuple(["git", "ls-remote", "--exit-code", "origin", f"refs/heads/{branch}"]): (0 if on_remote else 2, "", ""),
             tuple(PULLS): (0, json.dumps(list(pulls)), ""),
+            tuple(FETCH): (0, "", ""),
+            tuple(MISSING): (0, "0\n", ""),
             tuple(BASE): (0, "ba5e\n", ""),
             tuple(TITLES): (0, "feat: a refund\n", ""),
             tuple(CHECKS): (0, "size-check: 0 failure(s)\n", ""),
@@ -67,7 +72,7 @@ class Push(unittest.TestCase):
     def test_a_first_push_with_no_pull_request_open_is_made(self):
         code, said, ran = self.push()
         self.assertEqual(code, 0)
-        self.assertEqual(ran, [BRANCH, ON_REMOTE, PULLS, BASE, TITLES, CHECKS, PUSH])
+        self.assertEqual(ran, [BRANCH, ON_REMOTE, PULLS, FETCH, MISSING, BASE, TITLES, CHECKS, PUSH])
         self.assertIn("[new branch]", said)
 
     def test_a_first_push_beside_an_open_pull_request_is_held_and_says_what_to_do(self):
@@ -140,6 +145,7 @@ class Push(unittest.TestCase):
         unread = {
             "the remote": {tuple(ON_REMOTE): (128, "", "fatal: unable to access origin")},
             "the pull requests": {tuple(PULLS): (1, "", "error connecting to api.github.com")},
+            "the head of `main`": {tuple(FETCH): (128, "", "fatal: unable to access origin")},
             "what is no list": {tuple(PULLS): (0, '{"message": "Bad credentials"}', "")},
             "a command that does not run": {tuple(BRANCH): push.Unread("`git branch --show-current` did not run: no git")},
         }
@@ -194,6 +200,8 @@ class Folds(unittest.TestCase):
             if command == ON_REMOTE:
                 held = f"{on_remote}\trefs/heads/feat/124-refund\n" if isinstance(on_remote, str) else ""
                 return subprocess.CompletedProcess(command, 0 if on_remote else 2, held, "")
+            if command == FETCH:
+                return subprocess.CompletedProcess(command, 0, "", "")
             if command == PULLS:
                 return subprocess.CompletedProcess(command, 0, "[]", "")
             if command == CHECKS:
@@ -207,6 +215,60 @@ class Folds(unittest.TestCase):
         with mock.patch.object(push, "run", run), contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
             code = push.main(list(args))
         return code, out.getvalue(), ran
+
+
+class BehindMain(Folds):
+    """Daneel ticket #514: a branch pushed one commit behind `main` was rebased once green,
+    and CI ran a second time."""
+
+    def moved(self, *names):
+        """`main` moves by one commit that changes these files; the branch has one of its own."""
+        self.commit("feat: a refund", "pay")
+        self.git("checkout", "-q", "main")
+        for name in names:
+            Path(name).parent.mkdir(parents=True, exist_ok=True)
+            Path(name).write_text("x\n", encoding="utf-8")
+        self.git("add", "-A")
+        self.git("commit", "-q", "-m", "fix: later")
+        self.git("update-ref", "refs/remotes/origin/main", "HEAD")
+        self.git("checkout", "-q", "feat/124-refund")
+
+    def test_a_first_push_behind_main_is_held_and_says_the_rebase(self):
+        self.moved("src/a.rs", "docs/adr/001.md")
+        head = self.git("rev-parse", "HEAD")
+        code, said, ran = self.push("--beside", "123")
+        self.assertEqual(code, 1, said)
+        self.assertEqual(self.git("rev-parse", "HEAD"), head)
+        self.assertNotIn(CHECKS, ran)
+        self.assertNotIn(PUSH, ran)
+        self.assertIn("`feat/124-refund` lacks 1 commit(s) of `main`", said)
+        self.assertIn(f"    git pull --rebase origin main\n    {AGAIN} --beside 123\n", said)
+        self.git("rebase", "-q", "origin/main")
+        code, said, ran = self.push()
+        self.assertEqual((code, ran[-1]), (0, PUSH), said)
+
+    def test_a_main_that_moved_by_record_files_alone_holds_nothing(self):
+        self.moved("docs/adr/001.md")
+        code, said, ran = self.push()
+        self.assertEqual((code, ran[-1]), (0, PUSH), said)
+
+    def test_the_record_files_are_the_project_s_own(self):
+        self.moved("docs/log.md")
+        self.assertEqual(self.push()[0], 1)
+        Path(".claude").mkdir()
+        Path(".claude/daneel.json").write_text('{"run-entry": {"record_paths": ["docs/log.md"]}}', encoding="utf-8")
+        self.assertEqual(self.push()[0], 0)
+        Path(".claude/daneel.json").write_text('{"run-entry": {"record_path": []}}', encoding="utf-8")
+        with contextlib.redirect_stderr(io.StringIO()):
+            code, _, ran = self.push()
+        self.assertEqual(code, 2)
+        self.assertNotIn(PUSH, ran)
+
+    def test_a_later_push_behind_main_is_made(self):
+        self.moved("src/a.rs")
+        code, said, ran = self.push(on_remote=self.git("rev-parse", "HEAD"))
+        self.assertEqual((code, ran[-1]), (0, PUSH), said)
+        self.assertNotIn(FETCH, ran)
 
 
 class FirstPushFolds(Folds):

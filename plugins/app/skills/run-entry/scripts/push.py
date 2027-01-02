@@ -1,13 +1,16 @@
 #!/usr/bin/env python3
 """Push the task's branch once the checks of the common rules pass, and hold its first
-push while another pull request is open.
+push while another pull request is open or the branch is behind `main`.
 
 Run-entry pushes with it (Step 8, loop § 7). Every push runs the plugin's `checks.py`
 first: a `fixup!` pushed after the first push is checked as the first commit was, and a
 fault the checks find costs no round of CI. A branch pushed beside an open pull request
 is behind `main` once that one lands. The agent may not force-push, so the landing script
 rebases the branch and CI, with its reviewers, runs a second time. Held here, the branch
-is rebased locally once the other pull request has landed, and CI runs once.
+is rebased locally once the other pull request has landed, and CI runs once. A first push
+of a branch that does not hold the head of `origin/main`, fetched then, is held for the
+same reason, except when `main` moved by record files only (`run-entry.record_paths`),
+after which the landing script asks for no new run.
 
 A first push folds the branch's `fixup!` commits into the commits they name, before the
 checks. Pushed as they are, they would be folded by the landing script, and CI would run
@@ -24,7 +27,7 @@ Use:  python3 push.py                 push the current branch
       python3 push.py --beside 917    its first push, beside pull request 917
 Exit: 0 pushed
       1 not pushed: a pull request is open and the remote does not hold the branch yet
-        (each one is printed, then what to do)
+        (each one is printed, then what to do), or `main` has moved since the branch left it
       2 not pushed: `main` or no branch is checked out, git or GitHub could not be read,
         a `fixup!` could not be folded (the branch is as it was), or git refused the push
         (the reason is printed, then what to do)
@@ -35,8 +38,8 @@ A first push is one of a branch the remote does not hold (`git ls-remote`); any 
 push is made without a look at the pull requests. Dependabot's pull requests hold
 nothing. `--beside`, which may be given several times, names an open pull request that
 is not this session's to land: the owner's, another session's, one that waits on the
-owner. It holds nothing either, and the task's pull request says so in its body. A push
-that is held runs no check. The pushes are `git push -u origin HEAD` and, after a later
+owner. It holds nothing either, and the task's pull request says so in its body. A branch
+behind `main` is still held. A push that is held runs no check. The pushes are `git push -u origin HEAD` and, after a later
 push's fold, `git push --force-with-lease=<branch>:<the remote's head> origin <branch>`.
 """
 
@@ -48,6 +51,8 @@ import os
 import subprocess
 import sys
 from pathlib import Path
+
+import merge
 
 PUSHED, HELD, NOT_PUSHED, REFUSED = 0, 1, 2, 3
 
@@ -99,6 +104,22 @@ def open_beside(beside: list[int]) -> list[dict]:
                 if (pull.get("author") or {}).get("login") not in DEPENDABOT_LOGINS and pull["number"] not in beside]
     except (ValueError, TypeError, KeyError, AttributeError) as error:
         raise Unread(f"`gh pr list` gave no list of pull requests: {error}") from error
+
+
+def behind() -> int:
+    """How many commits of `main` the branch lacks, `main` fetched first; 0 too when they
+    change record files only."""
+    read(["git", "fetch", "--quiet", "origin", MAIN])
+    missing = int(read(["git", "rev-list", "--count", "HEAD..origin/main"]).stdout)
+    if not missing:
+        return 0
+    base = read(["git", "merge-base", "origin/main", "HEAD"]).stdout.strip()
+    moved = read(["git", "diff", "--name-only", "--no-renames", "-z", base, "origin/main"]).stdout.split("\0")
+    try:
+        records = merge.settings(merge.root())["record_paths"]
+    except SystemExit as error:  # it has said which setting
+        raise Unread("the project's settings could not be read") from error
+    return 0 if merge.record_files_only([name for name in moved if name], records) else missing
 
 
 def to_fold(base: str) -> list[str]:
@@ -180,6 +201,7 @@ def main(argv: list[str] | None = None) -> int:
         first = on_remote.returncode == NO_SUCH_BRANCH
         remote_head = "" if first else (on_remote.stdout.split() or [""])[0]
         held_by = open_beside(args.beside) if first else []
+        missing = behind() if first and not held_by else 0
     except Unread as error:
         print(f"push.py: not pushed: {error}", file=sys.stderr)
         return NOT_PUSHED
@@ -196,6 +218,12 @@ def main(argv: list[str] | None = None) -> int:
         print(f"    {AGAIN} {numbers}")
         return HELD
     again = " ".join([AGAIN, *(f"--beside {number}" for number in args.beside)])
+    if missing:
+        print(f"push.py: not pushed: `{branch}` lacks {missing} commit(s) of `main`, and CI would run again once it is rebased."
+              " Rebase it and push, each its own call:")
+        print("    git pull --rebase origin main")
+        print(f"    {again}")
+        return HELD
     unfolded = None  # the head a later push's fold rewrote: the branch returns to it unless pushed
     try:
         if first:

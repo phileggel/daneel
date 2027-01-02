@@ -144,6 +144,16 @@ class CleanScratch(unittest.TestCase):
         self.assertEqual(self.clean(3)[0], f"left: {self.pad}/held.git: a bare repository, which cannot tell a commit its remote lacks")
         self.assertEqual([path.name for path in self.pad.iterdir()], ["held.git"])
 
+    def test_a_repository_with_no_remote_inside_a_clone_stays(self):
+        clone = self.clone("spec")
+        inner = self.repository(clone / "held")
+        self.git(clone, "add", "held")  # a gitlink: the clone's state does not show its files
+        self.git(clone, "commit", "-q", "-m", "two")
+        self.git(clone, "update-ref", "refs/remotes/origin/main", "HEAD")
+        (inner / "a").write_text("y", encoding="utf-8")
+        self.assertEqual(self.clean(3), [f"left: {inner}: uncommitted work", "the scratchpad is emptied, all but that"])
+        self.assertEqual((inner / "a").read_text(encoding="utf-8"), "y")
+
     def test_a_commit_only_a_tag_reaches_stays(self):
         clone = self.clone("spec")
         self.git(clone, "commit", "-q", "--allow-empty", "-m", "two")
