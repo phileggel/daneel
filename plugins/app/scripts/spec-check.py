@@ -95,7 +95,8 @@ PLACES_SHOWN = 5
 
 
 TITLED = re.compile(rf"\*\*{SHAPE}(?: \([^()]*\))? — ([^*]*[^*\s])\s*\*\*(.*)")
-REMOVED = re.compile(rf"\*\*{SHAPE}(?:\*\*)?\W+(?:removed|retired|deleted)\b", re.IGNORECASE)
+GONE = r"(?:removed|retired|deleted)(?:\*\*|\s*(?:[:.,;(—–-]|$))"  # said of the rule: `Deleted orders stay` is a title
+REMOVED = re.compile(rf"\*\*{SHAPE}(?:\*\*)?\W+{GONE}", re.IGNORECASE)
 LAST_BRACKETS = re.compile(r"\(([^()]*)\)\W*$")
 
 
@@ -275,7 +276,7 @@ def findings(spec: dict, spec_file: Path, readme: Path, sections: list[str], pat
         if text.startswith("|"):
             held = [cell.strip(" *`") for cell in row_inside(text.strip()).split("|")]
             held += [ends[1] for cell in held if (ends := LAST_BRACKETS.search(cell))]
-            if allowed and not any(scope_of(cell) in allowed for cell in held) and not re.search(r"\b(?:removed|retired|deleted)\b", text, re.I):
+            if allowed and not any(scope_of(cell) in allowed for cell in held) and not any(re.match(GONE, cell, re.I) for cell in held):
                 b.append(f"🔴 {rule} — no cell of its row holds a scope the README allows: {', '.join(f'`{scope}`' for scope in scopes)}")
             continue
         if REMOVED.match(flat(text)):
