@@ -86,7 +86,7 @@ only what `/app:run-entry` names. Every app's harness holds at least:
 - commit hygiene: a conventional title, no trailer;
 - dependency advisories (`security-audit.yml`), weekly;
 - the merge guard: run-entry's `merge.py`: required checks green, `main` not red, each
-  CI 🔴/🟡 graded.
+  CI 🔴/🟡 finding graded.
 
 ## 4. The right way to code
 
