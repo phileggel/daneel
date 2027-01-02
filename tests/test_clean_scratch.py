@@ -1,6 +1,7 @@
 """Tests for run-batch's clean-scratch.py, on invented scratchpads in a temporary folder."""
 
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -15,7 +16,7 @@ class CleanScratch(unittest.TestCase):
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
         self.top = Path(folder.name).resolve()
-        self.pad, self.project = self.top / "s1/scratchpad", self.top / "project"
+        self.pad, self.project = self.top / f"claude-{os.getuid()}/s1/scratchpad", self.top / "project"
         self.pad.mkdir(parents=True)
         self.env = {**os.environ, "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1", "GIT_AUTHOR_NAME": "t",
                     "GIT_AUTHOR_EMAIL": "t@t", "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@t"}
@@ -40,7 +41,7 @@ class CleanScratch(unittest.TestCase):
 
     def clean(self, code, *args, pad=None, cwd=None):
         done = subprocess.run([sys.executable, str(SCRIPT), str(pad or self.pad), *map(str, args)], cwd=cwd or self.project,
-                              capture_output=True, text=True, env=self.env)
+                              capture_output=True, text=True, env=self.env, stdin=subprocess.DEVNULL)
         self.assertEqual(done.returncode, code, done.stdout + done.stderr)
         return done.stdout.splitlines() or done.stderr.splitlines()
 
@@ -59,6 +60,15 @@ class CleanScratch(unittest.TestCase):
         read_only.mkdir(parents=True)
         (read_only / "x").write_text("x", encoding="utf-8")
         read_only.chmod(0o500)
+        self.git(self.pad, "clone", "-q", "--sparse", str(self.project), "sparse")
+        used = self.clone("used")                              # settings git and a person write
+        self.git(used, "checkout", "-q", "-b", "x/y.z", "--track", "origin/main")
+        for name, value in (("user.email", "t@t"), ("core.hooksPath", ".githooks"), ("lfs.repositoryformatversion", "0")):
+            self.git(used, "config", name, value)
+        self.git(used, "-c", "protocol.file.allow=always", "submodule", "--quiet", "add", str(self.project), "sub")
+        self.git(used, "rm", "-q", "-r", "--cached", "sub", ".gitmodules")
+        shutil.rmtree(used / "sub")
+        (used / ".gitmodules").unlink()
         self.assertEqual(self.clean(0), ["the scratchpad is emptied"])
         self.assertEqual(list(self.pad.iterdir()), [])
         self.assertTrue((self.project / "a").exists())
@@ -113,7 +123,8 @@ class CleanScratch(unittest.TestCase):
 
     def test_untracked_work_is_seen_whatever_the_user_s_settings(self):
         clone = self.clone("spec")
-        self.git(clone, "config", "status.showUntrackedFiles", "no")
+        (self.top / "gitconfig").write_text("[status]\n\tshowUntrackedFiles = no\n[alias]\n\tx = status\n", encoding="utf-8")
+        self.env["GIT_CONFIG_GLOBAL"] = str(self.top / "gitconfig")
         (clone / "b").write_text("x", encoding="utf-8")
         self.assertEqual(self.clean(3)[0], f"left: {clone}: uncommitted work")
 
@@ -147,6 +158,67 @@ class CleanScratch(unittest.TestCase):
         self.assertTrue(self.clean(3)[0].startswith(f"left: {broken}: git cannot read it: "))
         self.assertTrue((broken / "a").exists())
 
+    def test_a_repository_with_a_worktree_outside_stays(self):
+        clone, trial = self.clone("spec"), self.repository(self.pad / "trial")
+        for name, repository in (("a", clone), ("b", trial)):
+            self.git(repository, "worktree", "add", "-q", "--detach", str(self.top / name))
+        self.git(self.clone("gone"), "worktree", "add", "-q", "--detach", str(self.top / "c"))
+        shutil.rmtree(self.top / "c")
+        self.assertEqual(self.clean(3), [f"left: {clone}: a worktree of it is outside the scratchpad", f"left: {trial}: a worktree of it is outside the scratchpad",
+                                         "the scratchpad is emptied, all but that"])
+        self.git(self.top / "a", "status")
+
+    def test_a_submodule_with_a_worktree_outside_stays(self):
+        outer = self.repository(self.pad / "trial")
+        self.git(outer, "-c", "protocol.file.allow=always", "submodule", "--quiet", "add", str(self.project), "sub")
+        self.git(outer / "sub", "worktree", "add", "-q", "--detach", str(self.top / "a"))
+        self.assertEqual(self.clean(3)[0], f"left: {outer}/sub: a worktree of it is outside the scratchpad")
+        self.git(self.top / "a", "status")
+
+    def test_no_command_a_repository_names_is_run(self):
+        ran = self.top / "ran"
+        command = self.top / "command"
+        command.write_text(f"#!/bin/sh\ntouch '{ran}'\ncat\n", encoding="utf-8")
+        command.chmod(0o755)
+        watched, filtered = self.clone("watched"), self.clone("filtered")
+        self.git(watched, "config", "core.fsmonitor", str(command))
+        (filtered / ".git/info/attributes").write_text("* filter=x\n", encoding="utf-8")
+        self.git(filtered, "config", "filter.x.clean", str(command))
+        (filtered / "a").write_text("y", encoding="utf-8")
+        hooked = self.clone("hooked")
+        shutil.copy(command, hooked / ".git/hooks/post-index-change")
+        placed = self.clone("placed")
+        (placed / ".git/own").mkdir()
+        shutil.copy(command, placed / ".git/own/post-index-change")
+        self.git(placed, "config", "core.hooksPath", str(placed / ".git/own"))
+        os.utime(placed / "a", (1, 1))
+        os.utime(hooked / "a", (1, 1))  # `status` writes the index again, which calls the hook
+        partial = self.pad / "partial"
+        self.git(self.project, "config", "uploadpack.allowFilter", "true")
+        self.git(self.top, "clone", "-q", "--no-checkout", "--filter=tree:0", f"file://{self.project}", str(partial))
+        self.git(partial, "config", "remote.origin.uploadpack", f"touch '{ran}'; false")
+        signed = self.clone("signed")
+        tree = subprocess.run(["git", "rev-parse", "HEAD^{tree}"], cwd=signed, check=True, capture_output=True, text=True).stdout.strip()
+        commit = f"tree {tree}\nauthor t <t@t> 1 +0000\ncommitter t <t@t> 1 +0000\ngpgsig -----BEGIN PGP SIGNATURE-----\n \n x\n -----END PGP SIGNATURE-----\n\nWIP\n"
+        stash = subprocess.run(["git", "hash-object", "-t", "commit", "-w", "--stdin"], cwd=signed, input=commit, check=True, capture_output=True, text=True).stdout.strip()
+        self.git(signed, "update-ref", "--create-reflog", "-m", "WIP", "refs/stash", stash)
+        # The user's own settings: `git log`, which `git stash list` calls, would check the signature.
+        (self.top / "gitconfig").write_text(f"[log]\n\tshowSignature = true\n[gpg]\n\tprogram = {command}\n", encoding="utf-8")
+        self.env["GIT_CONFIG_GLOBAL"] = str(self.top / "gitconfig")
+        parent = self.clone("parent")
+        self.git(parent, "-c", "protocol.file.allow=always", "submodule", "--quiet", "add", str(self.project), "sub")
+        self.git(parent, "commit", "-q", "-m", "two")
+        self.git(parent / "sub", "config", "core.fsmonitor", str(command))
+        later = self.clone("later")  # a hook in the settings, from git 2.54
+        self.git(later, "config", "hook.x.command", str(command))
+        said = [line for line in self.clean(3) if line != f"left: {parent}: a commit its remote lacks"]
+        why = "and its state is read only with those git writes itself"
+        self.assertCountEqual(said, [*(f"left: {path}: its settings hold {name}, {why}" for path, name in (
+            (filtered, "filter.x.clean"), (later, "hook.x.command"), (partial, "remote.origin.promisor"), (parent / "sub", "core.fsmonitor"))),
+            f"left: {signed}: a stash", f"left: {watched}: its settings hold core.fsmonitor, {why}",
+            "the scratchpad is emptied, all but that"])
+        self.assertFalse(ran.exists())
+
     def test_what_keep_names_stays(self):
         (self.pad / "pages").mkdir()
         for name in ("page.html", "other.html"):
@@ -159,8 +231,9 @@ class CleanScratch(unittest.TestCase):
         link = self.top / "s2/scratchpad"
         link.parent.mkdir()
         (self.project / "scratchpad").mkdir()
+        (self.top / "scratchpad").mkdir()
         link.symlink_to(self.pad)
-        for pad in (self.project, self.top, self.project / "scratchpad", link, self.top / "s3/scratchpad", "s1/scratchpad"):
+        for pad in (self.project, self.top, self.project / "scratchpad", link, self.top / "s3/scratchpad", self.top / "scratchpad", self.pad.relative_to(self.top)):
             self.assertEqual(self.clean(1, pad=pad, cwd=self.top), [f"clean-scratch: {pad} is not a session's scratchpad"])
         self.assertIn("not from the scratchpad", self.clean(1, cwd=self.pad)[0])
         self.assertTrue((self.pad / "a").exists() and (self.project / "a").exists())

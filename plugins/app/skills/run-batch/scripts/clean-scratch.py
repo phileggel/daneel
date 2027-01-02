@@ -7,12 +7,15 @@ Everything in it goes, repositories made there included, but what is listed unde
   holds its commits; a remote that is a repository of the scratchpad counts only when it has
   such a remote itself;
 - a bare repository with a remote: nothing in it tells a commit its remote lacks;
-- a worktree of a repository outside the scratchpad;
+- a worktree of a repository outside the scratchpad, a repository with a worktree outside it;
+- a repository that has a remote, and a setting of its own that git does not write when it
+  clones: reading its state could run a command, or fetch;
 - a repository git cannot read;
 - each `--keep <path>`.
 
 Refused, nothing deleted: a path that is not a session's scratchpad (an absolute path to a
-folder named `scratchpad`, of this user, no link, in no checkout) or that holds the folder it is run from.
+folder named `scratchpad` under Claude Code's `claude-<user id>`, of this user, no link, in no
+checkout) or that holds the folder it is run from.
 
 Exit 0: emptied, all but what `--keep` names. Exit 3: something else is left, listed.
 Exit 1: refused, or a file could not be deleted.
@@ -25,10 +28,21 @@ from __future__ import annotations
 
 import argparse
 import os
+import re
 import shutil
 import subprocess
 import sys
 from pathlib import Path
+
+
+# What git and Git LFS write in a clone's own settings, and the hooks' folder, which `git`
+# below overrides. Any other can make git run a command or fetch.
+ORDINARY = re.compile(
+    r"core\.(repositoryformatversion|filemode|bare|logallrefupdates|ignorecase|precomposeunicode|symlinks|worktree|hookspath|sparsecheckout|sparsecheckoutcone)"
+    r"|extensions\.(objectformat|refstorage|worktreeconfig)"
+    r"|remote\..+\.(url|fetch|tagopt)|branch\..+\.(remote|merge|rebase)"
+    r"|submodule\.(active|.+\.(url|active))|user\.(name|email)|lfs\.repositoryformatversion"
+)
 
 
 class Stop(Exception):
@@ -38,7 +52,9 @@ class Stop(Exception):
 def git(repository: Path, *args: str) -> str:
     """Git on this very repository: an invalid one fails, and never answers for the one around it."""
     place = [f"--git-dir={repository / '.git'}", f"--work-tree={repository}"] if os.path.lexists(repository / ".git") else [f"--git-dir={repository}"]
-    done = subprocess.run(["git", "-C", str(repository), *place, *args], capture_output=True, text=True, errors="replace", check=False)
+    # A downloaded repository may bring hooks.
+    done = subprocess.run(["git", "-c", "core.hooksPath=/dev/null", "-C", str(repository), *place, *args],
+                          capture_output=True, text=True, errors="replace", check=False)
     if done.returncode != 0:
         raise Stop((done.stderr.strip() or "git failed").splitlines()[-1])
     return done.stdout
@@ -65,13 +81,20 @@ def work_in(repository: Path, scratchpad: Path) -> tuple[str, Path]:
             if not common.is_relative_to(scratchpad):
                 return "a worktree of a repository outside the scratchpad", home
             home = common.parent if common.name == ".git" else common
+        trees = [Path(line.removeprefix("worktree ")) for line in git(repository, "worktree", "list", "--porcelain").splitlines() if line.startswith("worktree ")]
+        if any(tree.exists() and not tree.resolve().is_relative_to(scratchpad) for tree in trees):
+            return "a worktree of it is outside the scratchpad", home
         if not comes_from_outside(home, scratchpad):
             return "", home
         if not (repository / ".git").exists():
             return "a bare repository, which cannot tell a commit its remote lacks", home
-        if git(repository, "status", "--porcelain", "--untracked-files=normal"):
+        for line in git(repository, "config", "--show-scope", "--name-only", "--list").splitlines():
+            scope, _, name = line.partition("\t")
+            if scope in ("local", "worktree") and not ORDINARY.fullmatch(name):
+                return f"its settings hold {name}, and its state is read only with those git writes itself", home
+        if git(repository, "status", "--porcelain", "--untracked-files=normal", "--ignore-submodules=dirty"):
             return "uncommitted work", home
-        if git(repository, "stash", "list"):
+        if git(repository, "for-each-ref", "refs/stash"):
             return "a stash", home
         # An empty repository has no HEAD to read.
         if git(repository, "for-each-ref", "--count=1") and git(repository, "rev-list", "-1", "HEAD", "--branches", "--tags", "--not", "--remotes"):
@@ -111,7 +134,7 @@ def delete(path: Path, kept: set[Path]) -> None:
 
 
 def empty(scratchpad: Path, keep: list[Path]) -> list[str]:
-    if (not scratchpad.is_absolute() or scratchpad.name != "scratchpad" or scratchpad.is_symlink() or not scratchpad.is_dir()
+    if (not scratchpad.is_absolute() or scratchpad.name != "scratchpad" or f"claude-{os.getuid()}" not in scratchpad.resolve().parts or scratchpad.is_symlink() or not scratchpad.is_dir()
             or scratchpad.stat().st_uid != os.getuid() or any((above / ".git").exists() for above in scratchpad.resolve().parents)):
         raise Stop(f"{scratchpad} is not a session's scratchpad")
     scratchpad = scratchpad.resolve()
