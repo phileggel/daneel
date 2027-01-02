@@ -13,7 +13,7 @@ refuses the merge too.
 
 `local` exits as `gate` does. It judges what is committed against `origin/main`, whose
 prompt, model and tools it uses as the workflow does, in a temporary copy; work not
-committed is refused (2).
+committed is refused (1).
 
 `prepare` reads PR_NUMBER, BASE_SHA, HEAD_SHA and GITHUB_REPOSITORY. Nothing here runs the
 branch's code.
@@ -177,7 +177,7 @@ def local(title: str, body_file: Path) -> int:
     body = body_file.read_text(encoding="utf-8")
     if git("status", "--porcelain"):
         print("Work is not committed: the review judges commits alone.", file=sys.stderr)
-        return NO_VERDICT
+        return REFUSED
     git("fetch", "--quiet", "origin", "main")
     top, base, head = git("rev-parse", "--show-toplevel"), git("rev-parse", "origin/main"), git("rev-parse", "HEAD")
     with tempfile.TemporaryDirectory() as folder:

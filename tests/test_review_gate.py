@@ -214,7 +214,7 @@ print({output!r})""")
     def test_work_not_committed_is_not_reviewed(self):
         self.answers(claude_output(verdict()))
         (self.work / "b").write_text("x", encoding="utf-8")
-        self.assertIn("not committed", self.review(review.NO_VERDICT).stderr)
+        self.assertIn("not committed", self.review(review.REFUSED).stderr)
         self.assertFalse((self.top / "seen.json").exists())
 
     def test_without_claude_it_says_so(self):
