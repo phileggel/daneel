@@ -1481,6 +1481,147 @@ class TheReportPage(View):
                 return cells[1:]
         self.fail(f"no row {name!r}")
 
+    SUMMARY = """## What a user will notice
+
+- **Orders**: one line each (PR #50). <b>Not markup</b>.
+
+## To look at
+
+- `main` was red for two hours.
+
+## Repository
+
+- stash: mocks of 12
+
+## Possible tickets
+
+- The total is shown twice
+  on a phone.
+- A date is shown as stored.
+
+## Other questions
+
+- **#60**: close it?
+"""
+    TOKENS = {"kind": "main session", "model": "m", "runs": 1, "input": 1_000_000, "cache_written": 4_000_000, "cache_read": 90_000_000, "output": 5_000_000}
+
+    def summed(self, text=SUMMARY, current=None, previous=None, **figures):
+        """The summary of the page, what follows it folded."""
+        (self.top / "summary.md").write_text(text, encoding="utf-8")
+        document = {**FIGURES, "current": {**FIGURES["current"], **(current or {})}, "previous": {**FIGURES["previous"], **(previous or {})}, **figures}
+        (self.top / "flow-audit.json").write_text(json.dumps(document), encoding="utf-8")
+        page = self.written("report", "--out", str(self.page), "--summary", str(self.top / "summary.md"), str(self.top / "flow-audit.json"))
+        summary, _, folded = page.split("<main>", 1)[1].partition('<details class="full">')
+        return summary, folded
+
+    def cards(self, summary):
+        return {name: (re.sub("<[^>]+>", "", value), re.sub("<[^>]+>", "", detail))
+                for name, value, detail in re.findall(r"<div(?: class=ask)?>([^<]+)<b>(.*?)</b><span>(.*?)</span></div>", summary)}
+
+    def test_a_summary_opens_the_page_and_the_report_is_whole_folded_after_it(self):
+        summary, folded = self.summed()
+        self.assertEqual(re.findall(r"<h2>([^<]+)</h2>", summary), ["What a user will notice", "In figures", "To look at", "To decide", "Repository"])
+        self.assertIn("<strong>Orders</strong>: one line each (PR #50). &lt;b&gt;Not markup&lt;/b&gt;.", summary)
+        self.assertIn("<h3>Other questions</h3>", summary)
+        self.assertIn("stash: mocks of 12", summary.split("<h2>Repository</h2>")[1])
+        self.assertNotIn("Clean", summary)
+        self.assertIn("<p>✅ Clean: nothing is left.</p>", self.summed(self.SUMMARY.replace("- stash: mocks of 12\n", ""))[0])
+        self.assertTrue(folded.startswith("<summary>Full report</summary>"))
+        plain = self.report(audit=None).split("<main>", 1)[1]
+        self.assertIn(plain[plain.index("<h2>1. Report</h2>"):plain.index("</main>")].strip(), folded)
+
+    def test_the_five_figures_are_counted_from_the_measure_and_the_possible_tickets_apart(self):
+        summary, _ = self.summed(current={"tokens": {"by_kind": [self.TOKENS, self.TOKENS]}}, previous={"tokens": {"by_kind": [self.TOKENS]}})
+        self.assertEqual(self.cards(summary), {
+            "Tickets closed": ("1", "1 done"), "Tickets opened": ("2", "1 asked by the owner, 1 by the agent"),
+            "Tickets to decide": ("2", "not opened yet"), "Backlog": ("90 points", "was 59; ceiling 107"),
+            "Tokens": ("200 M", "was 100 M; 90% read again from the cache; CI's not in them")})
+
+    def since(self, *issues):
+        """GitHub's answer on the issues that moved since the figures' end, 2026-10-10T09:00."""
+        lines = "\n".join(json.dumps({"number": number, "title": title, "createdAt": created, "closedAt": closed, "labels": {"nodes": [{"name": label} for label in labels]},
+                                      "subIssues": {"totalCount": slices}}) for number, title, created, closed, labels, slices in issues)
+        (self.top / "since.jsonl").write_text(lines + "\n" if lines else "", encoding="utf-8")
+        (self.bin / "gh").write_text(f"""#!/bin/sh
+case "$*" in
+"api graphql --paginate -f query="*"-F owner={{owner}} -F repo={{repo}} -f since=2026-10-10T09:00:00+00:00 --jq .data.repository.issues.nodes[]")
+  while IFS= read -r line; do printf '%s\\n' "$line"; done < '{self.top / "since.jsonl"}'; exit ;;
+esac
+exit 1
+""", encoding="utf-8")
+        (self.bin / "gh").chmod(0o755)
+
+    EMPTY = "## What a user will notice\n\nNothing.\n\n## Possible tickets\n\n## Repository\n"
+
+    def test_what_moved_since_the_audit_is_read_from_github_and_is_in_the_totals(self):
+        old, new = "2026-09-01T10:00:00Z", "2026-10-10T10:00:00Z"
+        self.since((70, "A total is shown <twice>", new, None, ["bug", "size:XL"], 0), (71, "No size yet", new, None, ["task"], 0),
+                   (60, "Paid in two parts", old, new, ["size:S"], 0), (12, "A parent", old, new, ["size:XL"], 3),
+                   (26, "Closed in the batch, talked of since", old, "2026-10-06T10:00:00Z", ["size:L"], 0), (62, "Batch", new, None, ["batch-audit"], 0))
+        left = {**FIGURES["leftovers"], "parents_all_slices_closed": [12, 13]}
+        summary, _ = self.summed(self.EMPTY, {"backlog": {**FIGURES["current"]["backlog"], "ceiling": 63}}, leftovers=left)  # 59 + the owner's L
+        cards = self.cards(summary)
+        self.assertEqual(cards["Tickets closed"], ("2", "1 done, 1 since the audit"))
+        self.assertEqual(cards["Tickets opened"], ("4", "1 asked by the owner, 1 by the agent, 2 since the audit"))
+        self.assertEqual(cards["Tickets to decide"], ("0", ""))
+        self.assertEqual(cards["Backlog"], ("99 points", "was 59; ceiling 73, over it"))  # 90 + 8 + 2 - 1; 63 + 8 + 2
+        self.assertIn("<h3>Since the audit</h3><ul><li>opened #70: A total is shown &lt;twice&gt;</li><li>opened #71: No size yet</li>"
+                      "<li>closed #60: Paid in two parts</li><li>closed #12: A parent</li></ul>", summary)
+        self.assertIn('<p class="none">No ticket.</p>', summary)
+        self.assertNotIn("class=ask", summary)
+        self.assertIn("<li>Open issues whose slices are all closed: #13</li>", summary)
+
+    def test_a_ceiling_the_project_s_target_sets_stays_until_what_was_asked_passes_it(self):
+        self.since((70, "One more", "2026-10-10T10:00:00Z", None, ["size:L"], 0))
+        self.assertEqual(self.cards(self.summed(self.EMPTY)[0])["Backlog"], ("94 points", "was 59; ceiling 107"))
+
+    def test_when_github_does_not_answer_the_page_says_its_figures_stop_at_the_audit(self):
+        self.assertIn("the figures stop at it", self.summed()[0])
+        self.since()
+        summary, _ = self.summed()
+        self.assertNotIn("the figures stop at it", summary)
+        self.assertNotIn("Since the audit", summary)
+
+    def test_tokens_that_are_missing_or_partial_are_not_measured(self):
+        for tokens in (None, {"unknown": "no record"}, {"by_kind": [self.TOKENS], "partial_from": "2026-10-05T00:00:00+00:00"},
+                       {"by_kind": [{**self.TOKENS, "output": "unknown"}]}, {"by_kind": []}):
+            self.assertEqual(self.cards(self.summed(current={"tokens": tokens} if tokens else {})[0])["Tokens"], ("not measured", ""))
+        whole = {"tokens": {"by_kind": [self.TOKENS]}}
+        self.assertEqual(self.cards(self.summed(current=whole)[0])["Tokens"], ("100 M", "90% read again from the cache; CI's not in them"))
+
+    def test_a_red_main_shows_though_the_summary_says_nothing_went_wrong(self):
+        text = self.SUMMARY.replace("## To look at\n\n- `main` was red for two hours.\n\n", "")
+        self.assertIn("<h2>To look at</h2><p>Runs failed on <code>main</code>: Quality at 1a2b3c4.</p>", self.summed(text)[0])
+        self.assertNotIn("To look at", self.summed(text, {"ci": {**FIGURES["current"]["ci"], "failed_on_main": []}})[0])
+
+    def test_what_is_left_or_was_not_read_is_named(self):
+        left = {**FIGURES["leftovers"], "branches": ["feat/12-cancel"], "project": {"unknown": "no Project set"}}
+        summary, _ = self.summed(leftovers=left)
+        self.assertIn("<li>Remote branches: feat/12-cancel</li>", summary)
+        self.assertIn("<li>Open with no size: not read</li>", summary)
+        self.assertNotIn("Clean", self.summed(self.SUMMARY.replace("- stash: mocks of 12\n", ""), leftovers=left)[0])
+
+    def test_a_summary_the_page_would_drop_or_miscount_is_refused(self):
+        for old, new, said in (("## Possible tickets", "## Tickets", '"Tickets" is no section of it'), ("## To look at", "## Possible tickets", '"Possible tickets" is no section of it, or is there twice'),
+                               ("## Repository", "### Repository", 'has no section "Repository"'), ("## What a user", "What a user", '"What a user will notice" is no section'), ("- The total is shown twice\n  on a phone.\n- A date is shown as stored.", "+ The total is shown twice.", "holds text and no item"),
+                               ("## Possible tickets", "## Other questions", "is there twice")):
+            (self.top / "summary.md").write_text(self.SUMMARY.replace(old, new), encoding="utf-8")
+            (self.top / "flow-audit.json").write_text(json.dumps(FIGURES), encoding="utf-8")
+            result = self.view("report", "--out", str(self.page), "--summary", str(self.top / "summary.md"), str(self.top / "flow-audit.json"))
+            self.assertEqual(result.returncode, 1, new)
+            self.assertIn(said, result.stderr)
+        (self.top / "summary.md").write_text("## Possible tickets\n", encoding="utf-8")
+        result = self.view("report", "--out", str(self.page), "--summary", str(self.top / "summary.md"), str(self.top / "flow-audit.json"))
+        self.assertIn('the summary has no section "What a user will notice"', result.stderr)
+
+    def test_with_rules_the_rules_changed_are_a_part_of_their_own_before_the_report(self):
+        repo = self.checkout("acme", {".claude/daneel.json": json.dumps(SETTINGS), "docs/backend-rules.md": BACKEND_RULES})
+        (self.top / "summary.md").write_text(self.SUMMARY, encoding="utf-8")
+        (self.top / "flow-audit.json").write_text(json.dumps(FIGURES), encoding="utf-8")
+        page = self.written("report", "--out", str(self.page), "--rules", "--summary", str(self.top / "summary.md"), str(self.top / "flow-audit.json"), cwd=repo)
+        self.assertEqual(re.findall(r'<details class="full"><summary>([^<]+)', page), ["Rules and ADRs changed in the batch", "Full report"])
+        self.assertNotIn("4. Rules", page)
+
     def test_with_rules_the_page_ends_with_every_rule_and_adr_changed_since_the_batch_end_before(self):
         """The batch end before is found from the figures' `current.since`: no ref is given."""
         repo = self.checkout("acme", {".claude/daneel.json": json.dumps(SETTINGS), "docs/backend-rules.md": BACKEND_RULES,

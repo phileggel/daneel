@@ -9,7 +9,9 @@ import importlib.util
 import io
 import json
 import os
+import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -680,7 +682,7 @@ class BatchEnd(Bare):
         """One name for a batch, on the board and in its tag (#382), whatever the day it ends."""
         self.board(("Done", "2026-01-17b"), ("In review", "2026-01-17b"), ("Done", "2026-01-18"))  # the batch of the first rows, not the name that sorts last
         ended = self.batch_end()
-        self.assertEqual((ended.returncode, ended.stdout), (0, "batch-end: batch/2026-01-17b pushed\n"))
+        self.assertEqual((ended.returncode, ended.stdout), (0, "batch-end: batch/2026-01-17b pushed\nleft: uncommitted or untracked: 1 file(s)\n"))
         self.assertEqual(self.git(self.origin, "tag").stdout, "batch/2026-01-17b\n")
         self.assertEqual(self.git(self.origin, "rev-parse", "batch/2026-01-17b^{commit}").stdout,
                          self.git(self.work, "rev-parse", "HEAD").stdout)
@@ -719,6 +721,165 @@ class BatchEnd(Bare):
         self.assertEqual(ended.returncode, 1)
         self.assertIn('the Project\'s Batch "next week" is no tag name', ended.stderr)
         self.assertEqual(self.git(self.origin, "tag").stdout, "")
+
+
+class CleanRepo(Bare):
+    """clean-repo.py against the bare repository. A stand-in `gh` first on PATH lists the pull requests of `pulls`."""
+
+    def setUp(self):
+        super().setUp()
+        base = Path(self.folder.name)
+        (base / "bin").mkdir()
+        self.env["PATH"] = f"{base / 'bin'}{os.pathsep}{self.env['PATH']}"
+        self.pulls = []
+        (base / "bin/gh").write_text(f"""#!{sys.executable}
+import json, sys
+side, name = sys.argv[3:5]
+if sys.argv[1:3] != ["pr", "list"] or sys.argv[5:] != ["--state", "all", "--limit", "100", "--json", "number,state,headRefOid,isCrossRepository"]:
+    sys.exit("unexpected: " + " ".join(sys.argv[1:]))
+print(json.dumps([pull for pull in json.load(open({str(base / 'pulls.json')!r})) if pull[side] == name]))
+""", encoding="utf-8")
+        (base / "bin/gh").chmod(0o755)
+
+    def branch(self, name, state="MERGED", push=True, fork=False, into="main"):
+        """A branch with one commit of its own, and the pull request made from it (state None: none)."""
+        self.git(self.work, "switch", "-q", "-c", name, "main")
+        self.git(self.work, "commit", "-q", "--allow-empty", "-m", f"feat: {name}")
+        tip = self.git(self.work, "rev-parse", "HEAD").stdout.strip()
+        if push:
+            self.git(self.work, "push", "-q", "origin", name)
+        self.git(self.work, "switch", "-q", "main")
+        if state:
+            self.pulls.append({"number": len(self.pulls) + 1, "state": state, "headRefOid": tip, "isCrossRepository": fork, "--head": name, "--base": into})
+        return tip
+
+    def clean(self, code, cwd=None):
+        (Path(self.folder.name) / "pulls.json").write_text(json.dumps(self.pulls), encoding="utf-8")
+        done = subprocess.run([sys.executable, str(SCRIPTS / "clean-repo.py")], cwd=cwd or self.work, capture_output=True, text=True, env=self.env)
+        self.assertEqual(done.returncode, code, done.stdout + done.stderr)
+        return done.stdout.splitlines() or done.stderr.splitlines()
+
+    def heads(self, where):
+        return self.git(where, "for-each-ref", "--format=%(refname:short)", "refs/heads").stdout.split()
+
+    def test_a_merged_branch_goes_here_and_on_origin(self):
+        self.branch("feat/12-cancel")
+        self.assertEqual(self.clean(0), ["deleted: branch feat/12-cancel (PR #1)", "deleted: branch origin/feat/12-cancel (PR #1)", "clean: nothing is left"])
+        self.assertEqual((self.heads(self.work), self.heads(self.origin)), (["main"], ["main"]))
+        self.assertEqual(self.clean(0), ["clean: nothing is left"])
+
+    def test_the_remote_branch_is_deleted_by_this_very_push(self):
+        self.branch("feat/12-cancel")
+        trace = Path(self.folder.name) / "trace"
+        self.env["GIT_TRACE2_EVENT"] = str(trace)
+        self.clean(0)
+        pushes = [event["argv"] for line in trace.read_text().splitlines() if (event := json.loads(line))["event"] == "start" and event["argv"][1:2] == ["push"]]
+        self.assertEqual(pushes, [["git", "push", "--quiet", "--delete", "origin", "feat/12-cancel"]])
+
+    def test_a_branch_behind_what_was_merged_goes(self):
+        self.branch("feat/12-cancel", push=False)
+        self.git(self.work, "branch", "-f", "feat/12-cancel", "feat/12-cancel~1")
+        self.assertEqual(self.clean(0)[0], "deleted: branch feat/12-cancel (PR #1)")
+
+    def test_a_branch_that_holds_more_than_what_was_merged_stays(self):
+        self.branch("feat/12-cancel")
+        self.git(self.work, "switch", "-q", "feat/12-cancel")
+        self.git(self.work, "commit", "-q", "--allow-empty", "-m", "feat: one more")
+        self.git(self.work, "switch", "-q", "main")
+        self.assertEqual(self.clean(3), ["deleted: branch origin/feat/12-cancel (PR #1)", "left: branch feat/12-cancel: no pull request merged all it holds"])
+
+    def test_a_branch_with_no_merged_pull_request_of_this_repository_stays(self):
+        self.branch("a-none", state=None, push=False)
+        self.branch("b-open", state="OPEN", push=False)
+        self.branch("c-closed", state="CLOSED", push=False)
+        self.branch("d-fork", fork=True, push=False)
+        tip = self.branch("e-open-again", push=False)
+        self.pulls.append({"number": 9, "state": "OPEN", "headRefOid": tip, "isCrossRepository": False, "--head": "e-open-again", "--base": "main"})
+        kept = ["a-none", "b-open", "c-closed", "d-fork", "e-open-again"]
+        self.assertEqual(self.clean(3), [f"left: branch {name}: no pull request merged all it holds" for name in kept])
+        self.assertEqual(self.heads(self.work), [*kept, "main"])
+
+    def test_a_branch_that_pull_requests_merge_into_stays(self):
+        self.branch("develop")
+        self.branch("feat/12-cancel", into="develop", push=False)
+        self.clean(3)
+        self.assertEqual((self.heads(self.work), self.heads(self.origin)), (["develop", "main"], ["develop", "main"]))
+
+    def test_dependabot_s_branches_are_left_alone(self):
+        self.branch("dependabot/npm/left-pad")
+        self.git(self.work, "branch", "-D", "dependabot/npm/left-pad")
+        self.assertEqual(self.clean(0), ["clean: nothing is left"])
+        self.assertIn("dependabot/npm/left-pad", self.heads(self.origin))
+
+    def worktree(self, name, **files):
+        path = Path(self.folder.name).resolve() / name.replace("/", "-")
+        self.git(self.work, "worktree", "add", "-q", str(path), name)
+        for file, text in files.items():
+            held = path / file.replace("__", "/")
+            held.parent.mkdir(parents=True, exist_ok=True)
+            held.write_text(text, encoding="utf-8")
+        return path
+
+    def test_a_merged_branch_s_clean_worktree_goes_with_it_its_build_included(self):
+        (self.work / ".gitignore").write_text("target/\nsecret\n", encoding="utf-8")
+        self.git(self.work, "add", ".gitignore")
+        self.git(self.work, "commit", "-q", "-m", "chore: ignore")
+        self.git(self.work, "push", "-q", "origin", "main")
+        self.branch("feat/12-cancel", push=False)
+        self.branch("feat/13-refund", push=False)
+        gone, kept = self.worktree("feat/12-cancel", src__target__app="x"), self.worktree("feat/13-refund", secret="x")
+        self.assertEqual(self.clean(3), [
+            f"deleted: worktree {gone}", "deleted: branch feat/12-cancel (PR #1)",
+            f"left: worktree {kept}: feat/13-refund is merged, but it holds secret", "left: branch feat/13-refund: merged, but checked out"])
+        self.assertEqual((gone.exists(), (kept / "secret").exists()), (False, True))
+
+    def test_a_worktree_with_work_in_it_stays_whatever_was_merged(self):
+        self.branch("feat/12-cancel", push=False)
+        self.branch("feat/13-refund", state=None, push=False)
+        self.branch("feat/14-locked", push=False)
+        new, unmerged, locked = self.worktree("feat/12-cancel", note="x"), self.worktree("feat/13-refund"), self.worktree("feat/14-locked")
+        self.git(self.work, "worktree", "lock", str(locked))
+        alone = Path(self.folder.name).resolve() / "alone"
+        self.git(self.work, "worktree", "add", "-q", "--detach", str(alone))
+        said = self.clean(3)
+        for line in (f"{new}: feat/12-cancel is merged, but it holds note", f"{unmerged}: feat/13-refund is not merged", f"{locked}: locked", f"{alone}: no branch"):
+            self.assertIn(f"left: worktree {line}", said)
+        self.assertTrue(all(path.exists() for path in (new, unmerged, locked, alone)))
+
+    def test_a_worktree_whose_folder_is_gone_is_listed_and_stops_nothing(self):
+        self.branch("feat/12-cancel", push=False)
+        self.branch("feat/13-refund", push=False)
+        lost = self.worktree("feat/12-cancel")
+        shutil.rmtree(lost)
+        self.assertEqual(self.clean(3), ["deleted: branch feat/13-refund (PR #2)",
+                                         f"left: worktree {lost}: its folder is gone (`git worktree prune` forgets it)", "left: branch feat/12-cancel: merged, but checked out"])
+
+    def test_uncommitted_work_a_stash_and_the_branch_in_use_are_listed_and_untouched(self):
+        self.branch("feat/12-cancel", push=False)
+        self.git(self.work, "switch", "-q", "feat/12-cancel")
+        (self.work / "a").write_text("x", encoding="utf-8")
+        self.git(self.work, "stash", "-q", "-u", "-m", "mocks")
+        (self.work / "b").write_text("x", encoding="utf-8")
+        self.assertEqual(self.clean(3), ["left: main is not checked out: feat/12-cancel is", "left: uncommitted or untracked: 1 file(s)",
+                                         "left: stash: stash@{0}: On feat/12-cancel: mocks"])
+        self.assertEqual(self.heads(self.work), ["feat/12-cancel", "main"])
+
+    def test_a_main_ahead_of_origin_is_listed(self):
+        self.git(self.work, "commit", "-q", "--allow-empty", "-m", "fix: not pushed")
+        self.assertEqual(self.clean(3), ["left: main is not even with origin/main"])
+
+    def test_what_was_deleted_before_a_read_fails_is_said(self):
+        self.branch("feat/12-cancel")
+        git = shutil.which("git", path=self.env["PATH"])
+        (Path(self.folder.name) / "bin/git").write_text(f'#!/bin/sh\n[ "$1" = ls-remote ] && exit 1\nexec {git} "$@"\n', encoding="utf-8")
+        (Path(self.folder.name) / "bin/git").chmod(0o755)
+        self.assertEqual(self.clean(1), ["deleted: branch feat/12-cancel (PR #1)"])
+
+    def test_when_github_does_not_answer_nothing_is_deleted(self):
+        self.branch("feat/12-cancel")
+        (Path(self.folder.name) / "bin/gh").write_text("#!/bin/sh\necho 'no network' >&2\nexit 1\n", encoding="utf-8")
+        self.assertEqual(self.clean(1), ["clean-repo: gh pr list: no network"])
+        self.assertEqual((self.heads(self.work), self.heads(self.origin)), (["feat/12-cancel", "main"], ["feat/12-cancel", "main"]))
 
 
 class BatchEnds(Bare):

@@ -1,6 +1,6 @@
 ---
 name: run-batch
-description: Runs a whole batch in chat — every Queued item of the Project through /app:run-entry, one after the other, then the batch's end (its tag), /flow:flow-audit, then the closing brief. Chains the existing skills and decides nothing new. Use when the owner says to run the batch.
+description: Runs a whole batch in chat — every Queued item of the Project through /app:run-entry, one after the other, then the batch's end (its tag), /flow:flow-audit, then the closing brief. Use when the owner says to run the batch.
 allowed-tools:
   - Bash(python3 ${CLAUDE_PLUGIN_ROOT}/skills/release/scripts/release.py --preview)
   - Bash(bash ${CLAUDE_SKILL_DIR}/scripts/batch-end.sh)
@@ -9,11 +9,6 @@ allowed-tools:
   - Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/review-lanes.sh *)
   - Bash(python3 ${CLAUDE_PLUGIN_ROOT}/scripts/dead-code.py)
   - Bash(python3 ${CLAUDE_PLUGIN_ROOT}/proposal-view/proposal-view.py *)
-  - Bash(git fetch -q origin main)
-  - Bash(git status --short --branch)
-  - Bash(git branch --list)
-  - Bash(git stash list)
-  - Bash(git worktree list)
   - Bash(git status --short)
   - Bash(git pull --ff-only)
   - Bash(python3 ${CLAUDE_PLUGIN_ROOT}/scripts/pin-check.py)
@@ -41,7 +36,7 @@ check; say why and go on.
 
 `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/project.py batch`: the batch's items in row order, each
 with its Status (exit 1: stop and report why).
-`TaskCreate` one task per item not Done, in order, then "Batch end", "Flow audit" and
+`TaskCreate` one task per item not Done, then "Batch end", "Flow audit" and
 "Closing brief".
 Mark each task `in_progress` when it starts, `completed` once merged; `/app:run-entry`
 creates none under it.
@@ -79,16 +74,25 @@ findings listed. Then, on the final `main`:
     bash ${CLAUDE_SKILL_DIR}/scripts/batch-end.sh
 
 Exit 1: say why. `main` red: do as it prints, then run it again; else no batch tag: skip to the release.
+Repair none of its `left:` lines.
 
 Write the sweep's record to `{record}`, a scratchpad file;
 `<date>` the tag's:
 
     gh issue create --label batch-audit --title "Batch <date>" --body-file {record}
 
-Then `/flow:flow-audit` and its page,
-`{page}` a scratchpad file (exit 1: say why; Step 5 unchanged):
+Then `/flow:flow-audit`, and `{summary}`, a scratchpad file, each section
+written, the last four empty when there is nothing:
 
-    python3 ${CLAUDE_PLUGIN_ROOT}/proposal-view/proposal-view.py report --out {page} --rules --audit logs/flow-audit.md logs/flow-audit.json
+- `## What a user will notice`: `- **Theme**: what changes (PR #123)`, in the user's words; or "Nothing".
+- `## Repository`: the `left:` lines, each after `- `, or why they were not read.
+- `## To look at`: what went wrong.
+- `## Possible tickets`: one `- ` line per finding to file, the checks' or the audit's.
+- `## Other questions`: the audit's others.
+
+Then `{page}`, another (exit 1: say why, go on):
+
+    python3 ${CLAUDE_PLUGIN_ROOT}/proposal-view/proposal-view.py report --out {page} --rules --summary {summary} --audit logs/flow-audit.md logs/flow-audit.json
 
 Then the release due:
 
@@ -96,30 +100,20 @@ Then the release due:
 
 Exit 0: one is due. Exit 3: none.
 
-Then the repository, one call each:
+## Step 5 — The owner's answers, then the closing brief
 
-    git fetch -q origin main
-    git status --short --branch
-    git branch --list
-    git stash list
-    git worktree list
-
-Clean: nothing uncommitted or untracked, `main` checked out and even with
-`origin/main`, no other branch or worktree, no stash. Repair nothing.
-
-## Step 5 — The owner's answers, then the closing brief, last
-
-Show the checks' list and ask once which lines to file (method § 5). Then the audit's
+Ask once which of the checks' findings to file (method § 5). Then the audit's
 open questions and the yes for its proposed task, one at a time; that yes creates it,
-labelled `flow` and `owner-asked` (method § 2). Then the page's part 4, the rules and
-ADRs the batch changed: each change the owner refuses is filed, `owner-asked`, to put
+labelled `flow` and `owner-asked` (method § 2). Then the rules and
+ADRs changed: each one the owner refuses is filed, `owner-asked`, to put
 the text back.
 
-The run says last: what shipped (each issue with
-its PR), what a user notices (the `feat` and `fix` titles, or "nothing"), what
-was filed, what was left — skipped, stopped or not ready — with why, the
-flow audit's verdict, the repository's checks (each ✅ or what it found), and the release
-due (its version, its `feat` and `fix` titles) or "none".
+Take the answered lines off `{summary}` and run the page again: it reads on GitHub what was
+opened and closed since.
+
+The run says last: each issue shipped with its PR, what was left — skipped,
+stopped or not ready — with why, the flow audit's verdict, and the release
+due (its version) or "none".
 
 ## Rules
 

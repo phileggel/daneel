@@ -4,13 +4,27 @@ What a project must act on when it takes a new version of this plugin.
 
 ## Unreleased
 
+- The page of a batch's end opens with a summary (#508): what a user will notice, five
+  figures (tickets closed, opened and to decide, the backlog in points, the tokens), what
+  went wrong, what the owner decides, what is left in the repository. The report it showed
+  stays whole, folded under it. `run-batch` writes the summary (`report --summary`), and
+  writes the page again once the owner has answered: the script reads on GitHub what was
+  opened and closed since.
+  To take it: nothing. A page asked for without `--summary` does not change.
+- At a batch's end, `batch-end.sh` cleans the repository after its tag (#508). It
+  deletes a branch, here and on `origin`, that a merged pull request holds whole, and its
+  worktree when nothing in it would be lost. It lists the rest and leaves it: uncommitted
+  work, a stash, a branch not merged. To take it: know that the allow line for
+  `batch-end.sh`, where the owner has one, now covers this; a branch to keep although its pull request
+  is merged needs a commit of its own, or an open pull request. A script of the project that
+  cleans branches at a batch's end can go.
 - Every page a gate shows (mocks, scenarios, rules, software design, batch end) is also
   given to the owner as a private claude.ai artifact, whose comments the agent reads before
   it records the answer (#502). `proposal-view.py` prints it after each page; no setting
   turns it on or off, and a session without the artifact tools keeps the local page.
   To take it: know that every page then leaves the machine, as an artifact that only its
   owner can open. The mocks and the scenarios are written with invented data; the pages
-  also hold the project's ticket titles, spec changes, folder trees, rules, ADRs and the
+  also hold the project's ticket and pull request titles, its figures, spec changes, folder trees, rules, ADRs and the
   audit's report.
 - The scenarios page is ordered by ticket, each scenario one block, its steps on the left
   and its result on the right; what is not to review ends the page, folded (#502). `diff`

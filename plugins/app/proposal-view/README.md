@@ -4,7 +4,7 @@ One page the owner reads before a gate asks for the yes: the mocks of design pro
 or a spec change. It exists so that a validation is a reading, not an "LGTM": a spec
 change shows its scenarios first, by ticket, then what is not to review; a proposal's mocks show what it adds
 and removes, outlined in red; all in the browser instead of links in chat. It also
-shows a batch's end: the report, then the audit's open questions, then its tickets.
+shows a batch's end: a summary, then, folded, the report, the audit's open questions and its tickets.
 
 It is a piece of its own. The skills know one command and nothing of how the page is
 made; the script gathers what is shown apart from how it is displayed, so the display can
@@ -24,7 +24,7 @@ change, or another one can take its place, without a skill changing.
     python3 proposal-view.py diff --out <page> [--first <heading>] [--for <tickets>] [--images <image>]... <folder>...
     python3 proposal-view.py rules [--out <page>] [--since <ref>] [--for <tickets>] [--keys]
     python3 proposal-view.py design --out <page> <design>
-    python3 proposal-view.py report --out <page> [--audit <text>] [--rules] <figures>
+    python3 proposal-view.py report --out <page> [--audit <text>] [--summary <text>] [--rules] <figures>
 
 - **`mocks`**: each `<folder>` is what `/app:design-proposal` leaves: the images
   `<name>-<light|dark>-<state>.png`, a state's current image as `<state>-current`, the
@@ -244,8 +244,38 @@ ADR: it is a rules document when a lane names it.
 
 `<figures>` is the JSON document the batch-end audit's measure writes
 (`logs/flow-audit.json`); `--audit <text>` is the audit's Markdown as posted
-(`logs/flow-audit.md`). The page has three parts, in the order the owner reads a batch's
-end:
+(`logs/flow-audit.md`).
+
+**The summary** comes first, with `--summary <text>`, the Markdown the session writes. Its
+sections are `##` headings; the first three are required, and a heading that is not in this
+table is refused.
+
+| Section | What it holds |
+|---|---|
+| `What a user will notice` | What changes for a user, by theme, with its pull requests |
+| `Possible tickets` | One item per ticket that waits for the owner's yes |
+| `Repository` | What the cleaning left on this machine; empty when it left nothing |
+| `To look at` | What went wrong; without it, the page names the runs that failed on `main`, if any |
+| `Other questions` | The audit's questions on tickets that exist |
+
+After the first section, five figures, which the script counts:
+
+- **Tickets closed** and **Tickets opened**: the backlog's, so without parents and audits.
+- **Tickets to decide**: the items of `Possible tickets`. They are in no other figure.
+- **Backlog**: its points at the end, at the start, and its ceiling.
+- **Tokens**: the four kinds the measure keeps apart, added up so that two batches compare
+  at a glance, with the share read again from the cache, which costs less. CI's are not in
+  them. Records that are missing or start too late give "not measured".
+
+The script asks GitHub for the issues opened and closed since the measure's end, lists them
+under **Since the audit** and counts them in the first two figures and in the backlog, whose
+ceiling they raise. So the page written again after the owner's answers gives the real
+totals. A parent is listed, and is in no figure. Without an answer from GitHub, the page says that its
+figures stop at the audit. The summary ends with what is left on this machine, on GitHub and on
+the Project. Then come two folded parts: the rules and ADRs the batch changed (with `--rules`), and
+the full report below.
+
+**The report** has three parts. Without `--summary`, it is the whole page:
 
 1. **Report**. The batch's figures, each beside the batch before's: the pull requests
    merged, their types, the lines added, the minutes from opened to merged, the CI
@@ -258,7 +288,7 @@ end:
 3. **Tickets**: its `## Filed elsewhere` section, then its `## Proposed` section: the
    one task the audit may propose, which only the owner's yes creates.
 
-With `--rules`, a fourth part ends the page: **Rules and ADRs changed in the batch**,
+With `--rules` and no summary, a fourth part ends the page: **Rules and ADRs changed in the batch**,
 every rule and ADR changed since the commit `HEAD` was at when the batch before ended.
 The script finds that commit from the moment the figures give as `current.since`; where
 the checkout holds no commit that old, the part says so and the rest of the page is
@@ -266,7 +296,7 @@ written. A changed rule stops no pull request, so this is where the owner reads 
 before and after.
 
 The audit's other sections are folded under them. Every figure is read from the
-document: no agent writes one. A figure the document does not hold shows as "not in the
+document or from GitHub: no agent writes one. A figure the document does not hold shows as "not in the
 figures", and a section the audit lacks is named; a file that is not the measure's
 document is refused. The page is static: the owner reads it and answers in chat. It is
 no record: the comment on the batch's `batch-audit` issue is.
@@ -276,8 +306,9 @@ no record: the comment on the batch's `batch-audit` issue is.
 `/app:design-proposal` Step 5 and `/app:spec-proposal` Step 5, each with its own
 proposal; `/app:run-batch` Step 2 once with every proposal of the batch, the mocks on one
 page, then the spec changes on one page; `/app:run-entry` Step 9 for a rule or an ADR
-the branch creates or removes; `/app:run-batch` Step 4 once, after the audit, with the
-batch's report and the rules the batch changed.
+the branch creates or removes; `/app:run-batch` Step 4, after the audit, with the
+batch's report and the rules the batch changed, and Step 5 again, once the owner has
+answered.
 
 ## What needs it
 

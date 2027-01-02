@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # batch-end.sh — end a batch: tag the fresh `main` of the project in the working directory
-# and push the tag. Nothing is published.
+# and push the tag, then clean the repository (`clean-repo.py`, its lines printed; what it
+# leaves, or cannot read, changes no exit code). Nothing is published.
 #
 # The tag is `batch/<the batch's Batch on the Project>`, read with `project.py batch
 # --name`, so a batch has one name on the board and in its tag. Where the project sets no
@@ -64,3 +65,4 @@ fi
 git tag -a "$tag" -m "Batch ended"
 git push -q origin "refs/tags/$tag"
 echo "batch-end: $tag pushed"
+python3 "$here/clean-repo.py" || true # the batch has ended, whatever is left

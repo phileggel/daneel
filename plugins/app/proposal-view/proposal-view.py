@@ -33,7 +33,7 @@
       answer where there is a choice, one under the other. <design> is the JSON document
       `design_view.py` describes; the files, their lines and their ceilings are read from
       the checkout it is run from.
-  proposal-view.py report --out <page> [--audit <text>] [--rules] <figures>
+  proposal-view.py report --out <page> [--audit <text>] [--summary <text>] [--rules] <figures>
       a batch's end, for `/app:run-batch`. <figures> is the JSON document the batch-end
       audit's measure writes; <text> is the audit's Markdown, as posted. The page holds
       three parts in this order. 1, the report: the batch's figures beside the batch
@@ -45,6 +45,11 @@
       With `--rules`, a fourth part ends the page: every rule and ADR changed since the
       commit `HEAD` was at when the batch before ended, the moment <figures> gives as
       `current.since`. Where the checkout holds no such commit, the part says so.
+      `--summary <text>` opens the page with what the owner reads, all the rest folded
+      after it: the Markdown's sections (`## What a user will notice`, `## Possible
+      tickets` and `## Repository`, required; `## To look at`, `## Other questions`), five figures
+      counted here, the issues opened and closed since the measure, which GitHub is asked for,
+      and what is left in the repository.
       The page is read and answered in chat; it is no record: the audit's issue is.
 
 A rule is known by its ID: capital letters, a hyphen, digits (`ORD-120`), or one to four
@@ -1168,8 +1173,73 @@ LEFT_ON_THE_PROJECT = (("in_flight", "In progress or In review on the Project"),
                        ("merged_not_done", "Merged pull requests, not Done on the Project"), ("unsized", "Open with no size"))
 
 
-def gather_report(figures: Path, audit: Path | None) -> dict:
-    """The audit's figures as its measure wrote them, and its text by `##` section (None: not given)."""
+# The summary a batch's end opens with: its sections, the first three never left out.
+NOTICED, TO_DECIDE, LOCAL = "what a user will notice", "possible tickets", "repository"
+WRONG, OTHERS = "to look at", "other questions"
+WEIGHTS = {"size:S": 1, "size:M": 2, "size:L": 4, "size:XL": 8}  # as `/flow:backlog` weighs an issue
+UNSIZED = 2
+SINCE_QUERY = """
+query($owner: String!, $repo: String!, $since: DateTime!, $endCursor: String) {
+  repository(owner: $owner, name: $repo) {
+    issues(first: 100, after: $endCursor, filterBy: {since: $since}) {
+      pageInfo { hasNextPage endCursor }
+      nodes {
+        number title createdAt closedAt
+        labels(first: 20) { nodes { name } }
+        subIssues { totalCount }
+      }
+    }
+  }
+}
+"""
+
+
+def read_summary(text: str) -> dict[str, list[str]]:
+    """Each section's lines; what the page would drop or miscount is refused."""
+    held: dict[str, list[str]] = {}
+    for heading, lines in audit_sections(text.splitlines()):
+        key = heading.lower()
+        if key not in (NOTICED, TO_DECIDE, LOCAL, WRONG, OTHERS) or key in held:
+            raise Refused(f'the summary: "{heading or lines[0].strip()}" is no section of it, or is there twice')
+        held[key] = lines
+    for key in (NOTICED, TO_DECIDE, LOCAL):
+        if key not in held:
+            raise Refused(f'the summary has no section "{key.capitalize()}"')
+    if any(line.strip() for line in held[TO_DECIDE]) and not items(held[TO_DECIDE]):
+        raise Refused('the summary: "Possible tickets" holds text and no item: one line that starts with `- ` per ticket')
+    return held
+
+
+def moved_since(until: datetime | None) -> dict[str, list[dict]] | None:
+    """The issues opened and closed since the measure's end, as GitHub has them now, parents and
+    audits apart; each with its `number`, `title` and `weight`. None: GitHub did not answer."""
+    if until is None:
+        return None
+    try:
+        asked = subprocess.run(["gh", "api", "graphql", "--paginate", "-f", f"query={SINCE_QUERY}", "-F", "owner={owner}", "-F", "repo={repo}",
+                                "-f", f"since={until.isoformat()}", "--jq", ".data.repository.issues.nodes[]"],
+                               capture_output=True, text=True, check=False, timeout=60)
+        found = [json.loads(line) for line in asked.stdout.splitlines()] if asked.returncode == 0 else None
+    except (OSError, subprocess.TimeoutExpired, ValueError):
+        return None
+    if found is None:
+        return None
+    moved: dict[str, list[dict]] = {"opened": [], "closed": []}
+    for issue in found:
+        labels = [label["name"] for label in issue["labels"]["nodes"]]
+        if NOT_WORK in labels:
+            continue
+        parent = issue["subIssues"]["totalCount"] > 0
+        weight = max((WEIGHTS[label] for label in labels if label in WEIGHTS), default=UNSIZED)
+        for way, key in (("opened", "createdAt"), ("closed", "closedAt")):
+            when = moment(issue[key]) if issue[key] else None
+            if when and when > until:
+                moved[way].append({"number": issue["number"], "title": issue["title"], "weight": 0 if parent else weight, "parent": parent})
+    return moved
+
+
+def gather_report(figures: Path, audit: Path | None, summary: Path | None = None) -> dict:
+    """The audit's figures as its measure wrote them, its text by `##` section and the summary's (None: not given)."""
     def read(file: Path) -> str:
         try:
             return file.read_text(encoding="utf-8")
@@ -1182,7 +1252,8 @@ def gather_report(figures: Path, audit: Path | None) -> dict:
         raise Refused(f"{figures} is not JSON: {error}") from error
     if not isinstance(document, dict) or not isinstance(document.get("current"), dict):
         raise Refused(f"{figures} holds no `current` window: it is not the document the audit's measure writes")
-    return {"figures": document, "audit": None if audit is None else audit_sections(read(audit).splitlines())}
+    return {"figures": document, "audit": None if audit is None else audit_sections(read(audit).splitlines()),
+            "summary": None if summary is None else read_summary(read(summary))}
 
 
 def audit_sections(lines: list[str]) -> list[tuple[str, list[str]]]:
@@ -1413,6 +1484,107 @@ def render_left(document: dict) -> str:
     return table(["Left at the end", "Found"], rows, numeric=9)
 
 
+def items(lines: list[str]) -> int:
+    return sum(bool(re.match(r"(?:[-*]|\d+[.)]) ", line)) for line in lines)
+
+
+def tokens_of(window: object) -> tuple[int, int] | None:
+    """The tokens of a window, and those among them read again from the cache; None: not measured whole."""
+    spent = at(window, "tokens")
+    if not isinstance(spent, dict) or "partial_from" in spent or not isinstance(spent.get("by_kind"), list):
+        return None
+    kinds = [[row.get(kind) for kind in ("input", "cache_written", "cache_read", "output")] for row in spent["by_kind"]]
+    if not kinds or any(not isinstance(value, int) for row in kinds for value in row):
+        return None
+    return sum(map(sum, kinds)), sum(row[2] for row in kinds)
+
+
+def millions(value: int) -> str:
+    return f"{value / 1e6:,.0f} M" if value >= 10e6 else f"{value / 1e6:,.1f} M"
+
+
+def render_figures(document: dict, summary: dict[str, list[str]], moved: dict[str, list[dict]] | None) -> str:
+    """The five figures of the summary; what was opened and closed since the measure is counted in."""
+    current, backlog = document["current"], at(document["current"], "backlog")
+    opened, closed = ([one for one in (moved or {}).get(way, []) if not one["parent"]] for way in ("opened", "closed"))
+
+    def counted(way: str, groups: tuple[tuple[str, str], ...], after: int) -> tuple[str, str]:
+        held = [(at(backlog, way, key), name) for key, name in groups]
+        if not all(isinstance(found, list) for found, _ in held):
+            return MISSING, ""
+        said = [f"{len(found)} {name}" for found, name in held if found] + ([f"{after} since the audit"] if after else [])
+        return figure(sum(len(found) for found, _ in held) + after), ", ".join(said)
+
+    start, end, ceiling = (at(backlog, key) for key in ("at_start", "at_end", "ceiling"))
+    weight = (MISSING, "")
+    if isinstance(end, int):
+        more = sum(one["weight"] for one in opened)
+        end += more - sum(one["weight"] for one in closed)
+        # What is opened once the batch has ended is the owner's or waived: it raises the ceiling as it weighs.
+        asked = [one.get("size") for key in ("owner", "waived") for one in at(backlog, "added", key) or [] if isinstance(one, dict)]
+        if isinstance(ceiling, int) and isinstance(start, int):
+            ceiling = max(ceiling, start + sum(WEIGHTS.get(f"size:{size}", UNSIZED) for size in asked) + more)
+        over = isinstance(ceiling, int) and end > ceiling
+        weight = (f"{end:,} points", f"was {figure(start)}; ceiling {figure(ceiling)}" + (', <span class="warn">over it</span>' if over else ""))
+    now, before = tokens_of(current), tokens_of(document.get("previous"))
+    spent = ("not measured", "")
+    if now:
+        again = f"{now[1] / now[0]:.0%} read again from the cache" if now[0] else ""
+        spent = (millions(now[0]), "; ".join(filter(None, [f"was {millions(before[0])}" if before else "", again, "CI's not in them"])))
+    waiting_ = items(summary[TO_DECIDE])
+    cards = (
+        ("Tickets closed", *counted("removed", (("done", "done"), ("folded", "folded"), ("closed", "not planned")), len(closed))),
+        ("Tickets opened", *counted("added", (("owner", "asked by the owner"), ("coder", "by the agent"), ("waived", "waived")), len(opened))),
+        ("Tickets to decide", figure(waiting_), "not opened yet" if waiting_ else ""),
+        ("Backlog", *weight),
+        ("Tokens", *spent),
+    )
+    return '<div class="sum">' + "".join(f'<div{" class=ask" if name == "Tickets to decide" and waiting_ else ""}>{name}<b>{value}</b><span>{detail}</span></div>'
+                                         for name, value, detail in cards) + "</div>"
+
+
+def render_summary(document: dict, summary: dict[str, list[str]], moved: dict[str, list[dict]] | None) -> str:
+    """What the owner reads of a batch's end; its whole report is folded after it."""
+    out = ["<h2>What a user will notice</h2>", render_text(summary[NOTICED]), "<h2>In figures</h2>", render_figures(document, summary, moved)]
+    red = failed_on_main(document["current"])
+    wrong = render_text(summary[WRONG]) if any(line.strip() for line in summary.get(WRONG, [])) else ""
+    if not wrong and isinstance(red, list) and red:
+        wrong = f"<p>Runs failed on <code>main</code>: {figure(red)}.</p>"
+    if wrong:
+        out.append("<h2>To look at</h2>" + wrong)
+    out.append("<h2>To decide</h2>")
+    if items(summary[TO_DECIDE]):
+        out.append("<p>Possible tickets, each opened on the owner's yes alone:</p>" + render_text(summary[TO_DECIDE]))
+    else:
+        out.append('<p class="none">No ticket.</p>')
+    if any(line.strip() for line in summary.get(OTHERS, [])):
+        out.append("<h3>Other questions</h3>" + render_text(summary[OTHERS]))
+    lines = [f"<li>{way} #{one['number']}: {esc(one['title'])}</li>" for way in ("opened", "closed") for one in (moved or {}).get(way, [])]
+    if moved is None:
+        out.append('<p class="warn">GitHub did not say what was opened and closed since the audit: the figures stop at it.</p>')
+    elif lines:
+        out.append("<h3>Since the audit</h3><ul>" + "".join(lines) + "</ul>")
+    gone = {one["number"] for one in (moved or {}).get("closed", [])}
+    return "".join(out) + "<h2>Repository</h2>" + render_repository(document, summary, gone)
+
+
+def render_repository(document: dict, summary: dict[str, list[str]], closed: set[int]) -> str:
+    """What the audit's measure found left on GitHub and on the Project, but the issues closed since, and what the cleaning left here; one line when it is nothing."""
+    places = [(at(document, "leftovers"), LEFT), (at(document, "leftovers", "project"), LEFT_ON_THE_PROJECT)]
+    found = []
+    for place, kinds in places:
+        for key, name, *sign in kinds:
+            value = at(place, key)
+            if isinstance(value, list):
+                value = [one for one in value if one not in closed]
+            if value is MISSING or isinstance(value, dict):
+                found.append(f"<li>{name}: not read</li>")
+            elif value:
+                found.append(f"<li>{name}: {numbers(value, *(sign or ['#']))}</li>")
+    here = render_text(summary[LOCAL]) if any(line.strip() for line in summary[LOCAL]) else ""
+    return here + (f"<ul>{''.join(found)}</ul>" if found else "") or "<p>✅ Clean: nothing is left.</p>"
+
+
 def render_report(found: dict) -> tuple[str, str]:
     """The page's kind for its title, and its body: the report, the open questions, the tickets."""
     document, audit = found["figures"], found["audit"]
@@ -1620,6 +1792,7 @@ def main(argv: list[str] | None = None) -> int:
     report = kinds.add_parser("report", help="a batch's end: its figures, then the audit's open questions and tickets")
     report.add_argument("--out", required=True, type=Path, metavar="<page>")
     report.add_argument("--audit", type=Path, metavar="<text>", help="the audit's Markdown, for its open questions and its tickets")
+    report.add_argument("--summary", type=Path, metavar="<text>", help="the Markdown the page opens with, the report folded after it")
     report.add_argument("--rules", action="store_true", help="the page ends with every rule and ADR changed since the batch before ended")
     report.add_argument("figures", type=Path, metavar="<figures>", help="the JSON document the audit's measure writes")
     args = parser.parse_args(argv)
@@ -1646,10 +1819,15 @@ def main(argv: list[str] | None = None) -> int:
         elif args.kind == "design":
             title, body = render_design(args.design)
         elif args.kind == "report":
-            found = gather_report(args.figures, args.audit)
+            found = gather_report(args.figures, args.audit, args.summary)
             title, body = render_report(found)
-            if args.rules:
-                body += "<h2>4. Rules and ADRs changed in the batch</h2>" + render_batch_rules(found["figures"]["current"].get("since"))
+            heading, changed = "Rules and ADRs changed in the batch", render_batch_rules(found["figures"]["current"].get("since")) if args.rules else ""
+            if found["summary"] is not None:
+                folded = ([(heading, changed)] if changed else []) + [("Full report", body)]
+                body = render_summary(found["figures"], found["summary"], moved_since(moment(found["figures"]["current"].get("until")))) + "".join(
+                    f'<details class="full"><summary>{name}</summary>{held}</details>' for name, held in folded)
+            elif changed:
+                body += f"<h2>4. {heading}</h2>{changed}"
         elif args.kind == "rules":
             if not changes[0]["files"]:
                 raise Refused("no rules document and no ADR changed: there is nothing to show")
