@@ -22,7 +22,7 @@ the index against the files, so add none of those. Check by hand an ADR it lists
 
 **A — Structure**
 
-- 🔴 A filename or required line missing or wrong, or a title not in the README's own format (default `{NNN}-{slug}.md`,
+- 🔴 A filename or required line missing or wrong, or title not in the README's own format (default `{NNN}-{slug}.md`,
   a `YYYY-MM-DD` `Date`, a `Status`).
 - 🟡 A slug not reflecting the title.
 
