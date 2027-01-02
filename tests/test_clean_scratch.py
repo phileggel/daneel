@@ -60,6 +60,14 @@ class CleanScratch(unittest.TestCase):
         read_only.mkdir(parents=True)
         (read_only / "x").write_text("x", encoding="utf-8")
         read_only.chmod(0o500)
+        used = self.clone("used")                              # settings git and a person write
+        self.git(used, "checkout", "-q", "-b", "x/y.z", "--track", "origin/main")
+        for name, value in (("user.email", "t@t"), ("core.hooksPath", ".githooks"), ("lfs.repositoryformatversion", "0")):
+            self.git(used, "config", name, value)
+        self.git(used, "-c", "protocol.file.allow=always", "submodule", "--quiet", "add", str(self.project), "sub")
+        self.git(used, "rm", "-q", "-r", "--cached", "sub", ".gitmodules")
+        shutil.rmtree(used / "sub")
+        (used / ".gitmodules").unlink()
         self.assertEqual(self.clean(0), ["the scratchpad is emptied"])
         self.assertEqual(list(self.pad.iterdir()), [])
         self.assertTrue((self.project / "a").exists())
@@ -114,7 +122,8 @@ class CleanScratch(unittest.TestCase):
 
     def test_untracked_work_is_seen_whatever_the_user_s_settings(self):
         clone = self.clone("spec")
-        self.git(clone, "config", "status.showUntrackedFiles", "no")
+        (self.top / "gitconfig").write_text("[status]\n\tshowUntrackedFiles = no\n[alias]\n\tx = status\n", encoding="utf-8")
+        self.env["GIT_CONFIG_GLOBAL"] = str(self.top / "gitconfig")
         (clone / "b").write_text("x", encoding="utf-8")
         self.assertEqual(self.clean(3)[0], f"left: {clone}: uncommitted work")
 
@@ -177,6 +186,11 @@ class CleanScratch(unittest.TestCase):
         (filtered / "a").write_text("y", encoding="utf-8")
         hooked = self.clone("hooked")
         shutil.copy(command, hooked / ".git/hooks/post-index-change")
+        placed = self.clone("placed")
+        (placed / ".git/own").mkdir()
+        shutil.copy(command, placed / ".git/own/post-index-change")
+        self.git(placed, "config", "core.hooksPath", str(placed / ".git/own"))
+        os.utime(placed / "a", (1, 1))
         os.utime(hooked / "a", (1, 1))  # `status` writes the index again, which calls the hook
         partial = self.pad / "partial"
         self.git(self.project, "config", "uploadpack.allowFilter", "true")
@@ -189,8 +203,13 @@ class CleanScratch(unittest.TestCase):
         self.git(signed, "update-ref", "--create-reflog", "-m", "WIP", "refs/stash", stash)
         self.git(signed, "config", "log.showSignature", "true")
         self.git(signed, "config", "gpg.program", str(command))
+        later = self.clone("later")  # a hook in the settings, from git 2.54
+        self.git(later, "config", "hook.x.command", str(command))
         said = self.clean(3)
-        self.assertEqual((said[0][:len(f"left: {filtered}: its own settings")], said[1:]), (f"left: {filtered}: its own settings", [f"left: {partial}: a partial clone, whose state cannot be read without a fetch", f"left: {signed}: a stash", "the scratchpad is emptied, all but that"]))
+        why = "and its state is read only with those git writes itself"
+        self.assertEqual(said, [*(f"left: {path}: its settings hold {name}, {why}" for path, name in (
+            (filtered, "filter.x.clean"), (later, "hook.x.command"), (partial, "remote.origin.promisor"), (signed, "log.showsignature"), (watched, "core.fsmonitor"))),
+            "the scratchpad is emptied, all but that"])
         self.assertFalse(ran.exists())
 
     def test_what_keep_names_stays(self):

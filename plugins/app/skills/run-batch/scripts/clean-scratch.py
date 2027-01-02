@@ -8,8 +8,8 @@ Everything in it goes, repositories made there included, but what is listed unde
   such a remote itself;
 - a bare repository with a remote: nothing in it tells a commit its remote lacks;
 - a worktree of a repository outside the scratchpad, a repository with a worktree outside it;
-- a repository with a remote whose own settings name a filter, or a partial clone: reading its state
-  would run a command, or fetch;
+- a repository that has a remote, and a setting of its own that git does not write when it
+  clones: reading its state could run a command, or fetch;
 - a repository git cannot read;
 - each `--keep <path>`.
 
@@ -28,10 +28,21 @@ from __future__ import annotations
 
 import argparse
 import os
+import re
 import shutil
 import subprocess
 import sys
 from pathlib import Path
+
+
+# What git and Git LFS write in a clone's own settings, and the hooks' folder, which `git`
+# below overrides. Any other can make git run a command or fetch.
+ORDINARY = re.compile(
+    r"core\.(repositoryformatversion|filemode|bare|logallrefupdates|ignorecase|precomposeunicode|symlinks|worktree|hookspath)"
+    r"|extensions\.(objectformat|refstorage|worktreeconfig)"
+    r"|remote\..+\.(url|fetch|tagopt)|branch\..+\.(remote|merge|rebase)"
+    r"|submodule\.(active|.+\.(url|active))|user\.(name|email)|lfs\.repositoryformatversion"
+)
 
 
 class Stop(Exception):
@@ -41,8 +52,8 @@ class Stop(Exception):
 def git(repository: Path, *args: str) -> str:
     """Git on this very repository: an invalid one fails, and never answers for the one around it."""
     place = [f"--git-dir={repository / '.git'}", f"--work-tree={repository}"] if os.path.lexists(repository / ".git") else [f"--git-dir={repository}"]
-    # A downloaded repository may name commands of its own.
-    done = subprocess.run(["git", "-c", "core.fsmonitor=false", "-c", "core.hooksPath=/dev/null", "-C", str(repository), *place, *args],
+    # A downloaded repository may bring hooks.
+    done = subprocess.run(["git", "-c", "core.hooksPath=/dev/null", "-C", str(repository), *place, *args],
                           capture_output=True, text=True, errors="replace", check=False)
     if done.returncode != 0:
         raise Stop((done.stderr.strip() or "git failed").splitlines()[-1])
@@ -77,11 +88,10 @@ def work_in(repository: Path, scratchpad: Path) -> tuple[str, Path]:
             return "", home
         if not (repository / ".git").exists():
             return "a bare repository, which cannot tell a commit its remote lacks", home
-        settings = git(repository, "config", "--includes", "--show-scope", "--name-only", "--list").splitlines()
-        if any(line.startswith(("local\tfilter.", "worktree\tfilter.")) for line in settings):
-            return "its own settings name a filter, a command that reading its state would run", home
-        if any(line.startswith(("local\t", "worktree\t")) and line.endswith((".promisor", ".partialclone")) for line in settings):
-            return "a partial clone, whose state cannot be read without a fetch", home
+        for line in git(repository, "config", "--show-scope", "--name-only", "--list").splitlines():
+            scope, _, name = line.partition("\t")
+            if scope in ("local", "worktree") and not ORDINARY.fullmatch(name):
+                return f"its settings hold {name}, and its state is read only with those git writes itself", home
         if git(repository, "status", "--porcelain", "--untracked-files=normal", "--ignore-submodules=dirty"):
             return "uncommitted work", home
         if git(repository, "for-each-ref", "refs/stash"):
