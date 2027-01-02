@@ -369,7 +369,7 @@ class TheStepsRun(unittest.TestCase):
         result = self.step(LANES, "Map the changed files to reviewer lanes", BASE="trunk", ACTOR="someone")
         self.assertEqual(result.returncode, 0, result.stderr)
         lanes = json.loads(self.outputs().removeprefix("lanes="))
-        self.assertTrue(lanes["backend"])
+        self.assertTrue(lanes["backend"] and lanes["arch"])
         self.assertFalse(lanes["frontend"])
 
     def test_the_lane_settings_are_the_base_branch_s(self):

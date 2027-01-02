@@ -1,4 +1,4 @@
 ---
 type: regex
-pattern: "TE-5"
+pattern: "TE-8"
 ---

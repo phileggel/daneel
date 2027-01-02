@@ -3,12 +3,13 @@
 The rules of a Tauri app's tests. The project's test rules add to them and state each
 exception as `except`; where the two differ, the project's win. An ID never changes.
 
-Where these rules are silent, read the project's docs (ADRs, error model,
-architecture), then the nearest tests, then ask the owner.
+Where these rules say nothing of a mechanism, read the project's docs (its ADRs, its
+error model, its architecture), then the code of the nearest tests; if neither answers,
+ask the owner rather than invent.
 
 A rule that ends with a name in parentheses is checked by that script or lint: its
-failure says what to fix. A reviewer judges the other rules,
-what a `for` leaves out, and a lint the project does not run.
+failure says what to fix. Every other rule is judged by the reviewer. Until a project runs
+that script or lint, the reviewer judges its rule too.
 
 ## Every test
 
@@ -48,9 +49,8 @@ what a `for` leaves out, and a lint the project does not run.
 
 ## Backend
 
-- **TE-8** A file's tests are in a sibling `<file>_tests.rs`, or
-  `<file>_<subject>_tests.rs`, declared at its end (arch-check, for the
-  declaration):
+- **TE-8** A file's tests are in a sibling `<file>_tests.rs`, declared at the end of the
+  file so that they reach private items; `mod.rs` has `mod_tests.rs` (arch-check):
 
   ```rust
   #[cfg(test)]
@@ -65,7 +65,7 @@ what a `for` leaves out, and a lint the project does not run.
   a service.
 - **TE-11** A test's name says in a sentence the behaviour it proves, with the ID of the
   scenario or the rule first when it plays one: `ord_s2_a_shipped_order_is_not_cancelled`.
-- **TE-12** An `unwrap()` or an `expect()`, `_err` or not, binds its value before the assertion that reads
+- **TE-12** An `unwrap()` or an `expect()` binds its value before the assertion that reads
   it, never inside an `assert!` (arch-check).
 
 ## Frontend
@@ -76,7 +76,7 @@ what a `for` leaves out, and a lint the project does not run.
   found by its position.
 - **TE-14** The gateway is mocked at module level (`vi.mock`, with `vi.hoisted` for a mock
   a setup reads), before the code under test is imported. A rendered `ui/` component is
-  never mocked (arch-check, for the component).
+  never mocked (arch-check).
 - **TE-15** `renderHook` creates no object or function inside its callback: a new
   reference at each render, read by an effect, loops until memory runs out.
 - **TE-16** A `beforeEach` takes a block body: Vitest runs what it returns as a teardown

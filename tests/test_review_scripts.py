@@ -150,9 +150,9 @@ class ReviewLanesTest(unittest.TestCase):
         self.assertEqual(self.lanes("README.md", "docs/README.md", "screenshots/a.png"), [])
         self.assertEqual(self.lanes("docs/spec/README.md", "docs/notes/a.md"), [])
 
-    def test_rust_and_typescript_fire_their_lane(self):
-        self.assertEqual(self.lanes("src-tauri/src/context/a/domain.rs"), ["backend"])
-        self.assertEqual(self.lanes("src/features/a/gateway.ts"), ["frontend"])
+    def test_rust_and_typescript_fire_their_lane_and_arch(self):
+        self.assertEqual(self.lanes("src-tauri/src/context/a/domain.rs"), ["backend", "arch"])
+        self.assertEqual(self.lanes("src/features/a/gateway.ts"), ["frontend", "arch"])
 
     def test_an_e2e_scenario_and_a_root_config_are_not_the_frontend(self):
         self.assertEqual(self.lanes("e2e/a/a.test.ts"), ["e2e"])
@@ -169,7 +169,7 @@ class ReviewLanesTest(unittest.TestCase):
         self.assertIn(f"branch.sh files --match '{pattern}'`", (SCRIPTS.parent / "agents/reviewer-e2e.md").read_text(encoding="utf-8"))
 
     def test_the_ipc_boundary_is_security(self):
-        self.assertEqual(self.lanes("src-tauri/src/context/a/api.rs"), ["backend", "security"])
+        self.assertEqual(self.lanes("src-tauri/src/context/a/api.rs"), ["backend", "arch", "security"])
         self.assertEqual(self.lanes("src-tauri/capabilities/default.json"), ["infra", "security"])
         self.assertIn("security", self.lanes("src-tauri/src/core/specta_builder.rs"))
 
@@ -214,7 +214,7 @@ class ReviewLanesTest(unittest.TestCase):
         }}})
         self.assertEqual(self.lanes("tools/seed.sh"), ["infra"])
         self.assertEqual(self.lanes(".claude/agents/reviewer-sql.md"), ["infra", "guides"])
-        self.assertEqual(self.lanes("src-tauri/src/auth/token.rs"), ["backend", "security"])
+        self.assertEqual(self.lanes("src-tauri/src/auth/token.rs"), ["backend", "arch", "security"])
         self.assertEqual(self.lanes("justfile"), ["infra"])
 
     def test_an_unknown_lane_is_an_error(self):
@@ -233,16 +233,16 @@ class ReviewLanesTest(unittest.TestCase):
         out = self.lanes("src-tauri/src/lib.rs", json_out=True)
         self.assertEqual(
             list(out),
-            ["backend", "frontend", "sql", "infra", "security", "e2e", "spec", "adr", "guides"],
+            ["backend", "frontend", "arch", "sql", "infra", "security", "e2e", "spec", "adr", "guides"],
         )
-        self.assertEqual([lane for lane, on in out.items() if on], ["backend"])
+        self.assertEqual([lane for lane, on in out.items() if on], ["backend", "arch"])
         agents = SCRIPTS.parent / "agents"
         for lane in out:
             name = {"spec": "spec-reviewer", "adr": "adr-reviewer"}.get(lane, f"reviewer-{lane}")
             self.assertTrue((agents / f"{name}.md").exists(), name)
 
 
-LANES = ["backend", "frontend", "sql", "infra", "security", "e2e", "spec", "adr", "guides"]
+LANES = ["backend", "frontend", "arch", "sql", "infra", "security", "e2e", "spec", "adr", "guides"]
 
 
 class TheSecurityLaneOnAddedLines(unittest.TestCase):
@@ -464,10 +464,10 @@ class ReviewToolsTest(SessionPiece):
             if lane != "infra":
                 self.assertNotIn(remote, self.tools(lane), lane)
 
-    def test_python_runs_only_the_release_s_check_of_the_document_and_sql_lanes(self):
+    def test_python_runs_only_the_release_s_check_of_the_spec_sql_and_adr_lanes(self):
         """`python3` on one script of the release per lane, which reads and prints: never
         an interpreter on a file of the pull request."""
-        granted = {"spec": r"spec-check\.py lint", "sql": r"sql-check\.py", "adr": r"adr-check\.py", "guides": r"guides-check\.py"}
+        granted = {"spec": r"spec-check\.py lint", "sql": r"sql-check\.py", "adr": r"adr-check\.py"}
         for lane in LANES:
             python = [tool for tool in self.tools(lane) if "python" in tool]
             if lane not in granted:
@@ -479,7 +479,6 @@ class ReviewToolsTest(SessionPiece):
         self.assertTrue((SCRIPTS / "spec-check.py").is_file())
         self.assertTrue((SCRIPTS / "sql-check.py").is_file())
         self.assertTrue((SCRIPTS / "adr-check.py").is_file())
-        self.assertTrue((SCRIPTS / "guides-check.py").is_file())
 
     def test_an_unknown_lane_or_no_lane_is_a_usage_error(self):
         self.assertEqual(self.piece("review-tools.sh", "rust").returncode, 2)

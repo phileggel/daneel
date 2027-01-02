@@ -1,5 +1,5 @@
-"""check_base.py — what `size-check.py`, `arch-check.py`, `infra-check.py`,
-`security-check.py`, `guides-check.py` and `outline.py` share: the checkout, the base the checks compare with, their settings, how a line is read and how a
+"""check_base.py — what `size-check.py`, `arch-check.py` and `outline.py` share: the
+checkout, the base the checks compare with, their settings, how a line is read and how a
 file's size is counted. A module, not a command: the scripts import it from their own
 folder.
 
@@ -8,14 +8,12 @@ touch is never a failure. Settings are read from that commit's `.claude/daneel.j
 a branch cannot loosen its own gate: a change to them counts once merged.
 """
 
-import argparse
 import fnmatch
 import json
 import re
 import subprocess
 import sys
 import traceback
-from collections import Counter
 from pathlib import Path
 
 
@@ -64,22 +62,6 @@ def at_base(root: Path, base: str, path: str) -> bytes | None:
     return shown.stdout if shown.returncode == 0 else None
 
 
-def files_at(root: Path, commit: str, wanted) -> dict[str, str]:
-    """Path → text, for each file of the commit whose path is `wanted`, read by one git."""
-    listed = git(root, "ls-tree", "-r", "-z", commit).stdout.decode(errors="surrogateescape").split("\0")
-    entries = [(line.split("\t", 1)[1], line.split()[2]) for line in listed if line and line.split()[1] == "blob"]
-    entries = [(path, blob) for path, blob in entries if wanted(path)]
-    asked = "".join(f"{blob}\n" for _, blob in entries).encode()
-    given = subprocess.run(["git", "cat-file", "--batch"], cwd=root, input=asked, capture_output=True, check=True).stdout
-    files, start = {}, 0
-    for path, _ in entries:
-        end = given.index(b"\n", start)
-        size = int(given[start:end].split()[2])
-        files[path] = given[end + 1:end + 1 + size].decode(errors="replace")
-        start = end + size + 2
-    return files
-
-
 def tracked(root: Path, *folders: str) -> list[str]:
     """The files of those folders that git tracks or would track, and that exist."""
     listed = git(root, "ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", *folders)
@@ -101,17 +83,14 @@ class Base:
     def __init__(self, root: Path, commit: str):
         self.root, self.commit, self.moves, self.read_once = root, commit, None, {}
 
-    def old_path(self, path: str) -> str:
-        """The path the base has the file at; the same one when git reads no rename."""
-        if self.moves is None:
-            self.moves = renamed(self.root, self.commit)
-        return self.moves.get(path, path)
-
     def read(self, path: str) -> bytes | None:
         if path not in self.read_once:
             before = at_base(self.root, self.commit, path)
-            if before is None and self.old_path(path) != path:
-                before = at_base(self.root, self.commit, self.old_path(path))
+            if before is None:
+                if self.moves is None:
+                    self.moves = renamed(self.root, self.commit)
+                if path in self.moves:
+                    before = at_base(self.root, self.commit, self.moves[path])
             self.read_once[path] = before
         return self.read_once[path]
 
@@ -138,94 +117,6 @@ def settings_from(text: bytes | None, where: str, section: str, defaults: dict) 
     if unknown:
         raise Stop(f"unknown settings under {section} in .claude/daneel.json: {', '.join(sorted(unknown))}")
     return {**defaults, **own}
-
-
-# ------------------------------------------------------------ more than on the base
-
-# A place a rule is broken: its line, what to do, and the text that tells it from another.
-Place = tuple[int, str, str]
-
-
-def key(place: Place) -> tuple[str, str]:
-    """What tells a place from another when its line number moved."""
-    return place[1], " ".join(place[2].split())
-
-
-def new_places(places: list[Place], old: list[Place]) -> list[Place]:
-    """The places the base does not have; none while the file has no more than on the base."""
-    if len(places) <= len(old):
-        return []
-    left = Counter(key(place) for place in old)
-    new = []
-    for place in places:
-        if left[key(place)]:
-            left[key(place)] -= 1
-        else:
-            new.append(place)
-    return new
-
-
-# ------------------------------------------------------- checks that each have a name
-
-Files = dict[str, str]
-Found = list[tuple[str, Place]]
-
-
-def exempt_of(settings: dict, section: str, names) -> dict:
-    """The `exempt` of the section, once it is check → paths and names checks that exist."""
-    exempt = settings["exempt"]
-    if not isinstance(exempt, dict) or not all(
-        isinstance(paths, list) and all(isinstance(path, str) for path in paths) for paths in exempt.values()
-    ):
-        raise Stop(f"{section}.exempt in .claude/daneel.json is not an object of check to paths")
-    unknown = set(exempt) - set(names)
-    if unknown:
-        raise Stop(f"{section}.exempt in .claude/daneel.json names no check of this script: {', '.join(sorted(unknown))}")
-    return exempt
-
-
-def places_by_file(found: Found) -> dict[str, list[Place]]:
-    places: dict[str, list[Place]] = {}
-    for path, place in found:
-        places.setdefault(path, []).append(place)
-    return places
-
-
-def run_named_checks(name: str, about: str, checks: dict, wanted, settings_of) -> int:
-    """A script whose checks each read the files they want together, `(files, settings) ->
-    Found`, and compare with the base: its command line, its failures, its exit code."""
-    parser = argparse.ArgumentParser(prog=f"{name}.py", description=about)
-    parser.add_argument("--base", metavar="<ref>", help="the base branch (default `origin/main`, else `main`)")
-    args = parser.parse_args()
-    root = project_root()
-    base = base_commit(root, args.base)
-    settings = settings_of(root, base)
-    exempt = exempt_of(settings, name, checks)
-    now = {path: (root / path).read_text(encoding="utf-8", errors="replace") for path in tracked(root) if wanted(path)}
-    found = {check: places_by_file(check_files(now, settings)) for check, check_files in checks.items()}
-    then = files_at(root, base, wanted) if any(found.values()) else {}
-    moves = renamed(root, base)
-    failures = []
-    kept = added = 0
-    for check, places_now in found.items():
-        try:
-            before = places_by_file(checks[check](then, settings)) if places_now else {}
-        except Stop:        # a file the base has unreadable, which the branch mends
-            before = {}
-        for path, places in sorted(places_now.items()):
-            if any(fnmatch.fnmatchcase(path, pattern) for pattern in exempt.get(check, [])):
-                continue
-            new = new_places(places, before.get(moves.get(path, path), []))
-            kept += len(places) - len(new)
-            added += len(new)
-            failures += [f"{path}:{number}: {message} ({check})" for number, message, _ in new]
-    for failure in failures:
-        print(failure)
-    if failures:
-        print(f"{name}: {added} places to fix, in {len(now)} files read.")
-        return 1
-    print(f"{name}: no failure. {len(now)} files read, {kept} places kept from the base and none added.")
-    return 0
 
 
 # ------------------------------------------------------------------ a file's size

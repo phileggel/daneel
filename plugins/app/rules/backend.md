@@ -1,14 +1,16 @@
 # Backend rules
 
-The rules of a Tauri app's Rust backend (`src-tauri/`). The project's rules add
-to them, state each exception as `except`, and win. IDs never change.
+The rules of a Tauri app's Rust backend (`src-tauri/`). The project's backend rules add
+to them and state each exception as `except`; the project's win. An
+ID never changes.
 
-Where these rules are silent, read the project's docs (ADRs), then the nearest
-context's code, then ask the owner.
+Where these rules say nothing of a mechanism, read the project's docs (ADRs, error
+model, architecture), then the code of the nearest context; if neither answers,
+ask the owner.
 
 A rule that ends with a name in parentheses is checked by that script or lint: its
-failure says the fix. A reviewer judges the other rules,
-what a `for` leaves out, and a lint the project does not run.
+failure says what to fix. The reviewer judges every other rule, and a
+checked one until the project runs its check.
 
 ## Structure
 
@@ -37,12 +39,11 @@ what a `for` leaves out, and a lint the project does not run.
       └── orchestrator.rs     its coordination
   ```
 
-  Every context has the three layer folders, even empty (arch-check, for the folders).
+  Every context has the three layer folders, even when a layer's `mod.rs` is empty.
 - **BE-2** A context imports no other context and no use case. Outside a context, import
-  `crate::context::<context>::<Item>`, never a path inside it, except from
-  `app.rs` (arch-check).
-- **BE-3** A use case, its tests too, imports contexts, never another use case. One that
-  imports one context only is misplaced: its work is that context's service's (arch-check).
+  `crate::context::<context>::<Item>`, never a path inside it (arch-check).
+- **BE-3** A use case imports contexts, never another use case. A use case that imports
+  one context only is misplaced: its work is that context's service's (arch-check).
 - **BE-4** Tauri lives only in the crate's `app` feature: the `api.rs` adapters, `app.rs`
   and the command registry. The contexts, the use cases and persistence build without it:
   the project's checks build the crate with the feature off.
@@ -56,11 +57,10 @@ what a `for` leaves out, and a lint the project does not run.
   and no coordination. A new command is added to the command registry, the one file that
   registers them.
 - **BE-7** A type a command deserializes, at any depth, carries
-  `#[serde(deny_unknown_fields)]`, except a unit-only enum (arch-check).
+  `#[serde(deny_unknown_fields)]`, except a unit-only enum.
 - **BE-8** A command returns `Result<T, E>` with `E` a typed error whose `code` the
   frontend reads: its context's error enum, or its use case's error, built as the
-  project's error model says. Never `Result<T, String>` or `anyhow::Result` (arch-check,
-  for both).
+  project's error model says. Never `Result<T, String>` or `anyhow::Result` (arch-check).
 
 ## Domain
 
@@ -102,8 +102,8 @@ what a `for` leaves out, and a lint the project does not run.
 
   Before step 2: aggregates that every write changes together are one aggregate.
 - **BE-19** An orchestrator depends on context services, repository traits and domain
-  types. No sqlx type or concrete repository appears under `use_cases/` or
-  `application/` (arch-check, for sqlx and repositories).
+  types. No sqlx type and no concrete repository appears under `use_cases/` or
+  `application/` (arch-check).
 - **BE-20** A state change publishes its event once its write is committed. The service
   that owns the state publishes it, never a use case: after its unit of work commits, the
   use case asks each service to publish.
@@ -150,9 +150,9 @@ what a `for` leaves out, and a lint the project does not run.
 
 ## Size
 
-- **BE-36** A production file has 600 lines at most, except a test
-  file or one the owner exempts. Any other over it is frozen: no change lengthens
-  it (size-check).
+- **BE-36** A production file has 600 lines at most, every line counted, except a test
+  file or one the owner exempts. Any other file over it is frozen: no change makes it
+  longer (size-check).
 - **BE-37** A change that would pass the ceiling splits the file first, in commits of
   their own. A commit that moves code changes no behaviour and rewrites no test, and an
   item that stays in its module keeps its public path through a re-export. Logic that
@@ -166,11 +166,10 @@ what a `for` leaves out, and a lint the project does not run.
      `order/shipping.rs`;
   4. a service's reads go to `queries.rs`, a second `impl` block of the same service.
 - **BE-39** BE-37 splits every production file except an `api.rs` and an error enum: one
-  that would pass the ceiling means its context holds too much. Stop, and ask the owner
-  how to cut the context.
+  that would pass the ceiling means its context holds too much. Do not split it: stop, and
+  ask the owner how to cut the context.
 - **BE-40** A function passes Clippy's `too_many_lines`. `#[allow(clippy::too_many_arguments)]`
   is for a factory or a constructor only; a test helper with many arguments is a builder.
-  Every `allow(clippy::…)` states its reason (arch-check, for it).
 
 ## Tests
 

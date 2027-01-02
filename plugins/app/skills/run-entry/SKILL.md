@@ -79,7 +79,7 @@ Settings (`.claude/daneel.json`): the Project is `plan-batch.owner` and `.number
 
 ## Step 1 — The gates
 
-Before the branch and the item's move (loop § 2), in order:
+Before any branch exists and the item moves (loop § 2), in this order:
 
 1. What the user sees changes and `Design` is not `validated`: `/app:design-proposal <id>`.
    `Design` is `validated`, with `design-proposal.repo` and `.views` set:
@@ -139,7 +139,7 @@ One commit (the commit rules): `git add <path>`, `git commit -m <title>`.
 - A lane with no verdict, its comment `no report` or stopped by the CI account's usage
   limit: re-run it alone: `gh run view <run id> --json jobs`
   for its job id, `gh run rerun --job <job id>`, watch again. At the limit: a wake-up
-  at its reset time (outside Rule 2), or, none given, ask the owner.
+  at the reset time it names (outside Rule 2), or, none given, ask the owner.
 - Any other red: method § 4 (the log first). Fix with `git commit --fixup <sha>`, push, watch again.
 
 ## Step 9 — Closure

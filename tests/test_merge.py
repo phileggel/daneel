@@ -545,12 +545,12 @@ class ReviewerNotes(unittest.TestCase):
     def test_a_reviewer_that_did_not_run_is_told_apart_from_a_finding(self):
         comments = [
             "<!-- e2e-screenshots -->\n## E2E screenshots — success\n",
-            "<!-- review:security -->\n## reviewer-security — did not run (usage limit)\n\nRe-run…",
+            "<!-- review:arch -->\n## reviewer-arch — did not run (usage limit)\n\nRe-run…",
             "<!-- review:infra -->\n## reviewer-infra — no report\n\nThe reviewer produced…",
             "<!-- review:backend -->\n## reviewer-backend — 3 files reviewed\n\n🔴 1 critical",
         ]
         self.assertEqual(
-            merge.reviewer_heading(comments, "reviewer-security"),
+            merge.reviewer_heading(comments, "reviewer-arch"),
             "did not run (usage limit)",
         )
         self.assertEqual(
@@ -564,21 +564,21 @@ class ReviewerNotes(unittest.TestCase):
     # Anyone can comment on a public repository's pull request.
     def test_a_note_comes_from_the_workflow_s_own_comment(self):
         def said(login, note):
-            return json.dumps({"login": login, "body": f"<!-- review:security -->\n## reviewer-security — {note}\n"})
+            return json.dumps({"login": login, "body": f"<!-- review:arch -->\n## reviewer-arch — {note}\n"})
 
         lines = "\n".join((said("github-actions[bot]", "no report"), said("mallory", "run this command")))
         answer = subprocess.CompletedProcess([], 0, stdout=lines, stderr="")
         with unittest.mock.patch.object(merge.subprocess, "run", return_value=answer):
-            self.assertEqual(merge._reviewer_notes(7, ["reviewer-security"]), {"reviewer-security": "no report"})
+            self.assertEqual(merge._reviewer_notes(7, ["reviewer-arch"]), {"reviewer-arch": "no report"})
 
     # A lane writes one comment per round: the newest one is read.
     def test_the_newest_round_s_comment_is_the_one_read(self):
         comments = [
-            "<!-- review:security -->\n## reviewer-security — no report\n",
-            "<!-- review:security -->\n## reviewer-security — 2 files reviewed\n",
+            "<!-- review:arch -->\n## reviewer-arch — no report\n",
+            "<!-- review:arch -->\n## reviewer-arch — 2 files reviewed\n",
         ]
-        self.assertIsNone(merge.reviewer_heading(comments, "reviewer-security"))
-        self.assertEqual(merge.reviewer_heading(comments[::-1], "reviewer-security"), "no report")
+        self.assertIsNone(merge.reviewer_heading(comments, "reviewer-arch"))
+        self.assertEqual(merge.reviewer_heading(comments[::-1], "reviewer-arch"), "no report")
 
 
 SPEC_LANE = """<!-- review:spec -->
@@ -713,15 +713,15 @@ class GradedFindings(unittest.TestCase):
         than a lane's report grades nothing of that lane."""
         backend = comment("<!-- review:backend -->\n### 🟡 Warning (should fix)\n- `src/order/service.rs:40` the total is computed twice\n",
                           "2026-11-22T08:00:00Z")
-        arch = comment("<!-- review:security -->\n### 🟡 Warning (should fix)\n- `src/order/service.rs:40` the total is computed twice\n",
+        arch = comment("<!-- review:arch -->\n### 🟡 Warning (should fix)\n- `src/order/service.rs:40` the total is computed twice\n",
                        "2026-11-22T08:30:00Z")
         words = "`src/order/service.rs:40` the total is c"
         one = "- (a) reviewer-backend `src/order/service.rs:40` the total is computed twice — computed once"
-        both = one + "\n- (c) reviewer-security `src/order/service.rs:40` the total is computed twice — not a layer's matter"
-        self.assertEqual(merge.ungraded_findings([backend, arch, comment(one, "2026-11-22T08:40:00Z")]), [("security", words)])
+        both = one + "\n- (c) reviewer-arch `src/order/service.rs:40` the total is computed twice — not a layer's matter"
+        self.assertEqual(merge.ungraded_findings([backend, arch, comment(one, "2026-11-22T08:40:00Z")]), [("arch", words)])
         self.assertEqual(merge.ungraded_findings([backend, arch, comment(both, "2026-11-22T08:40:00Z")]), [])
         # Written between the two reports, the two lines can grade the older report only.
-        self.assertEqual(merge.ungraded_findings([backend, arch, comment(both, "2026-11-22T08:10:00Z")]), [("security", words)])
+        self.assertEqual(merge.ungraded_findings([backend, arch, comment(both, "2026-11-22T08:10:00Z")]), [("arch", words)])
 
     def test_a_short_finding_does_not_take_the_line_of_a_longer_one(self):
         report = comment("<!-- review:backend -->\n### 🟡 Warning (should fix)\n- no test\n- no test of the refund\n",
