@@ -106,11 +106,11 @@ Exit 0: one is due. Exit 3: none.
 Ask once which checks' findings to file (method § 5). Then the audit's
 open questions and the yes for its proposed task, one at a time; that yes creates it,
 labelled `flow` and `owner-asked` (method § 2). Then the changed rules
-and ADRs: each the owner refuses is filed, `owner-asked`, to put
-the text back.
+and ADRs: each the owner refuses is filed, `owner-asked`, to undo
+it.
 
-Take the answered lines off `{summary}`, then run the page again. No page: the brief also
-says what a user notices, the checks' findings and the `left:` lines.
+Take the answered lines off `{summary}`, then rerun the page. No page: the brief also
+says what a user notices, what went wrong, the checks' findings and the `left:` lines.
 
 Empty this session's scratchpad, no other:
 

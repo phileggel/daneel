@@ -4,15 +4,15 @@
 Everything in it goes, repositories made there included, but what is listed under `left:`:
 - a repository with a remote, or a worktree of one, that holds uncommitted or untracked work, a
   stash, or a commit its remote lacks, wherever it is, and with a worktree the repository that
-  holds its commits; a remote that is itself a folder of the scratchpad is none;
+  holds its commits; a remote that is a repository of the scratchpad counts only when it has
+  such a remote itself;
+- a bare repository with a remote: nothing in it tells a commit its remote lacks;
 - a worktree of a repository outside the scratchpad;
 - a repository git cannot read;
 - each `--keep <path>`.
 
-A bare repository goes: nothing in it tells a commit its remote lacks.
-
 Refused, nothing deleted: a path that is not a session's scratchpad (an absolute path to a
-folder named `scratchpad`, of this user, no link) or that holds the folder it is run from.
+folder named `scratchpad`, of this user, no link, in no checkout) or that holds the folder it is run from.
 
 Exit 0: emptied, all but what `--keep` names. Exit 3: something else is left, listed.
 Exit 1: refused, or a file could not be deleted.
@@ -36,15 +36,24 @@ class Stop(Exception):
 
 
 def git(repository: Path, *args: str) -> str:
-    done = subprocess.run(["git", "-C", str(repository), *args], capture_output=True, text=True, errors="replace", check=False)
+    """Git on this very repository: an invalid one fails, and never answers for the one around it."""
+    place = [f"--git-dir={repository / '.git'}", f"--work-tree={repository}"] if os.path.lexists(repository / ".git") else [f"--git-dir={repository}"]
+    done = subprocess.run(["git", "-C", str(repository), *place, *args], capture_output=True, text=True, errors="replace", check=False)
     if done.returncode != 0:
         raise Stop((done.stderr.strip() or "git failed").splitlines()[-1])
     return done.stdout
 
 
-def made_here(repository: Path, url: str, scratchpad: Path) -> bool:
-    """Whether a remote is a folder of the scratchpad, which goes with it."""
-    return url.startswith(("/", ".", "file://")) and (repository / url.removeprefix("file://")).resolve().is_relative_to(scratchpad)
+def comes_from_outside(repository: Path, scratchpad: Path, seen: tuple[Path, ...] = ()) -> bool:
+    """Whether a remote, or a remote's own, is no repository of the scratchpad: then its work is no trial's."""
+    for line in git(repository, "remote", "-v").splitlines():
+        url = line.split("\t", 1)[1].rsplit(" ", 1)[0].removeprefix("file://")
+        source = (repository / url).resolve()
+        if not url.startswith(("/", ".")) or not source.is_relative_to(scratchpad) or not source.is_dir():
+            return True
+        if source not in seen and comes_from_outside(source, scratchpad, (*seen, source)):
+            return True
+    return False
 
 
 def work_in(repository: Path, scratchpad: Path) -> tuple[str, Path]:
@@ -52,19 +61,20 @@ def work_in(repository: Path, scratchpad: Path) -> tuple[str, Path]:
     home = repository
     try:
         if (repository / ".git").is_file():  # a worktree, a submodule
-            common = (repository / git(repository, "rev-parse", "--git-common-dir").strip()).resolve()
+            common = Path(git(repository, "rev-parse", "--path-format=absolute", "--git-common-dir").strip()).resolve()
             if not common.is_relative_to(scratchpad):
                 return "a worktree of a repository outside the scratchpad", home
             home = common.parent if common.name == ".git" else common
-        urls = [line.split("\t", 1)[1].rsplit(" ", 1)[0] for line in git(repository, "remote", "-v").splitlines()]
-        if all(made_here(home, url, scratchpad) for url in urls):
+        if not comes_from_outside(home, scratchpad):
             return "", home
+        if not (repository / ".git").exists():
+            return "a bare repository, which cannot tell a commit its remote lacks", home
         if git(repository, "status", "--porcelain", "--untracked-files=normal"):
             return "uncommitted work", home
         if git(repository, "stash", "list"):
             return "a stash", home
         # An empty repository has no HEAD to read.
-        if git(repository, "for-each-ref", "--count=1") and git(repository, "rev-list", "-1", "HEAD", "--branches", "--not", "--remotes"):
+        if git(repository, "for-each-ref", "--count=1") and git(repository, "rev-list", "-1", "HEAD", "--branches", "--tags", "--not", "--remotes"):
             return "a commit its remote lacks", home
         return "", home
     except Stop as stop:
@@ -76,6 +86,9 @@ def repositories(folder: Path):
     for here, folders, files in os.walk(folder):
         if ".git" in folders or ".git" in files:
             yield Path(here)
+        elif "HEAD" in files and {"objects", "refs"} <= set(folders):
+            yield Path(here)
+            folders.clear()
         folders[:] = [name for name in folders if name != ".git"]
 
 
@@ -99,7 +112,7 @@ def delete(path: Path, kept: set[Path]) -> None:
 
 def empty(scratchpad: Path, keep: list[Path]) -> list[str]:
     if (not scratchpad.is_absolute() or scratchpad.name != "scratchpad" or scratchpad.is_symlink() or not scratchpad.is_dir()
-            or scratchpad.stat().st_uid != os.getuid()):
+            or scratchpad.stat().st_uid != os.getuid() or any((above / ".git").exists() for above in scratchpad.resolve().parents)):
         raise Stop(f"{scratchpad} is not a session's scratchpad")
     scratchpad = scratchpad.resolve()
     if Path.cwd().is_relative_to(scratchpad):

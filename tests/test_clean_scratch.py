@@ -117,6 +117,36 @@ class CleanScratch(unittest.TestCase):
         (clone / "b").write_text("x", encoding="utf-8")
         self.assertEqual(self.clean(3)[0], f"left: {clone}: uncommitted work")
 
+    def test_a_clone_of_a_clone_made_here_keeps_its_work(self):
+        first = self.clone("first")
+        second = self.clone("second", first)
+        self.git(second, "commit", "-q", "--allow-empty", "-m", "two")
+        self.assertEqual(self.clean(3), [f"left: {second}: a commit its remote lacks", "the scratchpad is emptied, all but that"])
+        self.assertEqual(list(self.pad.iterdir()), [second])
+        self.assertEqual(self.clean(3)[0], f"left: {second}: a commit its remote lacks")  # its remote is gone
+
+    def test_a_bare_repository_with_a_remote_stays(self):
+        self.git(self.pad, "clone", "-q", "--bare", str(self.project), "held.git")
+        clone = self.clone("clone", self.pad / "held.git")
+        self.git(clone, "commit", "-q", "--allow-empty", "-m", "two")
+        self.git(clone, "push", "-q", "origin", "main")
+        self.assertEqual(self.clean(3)[0], f"left: {self.pad}/held.git: a bare repository, which cannot tell a commit its remote lacks")
+        self.assertEqual([path.name for path in self.pad.iterdir()], ["held.git"])
+
+    def test_a_commit_only_a_tag_reaches_stays(self):
+        clone = self.clone("spec")
+        self.git(clone, "commit", "-q", "--allow-empty", "-m", "two")
+        self.git(clone, "tag", "kept")
+        self.git(clone, "reset", "-q", "--hard", "origin/main")
+        self.assertEqual(self.clean(3)[0], f"left: {clone}: a commit its remote lacks")
+
+    def test_a_broken_clone_inside_a_trial_stays(self):
+        self.repository(self.pad / "trial")
+        broken = self.clone("trial/broken")
+        (broken / ".git/HEAD").unlink()
+        self.assertTrue(self.clean(3)[0].startswith(f"left: {broken}: git cannot read it: "))
+        self.assertTrue((broken / "a").exists())
+
     def test_what_keep_names_stays(self):
         (self.pad / "pages").mkdir()
         for name in ("page.html", "other.html"):
@@ -128,8 +158,9 @@ class CleanScratch(unittest.TestCase):
         (self.pad / "a").write_text("x", encoding="utf-8")
         link = self.top / "s2/scratchpad"
         link.parent.mkdir()
+        (self.project / "scratchpad").mkdir()
         link.symlink_to(self.pad)
-        for pad in (self.project, self.top, link, self.top / "s3/scratchpad", "s1/scratchpad"):
+        for pad in (self.project, self.top, self.project / "scratchpad", link, self.top / "s3/scratchpad", "s1/scratchpad"):
             self.assertEqual(self.clean(1, pad=pad, cwd=self.top), [f"clean-scratch: {pad} is not a session's scratchpad"])
         self.assertIn("not from the scratchpad", self.clean(1, cwd=self.pad)[0])
         self.assertTrue((self.pad / "a").exists() and (self.project / "a").exists())
