@@ -7,7 +7,6 @@ import contextlib
 import importlib.util
 import io
 import json
-import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -20,26 +19,20 @@ ISSUE = "https://github.com/acme/shop/issues/12"
 
 
 def run(number, conclusion, workflow="quality"):
-    return {"id": number, "name": workflow, "path": f".github/workflows/{workflow}.yml", "conclusion": conclusion, "head_sha": "abc12345",
+    return {"id": number, "status": "completed" if conclusion else "in_progress", "name": workflow, "path": f".github/workflows/{workflow}.yml", "conclusion": conclusion, "head_sha": "abc12345",
             "created_at": f"2026-01-17T10:{number:02}:00Z", "html_url": f"https://github.com/acme/shop/actions/runs/{number}"}
 
 
 class MainState(unittest.TestCase):
-    def setUp(self):
-        folder = tempfile.TemporaryDirectory()
-        self.addCleanup(folder.cleanup)
-        self.top = Path(folder.name)
-        (self.top / ".github/workflows").mkdir(parents=True)
-        for workflow in ("quality", "gate"):
-            (self.top / f".github/workflows/{workflow}.yml").touch()
-
     def state(self, runs, *args, closes=(), issue="", fails=""):
-        """(exit code, stderr, the gh commands) for these finished runs, newest first as GitHub lists them."""
+        """(exit code, stderr, the gh commands) for these runs, newest first as GitHub lists them."""
         asked = []
 
         def ask(*command):
-            if command[0] == "git":
-                return f"{self.top}\n"
+            if command[0] == "git":  # the branch's own files, whatever the checkout holds
+                branch = args[args.index("--branch") + 1] if "--branch" in args else "main"
+                self.assertEqual(command, ("git", "ls-tree", "-r", "--name-only", "--full-tree", f"origin/{branch}", ".github/workflows/"))
+                return ".github/workflows/gate.yml\n.github/workflows/quality.yml\n"
             asked.append(command)
             if fails and fails in command:
                 raise state.Unreadable("HTTP 502")
@@ -55,7 +48,7 @@ class MainState(unittest.TestCase):
         code, said, asked = self.state([run(1, "success")], "--fixed-by", "7")
         self.assertEqual((code, said), (0, ""))
         self.assertEqual([command[:3] for command in asked],
-                         [("gh", "api", "repos/{owner}/{repo}/actions/runs?branch=main&event=push&status=completed&per_page=100")])
+                         [("gh", "api", "repos/{owner}/{repo}/actions/runs?branch=main&event=push&per_page=100")])
 
     def test_the_branch_named_is_the_one_read(self):
         self.assertIn("?branch=next&", self.state([], "--branch", "next")[2][0][2])
@@ -75,12 +68,18 @@ class MainState(unittest.TestCase):
         self.assertEqual(self.state([run(1, "failure"), run(2, "cancelled"), run(3, "skipped")])[0], 1)
         self.assertEqual(self.state([run(1, "success"), run(2, "cancelled")])[0], 0)
 
+    def test_a_run_in_progress_is_named_and_not_waited_for(self):
+        code, said, _ = self.state([run(1, "success"), run(2, None)])
+        self.assertEqual((code, said), (0, "main: quality is not finished on abc1234, not waited for: https://github.com/acme/shop/actions/runs/2\n"))
+        self.assertEqual(self.state([run(1, "failure"), run(2, None)])[0], 1)
+        self.assertEqual(self.state([run(1, None), run(2, "success")])[1], "")  # a newer run has told the state
+
     def test_a_green_workflow_hides_no_other(self):
         code, said, _ = self.state([run(1, "failure", "gate"), run(2, "success")])
         self.assertEqual(code, 1)
         self.assertIn("main is red: gate failed", said)
 
-    def test_a_workflow_whose_file_is_gone_is_not_read(self):
+    def test_a_workflow_whose_file_is_gone_from_the_branch_is_not_read(self):
         self.assertEqual(self.state([run(1, "failure", "old"), run(2, "success")])[0], 0)
 
     def test_the_pull_request_that_closes_the_issue_citing_the_run_passes(self):

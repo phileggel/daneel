@@ -11,7 +11,7 @@
 # with `origin/main`; a batch ended already at this commit (a `batch/*` tag, a release cut
 # on one, any release of a project with no `batch/*` tag: `flow`'s `batch-ends.sh` counts
 # these the same way); `main` is red now, or its runs cannot be read (`main-state.py`: the
-# last finished run counts, one in progress is not waited for); the Project is set and
+# last finished run counts, one in progress is named, not waited for); the Project is set and
 # cannot be read; a tag already holds its Batch (the fix is printed: another Batch for the
 # items of the batch that ends), or its Batch is no tag name.
 #

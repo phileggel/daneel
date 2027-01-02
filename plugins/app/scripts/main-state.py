@@ -8,10 +8,11 @@ Exit: 0 green, or every failed run is one the pull request fixes
 
 Red: a workflow's last finished run that a push to the branch started has failed. Each
 workflow is read apart, so one that is green does not hide another. Only the state now
-counts: an earlier failure is not told once the workflow is green again, and a run in
-progress is not waited for. A run that was cancelled or skipped says nothing: the one
-before it is read. A workflow whose file is gone from the checkout is not read. One call
-reads the last 100 finished runs: a workflow with none of them is not seen.
+counts: an earlier failure is not told once the workflow is green again. A run in progress
+is not waited for: it is named on stderr and changes no exit code. A run that was cancelled
+or skipped says nothing: the one before it is read. A workflow whose file `origin/<branch>`
+no longer holds is not read; the caller has fetched it. One call reads the last 100 runs:
+a workflow with none of them is not seen.
 
 A pull request fixes a failed run when it closes an issue (`Closes #NNN` in its body)
 whose body or comments cite that run's link. It merges while the branch is red: nothing
@@ -25,16 +26,15 @@ import json
 import re
 import subprocess
 import sys
-from pathlib import Path
 
 GREEN, RED, UNREADABLE = 0, 1, 2
 FAILED = ("failure", "timed_out", "startup_failure")
 TELLING = ("success", *FAILED)
-FIELDS = ".workflow_runs[] | {id, name, path, conclusion, created_at, html_url, head_sha} | @json"
+FIELDS = ".workflow_runs[] | {id, name, path, status, conclusion, created_at, html_url, head_sha} | @json"
 
 
 class Unreadable(Exception):
-    """GitHub, or the checkout, did not answer."""
+    """GitHub, or git, did not answer."""
 
 
 def ask(*command: str) -> str:
@@ -47,18 +47,28 @@ def ask(*command: str) -> str:
     return result.stdout
 
 
-def finished_runs(branch: str) -> list[dict]:
-    path = f"repos/{{owner}}/{{repo}}/actions/runs?branch={branch}&event=push&status=completed&per_page=100"
+def pushed_runs(branch: str) -> list[dict]:
+    path = f"repos/{{owner}}/{{repo}}/actions/runs?branch={branch}&event=push&per_page=100"
     return [json.loads(line) for line in ask("gh", "api", path, "--jq", FIELDS).splitlines() if line.strip()]
 
 
-def failed_now(runs: list[dict], top: Path) -> list[dict]:
-    """The newest telling run of each workflow the checkout still holds, when it failed."""
-    newest: dict[str, dict] = {}
+def workflows_of(branch: str) -> set[str]:
+    """The workflow files of the branch itself: the checkout can be a pull request's, which may delete one."""
+    return set(ask("git", "ls-tree", "-r", "--name-only", "--full-tree", f"origin/{branch}", ".github/workflows/").splitlines())
+
+
+def read_now(runs: list[dict], workflows: set[str]) -> tuple[list[dict], list[dict]]:
+    """(the failed, the unfinished): per workflow, its newest telling run when it failed, and its newest run when it is not finished."""
+    told: dict[str, dict] = {}
+    last: dict[str, dict] = {}
     for run in sorted(runs, key=lambda run: run["created_at"]):
-        if run["conclusion"] in TELLING and (top / run["path"].split("@")[0]).is_file():
-            newest[run["path"]] = run
-    return [run for _, run in sorted(newest.items()) if run["conclusion"] in FAILED]
+        if run["path"].split("@")[0] not in workflows:
+            continue
+        last[run["path"]] = run
+        if run["conclusion"] in TELLING:
+            told[run["path"]] = run
+    return ([run for _, run in sorted(told.items()) if run["conclusion"] in FAILED],
+            [run for _, run in sorted(last.items()) if run["status"] != "completed"])
 
 
 def cited(run: dict, texts: list[str]) -> bool:
@@ -78,14 +88,15 @@ def main() -> int:
     parser.add_argument("--fixed-by", type=int, metavar="PR")
     args = parser.parse_args()
     try:
-        top = Path(ask("git", "rev-parse", "--show-toplevel").strip())
-        red = failed_now(finished_runs(args.branch), top)
+        red, unfinished = read_now(pushed_runs(args.branch), workflows_of(args.branch))
         if red and args.fixed_by:
             texts = issues_closed_by(args.fixed_by)
             red = [run for run in red if not cited(run, texts)]
     except Unreadable as exc:
         print(f"The state of {args.branch} could not be read: {exc}", file=sys.stderr)
         return UNREADABLE
+    for run in unfinished:
+        print(f"{args.branch}: {run['name']} is not finished on {run['head_sha'][:7]}, not waited for: {run['html_url']}", file=sys.stderr)
     if not red:
         return GREEN
     for run in red:
@@ -94,7 +105,8 @@ def main() -> int:
         "Read the run's log and fix the cause; do not re-run it.\n"
         "File an issue that cites the run's link, `flaky` or `bug` by its cause; an issue already open for this cause takes the link in a comment.\n"
         "Only the pull request that closes that issue (`Closes #NNN` in its body) merges now.\n"
-        f"The fix is merged already: wait until its run on {args.branch} is finished.",
+        f"The fix is merged already: wait until its run on {args.branch} is finished; "
+        "the merge started no run of that workflow: stop and ask the owner.",
         file=sys.stderr,
     )
     return RED

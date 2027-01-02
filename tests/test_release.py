@@ -561,6 +561,12 @@ class BatchEnd(Bare):
         self.env["PATH"] = f"{base / 'bin'}{os.pathsep}{self.env['PATH']}"
         self.calls = base / "gh.calls"
         self.stand_in("exit 1")
+        workflow = self.work / ".github/workflows/quality.yml"
+        workflow.parent.mkdir(parents=True)
+        workflow.touch()
+        self.git(self.work, "add", ".github")
+        self.git(self.work, "commit", "-q", "-m", "ci: check")
+        self.git(self.work, "push", "-q", "origin", "main")
         self.runs()
 
     def stand_in(self, project):
@@ -571,12 +577,10 @@ class BatchEnd(Bare):
         (base / "bin/gh").chmod(0o755)
 
     def runs(self, *conclusions):
-        """The finished runs of `main`, oldest first."""
-        workflow = self.work / ".github/workflows/quality.yml"
-        workflow.parent.mkdir(parents=True, exist_ok=True)
-        workflow.touch()
+        """The runs of `main`, oldest first; None: not finished."""
         (Path(self.folder.name) / "runs").write_text("".join(json.dumps({
-            "id": n, "name": "Quality", "path": ".github/workflows/quality.yml", "conclusion": conclusion, "head_sha": "abc12345",
+            "id": n, "name": "Quality", "path": ".github/workflows/quality.yml", "conclusion": conclusion,
+            "status": "completed" if conclusion else "in_progress", "head_sha": "abc12345",
             "created_at": f"2026-01-17T0{n}:00:00Z", "html_url": f"https://github.com/acme/shop/actions/runs/{n}"}) + "\n"
             for n, conclusion in enumerate(conclusions, 1)), encoding="utf-8")
 
@@ -587,6 +591,19 @@ class BatchEnd(Bare):
         self.assertIn("main is red: Quality failed on abc1234: https://github.com/acme/shop/actions/runs/2", ended.stderr)
         self.assertIn("batch-end: nothing is tagged", ended.stderr)
         self.assertEqual(self.git(self.origin, "tag").stdout, "")
+
+    def test_a_run_not_finished_is_named_and_the_batch_tagged(self):
+        self.runs("success", None)
+        ended = self.batch_end()
+        self.assertEqual(ended.returncode, 0)
+        self.assertIn("main: Quality is not finished on abc1234", ended.stderr)
+        self.assertEqual(len(self.git(self.origin, "tag").stdout.split()), 1)
+
+    def test_a_branch_that_deletes_the_failed_workflow_hides_nothing(self):
+        self.runs("failure")
+        (self.work / ".github/workflows/quality.yml").unlink()
+        state = subprocess.run(["python3", str(SKILLS.parent / "scripts/main-state.py")], cwd=self.work, capture_output=True, text=True, env=self.env)
+        self.assertEqual(state.returncode, 1)
 
     def test_a_main_green_again_is_tagged(self):
         self.runs("failure", "success")
