@@ -91,13 +91,14 @@ class Lint(Check):
         for title, said in (("**ORD-020 — Refund**", "🔴 ORD-020 — its title ends with no scope the README allows: `(frontend)`, `(backend)`, `(frontend + backend)`"),
                             ("**ORD-020 — Refund (server)**", "🔴 ORD-020 — its title ends with no scope"),
                             ("**ORD-020 — Refund (backend + frontend)**", None), ("**ORD-020 (R2) — Refund (backend)**", None),
-                            ("**ORD-020** — removed: no refund", None), ("**ORD-020: Refund (backend)**", "🟡 ORD-020 — its bold title is not `ORD-020 — Title`")):
+                            ("**ORD-020** — removed: no refund", None), ("**ORD-020 — Removed**", None), ("**ORD-020** — removed (#12)", None),
+                            ("**ORD-020 — Deleted orders stay listed**", "🔴 ORD-020 — its title ends with no scope"), ("**ORD-020: Refund (backend)**", "🟡 ORD-020 — its bold title is not `ORD-020 — Title`")):
             with self.subTest(title):
                 self.write("docs/spec/orders.md", SPEC.replace("**ORD-020 — Refund (backend)**", title))
                 out = self.run_script("lint", "docs/spec/orders.md").stdout
                 (self.assertIn(said, out) if said else self.assertNotIn("ORD-020 — ", out))
         for row, missing in (("| ORD-030 | backend | An order has a number. |", False), ("| ORD-030 | **Number (frontend)** | It has one. |", False),
-                             ("| ORD-030 | An order has a number. |", True), ("| ORD-030 | server | An order has a number. |", True), ("| ORD-030 | removed | |", False)):
+                             ("| ORD-030 | An order has a number. |", True), ("| ORD-030 | server | An order has a number. |", True), ("| ORD-030 | removed | |", False), ("| ORD-030 | A deleted order stays listed. |", True), ("| ORD-030 | Deleted orders stay listed. |", True)):
             with self.subTest(row):
                 self.write("docs/spec/orders.md", SPEC.replace("## Scenarios", f"| ID | A | B |\n| --- | --- | --- |\n{row}\n\n## Scenarios"))
                 self.assertEqual("🔴 ORD-030 — no cell of its row holds a scope" in self.run_script("lint", "docs/spec/orders.md").stdout, missing)

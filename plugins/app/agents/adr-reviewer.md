@@ -18,11 +18,11 @@ First what a script decides: `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/adr-check.py
 with `--sections` or `--statuses` where the README has others than `Context,Decision,Consequences`
 or allows more statuses. Report its findings as they are, except one the README contradicts:
 it decides the title line, sections, numbering gaps, statuses, supersedes links, dates and
-the index against the files, so add none of those. An ADR it lists as not read is checked by hand.
+the index against the files, so add none of those. Check by hand an ADR it lists as not read.
 
 **A — Structure**
 
-- 🔴 A filename, title format or line the README requires, missing or wrong (default `{NNN}-{slug}.md`,
+- 🔴 A filename or line the README requires, or its own title format, missing (default `{NNN}-{slug}.md`,
   a `YYYY-MM-DD` `Date`, a `Status`).
 - 🟡 A slug not reflecting the title.
 
