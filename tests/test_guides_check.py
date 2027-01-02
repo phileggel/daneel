@@ -40,7 +40,7 @@ class GuidesCheck(Checked, unittest.TestCase):
 
     def test_what_is_no_path_of_the_project_is_left(self):
         self.assertEqual(self.check("`docs/{name}.md`, `docs/NNN-a.md`, `docs/*.md`, `docs/out/page.html`, `docs/out`, `a/b`, `and/or`, "
-                                    "[a](https://example.com/a.md), [b](#part), [c](../../other/a.md), it is\njust the owner who says.\n"), ["No finding."])
+                                    "[a](https://example.com/a.md), [b](#part), [c](../../other/a.md), [d](..), [e](../..), it is\njust the owner who says.\n"), ["No finding."])
 
     def test_what_the_base_names_already_is_left(self):
         self.on_main(GUIDE, "Read `docs/gone.md`.\n")

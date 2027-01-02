@@ -33,13 +33,13 @@ finding, reported as it is, except one the README contradicts.
 **A — Structure**
 
 - 🔴 Prose not in English.
-- 🟡 Where the README's format of a rule is not `**ID — Title (scope)**: description`, a rule not in it.
+- 🟡 A rule not in the README's format, where that is not `**ID — Title (scope)**: description`.
 - 🟡 No `## UX Draft` while frontend rules exist, unless the README drops it.
 
 **B — Rule quality**
 
 - 🔴 A rule holding several behaviours, or not testable.
-- 🔴 An inaccurate scope — `(backend)` on UI
+- 🔴 A scope missing in a table row, or inaccurate — `(backend)` on UI
   or navigation behaviour, `(frontend)` on server-side validation, persistence or
   authorisation; a screen clause in a rule with no frontend scope.
 - 🟡 "should" or "may" for a rule.

@@ -76,11 +76,14 @@ class SqlCheck(unittest.TestCase):
                           ("UPDATE orders SET paid = (SELECT 1 WHERE paid IS NULL);", "UPDATE"), ("UPDATE orders SET paid = 0 WHERE paid IS NULL OR id = 'a';", "UPDATE"),
                           ("UPDATE orders SET total = (SELECT SUM(x) FROM lines WHERE y = 1), paid = 0;", "UPDATE"),
                           ("DELETE FROM orders WHERE paid = 0;\nCREATE TABLE IF NOT EXISTS n (id TEXT PRIMARY KEY);\nDROP TABLE old_lines;\nALTER TABLE n RENAME TO orders;", "DELETE"),
+                          ("UPDATE orders SET paid = 0 WHERE NOT (paid IS NULL);", "UPDATE"), ("UPDATE orders SET paid = 0 WHERE NOT paid IS NULL;", "UPDATE"),
+                          ("UPDATE orders SET paid = 0 WHERE id IN (SELECT id FROM refunds WHERE paid IS NULL);", "UPDATE"),
                           ("UPDATE OR IGNORE \"orders\" SET (total, paid) = (1, 2);", "UPDATE")):
             with self.subTest(sql):
                 self.assertEqual(self.check(add + sql + "\n").split("\nTo judge")[0], f"{ONE}\n" + loses.format(2, kind))
                 self.assertEqual(self.check("-- IRREVERSIBLE: paid twice\n" + add + sql + "\n"), "No finding.\n")
         for sql in ("UPDATE orders SET total = (SELECT 1 WHERE paid = 1);", "UPDATE orders SET paid = 0 WHERE paid IS NULL;",
+                    "UPDATE orders SET paid = 0 WHERE id IS NOT NULL AND paid IS NULL;",
                     "CREATE TABLE IF NOT EXISTS b (id TEXT PRIMARY KEY);\nDELETE FROM b;",
                     "CREATE TABLE IF NOT EXISTS n (id TEXT PRIMARY KEY);\nALTER TABLE n RENAME TO b;\nDELETE FROM b;"):
             with self.subTest(sql):
