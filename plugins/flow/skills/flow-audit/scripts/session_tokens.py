@@ -14,8 +14,8 @@ zero, and stops nothing.
   and a session several batches.
 - The records are deleted after a time: `partial_from` is the date of the oldest one left
   when it is later than the window's start.
-- The agents that `/code-review` starts itself are counted under their own kind; so is a
-  `/code-review` of a session with no terminal (`claude -p`), whose record has no name.
+- Not in the `/code-review` row, each under its `agentType` instead: the agents it starts
+  itself, and a run from a session with no terminal (`claude -p`), whose record has no name.
 - Not in them: the reviewers that run in CI, and a session run from another folder or
   another machine.
 """

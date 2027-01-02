@@ -8,7 +8,8 @@ What a project must act on when it takes a new version of this plugin.
   beside the lanes (#483). Its findings are graded as theirs. Where Claude Code does not have
   it, the pull request says so and the task goes on. `app:reviewer-backend` no longer looks
   for a lock held across an `.await`, nor
-  `app:reviewer-frontend` for a wrong dependency array. To take it: nothing to do. It uses
+  `app:reviewer-frontend` for a wrong dependency array. The audit's report page shows the
+  grades of `/code-review`'s findings. To take it: nothing to do. It uses
   the session's own model and allowance. To refuse it, add `Skill(code-review *)` to the deny
   list of `.claude/settings.json`.
 - `app:reviewer-arch` is gone (#482). Its rules on contexts, the domain, writes and events go

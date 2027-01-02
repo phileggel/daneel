@@ -1577,10 +1577,14 @@ class TheReportPage(View):
 
     def test_a_lane_shows_its_reports_its_findings_and_how_each_was_graded(self):
         page = self.report()
+        self.assertNotIn("/code-review, on the machine", page)      # none was graded
         self.assertIn("<h3>Reviewers in CI</h3>", page)   # the reviews made before the push are not counted here
         self.assertEqual(self.row(page, "frontend"), ["5", "3", "2", "0", "1", "0"])
         cut = json.loads(json.dumps(FIGURES))
         cut["lanes"]["cut"] = [50]
+        cut["lanes"]["code_review"] = {"a": 4, "b": 1, "c": 2}
+        local = self.report(cut).split("/code-review, on the machine</h3>")[1].split("</table>")[0]
+        self.assertEqual(re.findall(r"<td[^>]*>(\d+)</td>", local), ["4", "1", "2"])
         self.assertIn("GitHub gave the comments of #50 in part", text_of(self.report(cut)))
 
     def test_the_usage_log_s_tools_show_their_runs_and_their_failures(self):
