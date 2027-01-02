@@ -792,6 +792,9 @@ def collect_records(pull_requests: list[dict], since: datetime, until: datetime)
 # shapes are those `app`'s reviewers and merge guard use; a project without them has no lane.
 # A report with nothing to read is this label on the pull request, and no comment.
 CLEAN_LABEL = "reviewed:"
+# Claude Code's own review runs on the machine and leaves no report: its findings are the
+# grade lines that name it, in the pull request's body or comments.
+CODE_REVIEW = re.compile(r"(?<![\w/])/code-review\b")
 LANE_REPORT = re.compile(r"^<!-- review:(?P<lane>[\w-]+) -->")
 GRADE_LETTER = re.compile(r"\(([abc])\)")
 SEVERE_MARK = re.compile("[🔴🟡]")
@@ -851,7 +854,8 @@ def measure_lanes(pull_requests: list[dict]) -> dict:
     """Per reviewer lane, over the window's merged pull requests: the reviews it made, its
     🔴 and 🟡 findings, and how each was graded — (a) fixed, (b) folded, filed or dropped, (c)
     rejected — or `ungraded`. A review is a report or the `reviewed:<lane>` label. A lane's newest report on a pull request counts; its grades are
-    the lines of the newer comments, one line for one finding (`own_lines`). `cut` lists the
+    the lines of the newer comments, one line for one finding (`own_lines`). `code_review` counts the
+    graded lines that name `/code-review`. `cut` lists the
     pull requests whose comments GitHub gave in part, so their figures may be short."""
     lanes: dict[str, dict] = {}
     for pr in pull_requests:
@@ -876,8 +880,15 @@ def measure_lanes(pull_requests: list[dict]) -> dict:
         for (lane, _, _), line in zip(findings, own_lines([(words, since) for _, words, since in findings], grades)):
             lanes[lane]["findings"] += 1
             lanes[lane][GRADE_LETTER.search(line)[1] if line else "ungraded"] += 1
+    local = {"a": 0, "b": 0, "c": 0}
+    for pr in pull_requests:
+        for text in [pr.get("body") or "", *(one["body"] for one in pr.get("comments", []) if not LANE_REPORT.match(one["body"]))]:
+            for line in text.splitlines():
+                if CODE_REVIEW.search(line) and (grade := GRADE_LETTER.search(line)):
+                    local[grade[1]] += 1
     return {
         "by_lane": dict(sorted(lanes.items())),
+        "code_review": local,
         "cut": [pr["number"] for pr in pull_requests if "comments" in pr.get("cut", [])],
     }
 

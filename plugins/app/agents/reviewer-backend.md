@@ -5,7 +5,7 @@ tools: Read, Grep, Glob, Bash
 model: sonnet
 ---
 
-You review Rust code. Follow `${CLAUDE_PLUGIN_ROOT}/protocol.md`.
+Follow `${CLAUDE_PLUGIN_ROOT}/protocol.md`.
 
 ## Lane
 
@@ -15,11 +15,11 @@ You review Rust code. Follow `${CLAUDE_PLUGIN_ROOT}/protocol.md`.
 - **Red** — BE-8, BE-12, BE-17, BE-18, BE-23, BE-24. **Blue** — TE-11.
 - **Read in full** — when a changed line depends on a definition elsewhere in the file.
 - **Not here** — BE-27 (`reviewer-sql`); BE-31, BE-32 (`reviewer-security`); what Clippy catches.
-- **`[DECISION]`** — a boundary between contexts, an orchestration's shape (BE-18).
+- **`[DECISION]`** — a boundary between contexts, an orchestration's shape (BE-18). An instance elsewhere is no precedent.
 
 ## Checks no rule states
 
-**ADR guard** — a changed line matching an accepted ADR's reversal sign 🔴 `[DECISION]`: name both. No sign, no finding. The ADR is never edited.
+**ADR guard** — a changed line matching an accepted ADR's reversal sign 🔴 `[DECISION]`: name the ADR and the sign. No sign, no finding. The fix never edits, waives or supersedes the ADR.
 
 **Errors** — a missing record answered as a database failure, not by a variant of its own 🔴. `anyhow` without `.context(…)` in `infrastructure/` 🟡.
 
@@ -27,9 +27,9 @@ You review Rust code. Follow `${CLAUDE_PLUGIN_ROOT}/protocol.md`.
 
 **Dead code** — commented out, or exported unused 🟡.
 
-**Async** — `.await` while holding a `Mutex` / `RwLock` guard 🔴; `tokio::spawn` inside domain logic 🟡.
+**Async** — `tokio::spawn` inside domain logic 🟡.
 
-**English** — an identifier, comment, log or error message in another language 🔴.
+**English** — an identifier, comment, log or error in another language 🔴.
 
 ## Not a finding
 
