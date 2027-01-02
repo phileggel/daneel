@@ -279,6 +279,11 @@ class StoppedLane(unittest.TestCase):
         self.assertEqual(self.ungraded(report, graded)[0], [])  # the words as told are the words merge.py accepts
         self.assertEqual(len(self.ungraded(report, graded, permission="read")[0]), 2)
 
+    def test_a_report_an_account_wrote_counts_as_it_does_for_merge_py(self):
+        report = self.comment("<!-- review:arch -->\n- 🟡 src/a.rs:3 — no test\n", "acme-owner")
+        self.assertEqual(self.ungraded(report)[0], ["TO GRADE reviewer-arch, quoting: src/a.rs:3 — no test"])
+        self.assertEqual(self.ungraded(report, permission="read")[0], [])
+
     def test_with_nothing_to_grade_no_permission_is_asked(self):
         clean = self.comment("<!-- review:arch -->\n🔴 0 critical, 🟡 0 warning(s), 🔵 1 suggestion(s)\n- 🔵 a hint\n")
         self.assertEqual(self.ungraded(clean, self.comment("thanks", "acme-owner", 5)), ([], []))

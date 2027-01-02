@@ -129,17 +129,18 @@ One commit (the commit rules): `git add <path>`, `git commit -m <title>`.
 
 ## Step 8 — PR and checks
 
-- Every push: `python3 ${CLAUDE_SKILL_DIR}/scripts/push.py` (exit 1: a PR is open; 2: it could not push; 3: `checks.py` failed; do as it prints). The body (loop § 1, The PR):
+- Every push: `python3 ${CLAUDE_SKILL_DIR}/scripts/push.py` (exit 1: a PR is open; 2: not pushed; 3: `checks.py` failed; do as it prints). The body (loop § 1, The PR):
   `python3 ${CLAUDE_SKILL_DIR}/scripts/grades.py <file>` until exit 0; `gh pr create --body-file <file>`.
-- `python3 ${CLAUDE_SKILL_DIR}/scripts/watch-pr.py` in the background: exit 0 green, 1 a
+- `python3 ${CLAUDE_SKILL_DIR}/scripts/watch-pr.py` in background: exit 0 green, 1 a
   check failed, 2 GitHub unreachable, 3 timed out, 4 not open, 5 GitHub never reached the
   local commit, 6 only lanes the usage limit stopped.
-- Every lane's newest comment, red or green, is graded in a PR comment (loop § 5), quoting
-  the words `watch-pr.py` prints, before the push of its `fixup!`s, or the merge.
-- A lane with no verdict, its comment `no report` or stopped by the CI account's usage
+- Every lane's newest comment, red or green, each 🔵 `watch-pr.py` prints included, is
+  graded in a PR comment (loop § 5), a 🔴/🟡 quoting its `TO GRADE` words, before the push
+  of its `fixup!`s, or the merge.
+- A lane with no verdict, its comment `no report` or stopped by the usage
   limit: re-run it alone: `gh run view <run id> --json jobs`
-  for its job id, `gh run rerun --job <job id>`, watch again. At the limit: a wake-up
-  at the reset time it names (outside Rule 2), or, none given, ask the owner.
+  (its job id), `gh run rerun --job <job id>`, watch again. At the limit: a wake-up
+  at the reset time it names (outside Rule 2), none given: ask the owner.
 - Any other red: method § 4 (the log first). Fix with `git commit --fixup <sha>`, push, watch again.
 
 ## Step 9 — Closure

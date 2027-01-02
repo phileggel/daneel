@@ -199,9 +199,8 @@ def tell_suggestions(comments: list[str], out: Callable[[str], None]) -> None:
 
 def tell_ungraded(comments: list[dict], out: Callable[[str], None]) -> None:
     """Print each 🔴 and 🟡 `merge.py` would refuse, with the words its grade must quote.
-    The accounts' permissions are asked only when the workflow's reports hold such a finding."""
-    own = [comment for comment in comments if comment["login"] == WORKFLOW_LOGIN]
-    if merge.ungraded_findings(own):
+    The accounts' permissions are asked only when a lane's report holds such a finding, whoever wrote it."""
+    if any(merge.LANE_COMMENT.match(comment["body"]) and merge.severe_findings(comment["body"]) for comment in comments):
         for lane, words in merge.ungraded_findings(merge.with_permissions(comments)):
             out(f"TO GRADE {LANE}{lane}, quoting: {_plain(words)}")
 

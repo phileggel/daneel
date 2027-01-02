@@ -120,10 +120,19 @@ class ReviewPathTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             first = script(folder, "review-path.sh", "reviewer-guides").stdout.strip()
             today = date.today().isoformat()
-            self.assertEqual(first, f".review/reviewer-guides-{today}-01.md")
-            (Path(folder) / first).write_text("report\n")
+            self.assertEqual(first, str(Path(folder).resolve() / f".review/reviewer-guides-{today}-01.md"))  # absolute: a `cd` before the write changes nothing
+            Path(first).write_text("report\n")
             second = script(folder, "review-path.sh", "reviewer-guides").stdout.strip()
-            self.assertEqual(second, f".review/reviewer-guides-{today}-02.md")
+            self.assertEqual(second, str(Path(folder).resolve() / f".review/reviewer-guides-{today}-02.md"))
+
+    def test_from_a_subfolder_the_report_goes_to_the_checkout_s_root(self):
+        with tempfile.TemporaryDirectory() as folder:
+            subprocess.run(["git", "init", "-q", folder], check=True)
+            (Path(folder) / "src").mkdir()
+            path = Path(script(Path(folder) / "src", "review-path.sh", "reviewer-guides").stdout.strip())
+            self.assertEqual(path.parent, Path(folder).resolve() / ".review")
+            self.assertTrue(path.parent.is_dir())
+            self.assertFalse((Path(folder) / "src/.review").exists())
 
 
 class ReviewLanesTest(unittest.TestCase):

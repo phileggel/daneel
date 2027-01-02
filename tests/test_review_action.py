@@ -335,6 +335,8 @@ class TheStepsRun(unittest.TestCase):
         self.assertEqual(files.stdout.split(), ["src/a.rs"])
         path = subprocess.run([".daneel/plugins/app/scripts/review-path.sh", "reviewer-backend"], cwd=self.repo, capture_output=True, text=True)
         self.assertRegex(path.stdout.strip(), r"\.review/reviewer-backend-.+\.md$")
+        granted = re.search(r'"Edit\(/(/[^"]+)/\*\*\)"', out)  # the session may write there
+        self.assertEqual(str(Path(path.stdout.strip()).parent), granted.group(1))
 
     def test_the_two_helpers_copied_into_the_checkout_are_programs_whatever_the_copy_kept(self):
         self.assertIn("chmod +x .daneel/plugins/app/scripts/branch.sh .daneel/plugins/app/scripts/review-path.sh", REVIEW.read_text(encoding="utf-8"))
