@@ -95,7 +95,7 @@ PLACES_SHOWN = 5
 
 
 TITLED = re.compile(rf"\*\*{SHAPE}(?: \([^()]*\))? — ([^*]*[^*\s])\s*\*\*(.*)")
-GONE = r"(?:removed|retired|deleted)(?:\*\*|\s*(?:[:.,;(—–-]|$))"  # said of the rule: `Deleted orders stay` is a title
+GONE = r"(?:removed|retired|deleted)(?:\*\*|\s*[:.,;(—–]|\s+-|\s*$|\s+(?:in|by|since|on)\s+(?:#|PR\b|[A-Z]{3}-|\d))"  # said of the rule: `Deleted orders stay` is a title
 REMOVED = re.compile(rf"\*\*{SHAPE}(?:\*\*)?\W+{GONE}", re.IGNORECASE)
 LAST_BRACKETS = re.compile(r"\(([^()]*)\)\W*$")
 

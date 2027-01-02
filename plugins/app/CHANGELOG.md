@@ -13,7 +13,7 @@ What a project must act on when it takes a new version of this plugin.
   list of `.claude/settings.json`.
 - `app:reviewer-arch` is gone (#482). Its rules on contexts, the domain, writes and events go
   to `app:reviewer-backend`; the chain from a component to its gateway goes to
-  `app:reviewer-frontend`; each checks the accepted ADRs and the English of its own files. To
+  `app:reviewer-frontend`; each checks the accepted ADRs, dead code and the English of its own files. To
   take it: remove `arch` from your review workflow's matrix, `reviewer-arch` from
   `required-checks.json` and from the branch's required checks, and `arch` from
   `review.rules` and `review.lanes` in `.claude/daneel.json` (`review.lanes.arch` is now an

@@ -1,6 +1,6 @@
 ---
 name: reviewer-frontend
-description: Frontend lane for `.ts` / `.tsx` under `src/` — the common frontend and test rules, the accepted ADRs, accessibility, hooks, UX, English.
+description: Frontend lane for `.ts` / `.tsx` under `src/` — the common rules, the ADRs, accessibility, UX, English.
 tools: Read, Grep, Glob, Bash
 model: sonnet
 ---
@@ -18,7 +18,9 @@ You review React and TypeScript code. Follow `${CLAUDE_PLUGIN_ROOT}/protocol.md`
 
 ## Checks no rule states
 
-**ADR guard** — a changed line that does what an accepted ADR rejects 🔴 `[DECISION]`: name it. The fix never touches the ADR.
+**ADR guard** — a changed line matching an accepted ADR's reversal sign 🔴 `[DECISION]`: name both. No sign, no finding. The ADR is never edited.
+
+**Dead code** — commented out, or exported unused 🟡.
 
 **Flow** — a layer of `Component → Hook → Gateway` skipped or inverted 🔴.
 
@@ -37,4 +39,3 @@ You review React and TypeScript code. Follow `${CLAUDE_PLUGIN_ROOT}/protocol.md`
 ## Not a finding
 
 - A Tauri plugin API (`@tauri-apps/plugin-dialog`, `plugin-fs`) called outside a gateway.
-- A UX finding you doubt.
