@@ -23,6 +23,13 @@ SCRIPT = Path(__file__).resolve().parents[1] / "plugins/app/proposal-view/propos
 MEASURE = Path(__file__).resolve().parents[1] / "plugins/flow/skills/flow-audit/scripts/flow-audit.py"
 ASKED = ("the default browser was asked to open it, which is all that is known: if no page shows, the owner opens "
          "that path by hand; a browser that cannot read its folder needs `proposal-view.folder` in .claude/daneel.json")
+
+
+def share(page) -> str:
+    return (f"with the artifact tools, also give {page} as a private artifact, its next versions on the same one: its link goes before the "
+            "question, and its comments are read before the answer is recorded; only the owner's are an answer")
+
+
 SPEC = """# Invoices
 
 An invoice is what a customer owes.
@@ -1024,7 +1031,7 @@ class TheRulesGate(View):
         waits = [self.WAITS, "  created B3, docs/backend-rules.md",
                  "  created 002-use-cases-take-services.md, docs/decisions/002-use-cases-take-services.md",
                  "  removed F1, docs/frontend-rules.md"]  # by file
-        self.assertEqual(result.stdout.splitlines(), [str(self.page), ASKED, *waits])
+        self.assertEqual(result.stdout.splitlines(), [str(self.page), ASKED, share(self.page), *waits])
         page = self.page.read_text(encoding="utf-8")
         self.assertIn("<title>acme · Rules 12</title>", page)
         self.assertEqual(self.labels(page), [("changed", "B2"), ("new", "B3"), ("removed", "F1"), ("changed", "F2")])
@@ -1042,12 +1049,14 @@ class TheRulesGate(View):
                          (1, "proposal-view: `review.rules` in .claude/daneel.json is not a list of documents per lane"))
 
 
-class TheExamplesPage(View):
-    """`--first`: the owner reviews the examples; the rules are folded, not to review."""
+class TheScenariosPage(View):
+    """`--first`: the owner reviews the scenarios, by ticket, one block each; the rest ends the page, folded."""
 
     CHANGE = (("within 14 days.", "within 10 days."), ("on the card within 14 days", "on the card within 10 days"),
               ("| ORD-121-E1 |", "| ORD-120-E2 | An order already packed | Refused: \"it is being shipped\" |\n"
                                "| ORD-120-E3 | An order of another customer | Refused: \"not found\" |\n| ORD-121-E1 |"))
+    SCENARIOS = RULES + ("\n## Scenarios\n\n| ID | Scenario | What the owner sees | Rules |\n| --- | --- | --- | --- |\n"
+                         "| ORD-S1 | **A late cancel**<br><br>1. Ana cancels.<br>2. She waits. | `Too late.` | ORD-120 |\n")
 
     def draft(self, *edits, name="draft", text=EXAMPLES):
         repo = self.checkout(name, {"orders.md": text})
@@ -1059,200 +1068,195 @@ class TheExamplesPage(View):
         return self.written("diff", "--out", str(self.page), *map(str, args), **options)
 
     def parts(self, page: str) -> tuple[str, str]:
-        """What is to review, and the rules that are folded; the unchanged scenarios apart (`same`)."""
-        detail = re.sub(r'<details class="fold same">.*?</details>', "", page.split("</section>", 1)[1], flags=re.S)
-        review, _, folded = detail.partition("<details")
+        """What is to review, and what is folded at the page's end."""
+        review, _, folded = page.split("<main>", 1)[1].partition('<h2 id="rest">')
         return review, folded
 
-    def same(self, page: str) -> str:
-        """The unchanged scenarios, folded."""
-        return "".join(re.findall(r'<details class="fold same">(.*?)</details>', page, flags=re.S))
+    def blocks(self, part: str) -> list[tuple[str, str]]:
+        """Each scenario's ID and status."""
+        return [(name, status) for status, name in
+                re.findall(r'<section class="scenario (\w+)"(?: id="s\d+")?><h3><span class="id">([^<]+)</span>', part)]
+
+    def folds(self, folded: str) -> list[str]:
+        return [re.sub("<[^>]+>", "", line) for line in re.findall(r"<summary>(.*?)</summary>", folded)]
 
     def labels(self, part: str) -> list[str]:
         """The rows of a table by rule."""
-        return re.findall(r'<tr class="\w+" id="s\d+"><th>([^<]+)<span>', part)
+        return re.findall(r'<tr class="\w+"><th>([^<]+)<span>', part)
 
-    def examples(self, part: str) -> list[tuple[str, str]]:
-        """The rows of the examples table: each ID and its status."""
-        return re.findall(r'<tr class="\w+"(?: id="s\d+")?><th>([^<]+)</th><td class="status">(\w+)</td>', part)
-
-    def test_a_scenario_is_a_row_to_review_and_its_rules_column_is_narrow(self):
-        text = RULES + ("\n## Scenarios\n\n| ID | Scenario | What the owner sees | Rules |\n| --- | --- | --- | --- |\n"
-                        "| ORD-S1 | **A late cancel**<br><br>1. The customer cancels. | \"Too late.\" | ORD-120 |\n")
-        draft = self.draft(("| ORD-S1 |", "| ORD-S2 | **A refund**<br><br>1. The customer pays by card. | Paid back. | ORD-121 |\n| ORD-S1 |"),
-                           text=text)
-        page = self.diff("--first", "Scenarios", draft)
-        review, _ = self.parts(page)
-        self.assertEqual(self.examples(review), [("ORD-S2", "new")])
-        self.assertEqual(self.examples(self.same(page)), [("ORD-S1", "unchanged")])
-        self.assertIn("<summary>Not to review: 1 unchanged scenario.</summary>", page)
-        self.assertIn('<th>What the owner sees</th><th class="refs">Rules</th></tr>', review)
-        self.assertIn('<td>Paid back.</td><td class="refs">ORD-121</td></tr>', review)
-        self.assertIn("<strong>A refund</strong><br><br>1. The customer pays by card.", review)
-        self.assertIn("table.examples thead th.refs { width: 200px; }", self.page.read_text(encoding="utf-8"))
-
-    def test_one_table_holds_the_examples_that_changed_and_the_others_and_the_rules_are_folded(self):
-        page = self.diff("--first", "Examples", self.draft(*self.CHANGE))
+    def test_a_scenario_is_a_block_its_title_its_steps_on_the_left_its_result_on_the_right(self):
+        page = self.diff("--first", "Scenarios", self.draft(
+            ("| ORD-S1 |", "| ORD-S2 | **A refund**<br><br>1. Ana pays by `card`.<br>2. She returns it. | Paid **back**. | ORD-121 |\n| ORD-S1 |"), text=self.SCENARIOS))
         review, folded = self.parts(page)
-        self.assertIn('<h3>To review: Examples</h3>\n<table class="rules examples"><thead><tr><th>ID</th><th class="status">Status</th>'
-                      "<th>Situation</th><th>Result</th></tr></thead><tbody>", review)
-        self.assertEqual(review.count("<table"), 1)
-        self.assertEqual(self.examples(review), [("ORD-120-E2", "new"), ("ORD-120-E3", "new"), ("ORD-121-E1", "changed")])
-        self.assertEqual(self.examples(self.same(page)), [("ORD-120-E1", "unchanged")])
-        self.assertLess(page.index("<h3>To review"), page.index('<details class="fold same">'))
-        self.assertLess(page.index('<details class="fold same">'), page.index("Not to review: 1 rule changed"))
-        self.assertEqual(self.labels(folded), ["ORD-121"])
-        self.assertIn('<details class="fold"><summary>Not to review: 1 rule changed. The rules are the agents\' reference', "<details" + folded)
+        self.assertIn('<section class="scenario new" id="s1"><h3><span class="id">ORD-S2</span> <span class="title">A refund</span> <span class="status">new</span></h3>'
+                      '<div class="both"><div class="steps">1. Ana pays by <code>card</code>.<br>2. She returns it.</div>'
+                      '<div class="result"><div>Paid <strong>back</strong>.</div></div></div></section>', review)
+        self.assertNotIn("ORD-121", review)  # the rules are the reviewer's
+        self.assertEqual(self.blocks(folded), [("ORD-S1", "unchanged")])
+        self.assertIn(".scenario .both { display: grid;", page)
+
+    def test_the_page_says_first_how_many_scenarios_there_are_to_review(self):
+        review, _ = self.parts(self.diff("--first", "Examples", self.draft(*self.CHANGE)))
+        self.assertIn('<p class="lead">3 scenarios to review: 2 new, 1 changed. On the left what happens, on the right what results.</p>', review)
+        self.assertNotIn('class="keys"', review)
+        self.assertNotIn("orders.md", review)
+
+    def test_what_is_not_to_review_ends_the_page_folded_by_file(self):
+        review, folded = self.parts(self.diff("--first", "Examples", self.draft(*self.CHANGE)))
+        self.assertEqual(self.blocks(review), [("ORD-120-E2", "new"), ("ORD-120-E3", "new"), ("ORD-121-E1", "changed")])
+        self.assertNotIn("<details", review)
+        self.assertEqual(self.folds(folded), ["orders.md: 1 unchanged scenario", "orders.md: 1 rule changed"])
+        self.assertEqual((self.blocks(folded), self.labels(folded)), ([("ORD-120-E1", "unchanged")], ["ORD-121"]))
+        self.assertNotIn(' id="s', folded)
         self.assertTrue(folded.rstrip().endswith("</details>\n</main>\n</body>\n</html>"))
 
-    def test_a_changed_cell_shows_what_it_held_struck_above_what_it_holds(self):
+    def test_a_changed_part_shows_what_it_held_struck_above_what_it_holds(self):
         page = self.diff("--first", "Examples", self.draft(*self.CHANGE))
-        self.assertIn('<tr class="changed" id="s3"><th>ORD-121-E1</th><td class="status">changed</td><td>A refund of 80 paid by card</td>'
-                      '<td><div class="was">Paid back on the card within <del>14</del> days</div>'
-                      "<div>Paid back on the card within <ins>10</ins> days</div></td></tr>", page)
-        self.assertIn('<tr class="new" id="s1"><th>ORD-120-E2</th><td class="status">new</td><td>An order already packed</td>'
-                      "<td>Refused: &quot;it is being shipped&quot;</td></tr>", page)
-        self.assertIn('<tr class="unchanged"><th>ORD-120-E1</th><td class="status">unchanged</td><td>An order placed, not packed</td>'
-                      "<td>Cancelled; its lines go back to stock</td></tr>", page)
-        self.assertIn("table.examples .was { text-decoration: line-through;", page)
+        self.assertIn('<div class="steps">A refund of 80 paid by card</div><div class="result"><div>'
+                      '<div class="was">Paid back on the card within <del>14</del> days</div>'
+                      "<div>Paid back on the card within <ins>10</ins> days</div></div></div>", page)
+        self.assertIn(".scenario .was { text-decoration: line-through;", page)
 
-    def test_a_new_or_changed_example_is_marked_by_a_bar_not_a_fill(self):
-        page = self.diff("--first", "Examples", self.draft(*self.CHANGE))
-        self.assertIn("table.examples tr.new > th, table.examples tr.changed > th { box-shadow: inset 4px 0 0 var(--bar); }", page)
-        self.assertIn("table.examples ins { background: none; text-decoration: underline", page)
-        self.assertNotIn("table.examples tr.new > td { background", page)
+    def test_a_changed_step_leaves_the_title_alone_and_a_changed_title_the_steps(self):
+        head, steps = '<span class="id">ORD-S1</span> <span class="title">', '<div class="steps">1. Ana cancels.<br>2. She waits.</div>'
+        page = self.diff("--first", "Scenarios", self.draft(("2. She waits.", "2. She calls."), text=self.SCENARIOS))
+        self.assertIn(head + "A late cancel</span> <span", page)
+        self.assertIn('<div class="was">1. Ana cancels.<br>2. She <del>waits</del>.</div><div>1. Ana cancels.<br>2. She <ins>calls</ins>.</div>', page)
+        page = self.diff("--first", "Scenarios", self.draft(("**A late cancel**", "**A late refund**"), text=self.SCENARIOS, name="two"))
+        self.assertIn(head + '<div class="was">A late <del>cancel</del></div><div>A late <ins>refund</ins></div>', page)
+        self.assertIn(steps, page)
 
-    def test_a_cell_rewritten_wholly_shows_the_two_texts_with_no_word_marked(self):
-        page = self.diff("--first", "Examples", self.draft(("| An order placed, not packed |", "| The customer opens a draft and confirms it |")))
-        self.assertIn('<td><div class="was">An order placed, not packed</div><div>The customer opens a draft and confirms it</div></td>'
-                      "<td>Cancelled; its lines go back to stock</td></tr>", page)
+    def test_the_rules_of_a_scenario_show_only_where_they_changed(self):
+        page = self.diff("--first", "Scenarios", self.draft(("| ORD-120 |", "| ORD-120, ORD-121 |"), text=self.SCENARIOS))
+        self.assertEqual(self.blocks(self.parts(page)[0]), [("ORD-S1", "changed")])
+        self.assertIn('<div class="refs">Rules: <div class="was">ORD-120</div><div>ORD-120<ins>, ORD-121</ins></div></div>', page)
 
-    def test_a_removed_example_stays_where_it_was_and_one_whose_id_changed_is_removed_and_new(self):
+    def test_a_removed_scenario_is_to_review_and_one_whose_id_changed_is_removed_and_new(self):
         page = self.diff("--first", "Examples", self.draft(("| ORD-120-E1 |", "| ORD-120-E4 |")))
-        review, _ = self.parts(page)
-        self.assertEqual(self.examples(review), [("ORD-120-E1", "removed"), ("ORD-120-E4", "new")])
-        self.assertEqual(self.examples(self.same(page)), [("ORD-121-E1", "unchanged")])
-        self.assertIn('<tr class="removed" id="s1"><th>ORD-120-E1</th><td class="status">removed</td><td>An order placed, not packed</td>', review)
-        self.assertIn("table.examples tr.removed > td:not(.status) { text-decoration: line-through; }", self.page.read_text(encoding="utf-8"))
+        review, folded = self.parts(page)
+        self.assertEqual(self.blocks(review), [("ORD-120-E1", "removed"), ("ORD-120-E4", "new")])
+        self.assertEqual(self.blocks(folded), [("ORD-121-E1", "unchanged")])
+        self.assertIn("An order placed, not packed", review.split("ORD-120-E4")[0])
+        self.assertIn(".scenario.removed .both, .scenario.removed h3 .title { text-decoration: line-through;", page)
 
-    def test_the_key_points_name_the_examples_that_are_not_as_they_were(self):
-        keys = self.keys(self.diff("--first", "Examples", self.draft(*self.CHANGE)))
-        self.assertIn("To review: the scenarios added, changed or removed in the section “Examples” of each file, named below. "
-                      "The unchanged ones are folded, and the rules, which derive from the scenarios, are not to review.", keys)
-        self.assertIn("ORD-120-E2 new · ORD-120-E3 new · ORD-121-E1 changed · not to review: 1 rule changed", keys)
-        self.assertNotIn("ORD-120-E1", keys)
+    def test_several_results_are_each_named_by_their_column(self):
+        text = self.SCENARIOS.replace("| What the owner sees |", "| On screen | On paper |").replace("| `Too late.` |", "| `Too late.` | Nothing |").replace("| --- | --- | --- | --- |", "| --- | --- | --- | --- | --- |")
+        page = self.diff("--first", "Scenarios", self.draft(("| Nothing |", "| A letter |"), text=text))
+        self.assertIn('<div class="name">On screen</div><div><code>Too late.</code></div><div class="name">On paper</div>', page)
 
-    def test_the_header_is_the_table_s_as_it_is_now_and_a_changed_header_is_no_row(self):
-        page = self.diff("--first", "Examples", self.draft(("| ID | Situation | Result |", "| ID | Use case | Result |"),
-                                                           ("within 14 days.", "within 10 days.")))
-        same = self.same(page)
-        self.assertIn('<th class="status">Status</th><th>Use case</th><th>Result</th></tr></thead>', same)
-        self.assertEqual(self.examples(same), [("ORD-120-E1", "unchanged"), ("ORD-121-E1", "unchanged")])
-        self.assertEqual(same.count("<table"), 1)
-        self.assertEqual(self.examples(self.parts(page)[0]), [])
+    def test_a_changed_header_is_no_scenario(self):
+        review, folded = self.parts(self.diff("--first", "Examples", self.draft(
+            ("| ID | Situation | Result |", "| ID | Use case | Result |"), ("within 14 days.", "within 10 days."))))
+        self.assertEqual(self.blocks(review), [])
+        self.assertIn('<p class="lead">0 scenarios to review.</p>', review)
+        self.assertIn('<p class="none">No scenario to review.</p>', review)
+        self.assertEqual(self.blocks(folded), [("ORD-120-E1", "unchanged"), ("ORD-121-E1", "unchanged")])
 
-    def test_the_tables_of_several_sections_are_one_table_each_section_named(self):
-        text = EXAMPLES.replace("| ORD-121-E1 |", "\n### Refunds\n\n| ID | Situation | Result |\n| --- | --- | --- |\n| ORD-121-E1 |").replace("## Examples\n", "## Examples\n\n### Orders\n")
-        page = self.diff("--first", "Examples", self.draft(("on the card within 14 days", "on the card within 10 days"), text=text))
-        review, _ = self.parts(page)
-        self.assertEqual(review.count("<table"), 1)
-        self.assertIn('<tr class="section"><th colspan="4">Orders › Examples › Orders</th></tr><tr class="unchanged"><th>ORD-120-E1</th>', self.same(page).replace("\n", ""))
-        self.assertIn('<tr class="section"><th colspan="4">Orders › Examples › Refunds</th></tr><tr class="changed" id="s1"><th>ORD-121-E1</th>', review.replace("\n", ""))
+    def test_what_the_section_holds_beside_its_scenarios_is_folded_and_counted(self):
+        review, folded = self.parts(self.diff("--first", "Examples", self.draft(("in euros", "in dollars"), text=EXAMPLES + "\nAmounts are in euros.\n")))
+        self.assertEqual(self.blocks(review), [])
+        self.assertEqual(self.folds(folded), ["orders.md: 1 text beside the scenarios", "orders.md: 2 unchanged scenarios"])
+        self.assertIn("Amounts are in <ins>dollars</ins>.", folded)
 
-    def test_what_the_section_holds_beside_its_tables_shows_under_the_examples(self):
-        text = EXAMPLES + "\nAmounts are in euros.\n"
-        page = self.diff("--first", "Examples", self.draft(("in euros", "in dollars"), ("within 14 days.", "within 10 days."), text=text))
-        review, _ = self.parts(page)
-        self.assertIn("<h3>To review: Examples</h3>", review)   # no scenario changed, the section's own text did
-        self.assertEqual(self.examples(review), [])
-        self.assertEqual(self.examples(self.same(page)), [("ORD-120-E1", "unchanged"), ("ORD-121-E1", "unchanged")])
-        self.assertEqual(self.labels(review), ["text"])
-        self.assertIn("Amounts are in <ins>dollars</ins>.", review)
-
-    def test_an_example_of_a_rule_whose_id_ends_in_a_capital_letter_is_a_row_of_its_own(self):
-        text = EXAMPLES.replace("**ORD-121 ", "**ORD-121A ").replace("| ORD-121-E1 |", "| ORD-121A-E1 |")
-        draft = self.draft(("| ORD-121A-E1 |", "| ORD-121A-E2 | A refund of 80 paid in cash | Paid back by transfer |\n| ORD-121A-E1 |"), text=text)
-        page = self.diff(draft, "--first", "Examples")
-        self.assertEqual(self.examples(self.parts(page)[0]), [("ORD-121A-E2", "new")])
-        self.assertEqual(self.examples(self.same(page)), [("ORD-120-E1", "unchanged"), ("ORD-121A-E1", "unchanged")])
-
-    def test_a_break_in_a_cell_is_a_line_break_and_an_id_stays_on_one_line(self):
-        """A use case's steps, one a line: `<br>` is drawn, and is text inside code."""
+    def test_a_break_in_a_cell_is_a_line_break_and_is_text_inside_code(self):
         row = "| ORD-120-E2 | 1. The customer opens the order.<br>2. The customer cancels `a<br>b`.<BR/>3. Done | Refused |\n| ORD-121-E1 |"
         page = self.diff("--first", "Examples", self.draft(("| ORD-121-E1 |", row)))
-        self.assertIn('<th>ORD-120-E2</th><td class="status">new</td><td>1. The customer opens the order.<br>2. The customer cancels '
-                      "<code>a&lt;br&gt;b</code>.<br>3. Done</td>", page)
-        self.assertNotIn("&lt;br&gt;2.", page)
-        self.assertIn("table.examples tbody tr > th { white-space: nowrap;", page)
-        self.assertIn("table.cells td.id { white-space: nowrap;", page)
+        self.assertIn("1. The customer opens the order.<br>2. The customer cancels <code>a&lt;br&gt;b</code>.<br>3. Done</div>", page)
+
+    def test_a_scenario_s_text_is_text_and_never_markup(self):
+        row = "| ORD-120-E2 | **<b>x</b>**<br><br><script>x</script> | <img src=x> |\n| ORD-121-E1 |"
+        page = self.diff("--first", "Examples", self.draft(("| ORD-121-E1 |", row)))
+        for markup in ("<b>x", "<script", "<img"):
+            self.assertNotIn(markup, page)
 
     def test_without_the_option_the_page_is_the_one_by_rule(self):
         page = self.diff(self.draft(*self.CHANGE))
         self.assertNotIn("<details", page)
-        self.assertNotIn("To review", page)
-        self.assertEqual(self.labels(page), ["ORD-121", "ORD-120-E2", "ORD-120-E3", "ORD-121-E1"])
+        self.assertNotIn('class="scenario', page)
+        self.assertEqual(re.findall(r'<tr class="\w+" id="s\d+"><th>([^<]+)<span>', page), ["ORD-121", "ORD-120-E2", "ORD-120-E3", "ORD-121-E1"])
         self.assertIn('<td class="after"><table class="cells"><tr><th>ID</th><th>Situation</th><th>Result</th></tr>'
                       '<tr><td class="id">ORD-121-E1</td><td>A refund of 80 paid by card</td><td>Paid back on the card within <ins>10</ins> days</td></tr></table></td>', page)
 
-    def test_a_file_with_no_scenarios_section_is_folded_whole(self):
-        """A core spec's rules show through a view's scenarios: nothing of it is to review."""
-        page = self.diff("--first", "Examples", self.draft(("within 14 days", "within 10 days"), text=RULES))
-        review, folded = self.parts(page)
-        self.assertNotIn("<h3>To review", review)
-        self.assertNotIn("No scenario in", page)
-        self.assertEqual(self.labels(folded), ["ORD-121"])
-        self.assertIn("orders.md, changed: not to review: 1 rule changed", self.keys(page))
-
-    def test_a_file_whose_examples_did_not_change_has_nothing_to_review_and_folds_them_with_its_rules(self):
-        page = self.diff("--first", "Examples", self.draft(("within 14 days.", "within 10 days."), ("ten years.", "nine years.")))
-        review, folded = self.parts(page)
-        self.assertNotIn("<h3>To review", page)
-        self.assertNotIn("<table", review)
-        self.assertEqual(self.examples(self.same(page)), [("ORD-120-E1", "unchanged"), ("ORD-121-E1", "unchanged")])
-        self.assertIn("<summary>Not to review: 2 unchanged scenarios.</summary>", page)
-        self.assertNotIn(' id="s', self.same(page))
-        self.assertIn("orders.md, changed: no scenario changed · not to review: 1 rule changed, 1 other change", self.keys(page))
-        self.assertEqual(self.labels(folded), ["ORD-121", "text"])
-        self.assertIn("Not to review: 1 rule changed, 1 other change.", folded)
-
-    def test_a_section_that_holds_no_example_says_so(self):
-        text = RULES + "\n## Examples\n\nNone yet.\n"
-        review, _ = self.parts(self.diff("--first", "Examples", self.draft(("within 14 days", "within 10 days"), text=text)))
-        self.assertIn('<p class="none">No scenario in “Examples”.</p>', review)
-        self.assertNotIn("<h3>To review", review)
+    def test_a_file_with_no_scenarios_section_and_one_with_no_rule_are_folded_whole(self):
+        repo = self.draft(("within 14 days", "within 10 days"), text=RULES)
+        (repo / "README.md").write_text("# Spec\n\nA list.\n", encoding="utf-8")
+        review, folded = self.parts(self.diff("--first", "Examples", repo))
+        self.assertIn("No scenario to review.", review)
+        self.assertEqual(self.folds(folded), ["README.md: 1 section changed", "orders.md: 1 rule changed"])
+        self.assertIn("A list.", folded)
 
     def test_the_section_is_named_whatever_its_case_and_a_section_under_it_is_part_of_it(self):
         text = EXAMPLES.replace("## Examples\n", "## Cas d'usage\n\n### Refunds\n")
-        page = self.diff("--first", "cas d'usage", self.draft(("on the card within 14 days", "on the card within 10 days"),
-                                                             ("within 14 days.", "within 10 days."), text=text))
-        review, folded = self.parts(page)
-        self.assertEqual(self.examples(review), [("ORD-121-E1", "changed")])
-        self.assertEqual(self.examples(self.same(page)), [("ORD-120-E1", "unchanged")])
-        self.assertNotIn('class="section"', review)
+        review, folded = self.parts(self.diff("--first", "cas d'usage", self.draft(("on the card within 14 days", "on the card within 10 days"),
+                                                                                  ("within 14 days.", "within 10 days."), text=text)))
+        self.assertEqual(self.blocks(review), [("ORD-121-E1", "changed")])
         self.assertEqual(self.labels(folded), ["ORD-121"])
 
-    def test_several_proposals_share_one_page_each_with_its_examples_first(self):
-        one = self.draft(*self.CHANGE)
-        two = self.draft(("| ORD-120-E1 | An order placed, not packed |", "| ORD-120-E1 | An order placed and paid, not packed |"),
-                         ("until it ships", "until it is packed"), name="other")
-        page = self.diff("--first", "Examples", one, two)
-        self.assertEqual(page.count("<h3>To review: Examples</h3>"), 2)
-        self.assertEqual((page.count('<details class="fold">'), page.count('<details class="fold same">')), (2, 2))
-        self.assertEqual(self.labels(page), ["ORD-121", "ORD-120"])
-        ids = re.findall(r'id="(s\d+)"', page)
-        self.assertEqual(ids, ["s1", "s2", "s3", "s4", "s5", "s6"])
-        self.assertEqual(re.findall(r'href="#(s\d+)"', page), ["s1", "s2", "s3", "s5"])  # the examples; a folded rule has no link
+    def two(self):
+        return (self.draft(*self.CHANGE, name="one"),
+                self.draft(("| ORD-120-E1 | An order placed, not packed |", "| ORD-120-E1 | An order placed and paid, not packed |"), name="two"))
 
-    def test_the_mark_of_what_the_agent_added_is_gone_with_its_option(self):
-        result = self.view("diff", "--out", str(self.page), "--first", "Examples", "--added", "ORD-120-E2", str(self.draft(*self.CHANGE)))
-        self.assertEqual(result.returncode, 2)
-        self.assertIn("unrecognized arguments: --added", result.stderr)
-        self.assertNotIn("badge", self.diff("--first", "Examples", self.draft(*self.CHANGE, name="again")))
+    def test_each_ticket_has_its_heading_and_a_link_to_it(self):
+        review, folded = self.parts(self.diff("--first", "Examples", "--for", "12,13", *self.two()))
+        self.assertEqual(re.findall(r'<h2 id="(t\d)">([^<]+)</h2>', review), [("t1", "Ticket #12"), ("t2", "Ticket #13")])
+        self.assertIn('<a href="#t1">#12</a> · <a href="#t2">#13</a>.', review)
+        self.assertEqual(re.findall(r'id="(s\d+)"', review), ["s1", "s2", "s3", "s4"])
+        self.assertEqual(re.findall(r"<h3>(#\d+)</h3>", folded), ["#12", "#13"])
 
-    def test_the_page_still_holds_no_script(self):
+    def test_a_ticket_s_title_is_its_issue_s_when_github_gives_it(self):
+        (self.bin / "gh").write_text('#!/bin/sh\n[ "$*" = "issue view 12 --json title --jq .title" ] && echo "Cancel <late>" && exit\nexit 1\n')
+        (self.bin / "gh").chmod(0o755)
+        review, _ = self.parts(self.diff("--first", "Examples", "--for", "12,13", *self.two()))
+        self.assertIn('<h2 id="t1">Ticket #12: Cancel &lt;late&gt;</h2>', review)
+        self.assertIn('<h2 id="t2">Ticket #13</h2>', review)
+
+    def test_folders_and_tickets_that_do_not_pair_keep_the_folders_names(self):
+        review, _ = self.parts(self.diff("--first", "Examples", "--for", "12,13,14", *self.two()))
+        self.assertEqual(re.findall(r'<h2 id="t\d">([^<]+)</h2>', review), ["one", "two"])
+        review, _ = self.parts(self.diff("--first", "Examples", "--for", "12,13", self.top / "one"))
+        self.assertIn('<h2 id="t1">Tickets #12, #13</h2>', review)
+
+    def image(self, path):
+        file = self.top / path
+        file.parent.mkdir(parents=True, exist_ok=True)
+        file.write_bytes(path.encode())
+        return file
+
+    def test_an_image_stands_above_its_ticket_s_scenarios_with_the_state_it_shows(self):
+        by_folder, by_name = self.image("proposals/13/orders-light-other-day.png"), self.image("design/12-dark-empty.png")
+        review, _ = self.parts(self.diff("--first", "Examples", "--for", "12,13", "--images", by_folder, "--images", by_name, *self.two()))
+        first, second = review.split('<h2 id="t2">')
+        for part, caption, file in ((first, "empty (dark)", "design/12-dark-empty.png"), (second, "other day (light)", "proposals/13/orders-light-other-day.png")):
+            self.assertEqual(part.count('<figure class="screen">'), 1)
+            self.assertIn(f"<figcaption>{caption}</figcaption>", part)
+            self.assertIn(data(file.encode()), part)
+            self.assertLess(part.index("<figure"), part.index('<section class="scenario'))
+
+    def test_an_image_of_no_ticket_or_that_is_no_mock_is_refused(self):
+        one, two = self.two()
+        stray, other = self.image("x/orders-light-empty.png"), self.image("12/photo.png")
+        for args, said in ((("--first", "Examples", "--for", "12,13", "--images", stray, one, two), "no ticket of `--for`"),
+                           (("--first", "Examples", "--for", "12,13", "--images", other, one, two), "is not a mock's image"),
+                           (("--first", "Examples", "--for", "12,13", "--images", self.top / "12/orders-light-gone.png", one, two), "is not a mock's image"),
+                           (("--first", "Examples", "--images", stray, one), "goes with `--first` and `--for`"),
+                           (("--for", "12", "--images", stray, one), "goes with `--first` and `--for`")):
+            result = self.view("diff", "--out", str(self.page), *map(str, args))
+            self.assertEqual(result.returncode, 1, args)
+            self.assertIn(said, result.stderr)
+            self.assertFalse(self.page.exists())
+        self.assertIn("empty (light)", self.diff("--first", "Examples", "--for", "12", "--images", stray, one))  # one ticket: its own
+
+    def test_the_page_still_holds_no_script_and_fetches_nothing(self):
         page = self.diff("--first", "Examples", self.draft(*self.CHANGE))
         for outside in ("<link", "<script", "<iframe", "<img", "url(", "@import"):
             self.assertNotIn(outside, page)
+
+    def test_the_page_follows_the_theme_of_the_viewer_that_shows_it(self):
+        page = self.diff(self.draft(*self.CHANGE))
+        for line in (":root[data-theme=light] { color-scheme: light; }", ":root[data-theme=dark] { color-scheme: dark; }"):
+            self.assertIn(line, page)
+        self.assertNotIn("prefers-color-scheme", page)
+
 
 STATES = """stateDiagram-v2
     [*] --> Placed
@@ -1302,7 +1306,8 @@ class TheDiagramsPage(View):
         self.edit(repo, "within 14 days.", "within 10 days.", path="orders.md")
         (repo / "a-first.md").write_text("# First\n\nBy its name, before the diagram.\n", encoding="utf-8")
         page = self.shown(self.diff("--first", "Examples", repo))
-        self.assertEqual(re.findall(r"<h2><code>([^<]+)</code>", page), ["diagrams/order-states.mmd", "a-first.md", "orders.md"])
+        self.assertLess(page.index("diagrams/order-states.mmd"), page.index("a-first.md"))
+        self.assertLess(page.index('<td class="diagram">'), page.index('<h2 id="rest">'))
 
     def test_the_page_holds_mermaid_s_bundle_and_fetches_nothing(self):
         repo = self.draft()
@@ -1779,14 +1784,14 @@ class ThePage(View):
     def test_its_path_is_printed_and_the_browser_asked_for_that_page(self):
         result = self.view("diff", "--out", str(self.page), str(self.changed()))
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(result.stdout.splitlines(), [str(self.page), ASKED])
+        self.assertEqual(result.stdout.splitlines(), [str(self.page), ASKED, share(self.page)])
         self.assertEqual(self.opened.read_text().splitlines(), [self.page.as_uri()])
 
     def test_with_no_display_no_browser_is_asked_and_the_page_is_written_all_the_same(self):
         result = self.view("diff", "--out", str(self.page), str(self.changed()), display=False)
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(result.stdout.splitlines(),
-                         [str(self.page), "not opened: there is no display; the page is to be opened by hand"])
+                         [str(self.page), "not opened: there is no display; the page is to be opened by hand", share(self.page)])
         self.assertTrue(self.page.is_file())
         self.assertFalse(self.opened.exists())
 
@@ -1795,7 +1800,7 @@ class ThePage(View):
         result = self.view("diff", "--out", str(self.page), str(self.changed()), browser=False)
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(result.stdout.splitlines(),
-                         [str(self.page), "not opened: no browser was found; the page is to be opened by hand"])
+                         [str(self.page), "not opened: no browser was found; the page is to be opened by hand", share(self.page)])
         self.assertFalse(self.opened.exists())
 
     def test_a_page_inside_the_project_s_checkout_is_refused(self):
@@ -1816,9 +1821,9 @@ class ThePage(View):
         result = self.view("diff", "--out", str(self.page), ".", cwd=repo)
         self.assertEqual(result.returncode, 0, result.stderr)
         page = self.top / "Pages/proposals/page.html"
-        self.assertEqual(result.stdout.splitlines(), [str(page), ASKED])
+        self.assertEqual(result.stdout.splitlines(), [str(page), ASKED, share(self.page)])
         self.assertIn("<ins>45</ins> days", page.read_text(encoding="utf-8"))
-        self.assertFalse(self.page.exists())
+        self.assertEqual(self.page.read_bytes(), page.read_bytes())  # the copy a session can attach
         self.assertEqual(self.opened.read_text().splitlines(), [page.as_uri()])
 
     def test_a_folder_of_the_project_s_checkout_is_refused_as_a_page_there(self):

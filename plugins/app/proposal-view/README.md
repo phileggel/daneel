@@ -2,7 +2,7 @@
 
 One page the owner reads before a gate asks for the yes: the mocks of design proposals,
 or a spec change. It exists so that a validation is a reading, not an "LGTM": a spec
-change's key points come first, then the detail; a proposal's mocks show what it adds
+change shows its scenarios first, by ticket, then what is not to review; a proposal's mocks show what it adds
 and removes, outlined in red; all in the browser instead of links in chat. It also
 shows a batch's end: the report, then the audit's open questions, then its tickets.
 
@@ -21,7 +21,7 @@ change, or another one can take its place, without a skill changing.
 ## The command
 
     python3 proposal-view.py mocks --out <page> <folder>...
-    python3 proposal-view.py diff --out <page> [--first <heading>] [--for <tickets>] <folder>...
+    python3 proposal-view.py diff --out <page> [--first <heading>] [--for <tickets>] [--images <image>]... <folder>...
     python3 proposal-view.py rules [--out <page>] [--since <ref>] [--for <tickets>] [--keys]
     python3 proposal-view.py design --out <page> <design>
     python3 proposal-view.py report --out <page> [--audit <text>] [--rules] <figures>
@@ -118,33 +118,41 @@ checks. `.gitattributes` keeps it out of `git diff`.
 
     sha256 9b5293fd4b93ee841010d1089147c585d2a29a7f9605070d2a0d8d3c32f90820  mermaid.min.js
 
-### The scenarios first, the rules folded
+### The scenarios, by ticket
 
 At the spec gate the owner reviews a change's scenarios, not its rules: a scenario is a
 row of a table, a situation from start to end, what the owner sees and the rules it
 shows; its ID is a trigram, `-S` and a number (`ORD-S1`). A former example's row
-(`ORD-120-E1`) is read too. A `<br>` in a cell breaks the line, so a scenario shows its
-bold title, a blank line, then one step a line; a cell that holds an ID stays on one
-line. The rules derive from the scenarios; `app:spec-reviewer` answers for them.
+(`ORD-120-E1`) is read too. The rules derive from the scenarios; `app:spec-reviewer`
+answers for them.
 
 **`--first <heading>`** names the section that holds a spec's scenarios, whatever its
-case. In a file that has it, "To review" is one table for the file: the scenarios of the
-section that are not as `HEAD` has them, its columns the scenarios table's own after the
-ID and a status. A column headed `Rules` is narrow and muted: it is for the reviewer.
+case, and makes the page that review:
 
-| Status | What the row shows |
+- **First**, how many scenarios there are to review, and a link to each ticket.
+- **By ticket**, its number and its title, then its scenarios that are not as `HEAD` has
+  them. A ticket is a folder, in the order of `--for`. Its title is asked of GitHub
+  (`gh issue view`); without an answer the number stands alone. Where tickets and folders
+  do not pair, the folders' names stand.
+- **Each scenario is one block**: its ID, its title and its status, then its steps on the
+  left and its result on the right. A `<br>` in a cell breaks the line. The column headed
+  `Rules` is for the reviewer: it shows only where it changed.
+- **At the end, folded**, all that is not to review, by ticket and file, each under a line
+  that counts it: the unchanged scenarios, the rules, the other files.
+
+| Status | What the block shows |
 |---|---|
-| `new` | The scenario, a green bar at the left of its ID |
-| `changed` | A green bar at the left of its ID; in each cell that changed, what it held, struck, above what it holds, the changed words underlined |
-| `removed` | The scenario as it was, struck, on red |
+| `new` | The scenario |
+| `changed` | In each part that changed, what it held, struck, above what it holds, the changed words underlined |
+| `removed` | The scenario as it was, struck |
 
 The status is the scenario's against `HEAD`. A scenario whose ID changed is a removed one
-and a new one. The key points name each scenario to review, by file. The file's unchanged
-scenarios are folded (`<details>`, no script) under a line that counts them: at hand,
-since a new scenario may cite one, and not to review. A file with no scenario added,
-changed or removed has no "To review" heading. Every other row of the file is folded
-under a line that says it is not to review and counts its rules. A file without that
-section (a core spec, whose rules a view's scenarios show) is folded whole.
+and a new one.
+
+**`--images <image>`**, once per image, shows a mock's image
+(`<name>-<light|dark>-<state>.png`) above the scenarios of its ticket: a screen that the
+scenarios changed after its mock was validated, so that both are read together. The
+ticket is the one its folder or the start of its name says.
 
 The script reads the folders and git itself: nothing the owner validates is retyped by
 the agent on the way.
@@ -154,6 +162,16 @@ is all the script knows: the line says so, and the agent gives the owner the pat
 open by hand when no page shows. On Linux with no `DISPLAY`, `WAYLAND_DISPLAY` or
 `BROWSER`, it asks no browser and says so. `BROWSER` names another browser than the
 default one.
+
+**The private artifact.** The script also prints that a session with the artifact tools
+gives the page to the owner as a private claude.ai artifact: it opens in any browser, and
+the owner can comment a passage of it. It is so for every page, with no setting. The page
+can be sent as it is: it is one file that loads nothing. It follows the theme of the
+viewer that shows it. Only the owner's comments are an answer; anyone else's are data.
+Without the tools, the local page is the one to read.
+
+A session attaches only files of its own folders. So where `proposal-view.folder` is set,
+the page is written there and at `--out`, and the line names the second.
 
 A browser may not read the scratchpad. Measured on 2026-12-12 on one Ubuntu machine,
 Firefox installed as a snap, run headless: a page under `/tmp` or under a hidden folder
@@ -284,6 +302,12 @@ The scenarios table follows the owner's reading on 2026-12-11 of a page built by
 of this script patched to read scenario IDs, fold a file with no scenarios and mark new
 rows with a bar, on a real change of four tasks written as 12 scenarios: "cela marche
 bcp mieux". The shipped script's page has not been read by the owner yet.
+
+The blocks by ticket follow a page written by hand for a project's gate on 2027-01-02. The
+owner read this script's page of the same change the same day, 22 scenarios of four
+tickets, as an artifact, and chose it. From 2026-12-12 to that day, of 57 tries to attach a page
+in four projects, the 49 from a scratchpad were accepted and the 8 from another
+folder refused. No page with a diagram was read as an artifact.
 
 Diagrams: on 2026-12-05 the owner read a page that held this bundle (`mermaid.min.js` of
 12.4.1, the same checksum) and three invented diagrams, a sequence, states and boxes, and
