@@ -9,7 +9,6 @@ would not. Used with `flow`.
 | `app:adr-reviewer` | ADRs: structure, the gate, status and index |
 | `app:spec-checker` | Every rule of a spec implemented and tested, every scenario played by a test named by its ID |
 | `app:reviewer-guides` | The guides lane: what an agent does after reading them |
-| `app:reviewer-arch` | Layering across `.rs`, `.ts`, `.tsx`: the common backend rules on contexts, use cases, the domain and its factories; ADR reversals, dead code, English |
 | `app:reviewer-backend` | Rust: the common backend and test rules on typed errors, repositories, logs, file size and tests; async, idioms |
 | `app:reviewer-frontend` | React under `src/`: the common frontend and test rules; accessibility, hooks, UX, i18n |
 | `app:reviewer-sql` | SQLite migrations: transactions, idempotency, destructive DDL, indexes, types, keys |
@@ -69,9 +68,9 @@ specs); the stack lanes read `review.rules.<lane>`;
 `reviewer-guides` and the protocol read `flow-audit.guides` and the optional
 `review.owners`, `review.setup` and `review.glossary`.
 
-The seven stack lanes hold the checks both apps share; what one project alone checks (its
+The six stack lanes hold the checks both apps share; what one project alone checks (its
 domain, its own scripts and records, an owner's decision) lives in its rules documents,
-which each lane reads from `review.rules`: one list of paths per lane, keyed `arch`,
+which each lane reads from `review.rules`: one list of paths per lane, keyed
 `backend`, `frontend`, `sql`, `e2e`, `security`, `infra`, and `spec`, `adr`,
 whose first path is that kind's README and whose folder its lane watches
 (`"backend": ["docs/backend-rules.md", "docs/error-model.md", "docs/test-rules.md"]`). A check
@@ -80,7 +79,7 @@ runs on its own checks alone. The infra lane's documents also name the files and
 project adds to it and its deny list; the e2e lane's name
 the helpers folder; the security lane's say which data the project holds as personal.
 
-Four lanes (`arch`, `backend`, `frontend`, `e2e`) first read the common rules (`rules/`).
+Three lanes (`backend`, `frontend`, `e2e`) first read the common rules (`rules/`).
 Each prompt lists the IDs of the rules its lane judges and those that are red; any other
 broken rule is a warning. `tests/test_rule_lanes.py` fails when a rule of `rules/` has
 no lane, or two. The project's documents add to the common rules and win where they
@@ -181,7 +180,7 @@ refused; one that is takes a line of the same shape.
 
 `review-lanes.sh` fires a lane only on files its reviewer takes, with defaults for a
 Tauri + React app (the script's header lists them): `backend` any `.rs`; `frontend`
-`src/**/*.ts(x)`; `arch` either; `sql` migrations; `infra` the files `reviewer-infra`
+`src/**/*.ts(x)`; `sql` migrations; `infra` the files `reviewer-infra`
 names; `security` `api.rs`, capabilities and `specta_builder.rs`, and a file whose added
 lines do what `reviewer-security` checks (below); `e2e`
 `e2e/**/*.ts`; `spec`, `adr` their `docs/` folder; `guides` the
@@ -236,7 +235,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        lane: [backend, frontend, arch, sql, infra, security, e2e]
+        lane: [backend, frontend, sql, infra, security, e2e]
     steps:
       - uses: actions/checkout@<sha> # vX.Y.Z
         if: fromJSON(needs.lanes.outputs.lanes)[matrix.lane]

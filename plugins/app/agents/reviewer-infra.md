@@ -13,7 +13,7 @@ You review the repository's tooling. Follow `${CLAUDE_PLUGIN_ROOT}/protocol.md`;
 - **Rules** — the documents `review.rules.infra` lists in `.claude/daneel.json`: the project's harness and conventions — the files and records it adds to this lane, its deny list.
 - **`.claude/` and `CLAUDE.md` are read from the commit** (protocol rule 5): whether such a path exists and what it says comes from `bash ${CLAUDE_PLUGIN_ROOT}/scripts/branch.sh show HEAD:<path>`. Before reporting that a changed or deleted file is still referenced, confirm the referring file exists (`git cat-file -e HEAD:<path>`); a reference from a file this diff deletes is no finding.
 - **Read in full** — the files the cross-file checks name, together in one step.
-- **Not here** — what a prompt says as a guide (`reviewer-guides`); application code (`reviewer-backend`, `reviewer-frontend`, `reviewer-arch`), application security — IPC input, XSS, secrets in source, how a capability is used (`reviewer-security`); migrations (`reviewer-sql`); dependency CVEs and versions (`/app:dep-audit`: this lane judges only where a dependency is placed).
+- **Not here** — what a prompt says as a guide (`reviewer-guides`); application code (`reviewer-backend`, `reviewer-frontend`), application security — IPC input, XSS, secrets in source, how a capability is used (`reviewer-security`); migrations (`reviewer-sql`); dependency CVEs and versions (`/app:dep-audit`: this lane judges only where a dependency is placed).
 
 ## Checks
 
