@@ -4,6 +4,7 @@ description: Runs a whole batch in chat — every Queued item of the Project thr
 allowed-tools:
   - Bash(python3 ${CLAUDE_PLUGIN_ROOT}/skills/release/scripts/release.py --preview)
   - Bash(bash ${CLAUDE_SKILL_DIR}/scripts/batch-end.sh)
+  - Bash(python3 ${CLAUDE_SKILL_DIR}/scripts/clean-scratch.py *)
   - Bash(gh issue create --label batch-audit *)
   - Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/review-lanes.sh)
   - Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/review-lanes.sh *)
@@ -29,8 +30,8 @@ loop, `${CLAUDE_SKILL_DIR}/../../loop.md`, § 1 and § 8). Settings (`.claude/da
 otherwise stop and report.
 
 `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/pin-check.py`. Exit 1: a plugin is
-not at its pin; stop and report its lines. Exit 2: it could not
-check; say why and go on.
+not at its pin; stop and report its lines. Exit 2: say why
+and go on.
 
 ## Step 1 — Read the batch and show it
 
@@ -63,7 +64,7 @@ Write each answer on its issue. An item not validated goes back to Ready
 For each remaining ready item, in order: `/app:run-entry #123` (the next may be
 prepared while one waits, loop § 7).
 
-Stop, and say where, when `/app:run-entry` stops by its own rules (method § 4). An item not ready is named and skipped.
+Stop, and say where, when `/app:run-entry` stops by its own rules (method § 4).
 
 ## Step 4 — End the batch
 
@@ -108,8 +109,12 @@ labelled `flow` and `owner-asked` (method § 2). Then the rules and
 ADRs changed: each one the owner refuses is filed, `owner-asked`, to put
 the text back.
 
-Take the answered lines off `{summary}` and run the page again: it reads on GitHub what was
-opened and closed since.
+Take the answered lines off `{summary}`, then run the page again. No page: the brief also
+says what a user notices, the checks' findings and the `left:` lines.
+
+Empty this session's scratchpad, no other:
+
+    python3 ${CLAUDE_SKILL_DIR}/scripts/clean-scratch.py {scratchpad} --keep {page}
 
 The run says last: each issue shipped with its PR, what was left — skipped,
 stopped or not ready — with why, the flow audit's verdict, and the release
@@ -117,7 +122,6 @@ due (its version) or "none".
 
 ## Rules
 
-1. It chains; it decides nothing. A choice a step does not settle goes to the owner.
+1. A choice a step does not settle goes to the owner.
 2. Never add to or reorder the batch, never cut or publish a release, never skip an item
    silently.
-3. One batch per invocation.
