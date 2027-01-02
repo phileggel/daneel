@@ -38,7 +38,7 @@ from pathlib import Path
 # What git and Git LFS write in a clone's own settings, and the hooks' folder, which `git`
 # below overrides. Any other can make git run a command or fetch.
 ORDINARY = re.compile(
-    r"core\.(repositoryformatversion|filemode|bare|logallrefupdates|ignorecase|precomposeunicode|symlinks|worktree|hookspath)"
+    r"core\.(repositoryformatversion|filemode|bare|logallrefupdates|ignorecase|precomposeunicode|symlinks|worktree|hookspath|sparsecheckout|sparsecheckoutcone)"
     r"|extensions\.(objectformat|refstorage|worktreeconfig)"
     r"|remote\..+\.(url|fetch|tagopt)|branch\..+\.(remote|merge|rebase)"
     r"|submodule\.(active|.+\.(url|active))|user\.(name|email)|lfs\.repositoryformatversion"

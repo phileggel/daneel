@@ -60,6 +60,7 @@ class CleanScratch(unittest.TestCase):
         read_only.mkdir(parents=True)
         (read_only / "x").write_text("x", encoding="utf-8")
         read_only.chmod(0o500)
+        self.git(self.pad, "clone", "-q", "--sparse", str(self.project), "sparse")
         used = self.clone("used")                              # settings git and a person write
         self.git(used, "checkout", "-q", "-b", "x/y.z", "--track", "origin/main")
         for name, value in (("user.email", "t@t"), ("core.hooksPath", ".githooks"), ("lfs.repositoryformatversion", "0")):
@@ -201,14 +202,20 @@ class CleanScratch(unittest.TestCase):
         commit = f"tree {tree}\nauthor t <t@t> 1 +0000\ncommitter t <t@t> 1 +0000\ngpgsig -----BEGIN PGP SIGNATURE-----\n \n x\n -----END PGP SIGNATURE-----\n\nWIP\n"
         stash = subprocess.run(["git", "hash-object", "-t", "commit", "-w", "--stdin"], cwd=signed, input=commit, check=True, capture_output=True, text=True).stdout.strip()
         self.git(signed, "update-ref", "--create-reflog", "-m", "WIP", "refs/stash", stash)
-        self.git(signed, "config", "log.showSignature", "true")
-        self.git(signed, "config", "gpg.program", str(command))
+        # The user's own settings: `git log`, which `git stash list` calls, would check the signature.
+        (self.top / "gitconfig").write_text(f"[log]\n\tshowSignature = true\n[gpg]\n\tprogram = {command}\n", encoding="utf-8")
+        self.env["GIT_CONFIG_GLOBAL"] = str(self.top / "gitconfig")
+        parent = self.clone("parent")
+        self.git(parent, "-c", "protocol.file.allow=always", "submodule", "--quiet", "add", str(self.project), "sub")
+        self.git(parent, "commit", "-q", "-m", "two")
+        self.git(parent / "sub", "config", "core.fsmonitor", str(command))
         later = self.clone("later")  # a hook in the settings, from git 2.54
         self.git(later, "config", "hook.x.command", str(command))
-        said = self.clean(3)
+        said = [line for line in self.clean(3) if line != f"left: {parent}: a commit its remote lacks"]
         why = "and its state is read only with those git writes itself"
-        self.assertEqual(said, [*(f"left: {path}: its settings hold {name}, {why}" for path, name in (
-            (filtered, "filter.x.clean"), (later, "hook.x.command"), (partial, "remote.origin.promisor"), (signed, "log.showsignature"), (watched, "core.fsmonitor"))),
+        self.assertCountEqual(said, [*(f"left: {path}: its settings hold {name}, {why}" for path, name in (
+            (filtered, "filter.x.clean"), (later, "hook.x.command"), (partial, "remote.origin.promisor"), (parent / "sub", "core.fsmonitor"))),
+            f"left: {signed}: a stash", f"left: {watched}: its settings hold core.fsmonitor, {why}",
             "the scratchpad is emptied, all but that"])
         self.assertFalse(ran.exists())
 
