@@ -44,14 +44,15 @@ For each issue, in order:
    then rebased. Issues that change the same text share a pull request. Commit before
    running a script that changes checkouts.
 3. Write the pull request's body: `Closes #<n>`, what changes, what is tested and what is
-   not. Commit, then review before each push, once, and fix what it refuses:
-   `python3 .github/review/review.py local "<title>" <body-file>`. Then open it.
+   not. Commit; review before each push, once:
+   `python3 .github/review/review.py local "<title>" <body-file>`.
+   Exit 1: fix. Exit 2, no verdict: push. Then open it.
 4. Wait in the background until neither `validate` nor `review` is pending on the head;
-   prepare the next issue. `gh pr checks --watch` fails on the run a new push
+   meanwhile prepare the next issue. `gh pr checks --watch` fails on the run a new push
    cancels.
 5. **Green**: merge at once:
    `gh pr merge <pr> --squash --match-head-commit <sha> --subject "<title> (#<pr>)" --body ""`.
-   A warning left goes into the next pull request if it holds and is cheap, else nowhere.
+   A warning left goes into the next pull request if true and cheap, else nowhere.
 6. **Refused**: correct and push. From the second refusal in a row on one pull request,
    show the owner the findings and your proposal with the push; when
    they still repeat, stop and ask.
