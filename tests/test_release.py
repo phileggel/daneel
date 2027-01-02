@@ -9,6 +9,7 @@ import importlib.util
 import io
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -681,7 +682,7 @@ class BatchEnd(Bare):
         """One name for a batch, on the board and in its tag (#382), whatever the day it ends."""
         self.board(("Done", "2026-01-17b"), ("In review", "2026-01-17b"), ("Done", "2026-01-18"))  # the batch of the first rows, not the name that sorts last
         ended = self.batch_end()
-        self.assertEqual((ended.returncode, ended.stdout), (0, "batch-end: batch/2026-01-17b pushed\n"))
+        self.assertEqual((ended.returncode, ended.stdout), (0, "batch-end: batch/2026-01-17b pushed\nleft: uncommitted or untracked: 1 file(s)\n"))
         self.assertEqual(self.git(self.origin, "tag").stdout, "batch/2026-01-17b\n")
         self.assertEqual(self.git(self.origin, "rev-parse", "batch/2026-01-17b^{commit}").stdout,
                          self.git(self.work, "rev-parse", "HEAD").stdout)
@@ -767,13 +768,13 @@ print(json.dumps([pull for pull in json.load(open({str(base / 'pulls.json')!r}))
         self.assertEqual((self.heads(self.work), self.heads(self.origin)), (["main"], ["main"]))
         self.assertEqual(self.clean(0), ["clean: nothing is left"])
 
-    def test_the_remote_branch_is_deleted_only_as_it_was_read(self):
-        tip = self.branch("feat/12-cancel")
+    def test_the_remote_branch_is_deleted_by_this_very_push(self):
+        self.branch("feat/12-cancel")
         trace = Path(self.folder.name) / "trace"
         self.env["GIT_TRACE2_EVENT"] = str(trace)
         self.clean(0)
         pushes = [event["argv"] for line in trace.read_text().splitlines() if (event := json.loads(line))["event"] == "start" and event["argv"][1:2] == ["push"]]
-        self.assertEqual(pushes, [["git", "push", "--quiet", f"--force-with-lease=refs/heads/feat/12-cancel:{tip}", "origin", ":refs/heads/feat/12-cancel"]])
+        self.assertEqual(pushes, [["git", "push", "--quiet", "--delete", "origin", "feat/12-cancel"]])
 
     def test_a_branch_behind_what_was_merged_goes(self):
         self.branch("feat/12-cancel", push=False)
@@ -844,6 +845,14 @@ print(json.dumps([pull for pull in json.load(open({str(base / 'pulls.json')!r}))
         for line in (f"{new}: feat/12-cancel is merged, but it holds note", f"{unmerged}: feat/13-refund is not merged", f"{locked}: locked", f"{alone}: no branch"):
             self.assertIn(f"left: worktree {line}", said)
         self.assertTrue(all(path.exists() for path in (new, unmerged, locked, alone)))
+
+    def test_a_worktree_whose_folder_is_gone_is_listed_and_stops_nothing(self):
+        self.branch("feat/12-cancel", push=False)
+        self.branch("feat/13-refund", push=False)
+        lost = self.worktree("feat/12-cancel")
+        shutil.rmtree(lost)
+        self.assertEqual(self.clean(3), ["deleted: branch feat/13-refund (PR #2)",
+                                         f"left: worktree {lost}: its folder is gone (`git worktree prune` forgets it)", "left: branch feat/12-cancel: merged, but checked out"])
 
     def test_uncommitted_work_a_stash_and_the_branch_in_use_are_listed_and_untouched(self):
         self.branch("feat/12-cancel", push=False)

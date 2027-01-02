@@ -46,8 +46,8 @@
       commit `HEAD` was at when the batch before ended, the moment <figures> gives as
       `current.since`. Where the checkout holds no such commit, the part says so.
       `--summary <text>` opens the page with what the owner reads, all the rest folded
-      after it: the Markdown's sections (`## What a user will notice` and `## Possible
-      tickets`, required; `## To look at`, `## Other questions`, `## Since the audit`),
+      after it: the Markdown's sections (`## What a user will notice`, `## Possible
+      tickets` and `## Repository`, required; `## To look at`, `## Other questions`, `## Since the audit`),
       five figures counted here, and what is left in the repository.
       The page is read and answered in chat; it is no record: the audit's issue is.
 
@@ -1172,8 +1172,9 @@ LEFT_ON_THE_PROJECT = (("in_flight", "In progress or In review on the Project"),
                        ("merged_not_done", "Merged pull requests, not Done on the Project"), ("unsized", "Open with no size"))
 
 
-# The summary a batch's end opens with: its sections, in the page's order; the first two are never left out.
-NOTICED, TO_DECIDE, WRONG, OTHERS, SINCE = "what a user will notice", "possible tickets", "to look at", "other questions", "since the audit"
+# The summary a batch's end opens with: its sections, the first three never left out.
+NOTICED, TO_DECIDE, LOCAL = "what a user will notice", "possible tickets", "repository"
+WRONG, OTHERS, SINCE = "to look at", "other questions", "since the audit"
 MOVED = re.compile(r"[-*] (opened|closed) #\d+(?: \((S|M|L|XL)\))?(?::.*)?")
 WEIGHTS = {"S": 1, "M": 2, "L": 4, "XL": 8}  # as `/flow:backlog` weighs a size
 
@@ -1183,10 +1184,10 @@ def read_summary(text: str) -> dict[str, list[str]]:
     held: dict[str, list[str]] = {}
     for heading, lines in audit_sections(text.splitlines()):
         key = heading.lower()
-        if key not in (NOTICED, TO_DECIDE, WRONG, OTHERS, SINCE) or key in held:
+        if key not in (NOTICED, TO_DECIDE, LOCAL, WRONG, OTHERS, SINCE) or key in held:
             raise Refused(f'the summary: "{heading or lines[0].strip()}" is no section of it, or is there twice')
         held[key] = lines
-    for key in (NOTICED, TO_DECIDE):
+    for key in (NOTICED, TO_DECIDE, LOCAL):
         if key not in held:
             raise Refused(f'the summary has no section "{key.capitalize()}"')
     for line in held.get(SINCE, []):
@@ -1463,7 +1464,7 @@ def millions(value: int) -> str:
 def render_figures(document: dict, summary: dict[str, list[str]]) -> str:
     """The five figures of the summary; what was opened and closed since the audit is counted in."""
     current, backlog = document["current"], at(document["current"], "backlog")
-    since = [found for line in summary.get(SINCE, []) if (found := MOVED.fullmatch(line.rstrip()))]
+    since = [found for line in summary.get(SINCE, []) if (found := MOVED.fullmatch(line.rstrip())) and found[2]]  # a parent is in no figure
     opened, closed = ([one for one in since if one[1] == way] for way in ("opened", "closed"))
 
     def counted(way: str, groups: tuple[tuple[str, str], ...], after: int) -> tuple[str, str]:
@@ -1476,7 +1477,7 @@ def render_figures(document: dict, summary: dict[str, list[str]]) -> str:
     start, end, ceiling = (at(backlog, key) for key in ("at_start", "at_end", "ceiling"))
     weight = (MISSING, "")
     if isinstance(end, int):
-        end += sum(WEIGHTS.get(one[2], 0) * (1 if one[1] == "opened" else -1) for one in since)
+        end += sum(WEIGHTS[one[2]] * (1 if one[1] == "opened" else -1) for one in since)
         over = isinstance(ceiling, int) and end > ceiling
         weight = (f"{end:,} points", f"was {figure(start)}; ceiling {figure(ceiling)}" + (', <span class="warn">over it</span>' if over else ""))
     now, before = tokens_of(current), tokens_of(document.get("previous"))
@@ -1518,7 +1519,7 @@ def render_summary(document: dict, summary: dict[str, list[str]]) -> str:
 
 
 def render_repository(document: dict, summary: dict[str, list[str]]) -> str:
-    """What the audit's measure found left on GitHub and on the Project, but the issues closed since; one line when it is nothing."""
+    """What the audit's measure found left on GitHub and on the Project, but the issues closed since, and what the cleaning left here; one line when it is nothing."""
     closed = {int(found[1]) for line in summary.get(SINCE, []) if (found := re.match(r"[-*] closed #(\d+)", line))}
     places = [(at(document, "leftovers"), LEFT), (at(document, "leftovers", "project"), LEFT_ON_THE_PROJECT)]
     found = []
@@ -1531,7 +1532,8 @@ def render_repository(document: dict, summary: dict[str, list[str]]) -> str:
                 found.append(f"<li>{name}: not read</li>")
             elif value:
                 found.append(f"<li>{name}: {numbers(value, *(sign or ['#']))}</li>")
-    return f"<ul>{''.join(found)}</ul>" if found else "<p>✅ Clean: nothing is left.</p>"
+    here = render_text(summary[LOCAL]) if any(line.strip() for line in summary[LOCAL]) else ""
+    return here + (f"<ul>{''.join(found)}</ul>" if found else "") or "<p>✅ Clean: nothing is left.</p>"
 
 
 def render_report(found: dict) -> tuple[str, str]:

@@ -1489,6 +1489,10 @@ class TheReportPage(View):
 
 - `main` was red for two hours.
 
+## Repository
+
+- stash: mocks of 12
+
 ## Possible tickets
 
 - The total is shown twice
@@ -1519,7 +1523,9 @@ class TheReportPage(View):
         self.assertEqual(re.findall(r"<h2>([^<]+)</h2>", summary), ["What a user will notice", "In figures", "To look at", "To decide", "Repository"])
         self.assertIn("<strong>Orders</strong>: one line each (PR #50). &lt;b&gt;Not markup&lt;/b&gt;.", summary)
         self.assertIn("<h3>Other questions</h3>", summary)
-        self.assertIn("<p>✅ Clean: nothing is left.</p>", summary)
+        self.assertIn("stash: mocks of 12", summary.split("<h2>Repository</h2>")[1])
+        self.assertNotIn("Clean", summary)
+        self.assertIn("<p>✅ Clean: nothing is left.</p>", self.summed(self.SUMMARY.replace("- stash: mocks of 12\n", ""))[0])
         self.assertTrue(folded.startswith("<summary>Full report</summary>"))
         plain = self.report(audit=None).split("<main>", 1)[1]
         self.assertIn(plain[plain.index("<h2>1. Report</h2>"):plain.index("</main>")].strip(), folded)
@@ -1532,10 +1538,10 @@ class TheReportPage(View):
             "Tokens": ("200 M", "was 100 M; 90% read again from the cache; CI's not in them")})
 
     def test_what_moved_since_the_audit_is_in_the_totals(self):
-        text = "## What a user will notice\n\nNothing.\n\n## Possible tickets\n\n## Since the audit\n\n- opened #70 (XL): A total is shown twice\n- opened #71 (L)\n- closed #60 (M)\n- closed #12\n"
+        text = "## What a user will notice\n\nNothing.\n\n## Possible tickets\n\n## Repository\n\n## Since the audit\n\n- opened #70 (XL): A total is shown twice\n- opened #71 (L)\n- closed #60 (M)\n- closed #12\n"
         summary, _ = self.summed(text, {"backlog": {**FIGURES["current"]["backlog"], "ceiling": 99}})
         cards = self.cards(summary)
-        self.assertEqual(cards["Tickets closed"], ("3", "1 done, 2 since the audit"))
+        self.assertEqual(cards["Tickets closed"], ("2", "1 done, 1 since the audit"))
         self.assertEqual(cards["Tickets opened"], ("4", "1 asked by the owner, 1 by the agent, 2 since the audit"))
         self.assertEqual(cards["Tickets to decide"], ("0", ""))
         self.assertEqual(cards["Backlog"], ("100 points", "was 59; ceiling 99, over it"))  # 90 + 8 + 4 - 2
@@ -1561,11 +1567,11 @@ class TheReportPage(View):
         summary, _ = self.summed(leftovers=left)
         self.assertIn("<li>Remote branches: feat/12-cancel</li>", summary)
         self.assertIn("<li>Open with no size: not read</li>", summary)
-        self.assertNotIn("Clean", summary)
+        self.assertNotIn("Clean", self.summed(self.SUMMARY.replace("- stash: mocks of 12\n", ""), leftovers=left)[0])
 
     def test_a_summary_the_page_would_drop_or_miscount_is_refused(self):
         for old, new, said in (("## Possible tickets", "## Tickets", '"Tickets" is no section of it'), ("## To look at", "## Possible tickets", '"Possible tickets" is no section of it, or is there twice'),
-                               ("## What a user", "What a user", '"What a user will notice" is no section'), ("## Other questions\n\n- **#60**: close it?", "## Since the audit\n\n- opened 60 (S)", '"- opened 60 (S)" is not'),
+                               ("## Repository", "### Repository", 'has no section "Repository"'), ("## What a user", "What a user", '"What a user will notice" is no section'), ("## Other questions\n\n- **#60**: close it?", "## Since the audit\n\n- opened 60 (S)", '"- opened 60 (S)" is not'),
                                ("## Possible tickets", "## Other questions", "is there twice")):
             (self.top / "summary.md").write_text(self.SUMMARY.replace(old, new), encoding="utf-8")
             (self.top / "flow-audit.json").write_text(json.dumps(FIGURES), encoding="utf-8")

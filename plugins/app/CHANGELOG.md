@@ -10,10 +10,11 @@ What a project must act on when it takes a new version of this plugin.
   stays whole, folded under it. `run-batch` writes the summary (`report --summary`), and
   writes the page again once the owner has answered, with what was opened and closed since.
   To take it: nothing. A page asked for without `--summary` does not change.
-- At a batch's end, `run-batch` cleans the repository with `clean-repo.py` (#508). It
+- At a batch's end, `batch-end.sh` cleans the repository after its tag (#508). It
   deletes a branch, here and on `origin`, that a merged pull request holds whole, and its
   worktree when nothing in it would be lost. It lists the rest and leaves it: uncommitted
-  work, a stash, a branch not merged. To take it: a branch to keep although its pull request
+  work, a stash, a branch not merged. To take it: know that the allow line for
+  `batch-end.sh`, where the owner has one, now covers this; a branch to keep although its pull request
   is merged needs a commit of its own, or an open pull request. A script of the project that
   cleans branches at a batch's end can go.
 - Every page a gate shows (mocks, scenarios, rules, software design, batch end) is also

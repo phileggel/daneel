@@ -10,13 +10,14 @@ Deleted, one line each:
 Never touched, listed under `left:`: uncommitted work, a stash, any other branch, any other
 worktree. Kept too, though merged: the branch checked out here, one a pull request is open
 from, and one that pull requests merge into. Dependabot's branches are neither read nor listed.
-When it cannot tell, it keeps. A branch on `origin` is deleted only as it was read
-(`--force-with-lease`), a worktree without `--force`.
+When it cannot tell, it keeps. A branch on `origin` is read again just before it is deleted,
+and a worktree goes without `--force`.
 
 Exit 0: nothing is left. Exit 3: something is, listed. Exit 1: git or GitHub could not be
 read; nothing more is deleted.
 
-Use, from the project's main checkout:   python3 <skill>/scripts/clean-repo.py
+`batch-end.sh` runs it. Alone, from the project's main checkout:
+    python3 <skill>/scripts/clean-repo.py
 """
 
 from __future__ import annotations
@@ -70,13 +71,13 @@ def merged_by(branch: str, tip: str) -> int | None:
 
 
 def worktrees() -> list[dict]:
-    """Every worktree but the main one: `path`, `branch` (None: detached), `locked`."""
+    """Every worktree but the main one: `path`, `branch` (None: detached), `locked`, `lost` (its folder is not there)."""
     found = []
     for block in read("git", "worktree", "list", "--porcelain", "-z").split("\0\0"):
         lines = [line for line in block.split("\0") if line]
         if lines:
             held = dict((line.split(" ", 1) + [""])[:2] for line in lines)
-            found.append({"path": held["worktree"], "locked": "locked" in held,
+            found.append({"path": held["worktree"], "locked": "locked" in held, "lost": "prunable" in held,
                           "branch": held["branch"].removeprefix("refs/heads/") if "branch" in held else None})
     return found[1:]
 
@@ -122,7 +123,7 @@ def clean() -> tuple[list[str], list[str]]:
     for tree in worktrees():
         name, path = tree["branch"], tree["path"]
         number = merged.get((name, local.get(name, ""))) if name else None
-        why = ("it is the one in use" if path == top else "locked" if tree["locked"] else "no branch" if not name
+        why = ("it is the one in use" if path == top else "locked" if tree["locked"] else "its folder is gone (`git worktree prune` forgets it)" if tree["lost"] else "no branch" if not name
                else f"{name} is not merged" if number is None else "")
         if not why:
             own = own_files(path)
@@ -146,8 +147,10 @@ def clean() -> tuple[list[str], list[str]]:
             elif name in held:
                 left.append(f"branch {where}{name}: merged, but checked out")
             else:
-                done = (run("git", "push", "--quiet", f"--force-with-lease=refs/heads/{name}:{tips[name]}", "origin", f":refs/heads/{name}")
-                        if where else run("git", "branch", "--quiet", "-D", "--", name))
+                if where and read("git", "ls-remote", "origin", f"refs/heads/{name}").split("\t")[0] != tips[name]:
+                    left.append(f"branch {where}{name}: it moved while it was read")
+                    continue
+                done = run("git", "push", "--quiet", "--delete", "origin", name) if where else run("git", "branch", "--quiet", "-D", "--", name)
                 if done.returncode:
                     left.append(f"branch {where}{name}: merged, but not deleted: {(done.stderr.strip() or 'no reason given').splitlines()[-1]}")
                 else:

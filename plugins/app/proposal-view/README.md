@@ -247,13 +247,14 @@ ADR: it is a rules document when a lane names it.
 (`logs/flow-audit.md`).
 
 **The summary** comes first, with `--summary <text>`, the Markdown the session writes. Its
-sections are `##` headings; the first two are required, and a heading that is not in this
+sections are `##` headings; the first three are required, and a heading that is not in this
 table is refused.
 
 | Section | What it holds |
 |---|---|
 | `What a user will notice` | What changes for a user, by theme, with its pull requests |
 | `Possible tickets` | One item per ticket that waits for the owner's yes |
+| `Repository` | What the cleaning left on this machine; empty when it left nothing |
 | `To look at` | What went wrong; without it, the page names the runs that failed on `main`, if any |
 | `Other questions` | The audit's questions on tickets that exist |
 | `Since the audit` | Once the owner has answered: `- opened #12 (S): <title>` or `- closed #12 (S)`, one line each; a parent has no size, since it weighs nothing |
@@ -268,8 +269,9 @@ After the first section, five figures, which the script counts:
   them. Records that are missing or start too late give "not measured".
 
 `Since the audit` is counted in the first two and in the backlog, so the page written after
-the answers gives the real totals. The summary ends with what is left on GitHub and on the
-Project. Then come two folded parts: the rules and ADRs the batch changed (with `--rules`), and
+the answers gives the real totals. A
+parent counts in none. The summary ends with what is left on this machine, on GitHub and on
+the Project. Then come two folded parts: the rules and ADRs the batch changed (with `--rules`), and
 the full report below.
 
 **The report** has three parts. Without `--summary`, it is the whole page:
@@ -303,8 +305,9 @@ no record: the comment on the batch's `batch-audit` issue is.
 `/app:design-proposal` Step 5 and `/app:spec-proposal` Step 5, each with its own
 proposal; `/app:run-batch` Step 2 once with every proposal of the batch, the mocks on one
 page, then the spec changes on one page; `/app:run-entry` Step 9 for a rule or an ADR
-the branch creates or removes; `/app:run-batch` Step 4 once, after the audit, with the
-batch's report and the rules the batch changed.
+the branch creates or removes; `/app:run-batch` Step 4, after the audit, with the
+batch's report and the rules the batch changed, and Step 5 again, once the owner has
+answered.
 
 ## What needs it
 

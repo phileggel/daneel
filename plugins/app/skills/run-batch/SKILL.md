@@ -9,7 +9,6 @@ allowed-tools:
   - Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/review-lanes.sh *)
   - Bash(python3 ${CLAUDE_PLUGIN_ROOT}/scripts/dead-code.py)
   - Bash(python3 ${CLAUDE_PLUGIN_ROOT}/proposal-view/proposal-view.py *)
-  - Bash(python3 ${CLAUDE_SKILL_DIR}/scripts/clean-repo.py)
   - Bash(git status --short)
   - Bash(git pull --ff-only)
   - Bash(python3 ${CLAUDE_PLUGIN_ROOT}/scripts/pin-check.py)
@@ -72,23 +71,22 @@ When every item is run, skipped or stopped (method § 5):
 the batch sweep (loop § Batch sweep) and the project's batch-end checks, their
 findings listed. Then, on the final `main`:
 
-    python3 ${CLAUDE_SKILL_DIR}/scripts/clean-repo.py
-
-It deletes what is merged. Exit 3: its `left:` lines go in the summary, repair none. Exit 1: say why.
-
     bash ${CLAUDE_SKILL_DIR}/scripts/batch-end.sh
 
 Exit 1: say why. `main` red: do as it prints, then run it again; else no batch tag: skip to the release.
+Repair none of its `left:` lines.
 
 Write the sweep's record to `{record}`, a scratchpad file;
 `<date>` the tag's:
 
     gh issue create --label batch-audit --title "Batch <date>" --body-file {record}
 
-Then `/flow:flow-audit`, and `{summary}`, a scratchpad file:
+Then `/flow:flow-audit`, and `{summary}`, a scratchpad file, each section
+written, the last four empty when nothing:
 
 - `## What a user will notice`: `- **Theme**: what changes (PR #123)`, in the user's words; or "Nothing".
-- `## To look at`: what went wrong, what was left; none: no section.
+- `## Repository`: the `left:` lines, each after `- `, or why they were not read.
+- `## To look at`: what went wrong.
 - `## Possible tickets`: one `- ` line per finding to file, the checks' or the audit's.
 - `## Other questions`: the audit's others.
 
