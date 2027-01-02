@@ -17,9 +17,11 @@ You review SQLite migrations, not schema design. Follow `${CLAUDE_PLUGIN_ROOT}/p
 
 ## Checks
 
-First what a script decides: `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/sql-check.py {files}`. Report its findings as they are, except one the project's SQL conventions contradict; it decides what a `-- no-transaction` migration runs outside its own transaction, `IF NOT EXISTS`, a one-way data change, foreign-key indexes, type affinity, a missing key, a nullable `name`, `created_at` or `status`, and an edited migration, so add none of those. What it lists to judge is checked below.
+First what a script decides: `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/sql-check.py {files}`. Report its findings as they are, except one the project's SQL conventions contradict; it decides what a `-- no-transaction` migration runs outside its own transaction, `IF NOT EXISTS`, foreign-key indexes, type affinity, a missing key, a nullable `name`, `created_at` or `status`, and an edited migration, so add none of those. What it lists to judge is checked below.
 
 **Transactions** — SQLx runs each migration in one transaction unless its first line is `-- no-transaction`, and in SQLite a schema change rolls back with it: a missing `BEGIN; … COMMIT;` is never a finding (an explicit one would fail).
+
+**Idempotency** — a one-way data transform without `-- IRREVERSIBLE: <reason>` 🟡.
 
 **Destructive DDL** — `DROP COLUMN`, `RENAME COLUMN` or `DROP TABLE` with no backup table, data migration or `-- IRREVERSIBLE:` comment, in this migration or an earlier one 🔴.
 

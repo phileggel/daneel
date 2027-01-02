@@ -13,8 +13,7 @@ What a project must act on when it takes a new version of this plugin.
   error). Move the documents `review.rules.arch` lists to `review.rules.backend` and
   `review.rules.frontend`.
 - The document and migration reviewers leave more to their scripts (#488). `sql-check.py`:
-  a data change with no `-- IRREVERSIBLE: <reason>`, a `name`, `created_at` or `status` that
-  may be null. `spec-check.py lint`: a rule's title and scope (`--scopes`). `adr-check.py`:
+  a new `name`, `created_at` or `status` that may be null. `spec-check.py lint`: a rule's title and scope (`--scopes`). `adr-check.py`:
   the title line, the sections, the numbering and the statuses (`--sections`, `--statuses`).
   `guides-check.py` is new: the path, the link or the `just` recipe that a guide names and
   the project does not have. To take it: nothing to do; the reviewer reads the spec and the

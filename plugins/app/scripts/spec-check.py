@@ -7,7 +7,8 @@
         A  a required section missing; no rule; a rule's ID not in the pattern; the
            trigram not in the spec README; the trigram missing from the title; a rule
            whose bold title is not `ID — Title`, or that says nothing after it
-        B  a rule whose title ends with no scope, or with one that is not allowed
+        B  a rule whose title ends with no scope, or with one that is not allowed; for a
+           table's row, one with no such scope in a cell or at a cell's end, in brackets
         D  the trigram used by another spec of the folder
         H  a scenario with no title, or whose last cell holds text and no rule, or a
            rule of no spec of the folder; a line holding more than one sentence, or
@@ -44,8 +45,8 @@ in quotation marks. What the owner sees is the scenario's cell before its rules,
 the row has the four columns: each line holds one object in bold, except a line with no
 word outside its texts of the screen (`Too late to cancel.`, or `Months`: 0, `2 skipped`).
 
-The format and the scope are read of a rule that is a paragraph, not of a table's row nor
-of a rule said removed (`**ORD-030** — removed`).
+The title's format is read of a rule that is a paragraph, not of a table's row; neither it
+nor the scope is read of a rule said removed (`**ORD-030** — removed`).
 
 What a project's spec README defines is given by the agent, which reads it; the defaults:
   --readme    `README.md` beside the spec; its folder holds the specs a scenario names
@@ -271,7 +272,13 @@ def findings(spec: dict, spec_file: Path, readme: Path, sections: list[str], pat
             a.append(f"🔴 {rule} — its ID is not in the pattern `{pattern.pattern}`")
     allowed = {scope_of(scope) for scope in scopes}
     for rule, text in spec["rules"].items():
-        if text.startswith("|") or REMOVED.match(flat(text)):
+        if text.startswith("|"):
+            held = [cell.strip(" *`") for cell in row_inside(text.strip()).split("|")]
+            held += [ends[1] for cell in held if (ends := LAST_BRACKETS.search(cell))]
+            if allowed and not any(scope_of(cell) in allowed for cell in held) and not re.search(r"\b(?:removed|retired|deleted)\b", text, re.I):
+                b.append(f"🔴 {rule} — no cell of its row holds a scope the README allows: {', '.join(f'`{scope}`' for scope in scopes)}")
+            continue
+        if REMOVED.match(flat(text)):
             continue
         titled = TITLED.match(flat(text))
         if not titled:

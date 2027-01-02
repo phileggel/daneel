@@ -55,7 +55,7 @@ class GuidesCheck(Checked, unittest.TestCase):
 
     def test_recipes_are_left_when_they_cannot_all_be_known(self):
         self.write("justfile", "import 'more.just'\n\ncheck:\n    cargo test\n")
-        self.assertEqual(self.check("Run `just ship`.\n"), ["No finding."])
+        self.assertEqual(self.check("Run `just ship`.\n"), ["No finding.", "", "Not checked, with no `justfile` or one that imports another:", f"{GUIDE}:1: `just ship`"])
 
     def test_in_ci_the_branch_s_commit_is_read_and_not_the_base_s_copy_on_disk(self):
         self.write(GUIDE, "Read `docs/gone.md` and `docs/new.md`.\n")
