@@ -4,10 +4,16 @@
   review.py prepare <tree> <output>   writes what the reviewer reads, from the pull request,
                                       the issues it closes and the diff in <tree>
   review.py gate <claude-json> <comment>   writes the pull request comment and decides
+  review.py local <title> <body-file>      runs the same review on this machine, before the
+                                           push, and prints the comment; posts nothing
 
 `gate` exits 0 when the goal is achieved, the change is tested where it can be and no finding
 is critical; 1 when one of those fails; 2 when the reviewer gave no usable verdict, which
 refuses the merge too.
+
+`local` exits as `gate` does. It judges what is committed against `origin/main`, whose
+prompt, model and tools it uses as the workflow does, in a temporary copy; work not
+committed is refused (1).
 
 `prepare` reads PR_NUMBER, BASE_SHA, HEAD_SHA and GITHUB_REPOSITORY. Nothing here runs the
 branch's code.
@@ -16,8 +22,10 @@ branch's code.
 import json
 import os
 import re
+import shlex
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 PASSED, REFUSED, NO_VERDICT = 0, 1, 2
@@ -124,17 +132,22 @@ def prepare(tree: Path, output: Path) -> int:
     repo, number = os.environ["GITHUB_REPOSITORY"], os.environ["PR_NUMBER"]
     base, head = os.environ["BASE_SHA"], os.environ["HEAD_SHA"]
     pull = gh_json(f"repos/{repo}/pulls/{number}")
+    write_context(f"Pull request #{number}: {pull['title']}", pull.get("body"), repo, tree, base, head, output)
+    neutralise(tree)
+    return 0
+
+
+def write_context(title: str, body: str | None, repo: str, tree: Path, base: str, head: str, output: Path) -> None:
+    """What the reviewer reads."""
     diff = subprocess.run(
         ["git", "-C", str(tree), "diff", f"{base}...{head}"], check=True, capture_output=True, text=True
     ).stdout
-    parts = [f"# Pull request #{number}: {pull['title']}", "", pull.get("body") or "(no body)"]
-    for issue_number in closing_issues(pull.get("body")):
+    parts = [f"# {title}", "", body or "(no body)"]
+    for issue_number in closing_issues(body):
         issue = gh_json(f"repos/{repo}/issues/{issue_number}")
         parts += ["", f"# Closed issue #{issue_number}: {issue['title']}", "", issue.get("body") or "(no body)"]
     parts += ["", "# Diff", "", "```diff", diff, "```"]
     output.write_text("\n".join(parts) + "\n", encoding="utf-8")
-    neutralise(tree)
-    return 0
 
 
 def gate(claude_json: Path, comment: Path) -> int:
@@ -147,11 +160,52 @@ def gate(claude_json: Path, comment: Path) -> int:
     return REFUSED if refusals(verdict) else PASSED
 
 
+def reviewer_command(main: Path) -> list[str]:
+    """The workflow's own call of the reviewer, with the `claude` of this machine."""
+    workflow = (main / ".github/workflows/review.yml").read_text(encoding="utf-8")
+    call = re.search(r"npx --yes @anthropic-ai/claude-code@\S+ (.*?)\s+< ", workflow, re.DOTALL)
+    if not call:
+        raise ValueError("review.yml calls the reviewer in a way `local` cannot read")
+    words = ["claude", *shlex.split(call[1])]
+    return [(main / held[1]).read_text(encoding="utf-8").rstrip("\n") if (held := re.fullmatch(r"\$\(cat (\S+)\)", word)) else word for word in words]
+
+
+def local(title: str, body_file: Path) -> int:
+    def git(*args: str) -> str:
+        return subprocess.run(["git", *args], check=True, capture_output=True, text=True).stdout.strip()
+
+    body = body_file.read_text(encoding="utf-8")
+    if git("status", "--porcelain"):
+        print("Work is not committed: the review judges commits alone.", file=sys.stderr)
+        return REFUSED
+    git("fetch", "--quiet", "origin", "main")
+    top, base, head = git("rev-parse", "--show-toplevel"), git("rev-parse", "origin/main"), git("rev-parse", "HEAD")
+    with tempfile.TemporaryDirectory() as folder:
+        # As in the workflow: `main` where the reviewer runs, the branch in `pr`.
+        main_tree, context, answer, comment = Path(folder) / "main", Path(folder) / "context.md", Path(folder) / "claude.json", Path(folder) / "comment.md"
+        for tree, commit in ((main_tree, base), (main_tree / "pr", head)):
+            git("clone", "--quiet", "--no-checkout", top, str(tree))
+            git("-C", str(tree), "checkout", "--quiet", "--detach", commit)
+        write_context(f"Pull request: {title}", body, "{owner}/{repo}", main_tree / "pr", base, head, context)
+        neutralise(main_tree / "pr")
+        with context.open(encoding="utf-8") as asked, answer.open("w", encoding="utf-8") as said:
+            subprocess.run(reviewer_command(main_tree), cwd=main_tree, stdin=asked, stdout=said, check=False)
+        code = gate(answer, comment)
+        print(comment.read_text(encoding="utf-8"), end="")
+    return code
+
+
 def main(argv: list[str]) -> int:
     if len(argv) == 3 and argv[0] == "prepare":
         return prepare(Path(argv[1]), Path(argv[2]))
     if len(argv) == 3 and argv[0] == "gate":
         return gate(Path(argv[1]), Path(argv[2]))
+    if len(argv) == 3 and argv[0] == "local":
+        try:
+            return local(argv[1], Path(argv[2]))
+        except (OSError, ValueError, subprocess.CalledProcessError) as error:
+            print(f"No review: {getattr(error, 'stderr', None) or error}", file=sys.stderr)
+            return NO_VERDICT
     print(__doc__, file=sys.stderr)
     return NO_VERDICT
 
