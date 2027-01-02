@@ -25,7 +25,7 @@ You review Rust code. Follow `${CLAUDE_PLUGIN_ROOT}/protocol.md`.
 
 **Flow** — a repository that calls a service 🔴.
 
-**Async** — `.await` while holding a `Mutex` / `RwLock` guard 🔴; `tokio::spawn` inside domain logic 🟡; an `async fn` that never awaits 🟡.
+**Async** — `tokio::spawn` inside domain logic 🟡.
 
 **Idioms** — a needless `.clone()` 🟡.
 

@@ -26,7 +26,7 @@ You review React and TypeScript code. Follow `${CLAUDE_PLUGIN_ROOT}/protocol.md`
 
 **Accessibility** — an icon-only button with no label 🔴; an element unreachable by keyboard 🔴; a field without an associated label 🟡; an element disabled only visually 🟡.
 
-**Components and hooks** — a missing or wrong dependency array 🔴; a date shown as raw ISO 🟡; several components exported from one file 🟡; a `ui/` component reinvented in a feature 🟡.
+**Components** — a date shown as raw ISO 🟡; several components exported from one file 🟡; a `ui/` component reinvented in a feature 🟡.
 
 **UX** — a gateway call with no error path 🔴; a destructive action without confirmation 🔴; no empty state, loading indicator, disabled-while-saving state or success feedback 🟡; a global message whose text contradicts the field messages shown with it 🟡.
 

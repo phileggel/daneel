@@ -1,9 +1,9 @@
 {
   "words": {
     "plugins/app/agents/adr-reviewer.md": 525,
-    "plugins/app/agents/reviewer-backend.md": 286,
+    "plugins/app/agents/reviewer-backend.md": 270,
     "plugins/app/agents/reviewer-e2e.md": 285,
-    "plugins/app/agents/reviewer-frontend.md": 365,
+    "plugins/app/agents/reviewer-frontend.md": 356,
     "plugins/app/agents/reviewer-guides.md": 677,
     "plugins/app/agents/reviewer-infra.md": 1344,
     "plugins/app/agents/reviewer-security.md": 732,
@@ -21,7 +21,7 @@
     "plugins/app/skills/init/SKILL.md": 712,
     "plugins/app/skills/release/SKILL.md": 460,
     "plugins/app/skills/run-batch/SKILL.md": 817,
-    "plugins/app/skills/run-entry/SKILL.md": 1280,
+    "plugins/app/skills/run-entry/SKILL.md": 1277,
     "plugins/app/skills/software-design/SKILL.md": 536,
     "plugins/app/skills/spec-proposal/SKILL.md": 1075,
     "plugins/app/skills/visual-proof/SKILL.md": 500,
