@@ -230,6 +230,48 @@ class ArchCheck(unittest.TestCase):
             f"{orchestrator}:4: " + inside.format("api"),
             f"{orchestrator}:1: the use case `checkout` names the use case `refund`: a use case imports contexts, never another use case (BE-3)")
 
+    def be_5(self, path, line, item):
+        return f"{path}:{line}: `pub {item}` is used by nothing outside the crate: make it `pub(crate)`, its re-export too, or private (BE-5)"
+
+    def test_be_5_what_nothing_outside_the_crate_uses_is_not_public(self):
+        order, folder = "src-tauri/src/context/order/domain/order.rs", "src-tauri/src/context/order/"
+        self.on_main("src-tauri/src/lib.rs", "pub mod context;\n")
+        self.on_main("src-tauri/src/context/mod.rs", "pub mod order;\n")
+        self.write(folder + "mod.rs", "mod domain;\nmod service;\npub mod totals;\npub mod hidden;\npub use domain::*;\n")
+        self.write(order, "pub struct Order {\n    pub state: State,\n    lines: Vec<Line>,\n}\n\npub enum State {\n    Placed,\n    Refund(Reason),\n}\n\n"
+                          "pub struct Reason;\npub struct Line;\npub struct Refund;\n\n"
+                          "impl Order {\n    pub fn place() -> Self { todo!() }\n    pub const fn total(&self) -> i64 { 0 }\n    pub fn weight(&self) -> i64 { 0 }\n"
+                          "    pub(crate) fn kept(&self) {}\n}\n\nimpl Line {\n    pub fn total(&self) -> i64 { 0 }\n}\n\n"
+                          "// pub fn told() {}\n#[cfg(test)]\npub fn built() {}\npub fn fold() {}\n")
+        self.write(API, "#[tauri::command]\n#[specta::specta]\npub async fn cancel_order(asked: Cancel) -> Result<(), OrderError> {\n    todo!()\n}\n"
+                        "pub struct Cancel;\npub enum OrderError {\n    Late,\n}\npub struct Late;\n")
+        self.write("src-tauri/tests/order_flow.rs", "use acme::context::order::{totals as sums, Order, State};\n\n#[test]\nfn ord_s1() {\n    let order = Order::place();\n"
+                                                    "    assert!(matches!(order.state, State::Refund(_)));\n    order.total();\n    sums::day();\n    // fold() and Line\n}\n")
+        self.write(folder + "totals.rs", "pub fn day() {}\npub fn month() {}\n")
+        self.assert_fails(
+            self.be_5(API, 10, "struct Late"), self.be_5(order, 12, "struct Line"), self.be_5(order, 13, "struct Refund"),
+            self.be_5(order, 18, "fn weight"), self.be_5(order, 23, "fn total"), self.be_5(order, 29, "fn fold"),
+            self.be_5(folder + "mod.rs", 4, "mod hidden"), self.be_5(folder + "totals.rs", 2, "fn month"))
+
+    def test_be_5_an_item_that_changes_file_keeps_its_place_and_one_made_public_does_not(self):
+        rules, moved = "src-tauri/src/context/order/domain/rules.rs", "src-tauri/src/context/order/domain/fees.rs"
+        self.on_main("src-tauri/src/lib.rs", "")
+        self.on_main(rules, "pub fn fee() {}\npub(crate) fn rate() {}\n")
+        self.write(rules, "pub(crate) fn rate() {}\n")
+        self.write(moved, "pub fn fee() {}\n")
+        self.assert_passes()
+        self.write(rules, "pub fn rate() {}\n")
+        self.assert_fails(self.be_5(rules, 1, "fn rate"))
+
+    def test_be_5_an_item_whose_last_use_outside_goes_fails(self):
+        rules, flow = "src-tauri/src/context/order/domain/rules.rs", "src-tauri/tests/fee_flow.rs"
+        self.on_main("src-tauri/src/lib.rs", "")
+        self.on_main(rules, "pub fn fee() {}\n")
+        self.on_main(flow, "use acme::context::order::fee;\n")
+        self.assert_passes()
+        self.write(flow, "\n")
+        self.assert_fails(self.be_5(rules, 1, "fn fee"))
+
     def test_be_7_a_type_a_command_reads_refuses_unknown_fields(self):
         folder = "src-tauri/src/context/order/"
         plain, strict = "#[derive(Debug, Deserialize)]\n", "#[derive(Deserialize)]\n#[serde(rename_all = \"camelCase\", deny_unknown_fields)]\n"

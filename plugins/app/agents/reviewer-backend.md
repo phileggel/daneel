@@ -11,7 +11,7 @@ Follow `${CLAUDE_PLUGIN_ROOT}/protocol.md`.
 
 - **Files** — `bash ${CLAUDE_PLUGIN_ROOT}/scripts/branch.sh files --match '\.rs$'`.
 - **Rules** — `${CLAUDE_PLUGIN_ROOT}/rules/backend.md` and `${CLAUDE_PLUGIN_ROOT}/rules/tests.md`, then the documents `review.rules.backend` lists in `.claude/daneel.json`; the accepted ADRs (default `docs/adr/`).
-- **Its rules** — BE-1, BE-4 to BE-6, BE-8 to BE-25, BE-28 to BE-30, BE-34, BE-35, BE-37 to BE-40; TE-1 to TE-11.
+- **Its rules** — BE-1, BE-4, BE-6, BE-8 to BE-25, BE-28 to BE-30, BE-34, BE-35, BE-37 to BE-40; TE-1 to TE-11.
 - **Red** — BE-8, BE-12, BE-17 to BE-19, BE-23, BE-24. **Blue** — TE-11.
 - **Read in full** — when a changed line depends on a definition elsewhere in the file.
 - **Not here** — BE-27 (`reviewer-sql`); BE-31, BE-32 (`reviewer-security`); what Clippy catches.

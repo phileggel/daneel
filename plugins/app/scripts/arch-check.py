@@ -15,6 +15,10 @@
   BE-3   a file of `src-tauri/src/use_cases/<use case>/` names another use case
          (`use_cases/shared/` is none), its tests included; or all the files of a use case import one
          context only
+  BE-5   the crate shows (`pub`) a function, a type, a constant or a module that no file outside it
+         names: a flow test, `main.rs`, a tool of `src-tauri/`. A `#[tauri::command]` is used by
+         the window; a type is used when something used shows it. An item that changes file keeps
+         its place
   BE-7   a struct, or an enum with data, that a `#[tauri::command]` takes, or that one it
          takes holds at any depth, derives `Deserialize` without
          `#[serde(deny_unknown_fields)]`; a tuple struct has no field to name,
@@ -92,7 +96,8 @@ What differs between projects is read from `.claude/daneel.json` as the base has
                 (default `{"FE-3": ["src/features/shell/*"]}`: the feature that hosts
                 the others; a rule named here replaces its default)
 
-It reads lines, not syntax. What it does not see: a test module
+It reads lines, not syntax. What it does not see: a public field, a macro, or an item that
+shares its name with one used outside (BE-5); a test module
 of another name than `tests` with no `#[path]` (TE-8); a `Result<…, String>` written over
 several lines (BE-8); a test gate other than a bare `#[cfg(test)]` line (BE-2); an import
 whose path is built at run time (FE-3); a use case of several contexts that left one of
@@ -492,7 +497,7 @@ def fe_20(path: str, text: str, settings: dict) -> list[Place]:
 # ------------------------------------------------- rules on several files at once
 
 def read_together(path: str) -> bool:
-    return (is_rust(path) or (is_frontend(path) and path != "src/bindings.ts")
+    return (is_rust(path) or outside(path) or (is_frontend(path) and path != "src/bindings.ts")
             or (path.startswith("src/") and path.endswith(".json") and LOCALE.fullmatch(path) is not None))
 
 
@@ -549,7 +554,7 @@ def fe_18(files: dict[str, str]) -> Found:
             tables.setdefault((locale[1], locale[3]), {})[locale[2]] = path
     if not tables:
         return []
-    code = "\n".join(text for path, text in files.items() if not path.endswith(".json"))
+    code = "\n".join(text for path, text in files.items() if not path.endswith(".json") and not outside(path))
     words = set(re.findall(r"[\w.-]+", code))
     starts = tuple({*re.findall(r"""[`:]([\w.-]+[._-])\$\{""", code), *re.findall(r"""["']([\w.-]+[._-])["']\s*\+""", code)})
     ends = tuple(re.findall(r"\}([._-][\w.-]+)`", code))
@@ -618,7 +623,110 @@ def be_7(files: dict[str, str]) -> Found:
     return sorted(one for one in found if one[1][2] not in flattened)
 
 
-TOGETHER = {"BE-1": be_1, "BE-3": be_3_alone, "BE-7": be_7, "FE-18": fe_18}
+# Rust's strings, raw ones included, its characters (a lifetime is none) and its comments.
+NO_CODE = re.compile(r"""(?<!\w)b?r(#*)".*?"\1|"(?:[^"\\]|\\.)*"|'(?:[^'\\\n]|\\[^\n]{1,8}?)'|//[^\n]*|/\*.*?\*/""", re.S)
+CRATE = "src-tauri/src/"
+PUB = re.compile(r"^[ \t]*pub\s+(?:(?:async|const|unsafe)\s+)*(fn|struct|enum|trait|type|const|static|mod)\s+(\w+)", re.M)
+IMPL = re.compile(r"^[ \t]*(?:unsafe\s+)?impl\b([^{;]*)\{", re.M)
+COMMAND_NAME = re.compile(r"#\[(?:tauri::)?command\b[^\]]*\]\s*(?:#\[[^\]]*\]\s*)*pub\s+(?:async\s+)?fn\s+(\w+)")
+TYPE = re.compile(r"\b[A-Z]\w*")
+TYPES = ("struct", "enum", "trait", "type")
+
+
+def blank(text: str) -> str:
+    """The text with no string nor comment, each character left at its place."""
+    return NO_CODE.sub(lambda held: re.sub(r"[^\n]", " ", held[0]), text)
+
+
+def outside(path: str) -> bool:
+    """A Rust file that reaches the crate from outside: a flow test, the binary, a tool."""
+    return path.startswith("src-tauri/") and path.endswith(".rs") and (not path.startswith(CRATE) or path == CRATE + "main.rs" or path.startswith(CRATE + "bin/"))
+
+
+def shown_by(kind: str, code: str, start: int) -> str:
+    """What an item shows to the one who uses it: a signature, the public fields, a whole enum or trait."""
+    end = re.compile(r"[{;=]" if kind in ("fn", "const", "static") else r"[{;]").search(code, start)
+    if not end or kind == "mod":
+        return ""
+    head = code[start:end.start()]
+    if end[0] != "{" or kind == "fn":
+        return head
+    body = code[end.end():closed(code, end.end(), "{", "}")]
+    if kind == "enum":                       # a variant's own name is no type
+        depth, parts = 0, [""]
+        for char in body:
+            depth += {"(": 1, "{": 1, "<": 1, ")": -1, "}": -1, ">": -1}.get(char, 0)
+            if char == "," and not depth:
+                parts.append("")
+            else:
+                parts[-1] += char
+        body = " ".join(re.sub(r"^(?:\s*#\[[^\]]*\])*\s*\w+", "", part) for part in parts)
+    return head + (" ".join(re.findall(r"\bpub\s+\w+\s*:([^\n]*)", body)) if kind == "struct" else body)
+
+
+def be_5(files: dict[str, str]) -> Found:
+    if CRATE + "lib.rs" not in files:       # a binary alone: nothing is outside it
+        return []
+    items, needed, aside = [], set(), []    # (path, line, kind, owner, name, what it shows)
+    paths, calls, owned, again = set(), set(), set(), set()
+    for path, text in files.items():
+        code = blank(text)
+        if outside(path):
+            for use in re.findall(r"\buse\s+([^;]+);", code):
+                named = use_paths("".join(re.sub(r"\s+as\s+\w+", "", use).split()))
+                paths.update(part for one in named for part in one.split("::"))
+                owned.update(pair for one in named for pair in zip(one.split("::"), one.split("::")[1:]))
+                if any(one.endswith("::*") and not one.startswith("super") for one in named):
+                    paths.update(re.findall(r"\w+", code))
+            owned.update(re.findall(r"\b(\w+)(?:::<[^;{}()]*>|<[^;{}()]*>)?>?\s*::\s*(\w+)", code))
+            calls.update(re.findall(r"\.\s*(\w+)\s*(?:\(|::)", code))
+        elif is_rust(path):
+            kept = {number for number, _ in production_lines(text)}
+            code = "\n".join(line if number in kept else "" for number, line in enumerate(code.split("\n"), 1))
+            blocks = [(held.end(), closed(code, held.end(), "{", "}"), held[1]) for held in IMPL.finditer(code)]
+            commands = set(COMMAND_NAME.findall(code))
+            for found in PUB.finditer(code):
+                owner = next((re.sub(r"^\s*<.*?>\s+(?=\w)", "", head) for start, end, head in blocks if start <= found.start() < end), "")
+                owner = re.split(r"[<\s]", owner.strip())[0].rpartition("::")[2]
+                if found[1] == "mod":           # a module is told by the one that holds it
+                    owner = posixpath.basename(posixpath.dirname(path) if path.endswith("/mod.rs") else path[:-3])
+                elif not owner:
+                    owner = path
+                shown = shown_by(found[1], code, found.start())
+                items.append((path, code.count("\n", 0, found.start(2)) + 1, found[1], owner, found[2], shown))
+                if found[2] in commands:
+                    needed.add((path, found[2]))
+            aside += [(found[1], found[2]) for found in re.finditer(r"\bimpl\b[^{;]*?\bfor\s+(?:\w+::)*(\w+)[^{;]*\{\s*type\s+\w+\s*=\s*([^;]+);", code)]
+            again.update(part for use in re.findall(r"\bpub\s+use\s+([^;]+);", code) for one in use_paths("".join(use.split())) for part in one.split("::"))
+            paths.update(re.findall(r"\$crate::(?:\w+::)*(\w+)", code))
+    types = {name for _, _, kind, _, name, _ in items if kind in TYPES}
+    paths.update(name for left, name in owned if left not in types)     # not `Kind::Refund`, a variant
+    paths.update(left for left, _ in owned)
+    asked = {name for left, name in owned if left not in types}
+    modules = {name for _, _, kind, _, name, _ in items if kind == "mod"}
+    renamed = {name for left, name in owned if left not in modules}     # `use …::excel as codec; codec::header`
+    grown = -1
+    while grown != len(needed):              # what a needed item shows is needed too
+        grown = len(needed)
+        for path, _, kind, owner, name, shown in items:
+            if kind == "mod":
+                used = (owner, name) in owned or name in renamed or (name in paths and name in again)
+            elif owner == path:
+                used = name in paths
+            else:                            # a method: of a type that is itself needed
+                used = (owner not in types or owner in needed) and (
+                    (owner, name) in owned or name in asked or (re.search(r"\bself\b", shown) is not None and name in calls))
+            if used or (owner, name) in needed or (kind in TYPES and name in needed):
+                needed.add((owner, name))
+                needed.update({held for held in TYPE.findall(shown) if held in types} | ({name} if kind in TYPES else set()))
+        needed.update(held for owner, given in aside if owner in needed for held in TYPE.findall(given) if held in types)
+    return [(path, (line, f"`pub {kind} {name}` is used by nothing outside the crate: make it `pub(crate)`, its re-export too, or private",
+                    f"{kind} {'' if owner == path else owner}::{name}")) for path, line, kind, owner, name, _ in items if (owner, name) not in needed]
+
+
+TOGETHER = {"BE-1": be_1, "BE-3": be_3_alone, "BE-5": be_5, "BE-7": be_7, "FE-18": fe_18}
+# An item that moves to another file keeps its place: the base is read whole for these.
+ACROSS = {"BE-5"}
 
 
 def te_8(path: str, text: str, settings: dict) -> list[Place]:
@@ -649,14 +757,10 @@ def te_8(path: str, text: str, settings: dict) -> list[Place]:
     return places
 
 
-# Rust's strings, raw ones included, its characters (a lifetime is none) and its comments.
-NO_CODE = re.compile(r"""(?<!\w)b?r(#*)".*?"\1|"(?:[^"\\]|\\.)*"|'(?:[^'\\\n]|\\[^\n]{1,8}?)'|//[^\n]*|/\*.*?\*/""", re.S)
-
-
 def te_12(path: str, text: str, settings: dict) -> list[Place]:
     if not (is_rust(path) or is_rust_test(path)):
         return []
-    code = NO_CODE.sub(lambda held: re.sub(r"[^\n]", " ", held[0]), text)     # as long as the text
+    code = blank(text)
     places = []
     for found in re.finditer(r"\b(?:debug_)?assert(?:_eq|_ne)?!\s*\(", code):
         end = closed(code, found.end(), "(", ")")
@@ -810,18 +914,26 @@ def check(root: Path, base: str, settings: dict) -> tuple[list[str], int, int, i
                 failures.append(f"{path}:{number}: {message} ({rule})")
             if before is not None:
                 failures.append(f"{path}: the branch changes this file, so it leaves it with no missing `id` ({rule})")
-    now = {path: (root / path).read_text(encoding="utf-8", errors="replace") for path in paths if read_together(path)}
+    now = {path: (root / path).read_text(encoding="utf-8", errors="replace")
+           for path in tracked(root, "src-tauri", "src") if read_together(path)}
     found = {rule: places_of(now) for rule, places_of in TOGETHER.items()}
     then = files_at(root, base, read_together) if any(found.values()) else {}
     for rule, places in found.items():
         before: dict[str, list[Place]] = {}
         for path, place in TOGETHER[rule](then) if places else []:
-            before.setdefault(path, []).append(place)
+            before.setdefault("" if rule in ACROSS else path, []).append(place)
+        left = Counter(key(place) for place in before.get("", []))
         for path in sorted({path for path, _ in places}):
             if exempt(path, rule, settings):
                 continue
             here = [place for held, place in places if held == path]
-            new = new_places(here, before.get(before_of.old_path(path), []))
+            if rule in ACROSS:
+                new = []
+                for place in here:
+                    left[key(place)] -= 1
+                    new += [place] if left[key(place)] < 0 else []
+            else:
+                new = new_places(here, before.get(before_of.old_path(path), []))
             kept += len(here) - len(new)
             added += len(new)
             failures += [f"{path}:{number}: {message} ({rule})" for number, message, _ in new]

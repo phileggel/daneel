@@ -3,7 +3,7 @@
 The rules of a Tauri app's Rust backend (`src-tauri/`). The project's rules add
 to them, state each exception as `except`, and win. IDs never change.
 
-Where these rules are silent, read the project's docs (ADRs), then the nearest
+Where these rules are silent, read the project's docs (ADRs, architecture), then the nearest
 context's code, then ask the owner.
 
 A rule that ends with a name in parentheses is checked by that script or lint: its
@@ -47,7 +47,7 @@ what a `for` leaves out, and a lint the project does not run.
   and the command registry. The contexts, the use cases and persistence build without it:
   the project's checks build the crate with the feature off.
 - **BE-5** An item is private or `pub(crate)` unless code outside the crate uses it, flow
-  tests included (rustc `unreachable_pub`).
+  tests included (arch-check).
 
 ## Commands
 

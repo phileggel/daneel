@@ -339,7 +339,7 @@ reviewer has to. `scripts/checks.py` runs them all, in one command:
 | Script | Rules | Fails on |
 | --- | --- | --- |
 | `size-check.py` | BE-36, FE-27 | a production file over its ceiling (600 lines in Rust, 300 in the frontend) that is new, or longer than on the base branch; an exemption that names no production file |
-| `arch-check.py` | BE-1, BE-2, BE-3, BE-7, BE-8, BE-19, BE-33, BE-40, FE-3, FE-6, FE-8, FE-10, FE-15, FE-17, FE-18, FE-19, FE-20, FE-22, TE-8, TE-12, TE-14, TE-16, EE-1, EE-2, EE-3, EE-5 | a file that breaks a rule more often than on the base branch |
+| `arch-check.py` | BE-1, BE-2, BE-3, BE-5, BE-7, BE-8, BE-19, BE-33, BE-40, FE-3, FE-6, FE-8, FE-10, FE-15, FE-17, FE-18, FE-19, FE-20, FE-22, TE-8, TE-12, TE-14, TE-16, EE-1, EE-2, EE-3, EE-5 | a file that breaks a rule more often than on the base branch |
 | `infra-check.py` | none: what is mechanical in the workflows, the agent's settings, the prompts, the scripts, `tauri.conf.json`, the capabilities and the versions | a file that breaks a check more often than on the base branch |
 | `security-check.py` | none: a call that runs text as code or HTML, a secret by its form, a committed `.env`, a capability open to every program or host | the same |
 
@@ -423,7 +423,8 @@ keys, and no missing one (FE-18); 12, 0 and 0 raw colours (FE-22); 27, 0 and 0 t
 no place of `security-check.py`.
 
 Counted on 2027-01-02 on two projects' `main`: 189 and 369 assertions that hold an
-`unwrap()` or an `expect()` (TE-12); 0 and 3 places where the tests of a use case name another (BE-3); 12 and 23 calls with no encoding (`python-encoding`).
+`unwrap()` or an `expect()` (TE-12); 0 and 3 places where the tests of a use case name another (BE-3); 12 and 23 calls with no encoding (`python-encoding`); 248 and 796 items
+shown by the crate that nothing outside it uses (BE-5).
 
 For FE-19, counted the same day with each project's own `components`: 43, 41 and 23 raw
 elements in feature code; 135, 113 and 0 missing ids in feature code, 49 of each of the

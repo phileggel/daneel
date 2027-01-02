@@ -4,12 +4,17 @@ What a project must act on when it takes a new version of this plugin.
 
 ## Unreleased
 
+- `arch-check.py` decides BE-5, and `app:reviewer-backend` no longer judges it: a function, a
+  type, a constant or a module that is `pub` and that no file outside the crate uses, neither a flow test
+  nor `main.rs` nor a tool of `src-tauri/`. To take it: what the base branch has stays, a new one fails the
+  check. Make it `pub(crate)`, its `pub use` too. `unreachable_pub` may stay: it sees a part
+  of the same.
 - The reviewers keep what the scripts do not see, and three checks see more. `arch-check.py`
   reads an assertion over several lines, and the `_err` forms (TE-12); it also reads the tests of
   a use case, which name no other use case (BE-3). `infra-check.py` asks an encoding of
   `read_text()` and `write_text()`. `app:reviewer-backend` judges BE-19 and TE-8 beyond what
-  the script finds: a concrete adapter that is no repository, a new file with no tests
-  beside it. To take it: what the base branch has stays, a new place fails the check. A flow that
+  the script finds: a concrete adapter that is no repository, tests left in another file than
+  their code's. To take it: what the base branch has stays, a new place fails the check. A flow that
   needs two use cases is tested in `src-tauri/tests/`.
 
 - `app:reviewer-arch` is gone (#482). Its rules on contexts, the domain, writes and events go
