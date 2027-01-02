@@ -9,7 +9,7 @@ What a project must act on when it takes a new version of this plugin.
   CI run, which then ran again. A `main` that moved by `run-entry.record_paths` alone holds
   nothing. To take it: nothing.
 - `clean-scratch.py` also keeps and lists a repository with no remote that lies inside a
-  clone, unless it is empty. Before, its uncommitted work was deleted with the clone. To take it: nothing.
+  clone. Before, its uncommitted work was deleted with the clone. To take it: nothing.
 
 ## app 0.33.0 — 2027-01-02
 

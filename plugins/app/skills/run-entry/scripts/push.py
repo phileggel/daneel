@@ -38,8 +38,8 @@ A first push is one of a branch the remote does not hold (`git ls-remote`); any 
 push is made without a look at the pull requests. Dependabot's pull requests hold
 nothing. `--beside`, which may be given several times, names an open pull request that
 is not this session's to land: the owner's, another session's, one that waits on the
-owner. It holds nothing either, but a branch behind `main` is still held, and the task's pull request says so in its body. A push
-that is held runs no check. The pushes are `git push -u origin HEAD` and, after a later
+owner. It holds nothing either, and the task's pull request says so in its body. A branch
+behind `main` is still held. A push that is held runs no check. The pushes are `git push -u origin HEAD` and, after a later
 push's fold, `git push --force-with-lease=<branch>:<the remote's head> origin <branch>`.
 """
 
