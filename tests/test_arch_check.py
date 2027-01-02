@@ -247,11 +247,13 @@ class ArchCheck(unittest.TestCase):
                         "pub struct Cancel;\npub enum OrderError {\n    Late,\n}\npub struct Late;\n")
         self.write("src-tauri/tests/order_flow.rs", "use acme::context::order::{totals as sums, Order, State};\n\n#[test]\nfn ord_s1() {\n    let order = Order::place();\n"
                                                     "    assert!(matches!(order.state, State::Refund(_)));\n    order.total();\n    sums::day();\n    // fold() and Line\n}\n")
-        self.write(folder + "totals.rs", "pub fn day() {}\npub fn month() {}\n")
+        self.write("src-tauri/dev/fixtures.rs", "use acme::context::order as shown;\nfn main() {\n    shown::totals::names::FIRST;\n}\n")
+        self.write(folder + "totals.rs", "pub fn day() {}\npub fn month() {}\npub mod names {\n    pub const FIRST: u8 = 1;\n    pub const LAST: u8 = 9;\n}\n")
         self.assert_fails(
             self.be_5(API, 10, "struct Late"), self.be_5(order, 12, "struct Line"), self.be_5(order, 13, "struct Refund"),
             self.be_5(order, 18, "fn weight"), self.be_5(order, 23, "fn total"), self.be_5(order, 29, "fn fold"),
-            self.be_5(folder + "mod.rs", 4, "mod hidden"), self.be_5(folder + "totals.rs", 2, "fn month"))
+            self.be_5(folder + "mod.rs", 4, "mod hidden"), self.be_5(folder + "totals.rs", 2, "fn month"),
+            self.be_5(folder + "totals.rs", 5, "const LAST"))
 
     def test_be_5_an_item_that_changes_file_keeps_its_place_and_one_made_public_does_not(self):
         rules, moved = "src-tauri/src/context/order/domain/rules.rs", "src-tauri/src/context/order/domain/fees.rs"

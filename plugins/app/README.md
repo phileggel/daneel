@@ -423,8 +423,9 @@ keys, and no missing one (FE-18); 12, 0 and 0 raw colours (FE-22); 27, 0 and 0 t
 no place of `security-check.py`.
 
 Counted on 2027-01-02 on two projects' `main`: 189 and 369 assertions that hold an
-`unwrap()` or an `expect()` (TE-12); 0 and 3 places where the tests of a use case name another (BE-3); 12 and 23 calls with no encoding (`python-encoding`); 248 and 796 items
-shown by the crate that nothing outside it uses (BE-5).
+`unwrap()` or an `expect()` (TE-12); 0 and 3 places where the tests of a use case name another (BE-3); 12 and 23 calls with no encoding (`python-encoding`); 245 and 793 items
+shown by the crate that nothing outside it uses (BE-5). Made `pub(crate)` all at once in a copy of each, with
+their re-exports, they left both projects compiling on Linux, tests and tools included.
 
 For FE-19, counted the same day with each project's own `components`: 43, 41 and 23 raw
 elements in feature code; 135, 113 and 0 missing ids in feature code, 49 of each of the
@@ -466,7 +467,7 @@ builds every dependency, 76, 85 and 53 seconds, the next one 4, 7 and 1.
 
 ## The lints the common rules name
 
-Five rules of `rules/` name a lint. Once a project turns the lint on, it decides the
+Four rules of `rules/` name a lint, and `unreachable_pub` sees a part of BE-5. Once a project turns the lint on, it decides the
 rule, a `warn` only where the project runs Clippy with `-D warnings`; until then the
 reviewer judges it. Cargo, Clippy and Biome read no settings from a plugin's folder, so
 these are lines of the project's own files.

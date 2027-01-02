@@ -678,7 +678,7 @@ def be_5(files: dict[str, str]) -> Found:
                 owned.update(pair for one in named for pair in zip(one.split("::"), one.split("::")[1:]))
                 if any(one.endswith("::*") and not one.startswith("super") for one in named):
                     paths.update(re.findall(r"\w+", code))
-            owned.update(re.findall(r"\b(\w+)(?:::<[^;{}()]*>|<[^;{}()]*>)?>?\s*::\s*(\w+)", code))
+            owned.update(re.findall(r"\b(\w+)(?=(?:::<[^;{}()]*>|<[^;{}()]*>)?>?\s*::\s*(\w+))", code))
             calls.update(re.findall(r"\.\s*(\w+)\s*(?:\(|::)", code))
         elif is_rust(path):
             kept = {number for number, _ in production_lines(text)}
