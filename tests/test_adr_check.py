@@ -19,7 +19,7 @@ README = """# ADRs
 
 
 def adr(number, title, date, status):
-    return f"# ADR {number:03d} — {title}\n\n**Date**: {date}\n**Status**: {status}\n\n## Context\n\nWhy.\n\n## Decision\n\nWhat.\n\n## Consequences\n\nBoth.\n"
+    return f"# ADR {number:03d} — {title}\n\n**Date**: {date}\n**Status**: {status}\n\n## Context\n\nWhy.\n"
 
 
 ONE = adr(1, "One queue", "2026-01-10", "Superseded by ADR-002")
@@ -59,28 +59,6 @@ class AdrCheck(unittest.TestCase):
         self.assertEqual(self.check(), "No finding.\n")
         self.assertEqual(self.check("docs/adr/README.md"), "No finding.\n")
 
-    def test_the_structure_is_the_readmes(self):
-        self.write("002-two-queues.md", TWO.replace("# ADR 002 —", "# ADR 2 —").replace("## Decision", "## Choice"))
-        self.assertEqual(self.check(), "A — Structure\n- 🔴 ADR-002 — its first line is not `# ADR 002 — {Title}`\n- 🔴 ADR-002 — no section `## Decision`\n")
-        self.assertNotIn("no section", self.check("--sections", "Context,Consequences"))
-
-    def test_a_number_no_adr_has_is_a_gap_unless_the_readme_names_it(self):
-        row = "| [ADR-004](004-a.md) | A | Accepted |\n"
-        self.write("004-a.md", adr(4, "A", "2026-03-10", "Accepted"))
-        self.write("README.md", README + row)
-        self.assertEqual(self.check(), "A — Structure\n- 🟡 ADR-003 — no such ADR, and the README does not say it was removed\n")
-        self.write("README.md", README + row + "\nADR-003 was removed: a naming choice.\n")
-        self.assertEqual(self.check(), "No finding.\n")
-
-    def test_a_status_is_one_of_those_allowed(self):
-        row = "| [ADR-003](003-a.md) | A | {} |\n"
-        for status, allowed in (("Accepted (owner)", True), ("Accepted.", True), ("Proposed", False), ("Accepted, I think", False), ("Retired — the spec holds it", False)):
-            with self.subTest(status):
-                self.write("003-a.md", adr(3, "A", "2026-03-10", status))
-                self.write("README.md", README + row.format(status))
-                self.assertEqual("its status is none of those allowed" not in self.check(), allowed)
-        self.assertNotIn("none of those", self.check("--statuses", "Retired"))
-
     def test_a_link_to_an_adr_that_does_not_exist_is_critical_in_both_directions(self):
         self.write("001-one-queue.md", ONE.replace("ADR-002", "ADR-009"))
         self.write("002-two-queues.md", TWO.replace("ADR-001", "ADR-008"))
@@ -119,7 +97,7 @@ class AdrCheck(unittest.TestCase):
     def test_a_status_is_the_file_s_when_its_first_words_and_its_adrs_are(self):
         self.write("003-old.md", adr(3, "Old", "2026-03-10", "Retired — `docs/rules.md` holds it (owner, 2026-03-12)"))
         self.write("README.md", README + "| ADR-003 | Old | Retired — the rules |\n")
-        self.assertEqual(self.check("--statuses", "Retired"), "No finding.\n")
+        self.assertEqual(self.check(), "No finding.\n")
 
     def test_a_note_in_parentheses_after_a_row_s_status_is_no_difference(self):
         """Daneel ticket #326: a project's README may ask for a note after the status, as `Accepted (owner-asked)`."""
@@ -139,7 +117,7 @@ class AdrCheck(unittest.TestCase):
         self.assertEqual(self.check(), "D — Index\n- 🔵 the index is not the table `ADR | Title | Status`\n")
 
     def test_a_status_written_as_a_section_is_read_and_an_adr_not_read_is_said(self):
-        self.write("001-one-queue.md", "# ADR-001: One queue\n\n## Status\n\nSuperseded by ADR-002\n\n## Context\n\nWhy.\n\n## Decision\n\nWhat.\n\n## Consequences\n\nBoth.\n")
+        self.write("001-one-queue.md", "# ADR-001: One queue\n\n## Status\n\nSuperseded by ADR-002\n\n## Context\n\nWhy.\n")
         self.assertEqual(self.check(), "No finding.\n\nNot read:\n- ADR-001 — no date read\n")
         self.write("001-one-queue.md", "# One queue\n")
         self.assertIn("Not read:\n- ADR-001 — no date and no status read\n", self.check())

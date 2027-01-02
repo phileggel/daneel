@@ -9,6 +9,7 @@ would not. Used with `flow`.
 | `app:adr-reviewer` | ADRs: structure, the gate, status and index |
 | `app:spec-checker` | Every rule of a spec implemented and tested, every scenario played by a test named by its ID |
 | `app:reviewer-guides` | The guides lane: what an agent does after reading them |
+| `app:reviewer-arch` | Layering across `.rs`, `.ts`, `.tsx`: the common backend rules on contexts, use cases, the domain and its factories; ADR reversals, dead code, English |
 | `app:reviewer-backend` | Rust: the common backend and test rules on typed errors, repositories, logs, file size and tests; async, idioms |
 | `app:reviewer-frontend` | React under `src/`: the common frontend and test rules; accessibility, hooks, UX, i18n |
 | `app:reviewer-sql` | SQLite migrations: transactions, idempotency, destructive DDL, indexes, types, keys |
@@ -40,17 +41,15 @@ its pages are written, for a machine whose browser cannot read the scratchpad.
 `scripts/branch.sh` and `scripts/review-path.sh` are what the reviewers run, always on
 the project of the working directory; `scripts/spec-check.py` decides what needs no
 judgement about a spec (`lint`, for `app:spec-reviewer`: a section, the trigram, an ID's
-pattern, a rule's title and scope, a scenario's form and rules, the rules no scenario names, the rules left alone
+pattern, a scenario's form and rules, the rules no scenario names, the rules left alone
 that cite a changed one; `scenarios`, for
 `/app:spec-proposal`: how many scenarios a change adds or changes, over all its specs; `tests`, for
 `app:spec-checker`: the places that name each rule and scenario), `scripts/sql-check.py` about a migration
 (for `app:reviewer-sql`: what a `-- no-transaction` migration runs outside its own transaction,
 `IF NOT EXISTS`, a foreign key's index, type affinity, a missing
-key, a required column that may be null, a migration of `main` edited) and `scripts/adr-check.py` about the folder of ADRs
-(for `app:adr-reviewer`: title, sections, statuses, numbering, supersedes links, dates, the index against the files); `scripts/guides-check.py` prints what a guide names and
-the project does not have (for `app:reviewer-guides`: a path, a link, a `just` recipe);
-`scripts/checks.py` runs the checks a script decides, `size-check.py`, `arch-check.py`, `infra-check.py` and
-`security-check.py`
+key, a migration of `main` edited) and `scripts/adr-check.py` about the folder of ADRs
+(for `app:adr-reviewer`: supersedes links, dates, the index against the files);
+`scripts/checks.py` runs the checks of the common rules, `size-check.py` and `arch-check.py`
 (§ The checks of the common rules);
 `scripts/dead-code.py` lists, once a batch at the batch sweep, the commands no frontend
 code calls and the Rust items with no production caller (§ Dead code);
@@ -68,18 +67,18 @@ specs); the stack lanes read `review.rules.<lane>`;
 `reviewer-guides` and the protocol read `flow-audit.guides` and the optional
 `review.owners`, `review.setup` and `review.glossary`.
 
-The six stack lanes hold the checks both apps share; what one project alone checks (its
+The seven stack lanes hold the checks both apps share; what one project alone checks (its
 domain, its own scripts and records, an owner's decision) lives in its rules documents,
-which each lane reads from `review.rules`: one list of paths per lane, keyed
+which each lane reads from `review.rules`: one list of paths per lane, keyed `arch`,
 `backend`, `frontend`, `sql`, `e2e`, `security`, `infra`, and `spec`, `adr`,
 whose first path is that kind's README and whose folder its lane watches
 (`"backend": ["docs/backend-rules.md", "docs/error-model.md", "docs/test-rules.md"]`). A check
 such a document states for the lane is one of the lane's; a lane the key does not list
 runs on its own checks alone. The infra lane's documents also name the files and records the
-project adds to it and its deny list; the e2e lane's name
+project adds to it, the actions it lets go unpinned and its deny list; the e2e lane's name
 the helpers folder; the security lane's say which data the project holds as personal.
 
-Three lanes (`backend`, `frontend`, `e2e`) first read the common rules (`rules/`).
+Four lanes (`arch`, `backend`, `frontend`, `e2e`) first read the common rules (`rules/`).
 Each prompt lists the IDs of the rules its lane judges and those that are red; any other
 broken rule is a warning. `tests/test_rule_lanes.py` fails when a rule of `rules/` has
 no lane, or two. The project's documents add to the common rules and win where they
@@ -180,7 +179,7 @@ refused; one that is takes a line of the same shape.
 
 `review-lanes.sh` fires a lane only on files its reviewer takes, with defaults for a
 Tauri + React app (the script's header lists them): `backend` any `.rs`; `frontend`
-`src/**/*.ts(x)`; `sql` migrations; `infra` the files `reviewer-infra`
+`src/**/*.ts(x)`; `arch` either; `sql` migrations; `infra` the files `reviewer-infra`
 names; `security` `api.rs`, capabilities and `specta_builder.rs`, and a file whose added
 lines do what `reviewer-security` checks (below); `e2e`
 `e2e/**/*.ts`; `spec`, `adr` their `docs/` folder; `guides` the
@@ -235,7 +234,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        lane: [backend, frontend, sql, infra, security, e2e]
+        lane: [backend, frontend, arch, sql, infra, security, e2e]
     steps:
       - uses: actions/checkout@<sha> # vX.Y.Z
         if: fromJSON(needs.lanes.outputs.lanes)[matrix.lane]
@@ -282,7 +281,7 @@ under review, and its header says the rest:
 | Script | What it gives | Exit |
 | --- | --- | --- |
 | `review-prepare.sh <base> <tree>` | The checkout made ready: `main` at `<base>` for `branch.sh`; the plugin's folder out of the changed files; the commit under review in `<tree>`, a folder outside the checkout, without its skills and agents; `.review/`; and from `<base>`, `CLAUDE.md`, `.claude/` and every document `review.rules`, `review.glossary`, `review.owners` and `review.setup` name, with the README of each kind `review.rules` leaves out. One that `<base>` does not have is removed. With `spec-proposal.repo`, the spec folder the workflow checked out is left as it is and copied into `<tree>`, its `.git` removed. | 0 prepared · 1 refused, nothing changed · 2 usage |
-| `review-tools.sh <lane>` | One line for `--allowedTools`: `Read`, `Grep`, `Glob`; the report's folder, granted from the session's folder and from the filesystem root, so a session that changed folder still writes it; the two helpers under both spellings, each as a program and after `bash`; the reading subcommands of `git`, without `git diff`, `git log` and `git show`, which write a file through `--output` and which `branch.sh diff`, `log` and `show` replace; `grep`, `ls`, `wc`, `head`, `tail`; for `infra`, the tags of an action on github.com; for `spec`, `spec-check.py lint`; for `sql`, `sql-check.py`; for `adr`, `adr-check.py`; for `guides`, `guides-check.py`. | 0 printed · 2 usage or unknown lane |
+| `review-tools.sh <lane>` | One line for `--allowedTools`: `Read`, `Grep`, `Glob`; the report's folder, granted from the session's folder and from the filesystem root, so a session that changed folder still writes it; the two helpers under both spellings, each as a program and after `bash`; the reading subcommands of `git`, without `git diff`, `git log` and `git show`, which write a file through `--output` and which `branch.sh diff`, `log` and `show` replace; `grep`, `ls`, `wc`, `head`, `tail`; for `infra`, the tags of an action on github.com; for `spec`, `spec-check.py lint`; for `sql`, `sql-check.py`; for `adr`, `adr-check.py`. | 0 printed · 2 usage or unknown lane |
 | `review-prompt.sh <lane> <tree>` | The instruction: which agent file and on what, what `${CLAUDE_PLUGIN_ROOT}` stands for, what on disk is the base branch's, where the files under review are, where the report goes and how it begins; with `spec-proposal.repo`, the spec and ADR lanes are told how to read a spec that is ahead of the code, or that it is not in the checkout. | 0 printed · 2 usage, unknown lane, unreadable settings or an unknown `spec-proposal` key |
 | `review-report.py <PR> <lane> <run url> [<session log> [<copy>]]` | The lane's newest report under `.review/`, scrubbed of token shapes and of the value of every `SCRUB_…` variable, posted as a new comment that begins with `<!-- review:<lane> -->`; a report with no 🔴, 🟡, 🔵 or ℹ️ posts none: it sets the label `reviewed:<lane>` and is printed in the job's log, or is posted too where the label cannot be set; with no report, a comment headed `no report`, `did not run (usage limit)`, or `did not run (commands refused)` when the session's log counts permission denials, saying how the session ended and what it said last. The session's log is copied, scrubbed, to `<copy>`. | 0 posted or labelled, no critical · 1 posted, a critical or no report · 2 usage, or the comment could not be posted |
 
@@ -326,8 +325,8 @@ an interpreter (`bash`, `sh`, `python3`, `cargo`, `npm`…), whatever the workfl
 its input `restrict_untrusted_prs`, on by default (read in v1.0.290 on 2026-12-13). The
 session therefore runs `branch.sh` and `review-path.sh` as programs, with no `bash` before
 them; they are the release's scripts, which the action copies into `.daneel/`, never the
-pull request's. Still denied there: `spec-check.py`, `sql-check.py`, `adr-check.py` and
-`guides-check.py`, which run after `python3`, and any command a project adds for a lane that starts with such
+pull request's. Still denied there: `spec-check.py`, `sql-check.py` and `adr-check.py`,
+which run after `python3`, and any command a project adds for a lane that starts with such
 a name. A session whose commands were refused posts `did not run (commands refused)`: a
 fault of the setup, not a finding and not a lane to run again.
 
@@ -339,9 +338,7 @@ reviewer has to. `scripts/checks.py` runs them all, in one command:
 | Script | Rules | Fails on |
 | --- | --- | --- |
 | `size-check.py` | BE-36, FE-27 | a production file over its ceiling (600 lines in Rust, 300 in the frontend) that is new, or longer than on the base branch; an exemption that names no production file |
-| `arch-check.py` | BE-1, BE-2, BE-3, BE-7, BE-8, BE-19, BE-33, BE-40, FE-3, FE-6, FE-8, FE-10, FE-15, FE-17, FE-18, FE-19, FE-20, FE-22, TE-8, TE-12, TE-14, TE-16, EE-1, EE-2, EE-3, EE-5 | a file that breaks a rule more often than on the base branch |
-| `infra-check.py` | none: what is mechanical in the workflows, the agent's settings, the prompts, the scripts, `tauri.conf.json`, the capabilities and the versions | a file that breaks a check more often than on the base branch |
-| `security-check.py` | none: a call that runs text as code or HTML, a secret by its form, a committed `.env`, a capability open to every program or host | the same |
+| `arch-check.py` | BE-2, BE-3, BE-8, BE-19, BE-33, FE-3, FE-6, FE-8, FE-10, FE-17, FE-19, FE-20, TE-8, TE-12, TE-14, TE-16 | a file that breaks a rule more often than on the base branch |
 
 Each script's header says what it reads, what it leaves out and what it cannot see.
 
@@ -366,9 +363,6 @@ A project sets in `.claude/daneel.json` only what differs:
 | `size-check.exempt` | each production file that has no ceiling, with the reason: a list that grows with each feature and gains no logic, such as a command registry. Only the owner adds one, in a pull request of its own merged before the change that needs it | none |
 | `arch-check.components` | the `ui/` components that take an `id` (FE-19, FE-20) | `Button`, `IconButton`, `FAB`, `TextField`, `DateField` |
 | `arch-check.exempt` | per rule, the paths it does not read; `*` allowed; a rule named here replaces its default | `{"FE-3": ["src/features/shell/*"]}` |
-| `infra-check.exempt` | per check, the paths it does not read; `*` allowed | `{}` |
-| `security-check.exempt` | per check, the paths it does not read; `*` allowed | `{}` |
-| `infra-check.unpinned` | the actions that may go without a commit; `*` allowed | `actions/*`, `github/*` |
 | `dead-code.keep` | the items `dead-code.py` leaves out, each with the reason it stays: an item only an integration test uses, a command reached another way | none |
 | `dead-code.cargo` | the arguments it adds to `cargo check --lib` | none |
 
@@ -411,19 +405,6 @@ six rules only one of those scripts checked, on the three projects: BE-3 1, 0, 0
 BE-33 0, 12, 0; TE-8 91, 174, 23 test modules written in a production file; TE-12 68,
 75, 3; TE-16 27, 45, 0. The base branch keeps them all: a project has nothing to clear
 before it takes the check.
-
-Counted on 2027-01-01 on the same three projects' `main`: 2, 0 and 117 paths inside a
-context named from outside it (BE-2); 1, 0 and 0 test files
-with another name than their file's, and none declared before code (TE-8). For what was added the next day: 2, 3 and 4 contexts without
-their three folders (BE-1); no use case of one context (BE-3); 13, 0 and 0 `allow(clippy::…)`
-with no reason (BE-40); no event emitted (FE-15); the places between two tags are 46, 43
-and 0, all but three in a page that shows the design system (FE-17); 60, 0 and 0 unused
-keys, and no missing one (FE-18); 12, 0 and 0 raw colours (FE-22); 27, 0 and 0 types a command reads that take unknown fields
-(BE-7); 1, 0 and 0 places of EE-1, none of EE-2, EE-3 and EE-5, in 66 files of two projects;
-no place of `security-check.py`.
-
-Counted on 2027-01-02 on two projects' `main`: 189 and 369 assertions that hold an
-`unwrap()` or an `expect()` (TE-12); 0 and 3 places where the tests of a use case name another (BE-3); 12 and 23 calls with no encoding (`python-encoding`).
 
 For FE-19, counted the same day with each project's own `components`: 43, 41 and 23 raw
 elements in feature code; 135, 113 and 0 missing ids in feature code, 49 of each of the

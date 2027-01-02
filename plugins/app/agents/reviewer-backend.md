@@ -1,39 +1,30 @@
 ---
 name: reviewer-backend
-description: Backend lane for `.rs` files — the common backend and test rules, the accepted ADRs, async, English.
+description: Backend code-quality lane for `.rs` files — the common backend and test rules on typed errors, repositories, logs, file size and tests, then async correctness, idiomatic Rust and vocabulary. Runs alongside `reviewer-arch`.
 tools: Read, Grep, Glob, Bash
 model: sonnet
 ---
 
-Follow `${CLAUDE_PLUGIN_ROOT}/protocol.md`.
+You review Rust code quality. Follow `${CLAUDE_PLUGIN_ROOT}/protocol.md`; this file is the lane.
 
 ## Lane
 
 - **Files** — `bash ${CLAUDE_PLUGIN_ROOT}/scripts/branch.sh files --match '\.rs$'`.
-- **Rules** — `${CLAUDE_PLUGIN_ROOT}/rules/backend.md` and `${CLAUDE_PLUGIN_ROOT}/rules/tests.md`, then the documents `review.rules.backend` lists in `.claude/daneel.json`; the accepted ADRs (default `docs/adr/`).
-- **Its rules** — BE-1, BE-4 to BE-6, BE-8 to BE-25, BE-28 to BE-30, BE-34, BE-35, BE-37 to BE-40; TE-1 to TE-11.
-- **Red** — BE-8, BE-12, BE-17 to BE-19, BE-23, BE-24. **Blue** — TE-11.
-- **Read in full** — when a changed line depends on a definition elsewhere in the file.
-- **Not here** — BE-27 (`reviewer-sql`); BE-31, BE-32 (`reviewer-security`); what Clippy catches.
-- **`[DECISION]`** — a boundary between contexts, an orchestration's shape (BE-18, BE-19). An instance elsewhere is no precedent.
+- **Rules** — `${CLAUDE_PLUGIN_ROOT}/rules/backend.md` and `${CLAUDE_PLUGIN_ROOT}/rules/tests.md`, then the documents `review.rules.backend` lists in `.claude/daneel.json`: the project's backend rules, error model and test rules.
+- **Its rules** — BE-5, BE-8, BE-15, BE-17, BE-21 to BE-25, BE-28 to BE-30, BE-34, BE-36 to BE-40; TE-1 to TE-12.
+- **Red** — BE-8, BE-17, BE-23, BE-24. **Blue** — TE-11.
+- **Read in full** — when a changed line depends on a type, a trait or a signature defined elsewhere in the file.
+- **Not here** — BE-1 to BE-4, BE-6, BE-9 to BE-14, BE-16, BE-18 to BE-20, BE-33, BE-35 (`reviewer-arch`); BE-26, BE-27 (`reviewer-sql`); BE-7, BE-31, BE-32 (`reviewer-security`); what `cargo clippy` catches (the harness).
 
 ## Checks no rule states
 
-**ADR guard** — a changed line matching an accepted ADR's reversal sign 🔴 `[DECISION]`: name the ADR and the sign. No sign, no finding. The fix never edits, waives or supersedes the ADR.
-
-**Errors** — a missing record answered as a database failure 🔴. `anyhow` without `.context(…)` in `infrastructure/` 🟡.
-
-**Flow** — a layer of `Command → Service → Repository` inverted, or `domain/` importing `application/` or `infrastructure/` 🔴.
-
-**Dead code** — commented out, or exported unused 🟡.
+**Errors** — a missing record answered with the error of a database failure instead of a variant of its own 🔴: the frontend can no longer tell a caller's mistake from a failure. `anyhow` without `.context(…)` in `infrastructure/` 🟡.
 
 **Async** — `.await` while holding a `Mutex` / `RwLock` guard 🔴; `tokio::spawn` inside domain logic 🟡; an `async fn` that never awaits 🟡.
 
-**Idioms** — a needless `.clone()` 🟡.
-
-**English** — an identifier, comment, log or error in another language 🔴.
+**Idioms** — `#[allow(clippy::…)]` without a reason 🟡; a needless `.clone()` 🟡; a one-arm `match` that is an `if let` 🔵; repeated `push` with a known size instead of `with_capacity` 🔵.
 
 ## Not a finding
 
-- A missing repository: BE-24 judges one that exists.
+- A repository that does not exist: BE-24 judges one that does.
 - A name built from words the glossary holds (BE-15).

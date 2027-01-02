@@ -1,15 +1,16 @@
 # Frontend rules
 
-The rules of a Tauri app's React frontend (`src/`). The project's rules add to
+The rules of a Tauri app's React frontend (`src/`). The project's frontend rules add to
 them and state each exception as `except`; the project's win. An ID
 never changes.
 
-Where these rules are silent, read the project's docs (ADRs, error model,
-architecture), then the nearest feature's code, then ask the owner.
+Where these rules say nothing of a mechanism, read the project's docs (ADRs, error
+model, architecture), then the code of the nearest feature; if neither answers,
+ask the owner.
 
 A rule that ends with a name in parentheses is checked by that script or lint: its
-failure says what to fix. A reviewer judges the other rules,
-what a `for` leaves out, and a lint the project does not run.
+failure says what to fix. The reviewer judges every other rule, and a
+checked one until the project runs its check.
 
 ## Structure
 
@@ -32,8 +33,8 @@ what a `for` leaves out, and a lint the project does not run.
 
 - **FE-2** `ui/` names no domain term and imports nothing from Tauri. `infra/` holds no
   formatter, no generic hook and no feature.
-- **FE-3** A feature never imports from a sibling feature (arch-check, for the
-  import). A generic piece moves to `ui/` or `infra/`. A type, a presenter or a component that speaks of the domain
+- **FE-3** A feature never imports from a sibling feature (arch-check). A generic piece
+  moves to `ui/` or `infra/`. A type, a presenter or a component that speaks of the domain
   and that two features need means they are one feature: merge or re-cut them. A modal
   several features open stays in its feature, and `shell/` mounts it.
 - **FE-4** Navigation between features goes through the router, never by rendering another
@@ -58,7 +59,7 @@ what a `for` leaves out, and a lint the project does not run.
   state has that logic in a hook beside it. A `.tsx` file exports components only.
 - **FE-10** A presenter is pure functions that turn backend data into what is shown: a
   label, a formatted amount or date, an error code's translation key. It imports neither
-  React nor the translation library (arch-check, for the imports).
+  React nor the translation library (arch-check).
 - **FE-11** A typed error crosses four layers: the gateway returns it (FE-8); the hook
   branches on `result.status`, never drops the error or makes it free text; the
   presenter maps its code to a translation key; the hook keeps the error as state for
@@ -72,37 +73,37 @@ what a `for` leaves out, and a lint the project does not run.
   cache is computed while rendering, never kept in `useState` and synced by an effect.
 - **FE-14** An effect removes its listeners in its cleanup and ignores a result that
   arrives after it: a local `let active = true` per effect, never a shared `useRef`.
-- **FE-15** The frontend never emits a Tauri event (arch-check).
+- **FE-15** The frontend never emits a Tauri event.
 - **FE-16** A generic `ui/` component is never changed for one use: no prop, variant or
   branch that one feature alone needs. The feature wraps it in a component of its own.
 
 ## Texts
 
-- **FE-17** No text the user sees is a literal: labels, messages, `aria-label`, `title`
-  and `placeholder` go through `t()` (arch-check, for attributes and text between tags).
+- **FE-17** No text the user sees is a literal in the code: labels, messages and the
+  `aria-label`, `title` and `placeholder` attributes go through `t()` (arch-check, for the
+  attributes).
 - **FE-18** A key says what its text is for, never the text. Its first segment is the
   domain: the feature's, or `common` for what every feature shows. Its segments are in
   snake_case, except one that holds a backend value,
-  spelled as the backend does. One key per meaning. Every locale file has the same keys,
-  all used (arch-check, for the keys).
+  spelled as the backend does. One key per meaning. Every locale file has the same keys.
 
 ## Elements and styles
 
 - **FE-19** Every button, input, select, textarea, switch, checkbox, dialog and form has
   a stable `id`: `{feature}-{component}-{role}` in kebab-case, the role saying what the
-  element does (`order-list-delete`), then the row's key inside a list. Two
+  element does (`order-list-delete`), with the row's key at the end inside a list. Two
   elements never share an `id`. Feature code takes them from `ui/`, never a raw
   `<button>`, `<input>`, `<select>`, `<textarea>` or `<a>`. A `ui/` component gives each
   one it renders an `id` built from its own. A file the task changes is left with no
-  missing `id` (arch-check, for presence and raw elements).
+  missing `id` (arch-check).
 - **FE-20** An error message has `role="alert"`. A submit button has `type="submit"` and
   `form="<form id>"` (arch-check, for the button).
 - **FE-21** A re-fetch after a change keeps the content mounted: the loading state shows
   for the first load and when the view shows another record, never for a refresh. Pending,
   empty and error states are elements with their own `id`.
-- **FE-22** Colours, spacing and type come from the design system's tokens, never a raw
-  colour (arch-check, for the colours).
-- **FE-23** Text that may be cut is whole in `title`.
+- **FE-22** Colours, spacing and type come from the project's design system tokens; no raw
+  colour in a component.
+- **FE-23** An element that may truncate its text carries the full text in `title`.
 - **FE-29** The button that sends a form is disabled only while sending. A
   refusal shows every field to correct at once (FE-11, per reason). An older form
   follows when changed; the project lists those left.
@@ -116,8 +117,8 @@ what a `for` leaves out, and a lint the project does not run.
 
 ## Size
 
-- **FE-27** A production file has 300 lines at most, except test,
-  generated and locale files, and one the owner exempts. Any other over it is
+- **FE-27** A production file has 300 lines at most, every line counted, except test,
+  generated and locale files, and a file the owner exempts. Any other file over it is
   frozen: no change makes it longer (size-check).
 - **FE-28** A change that would pass the ceiling splits the file first, in commits of
   their own that only move code: a component extracts sub-components into its folder, a

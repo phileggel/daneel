@@ -35,8 +35,8 @@ The script has read them into `records` (read the document in parts):
 
 - `pull_requests`: each one merged in the window; the graded findings are in the body and the comments, beside each CI round's
   report.
-- `issues`: those filed, closed or discussed in the window, with
-  the owner's answers.
+- `issues`: those filed, closed or discussed in the window, the
+  owner's answers in their threads.
 - `batch_audits`: the last two `batch-audit` issues: the audit before, and this batch's
   own if its end opened it, with what its checks ran;
   `open_flow`: the open issues labelled `flow`.
@@ -90,8 +90,8 @@ cost.
   the figures say, not what was done — then `## Not in the records`, then `## Left at the
   end`: each of `leftovers` one line, ✅ or what it found, one it could not read said so;
   the owner's Inbox tickets not yet refined apart, no defect.
-  Then `## Open questions`, each with its issue; `## Filed elsewhere`, each issue filed or completed on
-  another repository; `## Proposed`, the task, or "nothing".
+  Then `## Open questions`, each with its issue; `## Filed elsewhere`, each issue filed
+  on another repository; `## Proposed`, the task, or "nothing".
 - Each settled issue labelled `flow`: a comment naming the PR that settled it, then closed.
 - Every other open `batch-audit` issue (`gh issue list --label batch-audit --state open`):
   `gh issue close`. This batch's stays open, for the owner's answers.
