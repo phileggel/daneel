@@ -46,7 +46,7 @@ that cite a changed one; `scenarios`, for
 `app:spec-checker`: the places that name each rule and scenario), `scripts/sql-check.py` about a migration
 (for `app:reviewer-sql`: what a `-- no-transaction` migration runs outside its own transaction,
 `IF NOT EXISTS`, a foreign key's index, type affinity, a missing
-key, a required column that may be null, a data change with no way back, a migration of `main` edited) and `scripts/adr-check.py` about the folder of ADRs
+key, a required column that may be null, a migration of `main` edited) and `scripts/adr-check.py` about the folder of ADRs
 (for `app:adr-reviewer`: title, sections, statuses, numbering, supersedes links, dates, the index against the files); `scripts/guides-check.py` prints what a guide names and
 the project does not have (for `app:reviewer-guides`: a path, a link, a `just` recipe);
 `scripts/checks.py` runs the checks a script decides, `size-check.py`, `arch-check.py`, `infra-check.py` and

@@ -39,7 +39,7 @@ finding, reported as it is, except one the README contradicts.
 **B — Rule quality**
 
 - 🔴 A rule holding several behaviours, or not testable.
-- 🔴 A scope missing in a table row, or inaccurate — `(backend)` on UI
+- 🔴 An inaccurate scope — `(backend)` on UI
   or navigation behaviour, `(frontend)` on server-side validation, persistence or
   authorisation; a screen clause in a rule with no frontend scope.
 - 🟡 "should" or "may" for a rule.

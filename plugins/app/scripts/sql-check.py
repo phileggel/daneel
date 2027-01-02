@@ -6,9 +6,7 @@
       line with its line number:
         Transactions    a `-- no-transaction` migration with more than one statement
                         outside its own `BEGIN; … COMMIT;` 🔴
-        Idempotency     `CREATE TABLE` or `CREATE INDEX` without `IF NOT EXISTS` 🟡; an
-                        `UPDATE` or a `DELETE` that loses what a table held, with no
-                        `-- IRREVERSIBLE:` comment in the migration 🟡
+        Idempotency     `CREATE TABLE` or `CREATE INDEX` without `IF NOT EXISTS` 🟡
         Destructive     a migration `main` already has, edited 🔴 `[DECISION]`
         Foreign keys    a `REFERENCES` column with no index in the same migration 🟡
         Type affinity   `BOOLEAN`, `DATETIME`, `DATE`, `TIMESTAMP` 🟡; `VARCHAR(n)` 🔵
@@ -21,10 +19,7 @@
 A column is indexed when it is the primary key, is `UNIQUE`, or comes first in a composite
 primary key, in a `UNIQUE (...)` constraint or in a `CREATE INDEX` of the same migration,
 on the table's name or on the name an `ALTER TABLE ... RENAME TO` of the migration gives
-it. An `UPDATE` loses nothing when each column it sets is one the migration adds, or one its
-`WHERE` says `IS NULL`; nor do an
-`UPDATE` and a `DELETE` on a table the migration has created by then. A column that is always required under another name, an
-`INSERT OR REPLACE`, and a statement inside a trigger are not seen. A temporary table and a `CREATE TABLE ... AS SELECT` have no column read. Comments
+it. A temporary table and a `CREATE TABLE ... AS SELECT` have no column read. Comments
 and quoted strings are not read as SQL.
 
 The rebuild SQLite's documentation prescribes (https://www.sqlite.org/lang_altertable.html,
@@ -68,7 +63,6 @@ AFFINITY = (
     (re.compile(r"VARCHAR\s*\(\s*\d+\s*\)$", re.I), "🔵", "the length is ignored: `TEXT`"),
 )
 REQUIRED = ("name", "created_at", "status")
-CHANGE = re.compile(rf"(?:WITH\b.*?\)\s*)?(?:UPDATE\s+(?:OR\s+\w+\s+)?({NAME})(?:\s+AS\s+\w+)?\s+SET\s+(.*)|DELETE\s+FROM\s+({NAME}))", re.I | re.S)
 IRREVERSIBLE = re.compile(r"--\s*IRREVERSIBLE:", re.I)
 
 
@@ -145,19 +139,6 @@ def column(item: str) -> tuple[str, str, str]:
     return bare(name.group(1)), " ".join(kind.split()), rest[len(kind):]
 
 
-def clauses(text: str) -> dict[str, str]:
-    """What follows the `SET` of an `UPDATE`, cut at its own `FROM` and `WHERE`, not at one
-    inside parentheses."""
-    parts, part, depth = {"SET": "", "FROM": "", "WHERE": ""}, "SET", 0
-    for piece in re.split(r"([()]|\b(?:FROM|WHERE)\b)", text, flags=re.I):
-        depth += {"(": 1, ")": -1}.get(piece, 0)
-        if not depth and piece.upper() in parts:
-            part = piece.upper()
-        else:
-            parts[part] += piece
-    return parts
-
-
 def outside(text: str, sql: str) -> list[tuple[int, str]]:
     """The statements a `-- no-transaction` migration runs outside its own transaction, each
     with its offset; none when nothing but `PRAGMA foreign_keys` is there, or a single one."""
@@ -179,7 +160,6 @@ def read(text: str) -> tuple[list[str], list[str]]:
     line = lambda offset: sql.count("\n", 0, offset) + 1  # noqa: E731
     found, judge = [], []
     renamed, indexed, foreign = {}, set(), []  # foreign: (line, table, column)
-    created, added = set(), set()  # so far: the tables the migration creates, the columns it adds
     unguarded = {}  # the findings of the tables this transaction created, by name
     if loose := outside(text, sql):
         at = line(next(offset for offset, words in loose if not KEYS_SWITCH.match(words)))
@@ -199,10 +179,6 @@ def read(text: str) -> tuple[list[str], list[str]]:
         at = line(start)
         if move := RENAME.match(statement.strip()):
             renamed[bare(move.group(1))] = bare(move.group(2))
-            if bare(move.group(1)) in created:
-                created = created - {bare(move.group(1))} | {bare(move.group(2))}
-            else:
-                created.discard(bare(move.group(2)))
             if rebuilt := unguarded.pop(bare(move.group(1)), None):
                 found.remove(rebuilt)
         elif BEGIN.match(statement.strip()) or CLOSE.match(statement.strip()):
@@ -214,7 +190,6 @@ def read(text: str) -> tuple[list[str], list[str]]:
         elif add := ADD.match(statement.strip()):
             table = bare(add.group(1))
             name, kind, rest = column(add.group(2))
-            added.add((table, name))
             nullable(at, table, name, rest)
             typed(at, table, name, kind)
             if re.search(r"\bREFERENCES\b", rest, re.I) and not re.search(r"\b(UNIQUE|PRIMARY\s+KEY)\b", rest, re.I):
@@ -222,7 +197,6 @@ def read(text: str) -> tuple[list[str], list[str]]:
         elif table := TABLE.match(statement.strip()):
             temporary, guarded, name, body = table.groups()
             name = bare(name)
-            created.add(name)
             if not guarded and not temporary:
                 unguarded[name] = f"🟡 line {at} — `CREATE TABLE {name}` without `IF NOT EXISTS`"
                 found.append(unguarded[name])
@@ -258,22 +232,6 @@ def read(text: str) -> tuple[list[str], list[str]]:
                 found.append(f"🔴 line {at} — `{name}` has no primary key")
             elif key[1]:
                 judge.append(f"line {key[0]} — `{name}`'s key is `{key[1]}`, not `id TEXT PRIMARY KEY`")
-        elif change := CHANGE.match(statement.strip()):
-            columns = None
-            if change.group(1):
-                parts = clauses(change.group(2))
-                columns = {bare(one) for _, item in split(parts["SET"], ",") for one in re.findall(NAME, item.split("=", 1)[0])}
-                where = parts["WHERE"]
-                while (flat := re.sub(r"\([^()]*\)", " ", where)) != where:      # a condition inside parentheses is none of its own
-                    where = flat
-                if not re.search(r"\bOR\b|(?<!\bIS )\bNOT\b", " ".join(where.split()), re.I) and all(
-                    re.search(rf"\b{re.escape(one)}\b[\"`\]]?\s+IS\s+NULL\b", where, re.I) for one in columns
-                ):
-                    continue
-            table = bare(change.group(1) or change.group(3))
-            new = table in created or (columns is not None and all((table, one) in added for one in columns))
-            if not new and not IRREVERSIBLE.search(text):
-                found.append(f"🟡 line {at} — `{'DELETE' if columns is None else 'UPDATE'}` on `{table}` loses what it held, and no `-- IRREVERSIBLE: <reason>` comment")
         for hit in DESTRUCTIVE.finditer(statement):
             if not IRREVERSIBLE.search(text):
                 judge.append(f"line {line(offset + hit.start())} — `{' '.join(hit.group(1).split())}`, and no `-- IRREVERSIBLE:` comment in the migration")
