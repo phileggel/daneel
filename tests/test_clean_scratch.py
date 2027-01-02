@@ -1,6 +1,7 @@
 """Tests for run-batch's clean-scratch.py, on invented scratchpads in a temporary folder."""
 
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -15,7 +16,7 @@ class CleanScratch(unittest.TestCase):
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
         self.top = Path(folder.name).resolve()
-        self.pad, self.project = self.top / "s1/scratchpad", self.top / "project"
+        self.pad, self.project = self.top / f"claude-{os.getuid()}/s1/scratchpad", self.top / "project"
         self.pad.mkdir(parents=True)
         self.env = {**os.environ, "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1", "GIT_AUTHOR_NAME": "t",
                     "GIT_AUTHOR_EMAIL": "t@t", "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@t"}
@@ -147,6 +148,30 @@ class CleanScratch(unittest.TestCase):
         self.assertTrue(self.clean(3)[0].startswith(f"left: {broken}: git cannot read it: "))
         self.assertTrue((broken / "a").exists())
 
+    def test_a_repository_with_a_worktree_outside_stays(self):
+        clone, trial = self.clone("spec"), self.repository(self.pad / "trial")
+        for name, repository in (("a", clone), ("b", trial)):
+            self.git(repository, "worktree", "add", "-q", "--detach", str(self.top / name))
+        self.git(self.clone("gone"), "worktree", "add", "-q", "--detach", str(self.top / "c"))
+        shutil.rmtree(self.top / "c")
+        self.assertEqual(self.clean(3), [f"left: {clone}: a worktree of it is outside the scratchpad", f"left: {trial}: a worktree of it is outside the scratchpad",
+                                         "the scratchpad is emptied, all but that"])
+        self.git(self.top / "a", "status")
+
+    def test_no_command_a_repository_names_is_run(self):
+        ran = self.top / "ran"
+        command = self.top / "command"
+        command.write_text(f"#!/bin/sh\ntouch '{ran}'\ncat\n", encoding="utf-8")
+        command.chmod(0o755)
+        watched, filtered = self.clone("watched"), self.clone("filtered")
+        self.git(watched, "config", "core.fsmonitor", str(command))
+        (filtered / ".git/info/attributes").write_text("* filter=x\n", encoding="utf-8")
+        self.git(filtered, "config", "filter.x.clean", str(command))
+        (filtered / "a").write_text("y", encoding="utf-8")
+        said = self.clean(3)
+        self.assertEqual((said[0][:len(f"left: {filtered}: its own settings")], len(said)), (f"left: {filtered}: its own settings", 2))
+        self.assertFalse(ran.exists())
+
     def test_what_keep_names_stays(self):
         (self.pad / "pages").mkdir()
         for name in ("page.html", "other.html"):
@@ -159,8 +184,9 @@ class CleanScratch(unittest.TestCase):
         link = self.top / "s2/scratchpad"
         link.parent.mkdir()
         (self.project / "scratchpad").mkdir()
+        (self.top / "scratchpad").mkdir()
         link.symlink_to(self.pad)
-        for pad in (self.project, self.top, self.project / "scratchpad", link, self.top / "s3/scratchpad", "s1/scratchpad"):
+        for pad in (self.project, self.top, self.project / "scratchpad", link, self.top / "s3/scratchpad", self.top / "scratchpad", self.pad.relative_to(self.top)):
             self.assertEqual(self.clean(1, pad=pad, cwd=self.top), [f"clean-scratch: {pad} is not a session's scratchpad"])
         self.assertIn("not from the scratchpad", self.clean(1, cwd=self.pad)[0])
         self.assertTrue((self.pad / "a").exists() and (self.project / "a").exists())
