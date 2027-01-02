@@ -105,8 +105,8 @@ def main() -> int:
         "Read the run's log and fix the cause; do not re-run it.\n"
         "File an issue that cites the run's link, `flaky` or `bug` by its cause; an issue already open for this cause takes the link in a comment.\n"
         "Only the pull request that closes that issue (`Closes #NNN` in its body) merges now.\n"
-        f"The fix is merged already: wait until its run on {args.branch} is finished; "
-        "the merge started no run of that workflow: stop and ask the owner.",
+        f"If the fix is merged already, wait until its run on {args.branch} is finished. "
+        "If that merge started no run of the failed workflow, stop and ask the owner.",
         file=sys.stderr,
     )
     return RED
