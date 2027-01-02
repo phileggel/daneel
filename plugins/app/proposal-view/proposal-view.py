@@ -7,7 +7,7 @@
       the note `<id>.md`, and the capture's `<name>.marks.json` if it marked anything. A
       folder is one proposal; a folder holding several notes, none named as the folder,
       is one proposal per name. A note names its proposal and is not shown.
-  proposal-view.py diff --out <page> [--first <heading>] [--for <tickets>] <folder>...
+  proposal-view.py diff --out <page> [--first <heading>] [--for <tickets>] [--images <image>]... <folder>...
       the change each <folder> under git holds against its HEAD, new files included. A
       Markdown file that holds rules shows side by side, by rule: one row per changed, new
       or removed rule, before on the left, after on the right, the changed words marked.
@@ -66,14 +66,14 @@ is drawn as a line break, and a label wraps at 440 pixels, a sequence diagram's 
 its participants. One the browser cannot draw shows its text.
 
 `--first <heading>` names the section that holds a spec's scenarios: the table rows under
-it whose first cell is an ID. In a file that has it, the owner reviews the scenarios that
-are not as HEAD has them: one table for the file, each with its status (new, changed,
-removed). A changed cell shows what it held, struck, above what it holds; a removed
-scenario is struck. A column headed `Rules` is narrow and muted: it is the reviewer's.
-The file's unchanged scenarios are folded under a line that counts them, and every other
-row of the file under a line that says it is not to review. A file with no scenario to
-review has no "To review" heading; one without that section is folded whole: another
-file's scenarios show its rules.
+it whose first cell is an ID. The page is then the owner's review, by ticket (a folder
+each, in the order of `--for`; its title is asked of GitHub, and left out when it does not
+answer): its scenarios that are not as HEAD has them, one block each, with its status
+(new, changed, removed), its steps on the left, its result on the right. A changed part
+shows what it held, struck, above what it holds. The column headed `Rules` is the
+reviewer's: it shows only where it changed. `--images <image>`, once per image, shows a
+mock's image above the scenarios of its ticket, which its folder or the start of its name
+says. Everything else ends the page, folded, by ticket and file, under a line that counts it.
 
 The page is one HTML file with everything in it (images as `data:` URIs, styles inline,
 Mermaid's bundle when it shows a diagram, its only script): it reads no file beside it and
@@ -116,6 +116,7 @@ import html
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import time
@@ -129,6 +130,8 @@ SETTINGS = {"folder"}
 META = re.compile(r'<meta name="proposal-view" content="([^"]*)" data-version="(\d+)" data-body="([0-9a-f]*)">')
 ASKED = ("the default browser was asked to open it, which is all that is known: if no page shows, the owner opens "
          "that path by hand; a browser that cannot read its folder needs `proposal-view.folder` in .claude/daneel.json")
+SHARE = ("with the artifact tools, also give {page} as a private artifact, its next versions on the same one: its link goes before the "
+         "question, and its comments are read before the answer is recorded; only the owner's are an answer")
 MERMAID = Path(__file__).with_name("mermaid.min.js")
 DIAGRAM = (".mmd", ".mermaid")  # files of Mermaid text
 # Draws each diagram in place of its text; one that fails keeps its text, and says so.
@@ -140,7 +143,7 @@ for (const text of diagrams) {
 }
 mermaid.initialize({ startOnLoad: false, securityLevel: "strict", suppressErrorRendering: true,
   flowchart: { wrappingWidth: 440 }, state: { wrappingWidth: 440 }, sequence: { wrap: true },
-  theme: matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "default" });
+  theme: (document.documentElement.dataset.theme || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "")) === "dark" ? "dark" : "default" });
 mermaid.run({ querySelector: ".diagram pre", suppressErrors: true }).finally(() => {
   for (const text of diagrams) {
     const drawn = text.querySelector("svg");
@@ -936,60 +939,180 @@ def render_side(lines: list, tag: str) -> str:
     return "".join(out)
 
 
-def render_rules(rows: list[dict], anchor: int) -> tuple[list[str], list[str]]:
-    """Rows as one table, and the key points' link to each."""
+def render_rules(rows: list[dict], anchor: int | None) -> tuple[list[str], list[str]]:
+    """Rows as one table, and the key points' link to each. With no `anchor`, no row is linked to."""
     out = ['<table class="rules"><thead><tr><th></th><th>Before</th><th>After</th></tr></thead><tbody>']
     links, place = [], None
-    for number, row in enumerate(rows, anchor + 1):
+    for number, row in enumerate(rows, (anchor or 0) + 1):
         if row["heading"] != place:
             place = row["heading"]
             out.append(f'<tr class="section"><th colspan="3">{esc(place)}</th></tr>')
         name = row["label"] if re.fullmatch(RULE_ID, row["label"]) else f'{place.rsplit(" › ")[-1]} ({row["label"]})'
         links.append(f'<a href="#s{number}">{esc(name)}</a> <span class="count">{row["status"]}</span>')
-        out.append(f'<tr class="{row["status"]}" id="s{number}"><th>{esc(row["label"])}<span>{row["status"]}</span></th>'
+        mark = "" if anchor is None else f' id="s{number}"'
+        out.append(f'<tr class="{row["status"]}"{mark}><th>{esc(row["label"])}<span>{row["status"]}</span></th>'
                    f'<td class="before">{render_side(row["before"], "del")}</td><td class="after">{render_side(row["after"], "ins")}</td></tr>')
     out.append("</tbody></table>")
     return out, links
 
 
-def render_examples(found: dict, rows: list[dict], anchor: int) -> tuple[list[str], list[str]]:
-    """Those of a file's scenarios as one table: a column for the ID, one for the status,
-    then the table's own, a column headed `Rules` narrow. And the key points' link to each
-    scenario that is not as it was."""
-    width = max([len(found["header"]) - 1] + [len(side) for row in found["rows"] for side in (row["before"], row["after"]) if side])
-    names = [esc(name) for name in found["header"][1:]] + [""] * width
-    kinds = ['' if name.strip().casefold() != "rules" else ' class="refs"' for name in names]
-    out = ['<table class="rules examples"><thead><tr>' + f'<th>{esc((found["header"] or ["ID"])[0])}</th><th class="status">Status</th>'
-           + "".join(f"<th{kind}>{name}</th>" for name, kind in zip(names[:width], kinds)) + "</tr></thead><tbody>"]
-    links, place = [], None
-    several = len({row["heading"] for row in found["rows"]}) > 1
-    for row in rows:
-        if several and row["heading"] != place:
-            place = row["heading"]
-            out.append(f'<tr class="section"><th colspan="{width + 2}">{esc(place)}</th></tr>')
-        mark = ""
-        if row["status"] != "unchanged":
-            anchor += 1
-            mark = f' id="s{anchor}"'
-            links.append(f'<a href="#s{anchor}">{esc(row["label"])}</a> <span class="count">{row["status"]}</span>')
-        shown = []
-        for at in range(width):
-            was, now = [side[at] if side and at < len(side) else None for side in (row["before"], row["after"])]
-            if was and now and was[0] != now[0]:
-                shown.append(f'<div class="was">{inline(*was, "del")}</div><div>{inline(*now, "ins")}</div>')
-            else:
-                shown.append(inline(*(now or was), "ins") if now or was else "")
-        out.append(f'<tr class="{row["status"]}"{mark}><th>{esc(row["label"])}</th><td class="status">{row["status"]}</td>'
-                   + "".join(f"<td{kind}>{cell}</td>" for cell, kind in zip(shown, kinds)) + "</tr>")
-    out.append("</tbody></table>")
-    return out, links
+SCENARIO_TITLE = re.compile(r"\*\*(.+?)\*\*\s*(?:<br\s*/?>\s*)*", re.IGNORECASE)  # a scenario's bold title, and the breaks after it
 
 
-def render_diff(changes: list[dict], first: str | None = None) -> str:
+def render_cell(was: tuple | None, now: tuple | None) -> str:
+    """A scenario's part: what it held, struck, above what it holds, where the two differ."""
+    if was and now and was[0] != now[0]:
+        return f'<div class="was">{inline(*was, "del")}</div><div>{inline(*now, "ins")}</div>'
+    return inline(*(now or was), "ins") if now or was else ""
+
+
+def render_scenario(header: list[str], row: dict, anchor: str = "") -> str:
+    """One scenario as a block: its ID, its title and its status, then its steps on the
+    left and its result on the right. The rules it shows are the reviewer's: named only
+    where they changed."""
+    names = [name.strip() for name in header[1:]]
+    sides = []
+    for side in (row["before"], row["after"]):
+        if not side:
+            sides.append({})
+            continue
+        text, marks = side[0]
+        title = SCENARIO_TITLE.match(text)
+        cut = title.end() if title else 0
+        parts = {"title": (title[1], marks[2:2 + len(title[1])])} if title else {}
+        parts["steps"] = (text[cut:], marks[cut:])
+        for at, cell in enumerate(side[1:], 1):
+            parts[names[at] if at < len(names) else f"column {at + 1}"] = cell
+        sides.append(parts)
+    was, now = sides
+    results, rules = [], ""
+    for name in dict.fromkeys([*now, *was]):
+        if name in ("title", "steps"):
+            continue
+        shown = render_cell(was.get(name), now.get(name))
+        if name.casefold() == "rules":
+            if was and now and was.get(name, ("",))[0] != now.get(name, ("",))[0]:
+                rules = f'<div class="refs">Rules: {shown}</div>'
+        else:
+            results.append((name, shown))
+    told = "".join((f'<div class="name">{esc(name)}</div>' if len(results) > 1 else "") + f"<div>{shown}</div>" for name, shown in results)
+    status = "" if row["status"] == "unchanged" else f' <span class="status">{row["status"]}</span>'
+    return (f'<section class="scenario {row["status"]}"{anchor}><h3><span class="id">{esc(row["label"])}</span> '
+            f'<span class="title">{render_cell(was.get("title"), now.get("title"))}</span>{status}</h3>'
+            f'<div class="both"><div class="steps">{render_cell(was.get("steps"), now.get("steps"))}</div>'
+            f'<div class="result">{told}</div></div>{rules}</section>')
+
+
+def ticket_title(ticket: str) -> str:
+    """The issue's title, or "" when GitHub does not give it: the page goes on without."""
+    if not ticket.isdigit():
+        return ""
+    try:
+        asked = subprocess.run(["gh", "issue", "view", ticket, "--json", "title", "--jq", ".title"], capture_output=True, text=True, check=False, timeout=20)
+    except (OSError, subprocess.TimeoutExpired):
+        return ""
+    return asked.stdout.strip() if asked.returncode == 0 else ""
+
+
+def named(changes: list[dict], tickets: list[str]) -> list[tuple[str, str]]:
+    """Each folder's (name, heading): its ticket's when there is one per folder, or all of
+    them for a folder alone; else the folder's own name."""
+    groups = [[ticket] for ticket in tickets] if len(tickets) == len(changes) else [tickets] if tickets and len(changes) == 1 else None
+    if groups is None:
+        return [(change["id"], change["id"]) for change in changes]
+    found = []
+    for group in groups:
+        names = [f"#{ticket}" if ticket.isdigit() else ticket for ticket in group]
+        title = ticket_title(group[0]) if len(group) == 1 else ""
+        found.append((", ".join(names), ("Ticket " if len(group) == 1 else "Tickets ") + ", ".join(names) + (f": {title}" if title else "")))
+    return found
+
+
+def render_diagram(file: dict) -> str:
+    sides = [(name, file["diagram"][side]) for side, name in (("before", "Before"), ("after", "After"))
+             if file["diagram"][side] is not None]
+    return ('<table class="pair"><tr>' + "".join(f"<th>{name}</th>" for name, _ in sides) + "</tr><tr>"
+            + "".join(f'<td class="diagram"><pre>{esc(text)}</pre></td>' for _, text in sides) + "</tr></table>")
+
+
+def render_sections(file: dict) -> str:
+    return "".join(f'<h3>{esc(section["heading"])} <span class="count">+{section["added"]} −{section["removed"]}</span></h3>'
+                   '<div class="diff">' + "".join(render_line(*line) for line in section["lines"]) + "</div>" for section in file["sections"])
+
+
+def gather_images(files: list[Path], tickets: list[str]) -> dict[str, list[tuple[Path, str]]]:
+    """Each ticket's (image, caption): a mock's image, its ticket named by its folder or by
+    the start of its name, or the page's only one. The caption is the state it shows."""
+    found: dict[str, list[tuple[Path, str]]] = {}
+    for file in files:
+        named_as = IMAGE.fullmatch(file.name)
+        if not named_as or not file.is_file():
+            raise Refused(f"{file} is not a mock's image: an existing <name>-<light|dark>-<state>.png")
+        folders = file.resolve().parent.parts
+        ticket = next((one for one in tickets if one in folders or named_as["name"] == one), tickets[0] if len(tickets) == 1 else None)
+        if ticket is None:
+            raise Refused(f"{file}: no ticket of `--for` is its folder's name or the start of its own")
+        found.setdefault(ticket, []).append((file, f'{named_as["state"].replace("-", " ")} ({named_as["theme"]})'))
+    return found
+
+
+def render_scenarios(changes: list[dict], tickets: list[str], images: dict[str, list[tuple[Path, str]]] | None = None) -> str:
+    """What the owner reviews, by ticket: the screens the scenarios changed, its diagrams, then each scenario that is not as it
+    was, one block each. What is not to review ends the page, folded, by ticket and file."""
+    shown, folded, links, tally, anchor = [], [], [], {}, 0
+    for number, (change, (name, heading)) in enumerate(zip(changes, named(changes, tickets)), 1):
+        shown.append(f'<h2 id="t{number}">{esc(heading)}</h2>')
+        links.append(f'<a href="#t{number}">{esc(name)}</a>')
+        mine = tickets if len(changes) == 1 else tickets[number - 1:number] if len(tickets) == len(changes) else []
+        for file, caption_ in (pair for ticket in mine for pair in (images or {}).get(ticket, [])):
+            shown.append(f'<figure class="screen"><figcaption>{esc(caption_)}</figcaption>{image(file)}</figure>')
+        drawn, blocks_, rest = [], [], []
+        for file in change["files"]:
+            path = f'<code>{esc(file["path"])}</code>'
+            if file["diagram"]:
+                drawn.append(f'<h3>{path} <span class="count">{file["status"]}</span></h3>' + render_diagram(file))
+                continue
+            inside = []
+            if file["binary"]:
+                inside.append(("a binary file", ""))
+            header = file["examples"]["header"] if file["examples"] else []
+            same = []
+            for row in file["examples"]["rows"] if file["examples"] else []:
+                if row["status"] == "unchanged":
+                    same.append(row)
+                    continue
+                anchor += 1
+                tally[row["status"]] = tally.get(row["status"], 0) + 1
+                blocks_.append(render_scenario(header, row, f' id="s{anchor}"'))
+            loose = [row for row in file["rules"] if row["review"] and not row["table"] and row["label"] != "heading"]
+            if loose:
+                inside.append((count(len(loose), "text") + " beside the scenarios", "".join(render_rules(loose, None)[0])))
+            if same:
+                inside.append((count(len(same), "unchanged scenario"), "".join(render_scenario(header, row) for row in same)))
+            others = [row for row in file["rules"] if not row["review"]]
+            if others:
+                rules = sum(bool(re.fullmatch(RULE_ID, row["label"])) for row in others)
+                inside.append((f'{count(rules, "rule")} changed' + (f', {count(len(others) - rules, "other change")}' if len(others) > rules else ""),
+                               "".join(render_rules(others, None)[0])))
+            if file["sections"]:
+                inside.append((count(len(file["sections"]), "section") + " changed", render_sections(file)))
+            rest += [f'<details class="fold"><summary>{path}: {line}</summary>{detail}</details>' for line, detail in inside]
+        shown += drawn + blocks_
+        if not drawn + blocks_:
+            shown.append('<p class="none">No scenario to review.</p>')
+        if rest:
+            folded += [f"<h3>{esc(name)}</h3>", *rest]
+    total = sum(tally.values())
+    told = ", ".join(f"{tally[status]} {status}" for status in ("new", "changed", "removed") if status in tally)
+    lead = (f'<p class="lead">{count(total, "scenario")} to review' + (f": {told}" if told else "") + "."
+            + (" " + " · ".join(links) + "." if len(links) > 1 else "")
+            + (" On the left what happens, on the right what results." if total else "") + "</p>")
+    end = (['<h2 id="rest">Not to review</h2><p class="lead">The rules derive from the scenarios: they are the agents\' reference.</p>', *folded] if folded else [])
+    return "\n".join([lead, *shown, *end])
+
+
+def render_diff(changes: list[dict]) -> str:
     keys, detail, anchor = ['<section class="keys"><h2>Key points</h2>'], [], 0
-    if any(file["first"] for change in changes for file in change["files"]):
-        keys.append(f'<p>To review: the scenarios added, changed or removed in the section “{esc(first.strip())}” of each file, '
-                    'named below. The unchanged ones are folded, and the rules, which derive from the scenarios, are not to review.</p>')
     for change in changes:
         keys.append(f'<h3>{esc(change["id"])} <span class="count">{count(len(change["files"]), "file")} changed</span></h3>')
         if not change["files"]:
@@ -1002,46 +1125,9 @@ def render_diff(changes: list[dict], first: str | None = None) -> str:
             if file["binary"]:
                 detail.append('<p class="none">A binary file: not shown.</p>')
             if file["diagram"]:
-                sides = [(name, file["diagram"][side]) for side, name in (("before", "Before"), ("after", "After"))
-                         if file["diagram"][side] is not None]
-                detail.append('<table class="pair"><tr>' + "".join(f"<th>{name}</th>" for name, _ in sides) + "</tr><tr>"
-                              + "".join(f'<td class="diagram"><pre>{esc(text)}</pre></td>' for _, text in sides) + "</tr></table>")
+                detail.append(render_diagram(file))
                 links.append("a diagram")
-            if file["first"]:
-                loose = [row for row in file["rules"] if row["review"] and not row["table"]]  # what the section holds beside its tables
-                rest = [row for row in file["rules"] if not row["review"]]
-                if file["section"]:
-                    rows = file["examples"]["rows"]
-                    touched = [row for row in rows if row["status"] != "unchanged"]
-                    same = [row for row in rows if row["status"] == "unchanged"]
-                    if touched or loose:
-                        detail.append(f'<h3>To review: {esc(first.strip())}</h3>')
-                    if touched:
-                        table, links = render_examples(file["examples"], touched, anchor)
-                        detail += table
-                        anchor += len(touched)
-                    elif rows:
-                        links = ['<span class="count">no scenario changed</span>']
-                    else:
-                        detail.append(f'<p class="none">No scenario in “{esc(first.strip())}”.</p>')
-                if loose:
-                    table, more = render_rules(loose, anchor)
-                    detail += table
-                    links += more
-                    anchor += len(loose)
-                if file["section"] and same:
-                    table, _ = render_examples(file["examples"], same, anchor)
-                    detail += [f'<details class="fold same"><summary>Not to review: {count(len(same), "unchanged scenario")}.</summary>',
-                               *table, "</details>"]
-                if rest:
-                    rules = sum(bool(re.fullmatch(RULE_ID, row["label"])) for row in rest)
-                    line = f'{count(rules, "rule")} changed' + (f', {count(len(rest) - rules, "other change")}' if len(rest) > rules else "")
-                    table, _ = render_rules(rest, anchor)
-                    detail += [f'<details class="fold"><summary>Not to review: {line}. The rules are the agents\' reference, '
-                               'checked against what is above.</summary>', *table, "</details>"]
-                    anchor += len(rest)
-                    links.append(f'<span class="count">not to review: {line}</span>')
-            elif file["rules"]:
+            if file["rules"]:
                 table, links = render_rules(file["rules"], anchor)
                 detail += table
                 anchor += len(links)
@@ -1519,6 +1605,8 @@ def main(argv: list[str] | None = None) -> int:
     diff.add_argument("--out", required=True, type=Path, metavar="<page>")
     diff.add_argument("--first", metavar="<heading>", help="the section that holds the scenarios the owner reviews; the rest is folded")
     diff.add_argument("--for", dest="tickets", metavar="<tickets>", help="the tickets the change is for, comma-separated, for the page's title")
+    diff.add_argument("--images", action="append", default=[], type=Path, metavar="<image>",
+                      help="a mock's image shown above its ticket's scenarios; once per image")
     diff.add_argument("folders", nargs="+", type=Path, metavar="<folder>")
     rules = kinds.add_parser("rules", help="the change of the project's rules documents and ADRs, and what of it waits for the owner's yes")
     rules.add_argument("--out", type=Path, metavar="<page>")
@@ -1545,11 +1633,12 @@ def main(argv: list[str] | None = None) -> int:
             if not args.out:
                 print("\n".join(said))
                 return 0
-        page = args.out.resolve()
+        page = asked = args.out.resolve()
         folder = pages_folder()
         if folder:
             page = (folder / page.name).resolve()
-        outside_the_project(page)
+        for file in {page, asked}:
+            outside_the_project(file)
         if args.kind == "mocks":
             proposals = gather_mocks(args.folders)
             title, body = "Mocks " + ", ".join(entry["id"] for entry in proposals), render_mocks(proposals)
@@ -1572,14 +1661,21 @@ def main(argv: list[str] | None = None) -> int:
             if not any(change["files"] for change in changes):
                 raise Refused("no folder holds a change: there is nothing to show")
             tickets = [one.strip() for one in (args.tickets or "").split(",") if one.strip()]
+            if args.images and not (args.first and tickets and (len(changes) == 1 or len(tickets) == len(changes))):
+                raise Refused("`--images` goes with `--first` and `--for`, one ticket per folder")
+            images = gather_images(args.images, tickets)
             title = "Spec " + ", ".join(tickets or [change["id"] for change in changes])
-            body = render_diff(changes, args.first) + drawing(changes)
+            body = (render_scenarios(changes, tickets, images) if args.first else render_diff(changes)) + drawing(changes)
         write_page(page, title, body)
+        if asked != page:
+            asked.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(page, asked)
     except Refused as refused:
         print(f"proposal-view: {refused}", file=sys.stderr)
         return 1
     print(page)
     print(open_page(page))
+    print(SHARE.format(page=asked))
     if said:
         print("\n".join(said))
     return 0

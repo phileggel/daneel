@@ -20,7 +20,7 @@ allowed-tools:
 
 The loop's spec gate (`${CLAUDE_SKILL_DIR}/../../loop.md` § 2).
 
-`{folder}` is the spec folder: that of the first path of `review.rules.spec` in
+`{folder}` is the folder of the first path of `review.rules.spec` in
 `.claude/daneel.json` (default `docs/spec`).
 `{scenarios}` is the heading its README gives the section of a spec's scenarios (default `Scenarios`).
 
@@ -32,7 +32,7 @@ spec. With it, `{folder}` is its clone, git-ignored, never edited; without, `{fo
 - `{folder}` missing: `gh repo clone {repo} {folder}`; else `git -C {folder} pull --ff-only`.
 - `git check-ignore -q {folder}` exits 0, and `.claude/settings.json` denies the folder's
   edits (`"Edit(/{folder}/**)"` under `permissions.deny`). One missing: name it for the
-  owner to add, and stop.
+  owner, and stop.
 - The spec's words are private data (loop § 4): a PR, commit or test name cites a rule's
   ID, never its text.
 
@@ -50,7 +50,7 @@ without, `{folder}`, on `main`, before any branch.
 
 Write the scenarios with the rules: the owner reviews the scenarios alone.
 They are rows `| ID | Scenario | What the owner sees | Rules |` under `## {scenarios}`, in
-the spec of the view that shows them, else in the core's, as
+the spec of the view that shows them, else the core's:
 
     | ORD-S1 | **A late cancel**<br><br>1. Ana orders a book.<br>2. It ships.<br>Note: the order is `Shipped`.<br>3. Ana cancels. | `Too late to cancel.`<br>The **order** is still `Shipped`. | ORD-010, ORD-020 |
 
@@ -59,20 +59,19 @@ the spec of the view that shows them, else in the core's, as
   first names, no two alike.
 - A scenario says what becomes of the data; the mock says what the screen displays. A
   list of displayed elements goes to the mock or a test.
-- A person reads it at once: full sentences, one action per step, one idea per line, no
+- It reads at once: full sentences, one action per step, one idea per line, no
   shorthand, no name from the code; a `Note: …` line only where it helps. Two results to judge are two scenarios.
 - Write every situation the owner judges (a loss of data first, the usual case, an
   ambiguity, a failure, a limit, a fallback), with no number in mind, never one per
-  rule; merge two only when they show the same. None:
-  say why. Each request of the task and each choice a user would see is in one.
+  rule; merge two only when they show the same. None: say why. Each request of the task and each choice a user would see is in one.
 - A rule is written only when it gives a test that its scenarios and the mock do not: a
   complete list, a limit, a computation, an order, a refusal no scenario plays. It says
   what must be true, never how the code does it: no class, function, component or event
   name. An older rule does so once a task changes it.
 
 Then `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/spec-check.py lint <file> --readme <the draft's README>`
-on each drafted file: fix its lines about a scenario; its `To read` line: read
-each rule, change or leave it.
+on each drafted file: fix its lines about a scenario; read each rule of its
+`To read` line, change or leave it.
 
 A change with steps between parts, states, or several modules gets a diagram, no other: a
 Mermaid file (`.mmd`) where the README says (default `diagrams/`), linked from the spec.
@@ -93,11 +92,11 @@ With `repo`, `git -C {draft} diff` goes on the ticket (`gh issue comment {id} --
 
 Open the scenarios:
 `python3 ${CLAUDE_PLUGIN_ROOT}/proposal-view/proposal-view.py diff --first {scenarios} --for {id} --out {page} {draft}`,
-`{page}` a scratchpad file (exit 1: say why and stop),
-except in a batch: `/app:run-batch` opens all first.
+`{page}` a scratchpad file (exit 1: say why and stop), plus `--images <png>` per screen
+changed after its mock's yes. In a batch, `/app:run-batch` opens all first.
 
-Say how many scenarios the first draft held and, with its reason, each one merged or
-dropped since. Ask which scenarios are wrong and which real situation is missing; it
+Say how many scenarios the first draft held, and why any was merged or dropped
+since. Ask which scenarios are wrong and which real situation is missing; it
 becomes a scenario. For each scenario changed or added, derive its rules and rerun Step 4;
 ask again only when another scenario changes. Then each gap (the screen changes, or it
 goes) and each open question, alone; for a changed screen, `/app:design-proposal {id}`,

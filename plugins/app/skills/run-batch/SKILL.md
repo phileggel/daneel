@@ -40,7 +40,7 @@ check; say why and go on.
 ## Step 1 — Read the batch and show it
 
 `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/project.py batch`: the batch's items in row order, each
-with its Status (exit 1: refused, the reason printed; stop and report).
+with its Status (exit 1: refused; stop and report its reason).
 `TaskCreate` one task per item not Done, in order, then "Batch end", "Flow audit" and
 "Closing brief".
 Mark each task `in_progress` when it starts, `completed` once merged; `/app:run-entry`
@@ -55,11 +55,11 @@ For every remaining item, before any starts (method § 2), in order:
    `python3 ${CLAUDE_PLUGIN_ROOT}/proposal-view/proposal-view.py mocks --out {page} {out}`.
 2. `/app:spec-proposal` for each item whose Spec is `needed`. None asks before one page
    shows every `{draft}`:
-   `python3 ${CLAUDE_PLUGIN_ROOT}/proposal-view/proposal-view.py diff --first {scenarios} --for 123,124 --out {page} {draft}`.
+   `python3 ${CLAUDE_PLUGIN_ROOT}/proposal-view/proposal-view.py diff --first {scenarios} --for 123,124 --out {page} {draft}`, plus `--images`.
 3. `/app:software-design` once, with every remaining item.
 4. What the decision scan leaves open, one question at a time.
 
-Write each answer on its issue. An item not validated there goes back to Ready
+Write each answer on its issue. An item not validated goes back to Ready
 (`python3 ${CLAUDE_PLUGIN_ROOT}/scripts/project.py back 123`) and is skipped.
 
 ## Step 3 — Run the items

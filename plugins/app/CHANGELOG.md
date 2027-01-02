@@ -4,6 +4,16 @@ What a project must act on when it takes a new version of this plugin.
 
 ## Unreleased
 
+- Every page a gate shows (mocks, scenarios, rules, software design, batch end) is also
+  given to the owner as a private claude.ai artifact, whose comments the agent reads before
+  it records the answer (#502). `proposal-view.py` prints it after each page; no setting
+  turns it on or off, and a session without the artifact tools keeps the local page.
+  To take it: nothing. The mocks and the words of a spec then leave the machine, for a page
+  only its owner can open: they hold invented data alone, as before.
+- The scenarios page is ordered by ticket, each scenario one block, its steps on the left
+  and its result on the right; what is not to review ends the page, folded (#502). `diff`
+  takes `--images`, a mock's image shown above its ticket's scenarios. All the pages share
+  the new look. To take it: nothing.
 - `review-path.sh` prints the report's absolute path (#389). Before, a CI reviewer that had
   changed folder wrote its report in the copy of the branch, and its lane failed with
   `no report`. To take it: nothing.
