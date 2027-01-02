@@ -264,8 +264,11 @@ class InfraCheck(Checked, unittest.TestCase):
                                        '        open(path, "r", 1, "utf-8")\n        path.open()\n    except:\n        pass\n\n\nif __name__ == "__main__":\n    read("a", "r")\n')
         self.write("scripts/tests/test_count.py", 'if __name__ == "__main__":\n    pass\n')
         self.write("scripts/broken.py", "def (:\n")
+        self.write("scripts/note.py", 'def note(path, given):\n    path.read_text()\n    path.write_text("a")\n    path.read_text("utf-8")\n    path.write_text("a", "utf-8")\n'
+                                      '    path.write_text("a", encoding="utf-8")\n    path.read_text(**given)\n    path.read_bytes()\n')
         self.assert_fails(("scripts/count.py:1", "`#!/usr/bin/env python3`", "python-header"), ("scripts/count.py:3", "`open()`", "python-encoding"),
-                          ("scripts/count.py:4", "`open()`", "python-encoding"), ("scripts/count.py:9", "`except:`", "python-except"))
+                          ("scripts/count.py:4", "`open()`", "python-encoding"), ("scripts/note.py:2", "`read_text()`", "python-encoding"),
+                          ("scripts/note.py:3", "`write_text()`", "python-encoding"), ("scripts/count.py:9", "`except:`", "python-except"))
 
     # ------------------------------------------------------------ configuration
 

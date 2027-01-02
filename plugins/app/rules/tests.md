@@ -3,9 +3,8 @@
 The rules of a Tauri app's tests. The project's test rules add to them and state each
 exception as `except`; where the two differ, the project's win. An ID never changes.
 
-Where these rules say nothing of a mechanism, read the project's docs (its ADRs, its
-error model, its architecture), then the code of the nearest tests; if neither answers,
-ask the owner rather than invent.
+Where these rules are silent, read the project's docs (ADRs, error model,
+architecture), then the nearest tests, then ask the owner.
 
 A rule that ends with a name in parentheses is checked by that script or lint: its
 failure says what to fix. A reviewer judges the other rules,
@@ -50,7 +49,8 @@ what a `for` leaves out, and a lint the project does not run.
 ## Backend
 
 - **TE-8** A file's tests are in a sibling `<file>_tests.rs`, or
-  `<file>_<subject>_tests.rs`, declared at its end (arch-check):
+  `<file>_<subject>_tests.rs`, declared at its end (arch-check, for the
+  declaration):
 
   ```rust
   #[cfg(test)]
@@ -65,7 +65,7 @@ what a `for` leaves out, and a lint the project does not run.
   a service.
 - **TE-11** A test's name says in a sentence the behaviour it proves, with the ID of the
   scenario or the rule first when it plays one: `ord_s2_a_shipped_order_is_not_cancelled`.
-- **TE-12** An `unwrap()` or an `expect()` binds its value before the assertion that reads
+- **TE-12** An `unwrap()` or an `expect()`, `_err` or not, binds its value before the assertion that reads
   it, never inside an `assert!` (arch-check).
 
 ## Frontend

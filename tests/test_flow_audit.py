@@ -290,12 +290,6 @@ class MeasureLanesTest(unittest.TestCase):
                          {"reports": 1, "findings": 3, "a": 0, "b": 0, "c": 0, "ungraded": 3})
         self.assertEqual(lanes["cut"], [8])
 
-    def test_the_local_code_review_s_findings_are_the_graded_lines_that_name_it(self):
-        pr = {"number": 1, "cut": [], "body": "- (a) /code-review `src/a.rs:3` the total is read twice\n- (c) reviewer-backend `b.rs` x\n/code-review ran\n",
-              "comments": [lane_comment("backend", "2026-10-04T10:00:00Z", "- (a) /code-review in a lane's report"),
-                           {"login": "x", "at": "2026-10-04T11:00:00Z", "body": "- (b) /code-review `src/c.rs:3` filed as #12\n- (a) docs/code-review.md"}]}
-        self.assertEqual(flow_audit.measure_lanes([pr])["code_review"], {"a": 1, "b": 1, "c": 0})
-
     def test_lanes_add_up_across_pull_requests_and_a_clean_report_counts_none(self):
         clean = "## reviewer-sql — 1 files reviewed\n\n✅ No issues found."
         prs = [
@@ -317,7 +311,7 @@ class MeasureLanesTest(unittest.TestCase):
 
     def test_a_project_without_lanes_has_none(self):
         pr = {"number": 3, "cut": [], "comments": [grading("2026-10-04T10:00:00Z", "LGTM (a)")]}
-        self.assertEqual(flow_audit.measure_lanes([pr]), {"by_lane": {}, "code_review": {"a": 0, "b": 0, "c": 0}, "cut": []})
+        self.assertEqual(flow_audit.measure_lanes([pr]), {"by_lane": {}, "cut": []})
 
 
 class MeasureCiTest(unittest.TestCase):
@@ -1152,12 +1146,12 @@ class SessionTokensTest(unittest.TestCase):
             "usage": {"input_tokens": 1, "cache_creation_input_tokens": 20, "cache_read_input_tokens": 300,
                       "output_tokens": output, **more}}})
 
-    def write(self, name, *lines, kind=None, called=None):
+    def write(self, name, *lines, kind=None):
         file = self.folder / name
         file.parent.mkdir(parents=True, exist_ok=True)
         file.write_text("\n".join(lines) + "\n", encoding="utf-8")
         if kind:
-            file.with_suffix(".meta.json").write_text(json.dumps({"agentType": kind, **({"name": called} if called else {})}), encoding="utf-8")
+            file.with_suffix(".meta.json").write_text(json.dumps({"agentType": kind}), encoding="utf-8")
 
     def measure(self, *windows):
         return flow_audit.session_tokens.measure(self.folder, windows or (self.DAY,))
@@ -1177,11 +1171,6 @@ class SessionTokensTest(unittest.TestCase):
         self.write("two/subagents/agent-c.jsonl", self.line("c", "2026-10-04T10:00:00Z", 10, "sonnet"))
         self.assertEqual([(row["kind"], row["model"], row["runs"], row["output"]) for row in self.measure()[0]["by_kind"]],
                          [("main session", "opus", 2, 200), ("app:reviewer-security", "sonnet", 2, 50), ("unknown kind", "sonnet", 1, 10)])
-
-    def test_the_local_code_review_is_told_from_the_other_general_agents(self):
-        for name, called in (("a", "code-review"), ("b", "other")):
-            self.write(f"one/subagents/agent-{name}.jsonl", self.line(name, "2026-10-04T10:00:00Z", 30), kind="general-purpose", called=called)
-        self.assertEqual([row["kind"] for row in self.measure()[0]["by_kind"]], ["/code-review", "general-purpose"])
 
     def test_a_resumed_session_s_repeated_messages_count_once(self):
         first = self.line("m1", "2026-10-04T10:00:00Z", 100)

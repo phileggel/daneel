@@ -1,14 +1,13 @@
 # Backend rules
 
 The rules of a Tauri app's Rust backend (`src-tauri/`). The project's rules add
-to them and state each exception as `except`; the project's win. An
-ID never changes.
+to them, state each exception as `except`, and win. IDs never change.
 
-Where these rules are silent, read the project's docs (ADRs,
-architecture), then the nearest context's code, then ask the owner.
+Where these rules are silent, read the project's docs (ADRs), then the nearest
+context's code, then ask the owner.
 
 A rule that ends with a name in parentheses is checked by that script or lint: its
-failure says what to fix. A reviewer judges the other rules,
+failure says the fix. A reviewer judges the other rules,
 what a `for` leaves out, and a lint the project does not run.
 
 ## Structure
@@ -42,8 +41,8 @@ what a `for` leaves out, and a lint the project does not run.
 - **BE-2** A context imports no other context and no use case. Outside a context, import
   `crate::context::<context>::<Item>`, never a path inside it, except from
   `app.rs` (arch-check).
-- **BE-3** A use case imports contexts, never another use case. A use case that imports
-  one context only is misplaced: its work is that context's service's (arch-check).
+- **BE-3** A use case, its tests too, imports contexts, never another use case. One that
+  imports one context only is misplaced: its work is that context's service's (arch-check).
 - **BE-4** Tauri lives only in the crate's `app` feature: the `api.rs` adapters, `app.rs`
   and the command registry. The contexts, the use cases and persistence build without it:
   the project's checks build the crate with the feature off.
@@ -103,8 +102,8 @@ what a `for` leaves out, and a lint the project does not run.
 
   Before step 2: aggregates that every write changes together are one aggregate.
 - **BE-19** An orchestrator depends on context services, repository traits and domain
-  types. No sqlx type and no concrete repository appears under `use_cases/` or
-  `application/` (arch-check).
+  types. No sqlx type or concrete repository appears under `use_cases/` or
+  `application/` (arch-check, for sqlx and repositories).
 - **BE-20** A state change publishes its event once its write is committed. The service
   that owns the state publishes it, never a use case: after its unit of work commits, the
   use case asks each service to publish.

@@ -35,7 +35,8 @@
     bash-eval            an `eval` on a variable, or a download piped into a shell
     python-header        a Python command (it has `__main__`, and is no test) has no
                          `#!/usr/bin/env python3`
-    python-encoding      an `open()` in text mode has no `encoding`
+    python-encoding      an `open()` in text mode, a `.read_text()` or a `.write_text()`
+                         has no `encoding`
     python-except        an `except:` names no exception
     python-eval          `eval` or `exec` on what is no literal, `os.system`, or
                          `shell=True` with a command that is no literal
@@ -365,9 +366,14 @@ def python_nodes(files: Files, kind) -> list[tuple[str, str, ast.AST]]:
 def python_encoding(files: Files, settings: dict) -> Found:
     found = []
     for path, line, call in python_nodes(files, ast.Call):
+        given = {word.arg: word.value for word in call.keywords}
+        method = call.func.attr if isinstance(call.func, ast.Attribute) else ""
+        if method in ("read_text", "write_text"):
+            if len(call.args) < (1 if method == "read_text" else 2) and not {"encoding", None} & set(given):
+                found.append((path, (call.lineno, f"`{method}()` uses the machine's own encoding: pass `encoding=\"utf-8\"`", line)))
+            continue
         if not (isinstance(call.func, ast.Name) and call.func.id == "open"):
             continue
-        given = {word.arg: word.value for word in call.keywords}
         mode = call.args[1] if len(call.args) > 1 else given.get("mode", ast.Constant("r"))
         text_mode = isinstance(mode, ast.Constant) and "b" not in str(mode.value)
         if text_mode and len(call.args) < 4 and not {"encoding", None} & set(given):

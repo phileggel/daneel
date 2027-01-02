@@ -17,7 +17,7 @@ would not. Used with `flow`.
 | `app:reviewer-infra` | Workflows, Tauri and package config, scripts, hooks, justfile, records, settings |
 | `/app:visual-proof` | Screenshots of every state of a changed component, light and dark, compared with the validated mock during a task, where it asks only about a difference the code cannot remove; `visual-proof.vite_preview_port`, `.vite_preview_host`, `.global_css_import`, `.i18n_import`, optional `.rules` (default `docs/visual-proof-rules.md`), `.frontend_match`, `.frontend_exclude` |
 | `/app:dep-audit` | npm, Cargo and the versions CI workflows pin: outdated versions and CVEs, verified on the web; optional `dep-audit.licence_check`, `.terms_doc` |
-| `/app:run-entry` | One task end to end, branch to merge on green; once per branch, Claude Code's own `/code-review medium` runs on the machine beside the lanes; every push runs `checks.py` first, and a branch's first push waits while another pull request is open; optional `run-entry.recipes`, `.record_paths` |
+| `/app:run-entry` | One task end to end, branch to merge on green; every push runs `checks.py` first, and a branch's first push waits while another pull request is open; optional `run-entry.recipes`, `.record_paths` |
 | `/app:run-batch` | A whole batch: every Queued item through `run-entry`, its end (the batch sweep, then `batch-end.sh` and its `batch/<date>` tag, the `batch-audit` issue opened with the sweep's record, the audit and the page of its report), the list of what the sweep found, the audit's open questions and the yes for the task it proposes, the closing brief last, which says what release is due |
 | `/app:release` | A release, on the owner's word and never at a batch's end: the project's release check, `dep-audit`, then `release.py` to a draft the owner publishes; optional `release.release_check`, `.version_files`, `.changelog`, `.release_workflow` |
 | `/app:design-proposal` | Mocks of the target state, light and dark, beside the current one for an existing screen, opened in the browser for the owner to validate, what the proposal adds and removes outlined in red; a note, on the issue; optional `design-proposal.repo`, `.views` |
@@ -421,6 +421,9 @@ and 0, all but three in a page that shows the design system (FE-17); 60, 0 and 0
 keys, and no missing one (FE-18); 12, 0 and 0 raw colours (FE-22); 27, 0 and 0 types a command reads that take unknown fields
 (BE-7); 1, 0 and 0 places of EE-1, none of EE-2, EE-3 and EE-5, in 66 files of two projects;
 no place of `security-check.py`.
+
+Counted on 2027-01-02 on two projects' `main`: 189 and 369 assertions that hold an
+`unwrap()` or an `expect()` (TE-12); 0 and 3 places where the tests of a use case name another (BE-3); 12 and 23 calls with no encoding (`python-encoding`).
 
 For FE-19, counted the same day with each project's own `components`: 43, 41 and 23 raw
 elements in feature code; 135, 113 and 0 missing ids in feature code, 49 of each of the

@@ -51,13 +51,13 @@ project's own rules: the guides `repository.guides` lists.
 
 ## Step 3 — Count
 
-State only what you counted; otherwise write "not counted".
+State a count only when you counted it; otherwise write "not counted".
 
 - What caused each CI round beyond the first: a rebase, a fix after a review or a
   failed check, a cancelled job — from the commits and the comments.
 - The defects found in the batch, each in a few words, and whether a script could have
   found it (`audit.md`, Scripts); the claims a PR
-  body rejected with a source; the criticals only CI found; per lane and for `/code-review`, `lanes`' grades
+  body rejected with a source; the criticals only CI found; per lane, `lanes`' grades
   beside the audit before's.
 - `tokens`, beside the batch before's: which kind of agent grew. Say
   that CI's are not in them; compare nothing `unknown` or `partial_from`.

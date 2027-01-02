@@ -13,7 +13,7 @@
          case; any other file names a module inside a context
          (`crate::context::orders::domain::…`), except `app.rs`
   BE-3   a file of `src-tauri/src/use_cases/<use case>/` names another use case
-         (`use_cases/shared/` is none); or all the files of a use case import one
+         (`use_cases/shared/` is none), its tests included; or all the files of a use case import one
          context only
   BE-7   a struct, or an enum with data, that a `#[tauri::command]` takes, or that one it
          takes holds at any depth, derives `Deserialize` without
@@ -58,8 +58,8 @@
   TE-8   a production Rust file holds a test module (`#[cfg(test)]`, then `mod … {`)
          where a sibling `<file>_tests.rs`, or `<file>_<subject>_tests.rs`, is asked;
          declares `mod tests;` or a `#[path]` of another name; or declares it before code
-  TE-12  a Rust line holds an `assert!`, `assert_eq!` or `assert_ne!` with an
-         `.unwrap()` or an `.expect(` inside
+  TE-12  an `assert!`, `assert_eq!` or `assert_ne!`, over one line or several, holds an
+         `.unwrap()`, an `.expect(` or the `_err` form of one
   TE-14  a frontend test mocks (`vi.mock`) a component of `src/ui/`: a module whose
          name starts with a capital and does not end in `Store`, or a folder that
          holds one, its barrel included, which the mock replaces whole
@@ -72,8 +72,8 @@
          test of `e2e/`, its helpers apart, calls `browser.pause(` or `setTimeout(`
 
 Feature code is `src/features/` and `src/shell/`. A test file (`*_tests.rs`, a file of
-`src-tauri/tests/`, `*.test.ts(x)`, `*.spec.ts(x)`) is read by the TE rules only, a file of `e2e/` by the EE rules only. A Rust
-item under `#[cfg(test)]` is read by TE-8 and TE-12 only. `src/bindings.ts`, a
+`src-tauri/tests/`, `*.test.ts(x)`, `*.spec.ts(x)`) is read by the TE rules and BE-3 only, a file of `e2e/` by the EE rules only. A Rust
+item under `#[cfg(test)]` is read by TE-8, TE-12 and BE-3 only. `src/bindings.ts`, a
 `__preview__/` folder and a comment are not read.
 
 The ratchet is the base: no list of today's places is kept. A file may break a rule as
@@ -107,7 +107,7 @@ variable (EE-1); a tag that takes its props by a spread, whose
 item a context's `mod.rs` exports again, or reached by a relative path
 (`super::infrastructure`) (BE-19); a `ui/` component mocked through a file of another folder
 that exports it again (TE-14); a submit button whose `type` is not a literal (FE-20); an
-assertion written over several lines (TE-12); an `allow` written over several lines (BE-40); a clock read through a name the file
+assertion of another name, such as `assert_matches!` (TE-12); an `allow` written over several lines (BE-40); a clock read through a name the file
 imports (`use chrono::Utc as Clock`) or another crate's call (BE-33).
 
 It reads the files and git, and writes nothing. Python 3.10 or later. Exit codes: 0 no
@@ -270,11 +270,11 @@ def be_2(path: str, text: str, settings: dict) -> list[Place]:
 
 
 def be_3(path: str, text: str, settings: dict) -> list[Place]:
-    if not (is_rust(path) and path.startswith(USE_CASES)) or "/" not in path[len(USE_CASES):]:
+    if not ((is_rust(path) or is_rust_test(path)) and path.startswith(USE_CASES)) or "/" not in path[len(USE_CASES):]:
         return []
     use_case = path[len(USE_CASES):].split("/")[0]
     places = []
-    for number, line, paths in named_paths(text):
+    for number, line, paths in named_paths(text, code_lines):     # its tests too
         for other in [other for found in paths for other in re.findall(r"\bcrate::use_cases::(\w+)", found)]:
             if other not in (use_case, "shared"):
                 places.append((number, f"the use case `{use_case}` names the use case `{other}`: a use case imports contexts, never another use case", line))
@@ -301,11 +301,11 @@ USE = re.compile(r"\s*(?:pub(?:\([^)]*\))?\s+)?use\s")
 INFRASTRUCTURE = re.compile(r"\bcontext::(\w+)::infrastructure\b")
 
 
-def named_paths(text: str):
+def named_paths(text: str, lines=production_lines):
     """(line number, line, the paths it names): a `use` read whole, its group over several lines
     included, at its first line; any other line as it is, without its strings."""
     statement, first = "", (0, "")
-    for number, line in production_lines(text):
+    for number, line in lines(text):
         code = without_strings(line)
         if not (statement or USE.match(code)):
             yield number, line, [code]
@@ -649,12 +649,21 @@ def te_8(path: str, text: str, settings: dict) -> list[Place]:
     return places
 
 
+# Rust's strings, raw ones included, its characters (a lifetime is none) and its comments.
+NO_CODE = re.compile(r"""(?<!\w)b?r(#*)".*?"\1|"(?:[^"\\]|\\.)*"|'(?:[^'\\\n]|\\[^\n]{1,8}?)'|//[^\n]*|/\*.*?\*/""", re.S)
+
+
 def te_12(path: str, text: str, settings: dict) -> list[Place]:
     if not (is_rust(path) or is_rust_test(path)):
         return []
-    held = re.compile(r"\b(?:debug_)?assert(?:_eq|_ne)?!\s*\(.*\.(?:unwrap|expect)\(")
-    return [(number, "an `unwrap()` or an `expect()` inside an assertion: bind the value on the line before", line)
-            for number, line in code_lines(text) if "assert" in line and held.search(without_strings(line))]
+    code = NO_CODE.sub(lambda held: re.sub(r"[^\n]", " ", held[0]), text)     # as long as the text
+    places = []
+    for found in re.finditer(r"\b(?:debug_)?assert(?:_eq|_ne)?!\s*\(", code):
+        end = closed(code, found.end(), "(", ")")
+        if re.search(r"\.\s*(?:unwrap|expect)(?:_err)?\(", code[found.end():end]):
+            places.append((code.count("\n", 0, found.start()) + 1, "an `unwrap()` or an `expect()` inside an assertion: bind the value on the line before",
+                           "".join(text[found.start():end].split())))
+    return places
 
 
 def te_16(path: str, text: str, settings: dict) -> list[Place]:

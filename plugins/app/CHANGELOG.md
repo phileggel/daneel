@@ -4,14 +4,14 @@ What a project must act on when it takes a new version of this plugin.
 
 ## Unreleased
 
-- `/app:run-entry` runs Claude Code's own `/code-review medium` once per branch, locally,
-  beside the lanes (#483). Its findings are graded as theirs. Where Claude Code does not have
-  it, the pull request says so and the task goes on. `app:reviewer-backend` no longer looks
-  for a lock held across an `.await`, nor
-  `app:reviewer-frontend` for a wrong dependency array. The audit's report page shows the
-  grades of `/code-review`'s findings. To take it: nothing to do. It uses
-  the session's own model and allowance. To refuse it, add `Skill(code-review *)` to the deny
-  list of `.claude/settings.json`.
+- The reviewers keep what the scripts do not see, and three checks see more. `arch-check.py`
+  reads an assertion over several lines, and the `_err` forms (TE-12); it also reads the tests of
+  a use case, which name no other use case (BE-3). `infra-check.py` asks an encoding of
+  `read_text()` and `write_text()`. `app:reviewer-backend` judges BE-19 and TE-8 beyond what
+  the script finds: a concrete adapter that is no repository, a new file with no tests
+  beside it. To take it: what the base branch has stays, a new place fails the check. A flow that
+  needs two use cases is tested in `src-tauri/tests/`.
+
 - `app:reviewer-arch` is gone (#482). Its rules on contexts, the domain, writes and events go
   to `app:reviewer-backend`; the chain from a component to its gateway goes to
   `app:reviewer-frontend`; each checks the accepted ADRs, dead code and the English of its own files. To
@@ -52,7 +52,7 @@ What a project must act on when it takes a new version of this plugin.
   under `infra-check.unpinned` in `.claude/daneel.json`, no longer in its infra rules: the
   list replaces the default, so keep `actions/*` and `github/*` in it.
 - No reviewer judges a rule that one of this plugin's scripts decides whole (#484): BE-2,
-  BE-19, BE-26, BE-33, BE-36, FE-6, FE-27, TE-8, TE-12 and TE-16. Of a rule a script decides in
+  BE-26, BE-33, BE-36, FE-6, FE-27, TE-12 and TE-16. Of a rule a script decides in
   part, the rule says which (`arch-check, for the import`) and the reviewer judges the rest.
   Before, a reviewer judged these rules until the project ran the script. To take it: call
   `actions/checks` from a job that is required; a project without it has no check of these
