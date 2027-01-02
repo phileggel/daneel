@@ -41,7 +41,8 @@ def git(repository: Path, *args: str) -> str:
     """Git on this very repository: an invalid one fails, and never answers for the one around it."""
     place = [f"--git-dir={repository / '.git'}", f"--work-tree={repository}"] if os.path.lexists(repository / ".git") else [f"--git-dir={repository}"]
     # A downloaded repository may name commands of its own.
-    done = subprocess.run(["git", "-c", "core.fsmonitor=false", "-c", "core.hooksPath=/dev/null", "-C", str(repository), *place, *args], capture_output=True, text=True, errors="replace", check=False)
+    done = subprocess.run(["git", "-c", "core.fsmonitor=false", "-c", "core.hooksPath=/dev/null", "-C", str(repository), *place, *args],
+                          capture_output=True, text=True, errors="replace", check=False, env={**os.environ, "GIT_NO_LAZY_FETCH": "1"})
     if done.returncode != 0:
         raise Stop((done.stderr.strip() or "git failed").splitlines()[-1])
     return done.stdout
@@ -68,10 +69,9 @@ def work_in(repository: Path, scratchpad: Path) -> tuple[str, Path]:
             if not common.is_relative_to(scratchpad):
                 return "a worktree of a repository outside the scratchpad", home
             home = common.parent if common.name == ".git" else common
-        else:
-            trees = [Path(line.removeprefix("worktree ")) for line in git(repository, "worktree", "list", "--porcelain").splitlines() if line.startswith("worktree ")]
-            if any(tree.exists() and not tree.resolve().is_relative_to(scratchpad) for tree in trees):
-                return "a worktree of it is outside the scratchpad", home
+        trees = [Path(line.removeprefix("worktree ")) for line in git(repository, "worktree", "list", "--porcelain").splitlines() if line.startswith("worktree ")]
+        if any(tree.exists() and not tree.resolve().is_relative_to(scratchpad) for tree in trees):
+            return "a worktree of it is outside the scratchpad", home
         if not comes_from_outside(home, scratchpad):
             return "", home
         if not (repository / ".git").exists():
@@ -81,7 +81,7 @@ def work_in(repository: Path, scratchpad: Path) -> tuple[str, Path]:
             return "its own settings name a filter, a command that reading its state would run", home
         if git(repository, "status", "--porcelain", "--untracked-files=normal", "--ignore-submodules=dirty"):
             return "uncommitted work", home
-        if git(repository, "stash", "list"):
+        if git(repository, "for-each-ref", "refs/stash"):
             return "a stash", home
         # An empty repository has no HEAD to read.
         if git(repository, "for-each-ref", "--count=1") and git(repository, "rev-list", "-1", "HEAD", "--branches", "--tags", "--not", "--remotes"):

@@ -7,7 +7,7 @@ What a project must act on when it takes a new version of this plugin.
 - At the very end of a batch, `run-batch` empties its session's scratchpad (#510): builds,
   copies and captures were kept for ever. `clean-scratch.py` keeps and lists a clone that
   holds uncommitted work, a stash or a commit its remote lacks, a repository tied by a
-  worktree to a folder outside, and what it cannot read safely. To take it: nothing, except a file the project wants to keep, which
+  worktree to a folder outside, one whose own settings name a filter, and one git cannot read. To take it: nothing, except a file the project wants to keep, which
   goes elsewhere than the scratchpad.
 - The page of a batch's end opens with a summary (#508): what a user will notice, five
   figures (tickets closed, opened and to decide, the backlog in points, the tokens), what

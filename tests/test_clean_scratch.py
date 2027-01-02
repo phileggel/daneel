@@ -158,6 +158,13 @@ class CleanScratch(unittest.TestCase):
                                          "the scratchpad is emptied, all but that"])
         self.git(self.top / "a", "status")
 
+    def test_a_submodule_with_a_worktree_outside_stays(self):
+        outer = self.repository(self.pad / "trial")
+        self.git(outer, "-c", "protocol.file.allow=always", "submodule", "--quiet", "add", str(self.project), "sub")
+        self.git(outer / "sub", "worktree", "add", "-q", "--detach", str(self.top / "a"))
+        self.assertEqual(self.clean(3)[0], f"left: {outer}/sub: a worktree of it is outside the scratchpad")
+        self.git(self.top / "a", "status")
+
     def test_no_command_a_repository_names_is_run(self):
         ran = self.top / "ran"
         command = self.top / "command"
@@ -168,8 +175,15 @@ class CleanScratch(unittest.TestCase):
         (filtered / ".git/info/attributes").write_text("* filter=x\n", encoding="utf-8")
         self.git(filtered, "config", "filter.x.clean", str(command))
         (filtered / "a").write_text("y", encoding="utf-8")
+        signed = self.clone("signed")
+        tree = subprocess.run(["git", "rev-parse", "HEAD^{tree}"], cwd=signed, check=True, capture_output=True, text=True).stdout.strip()
+        commit = f"tree {tree}\nauthor t <t@t> 1 +0000\ncommitter t <t@t> 1 +0000\ngpgsig -----BEGIN PGP SIGNATURE-----\n \n x\n -----END PGP SIGNATURE-----\n\nWIP\n"
+        stash = subprocess.run(["git", "hash-object", "-t", "commit", "-w", "--stdin"], cwd=signed, input=commit, check=True, capture_output=True, text=True).stdout.strip()
+        self.git(signed, "update-ref", "--create-reflog", "-m", "WIP", "refs/stash", stash)
+        self.git(signed, "config", "log.showSignature", "true")
+        self.git(signed, "config", "gpg.program", str(command))
         said = self.clean(3)
-        self.assertEqual((said[0][:len(f"left: {filtered}: its own settings")], len(said)), (f"left: {filtered}: its own settings", 2))
+        self.assertEqual((said[0][:len(f"left: {filtered}: its own settings")], said[1:]), (f"left: {filtered}: its own settings", [f"left: {signed}: a stash", "the scratchpad is emptied, all but that"]))
         self.assertFalse(ran.exists())
 
     def test_what_keep_names_stays(self):
