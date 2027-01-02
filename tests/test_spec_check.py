@@ -96,6 +96,12 @@ class Lint(Check):
                 self.write("docs/spec/orders.md", SPEC.replace("**ORD-020 — Refund (backend)**", title))
                 out = self.run_script("lint", "docs/spec/orders.md").stdout
                 (self.assertIn(said, out) if said else self.assertNotIn("ORD-020 — ", out))
+        for row, missing in (("| ORD-030 | backend | An order has a number. |", False), ("| ORD-030 | **Number (frontend)** | It has one. |", False),
+                             ("| ORD-030 | An order has a number. |", True), ("| ORD-030 | server | An order has a number. |", True), ("| ORD-030 | removed | |", False)):
+            with self.subTest(row):
+                self.write("docs/spec/orders.md", SPEC.replace("## Scenarios", f"| ID | A | B |\n| --- | --- | --- |\n{row}\n\n## Scenarios"))
+                self.assertEqual("🔴 ORD-030 — no cell of its row holds a scope" in self.run_script("lint", "docs/spec/orders.md").stdout, missing)
+                self.assertNotIn("holds a scope", self.run_script("lint", "docs/spec/orders.md", "--scopes", "").stdout)
         self.write("docs/spec/orders.md", SPEC.replace(" (backend)**", "**"))
         self.assertIn("B — Rule quality", self.run_script("lint", "docs/spec/orders.md").stdout)
         self.assertNotIn("no scope", self.run_script("lint", "docs/spec/orders.md", "--scopes", "").stdout)
@@ -366,7 +372,7 @@ class Lint(Check):
         self.assertIn("- 🔴 ORD-S2 — names ORD-030, a rule of no spec of the folder", self.lint())
 
     def test_a_table_row_whose_first_cell_is_an_id_is_a_rule(self):
-        self.edit("## Scenarios", "| ID | From | To |\n| --- | --- | --- |\n| ORD-200 | draft | placed |\n| ORD-21 | placed | shipped |\n\n## Scenarios")
+        self.edit("## Scenarios", "| ID | From | To |\n| --- | --- | --- |\n| ORD-200 | draft | placed (backend) |\n| ORD-21 | placed | shipped (backend) |\n\n## Scenarios")
         self.add(self.scenario("ORD-S2", "ORD-200"))
         self.assertEqual(self.lint(), "A — Structure\n- 🔴 ORD-21 — its ID is not in the pattern `[A-Z]{3}-\\d{3}`\n\n"
                                       "To judge: added or changed rules no scenario names: ORD-21.\n")

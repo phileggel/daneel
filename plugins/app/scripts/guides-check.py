@@ -11,8 +11,8 @@
 
 A path that holds a placeholder (`*`, `{name}`, `<name>`, `NNN`, `...`) is none, and one git
 ignores is a build's. It does not see a path whose first folder does not exist either, a
-file named with no folder, a recipe that an imported `justfile` holds (one that imports has
-no recipe checked), nor a skill, an agent or a section that is not there. Whether a name is
+file named with no folder, nor a skill, an agent or a section that is not there. A recipe is listed as not checked
+where the `justfile` imports another, or is not there. Whether a name is
 only an example is the reviewer's to say. A path that is no file (a deleted guide) is
 skipped.
 
@@ -102,7 +102,7 @@ def main() -> int:
             return known is not None and name not in known
         return not project.has(name) and all(git(root, "check-ignore", "-q", "--", one).returncode for one in {name, name.rstrip("/") + "/"})
 
-    lines = []
+    lines, unread = [], []
     for given in args.guides:
         file = Path(given).resolve()
         if not file.is_relative_to(root):
@@ -114,7 +114,11 @@ def main() -> int:
         had = {one[1:] for one in named(base.old_path(guide), (base.read(guide) or b"").decode(errors="replace"), tops)}
         gone = [one for one in named(guide, text, tops) if one[1:] not in had and missing(*one[1:])]
         lines += [f"{guide}:{number}: {'the recipe ' if kind == 'recipe' else ''}`{name}` does not exist" for number, kind, name in dict.fromkeys(gone)]
+        if known is None:
+            unread += [f"{guide}:{number}: `just {name}`" for number, kind, name in named(guide, text, tops) if kind == "recipe" and (kind, name) not in had]
     print("\n".join(lines or ["No finding."]))
+    if unread:
+        print("\nNot checked, with no `justfile` or one that imports another:\n" + "\n".join(unread))
     return 0
 
 
