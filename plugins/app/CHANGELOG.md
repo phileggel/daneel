@@ -2,7 +2,7 @@
 
 What a project must act on when it takes a new version of this plugin.
 
-## Unreleased
+## app 0.34.0 — 2027-01-02
 
 - `push.py` fetches `main` before a branch's first push, and does not push a branch behind
   it (#514): it prints the rebase to run. Before, the branch was rebased after its first
