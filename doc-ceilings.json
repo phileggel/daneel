@@ -1,7 +1,7 @@
 {
   "words": {
     "plugins/app/agents/adr-reviewer.md": 525,
-    "plugins/app/agents/reviewer-backend.md": 270,
+    "plugins/app/agents/reviewer-backend.md": 279,
     "plugins/app/agents/reviewer-e2e.md": 285,
     "plugins/app/agents/reviewer-frontend.md": 356,
     "plugins/app/agents/reviewer-guides.md": 681,

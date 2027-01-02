@@ -25,6 +25,8 @@ You review Rust code. Follow `${CLAUDE_PLUGIN_ROOT}/protocol.md`.
 
 **Flow** — a layer of `Command → Service → Repository` inverted, or `domain/` importing `application/` or `infrastructure/` 🔴.
 
+**Dead code** — commented out, or exported unused 🟡.
+
 **Async** — `tokio::spawn` inside domain logic 🟡.
 
 **English** — an identifier, comment, log or error message in another language 🔴.
