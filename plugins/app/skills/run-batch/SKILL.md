@@ -34,13 +34,13 @@ loop, `${CLAUDE_SKILL_DIR}/../../loop.md`, § 1 and § 8). Settings (`.claude/da
 otherwise stop and report.
 
 `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/pin-check.py`. Exit 1: a plugin is
-not the version the project pins; stop and report its lines. Exit 2: it could not
+not at its pin; stop and report its lines. Exit 2: it could not
 check; say why and go on.
 
 ## Step 1 — Read the batch and show it
 
 `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/project.py batch`: the batch's items in row order, each
-with its Status (exit 1: refused; stop and report its reason).
+with its Status (exit 1: stop and report why).
 `TaskCreate` one task per item not Done, in order, then "Batch end", "Flow audit" and
 "Closing brief".
 Mark each task `in_progress` when it starts, `completed` once merged; `/app:run-entry`
@@ -48,14 +48,15 @@ creates none under it.
 
 ## Step 2 — Ask first
 
-For every remaining item, before any starts (method § 2), in order:
+Before any item starts (method § 2), in order:
 
 1. `/app:design-proposal` for each item that changes what the user sees and is not
    `validated`. None asks before one page shows every `{out}`:
    `python3 ${CLAUDE_PLUGIN_ROOT}/proposal-view/proposal-view.py mocks --out {page} {out}`.
 2. `/app:spec-proposal` for each item whose Spec is `needed`. None asks before one page
    shows every `{draft}`:
-   `python3 ${CLAUDE_PLUGIN_ROOT}/proposal-view/proposal-view.py diff --first {scenarios} --for 123,124 --out {page} {draft}`, plus `--images`.
+   `python3 ${CLAUDE_PLUGIN_ROOT}/proposal-view/proposal-view.py diff --first {scenarios} --for 123,124 --out {page} {draft}`,
+   each draft folder once, in the tickets' order, and `--images <png>` per screen changed after its mock's yes.
 3. `/app:software-design` once, with every remaining item.
 4. What the decision scan leaves open, one question at a time.
 
@@ -71,7 +72,7 @@ Stop, and say where, when `/app:run-entry` stops by its own rules (method § 4).
 
 ## Step 4 — End the batch
 
-When every item has been run, skipped or stopped on (method § 5):
+When every item is run, skipped or stopped (method § 5):
 the batch sweep (loop § Batch sweep) and the project's batch-end checks, their
 findings listed. Then, on the final `main`:
 
@@ -93,7 +94,7 @@ Then the release due:
 
     python3 ${CLAUDE_PLUGIN_ROOT}/skills/release/scripts/release.py --preview
 
-Exit 0: one is due, printed. Exit 3: none.
+Exit 0: one is due. Exit 3: none.
 
 Then the repository, one call each:
 
@@ -104,7 +105,7 @@ Then the repository, one call each:
     git worktree list
 
 Clean: nothing uncommitted or untracked, `main` checked out and even with
-`origin/main`, no other branch, no stash, no other worktree. Repair nothing.
+`origin/main`, no other branch or worktree, no stash. Repair nothing.
 
 ## Step 5 — The owner's answers, then the closing brief, last
 
@@ -116,9 +117,9 @@ the text back.
 
 The run says last: what shipped (each issue with
 its PR), what a user notices (the `feat` and `fix` titles, or "nothing"), what
-was filed during the run, what was left — skipped, stopped or not ready — with why, the
+was filed, what was left — skipped, stopped or not ready — with why, the
 flow audit's verdict, the repository's checks (each ✅ or what it found), and the release
-that is due (its version, its `feat` and `fix` titles) or "none".
+due (its version, its `feat` and `fix` titles) or "none".
 
 ## Rules
 

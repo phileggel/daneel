@@ -132,13 +132,15 @@ case, and makes the page that review:
 - **First**, how many scenarios there are to review, and a link to each ticket.
 - **By ticket**, its number and its title, then its scenarios that are not as `HEAD` has
   them. A ticket is a folder, in the order of `--for`. Its title is asked of GitHub
-  (`gh issue view`); without an answer the number stands alone. Where tickets and folders
-  do not pair, the folders' names stand.
+  (`gh issue view`); without an answer the number stands alone. One
+  folder for several tickets has one heading, their numbers without titles. Where several
+  folders and the tickets do not pair, the folders' names stand.
 - **Each scenario is one block**: its ID, its title and its status, then its steps on the
   left and its result on the right. A `<br>` in a cell breaks the line. The column headed
   `Rules` is for the reviewer: it shows only where it changed.
 - **At the end, folded**, all that is not to review, by ticket and file, each under a line
   that counts it: the unchanged scenarios, the rules, the other files.
+  A heading inside the scenarios' section is not shown.
 
 | Status | What the block shows |
 |---|---|
@@ -305,9 +307,10 @@ bcp mieux". The shipped script's page has not been read by the owner yet.
 
 The blocks by ticket follow a page written by hand for a project's gate on 2027-01-02. The
 owner read this script's page of the same change the same day, 22 scenarios of four
-tickets, as an artifact, and chose it. From 2026-12-12 to that day, of 57 tries to attach a page
-in four projects, the 49 from a scratchpad were accepted and the 8 from another
-folder refused. No page with a diagram was read as an artifact.
+tickets, as an artifact, and chose it. From 2026-12-12 to that day, of 56 tries to attach a page
+in four projects, the 49 from a scratchpad were accepted and the 7 from another folder
+refused. On 2027-01-02 the same page, with three images and a diagram, was drawn by claude.ai, and
+the owner's comment on the diagram read back by the session.
 
 Diagrams: on 2026-12-05 the owner read a page that held this bundle (`mermaid.min.js` of
 12.4.1, the same checksum) and three invented diagrams, a sequence, states and boxes, and

@@ -77,7 +77,8 @@ says. Everything else ends the page, folded, by ticket and file, under a line th
 
 The page is one HTML file with everything in it (images as `data:` URIs, styles inline,
 Mermaid's bundle when it shows a diagram, its only script): it reads no file beside it and
-fetches nothing. A spec change's key points come first: what changed and where. The
+fetches nothing. Without `--first`, a spec change's key points come first: what changed
+and where. The
 mocks page opens on the first proposal: its states, a missing image named beside its
 state; a state's current image stands beside the proposed one where both fit at their own
 width, above it where they do not. What the capture marked is drawn over the images, which
