@@ -102,6 +102,13 @@ td.diagram pre { margin: 0; white-space: pre-wrap; font: 13px/1.5 ui-monospace, 
 td.diagram pre.drawn { text-align: center; }
 td.diagram pre.failed::before { content: "Not drawn; its text:"; display: block; color: var(--warn); font: 600 13px system-ui, sans-serif; margin-bottom: 6px; }
 td.diagram svg { max-width: 100%; height: auto; }
+.sum { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin: 16px 0 8px; }
+.sum > div { border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; }
+.sum > .ask { border: 2px solid var(--accent); }
+.sum b { display: block; font-size: 28px; line-height: 1.25; margin: 4px 0; }
+.sum span { font-size: 14px; color: var(--muted); }
+details.full { margin-top: 40px; }
+details.full > summary { cursor: pointer; font-size: 20px; font-weight: 600; }
 details.fold { margin: 2px 0; }
 details.fold > summary { cursor: pointer; color: var(--muted); font-size: 14px; padding: 6px 0; }
 </style>
