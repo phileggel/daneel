@@ -41,7 +41,7 @@ class CleanScratch(unittest.TestCase):
 
     def clean(self, code, *args, pad=None, cwd=None):
         done = subprocess.run([sys.executable, str(SCRIPT), str(pad or self.pad), *map(str, args)], cwd=cwd or self.project,
-                              capture_output=True, text=True, env=self.env)
+                              capture_output=True, text=True, env=self.env, stdin=subprocess.DEVNULL)
         self.assertEqual(done.returncode, code, done.stdout + done.stderr)
         return done.stdout.splitlines() or done.stderr.splitlines()
 
@@ -175,6 +175,13 @@ class CleanScratch(unittest.TestCase):
         (filtered / ".git/info/attributes").write_text("* filter=x\n", encoding="utf-8")
         self.git(filtered, "config", "filter.x.clean", str(command))
         (filtered / "a").write_text("y", encoding="utf-8")
+        hooked = self.clone("hooked")
+        shutil.copy(command, hooked / ".git/hooks/post-index-change")
+        os.utime(hooked / "a", (1, 1))  # `status` writes the index again, which calls the hook
+        partial = self.pad / "partial"
+        self.git(self.project, "config", "uploadpack.allowFilter", "true")
+        self.git(self.top, "clone", "-q", "--no-checkout", "--filter=tree:0", f"file://{self.project}", str(partial))
+        self.git(partial, "config", "remote.origin.uploadpack", f"touch '{ran}'; false")
         signed = self.clone("signed")
         tree = subprocess.run(["git", "rev-parse", "HEAD^{tree}"], cwd=signed, check=True, capture_output=True, text=True).stdout.strip()
         commit = f"tree {tree}\nauthor t <t@t> 1 +0000\ncommitter t <t@t> 1 +0000\ngpgsig -----BEGIN PGP SIGNATURE-----\n \n x\n -----END PGP SIGNATURE-----\n\nWIP\n"
@@ -183,7 +190,7 @@ class CleanScratch(unittest.TestCase):
         self.git(signed, "config", "log.showSignature", "true")
         self.git(signed, "config", "gpg.program", str(command))
         said = self.clean(3)
-        self.assertEqual((said[0][:len(f"left: {filtered}: its own settings")], said[1:]), (f"left: {filtered}: its own settings", [f"left: {signed}: a stash", "the scratchpad is emptied, all but that"]))
+        self.assertEqual((said[0][:len(f"left: {filtered}: its own settings")], said[1:]), (f"left: {filtered}: its own settings", [f"left: {partial}: a partial clone, whose state cannot be read without a fetch", f"left: {signed}: a stash", "the scratchpad is emptied, all but that"]))
         self.assertFalse(ran.exists())
 
     def test_what_keep_names_stays(self):

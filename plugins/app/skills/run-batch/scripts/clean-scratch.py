@@ -8,7 +8,8 @@ Everything in it goes, repositories made there included, but what is listed unde
   such a remote itself;
 - a bare repository with a remote: nothing in it tells a commit its remote lacks;
 - a worktree of a repository outside the scratchpad, a repository with a worktree outside it;
-- a repository with a remote whose own settings name a filter: reading its state would run it;
+- a repository with a remote whose own settings name a filter, or a partial clone: reading its state
+  would run a command, or fetch;
 - a repository git cannot read;
 - each `--keep <path>`.
 
@@ -42,7 +43,7 @@ def git(repository: Path, *args: str) -> str:
     place = [f"--git-dir={repository / '.git'}", f"--work-tree={repository}"] if os.path.lexists(repository / ".git") else [f"--git-dir={repository}"]
     # A downloaded repository may name commands of its own.
     done = subprocess.run(["git", "-c", "core.fsmonitor=false", "-c", "core.hooksPath=/dev/null", "-C", str(repository), *place, *args],
-                          capture_output=True, text=True, errors="replace", check=False, env={**os.environ, "GIT_NO_LAZY_FETCH": "1"})
+                          capture_output=True, text=True, errors="replace", check=False)
     if done.returncode != 0:
         raise Stop((done.stderr.strip() or "git failed").splitlines()[-1])
     return done.stdout
@@ -79,6 +80,8 @@ def work_in(repository: Path, scratchpad: Path) -> tuple[str, Path]:
         settings = git(repository, "config", "--includes", "--show-scope", "--name-only", "--list").splitlines()
         if any(line.startswith(("local\tfilter.", "worktree\tfilter.")) for line in settings):
             return "its own settings name a filter, a command that reading its state would run", home
+        if any(line.startswith(("local\t", "worktree\t")) and line.endswith((".promisor", ".partialclone")) for line in settings):
+            return "a partial clone, whose state cannot be read without a fetch", home
         if git(repository, "status", "--porcelain", "--untracked-files=normal", "--ignore-submodules=dirty"):
             return "uncommitted work", home
         if git(repository, "for-each-ref", "refs/stash"):
