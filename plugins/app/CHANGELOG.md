@@ -2,7 +2,7 @@
 
 What a project must act on when it takes a new version of this plugin.
 
-## Unreleased
+## app 0.33.0 — 2027-01-02
 
 - At the very end of a batch, `run-batch` empties its session's scratchpad (#510): builds,
   copies and captures were kept for ever. `clean-scratch.py` keeps and lists a clone that
@@ -76,7 +76,7 @@ What a project must act on when it takes a new version of this plugin.
   found". A report with a 🔴, 🟡, 🔵 or an older fault (ℹ️), and a lane that wrote no report,
   are posted as before. The clean report is printed in the job's log. Where the label cannot be set, the clean report is posted too.
   To take it: nothing in the workflow, whose `pull-requests: write` creates the label. Take
-  `flow`'s next version with it: an older `flow-audit` does not count these reviews.
+  `flow` 0.19.0 with it: an older `flow-audit` does not count these reviews.
 
 ## app 0.32.0 — 2026-12-27
 
