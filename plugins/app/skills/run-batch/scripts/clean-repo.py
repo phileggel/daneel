@@ -99,9 +99,9 @@ def refs(under: str) -> dict[str, str]:
     return found
 
 
-def clean() -> tuple[list[str], list[str]]:
-    """(what was deleted, what is left), one line each."""
-    gone, left = [], []
+def clean() -> list[str]:
+    """Delete, each line printed as it happens; what is left, one line each."""
+    left = []
     top = read("git", "rev-parse", "--show-toplevel").strip()
     here = run("git", "symbolic-ref", "--quiet", "--short", "HEAD").stdout.strip()
     read("git", "fetch", "--quiet", "--prune", "origin")
@@ -135,7 +135,7 @@ def clean() -> tuple[list[str], list[str]]:
             left.append(f"worktree {path}: {why}")
             held.add(name)
         else:
-            gone.append(f"worktree {path}")
+            print(f"deleted: worktree {path}", flush=True)
 
     for name in sorted(branches):
         for where, tips in (("", local), ("origin/", remote)):
@@ -154,18 +154,16 @@ def clean() -> tuple[list[str], list[str]]:
                 if done.returncode:
                     left.append(f"branch {where}{name}: merged, but not deleted: {(done.stderr.strip() or 'no reason given').splitlines()[-1]}")
                 else:
-                    gone.append(f"branch {where}{name} (PR #{number})")
-    return gone, left
+                    print(f"deleted: branch {where}{name} (PR #{number})", flush=True)
+    return left
 
 
 def main() -> int:
     try:
-        gone, left = clean()
+        left = clean()
     except Unread as unread:
         print(f"clean-repo: {unread}", file=sys.stderr)
         return 1
-    for line in gone:
-        print(f"deleted: {line}")
     for line in left:
         print(f"left: {line}")
     if not left:

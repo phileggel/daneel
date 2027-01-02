@@ -868,6 +868,13 @@ print(json.dumps([pull for pull in json.load(open({str(base / 'pulls.json')!r}))
         self.git(self.work, "commit", "-q", "--allow-empty", "-m", "fix: not pushed")
         self.assertEqual(self.clean(3), ["left: main is not even with origin/main"])
 
+    def test_what_was_deleted_before_a_read_fails_is_said(self):
+        self.branch("feat/12-cancel")
+        git = shutil.which("git", path=self.env["PATH"])
+        (Path(self.folder.name) / "bin/git").write_text(f'#!/bin/sh\n[ "$1" = ls-remote ] && exit 1\nexec {git} "$@"\n', encoding="utf-8")
+        (Path(self.folder.name) / "bin/git").chmod(0o755)
+        self.assertEqual(self.clean(1), ["deleted: branch feat/12-cancel (PR #1)"])
+
     def test_when_github_does_not_answer_nothing_is_deleted(self):
         self.branch("feat/12-cancel")
         (Path(self.folder.name) / "bin/gh").write_text("#!/bin/sh\necho 'no network' >&2\nexit 1\n", encoding="utf-8")

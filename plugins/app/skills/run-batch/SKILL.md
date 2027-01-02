@@ -82,7 +82,7 @@ Write the sweep's record to `{record}`, a scratchpad file;
     gh issue create --label batch-audit --title "Batch <date>" --body-file {record}
 
 Then `/flow:flow-audit`, and `{summary}`, a scratchpad file, each section
-written, the last four empty when nothing:
+written, the last four empty when there is nothing:
 
 - `## What a user will notice`: `- **Theme**: what changes (PR #123)`, in the user's words; or "Nothing".
 - `## Repository`: the `left:` lines, each after `- `, or why they were not read.
@@ -108,8 +108,8 @@ labelled `flow` and `owner-asked` (method § 2). Then the rules and
 ADRs changed: each one the owner refuses is filed, `owner-asked`, to put
 the text back.
 
-Take the answered lines off `{summary}`, add `## Since the audit`, one `- opened #123 (S): title` or
-`- closed #123 (S)` each (a parent: no size), and run the page again.
+Take the answered lines off `{summary}` and run the page again: it reads on GitHub what was
+opened and closed since.
 
 The run says last: each issue shipped with its PR, what was left — skipped,
 stopped or not ready — with why, the flow audit's verdict, and the release

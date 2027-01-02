@@ -8,7 +8,8 @@ What a project must act on when it takes a new version of this plugin.
   figures (tickets closed, opened and to decide, the backlog in points, the tokens), what
   went wrong, what the owner decides, what is left in the repository. The report it showed
   stays whole, folded under it. `run-batch` writes the summary (`report --summary`), and
-  writes the page again once the owner has answered, with what was opened and closed since.
+  writes the page again once the owner has answered: the script reads on GitHub what was
+  opened and closed since.
   To take it: nothing. A page asked for without `--summary` does not change.
 - At a batch's end, `batch-end.sh` cleans the repository after its tag (#508). It
   deletes a branch, here and on `origin`, that a merged pull request holds whole, and its

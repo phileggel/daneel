@@ -1537,18 +1537,50 @@ class TheReportPage(View):
             "Tickets to decide": ("2", "not opened yet"), "Backlog": ("90 points", "was 59; ceiling 107"),
             "Tokens": ("200 M", "was 100 M; 90% read again from the cache; CI's not in them")})
 
-    def test_what_moved_since_the_audit_is_in_the_totals(self):
-        text = "## What a user will notice\n\nNothing.\n\n## Possible tickets\n\n## Repository\n\n## Since the audit\n\n- opened #70 (XL): A total is shown twice\n- opened #71 (L)\n- closed #60 (M)\n- closed #12\n"
-        summary, _ = self.summed(text, {"backlog": {**FIGURES["current"]["backlog"], "ceiling": 99}})
+    def since(self, *issues):
+        """GitHub's answer on the issues that moved since the figures' end, 2026-10-10T09:00."""
+        lines = "\n".join(json.dumps({"number": number, "title": title, "createdAt": created, "closedAt": closed, "labels": {"nodes": [{"name": label} for label in labels]},
+                                      "subIssues": {"totalCount": slices}}) for number, title, created, closed, labels, slices in issues)
+        (self.top / "since.jsonl").write_text(lines + "\n" if lines else "", encoding="utf-8")
+        (self.bin / "gh").write_text(f"""#!/bin/sh
+case "$*" in
+"api graphql --paginate -f query="*"-F owner={{owner}} -F repo={{repo}} -f since=2026-10-10T09:00:00+00:00 --jq .data.repository.issues.nodes[]")
+  while IFS= read -r line; do printf '%s\\n' "$line"; done < '{self.top / "since.jsonl"}'; exit ;;
+esac
+exit 1
+""", encoding="utf-8")
+        (self.bin / "gh").chmod(0o755)
+
+    EMPTY = "## What a user will notice\n\nNothing.\n\n## Possible tickets\n\n## Repository\n"
+
+    def test_what_moved_since_the_audit_is_read_from_github_and_is_in_the_totals(self):
+        old, new = "2026-09-01T10:00:00Z", "2026-10-10T10:00:00Z"
+        self.since((70, "A total is shown <twice>", new, None, ["bug", "size:XL"], 0), (71, "No size yet", new, None, ["task"], 0),
+                   (60, "Paid in two parts", old, new, ["size:S"], 0), (12, "A parent", old, new, ["size:XL"], 3),
+                   (26, "Closed in the batch, talked of since", old, "2026-10-06T10:00:00Z", ["size:L"], 0), (62, "Batch", new, None, ["batch-audit"], 0))
+        left = {**FIGURES["leftovers"], "parents_all_slices_closed": [12, 13]}
+        summary, _ = self.summed(self.EMPTY, {"backlog": {**FIGURES["current"]["backlog"], "ceiling": 63}}, leftovers=left)  # 59 + the owner's L
         cards = self.cards(summary)
         self.assertEqual(cards["Tickets closed"], ("2", "1 done, 1 since the audit"))
         self.assertEqual(cards["Tickets opened"], ("4", "1 asked by the owner, 1 by the agent, 2 since the audit"))
         self.assertEqual(cards["Tickets to decide"], ("0", ""))
-        self.assertEqual(cards["Backlog"], ("100 points", "was 59; ceiling 99, over it"))  # 90 + 8 + 4 - 2
+        self.assertEqual(cards["Backlog"], ("99 points", "was 59; ceiling 73, over it"))  # 90 + 8 + 2 - 1; 63 + 8 + 2
+        self.assertIn("<h3>Since the audit</h3><ul><li>opened #70: A total is shown &lt;twice&gt;</li><li>opened #71: No size yet</li>"
+                      "<li>closed #60: Paid in two parts</li><li>closed #12: A parent</li></ul>", summary)
         self.assertIn('<p class="none">No ticket.</p>', summary)
         self.assertNotIn("class=ask", summary)
-        left = {**FIGURES["leftovers"], "parents_all_slices_closed": [12, 13]}
-        self.assertIn("<li>Open issues whose slices are all closed: #13</li>", self.summed(text, leftovers=left)[0])
+        self.assertIn("<li>Open issues whose slices are all closed: #13</li>", summary)
+
+    def test_a_ceiling_the_project_s_target_sets_stays_until_what_was_asked_passes_it(self):
+        self.since((70, "One more", "2026-10-10T10:00:00Z", None, ["size:L"], 0))
+        self.assertEqual(self.cards(self.summed(self.EMPTY)[0])["Backlog"], ("94 points", "was 59; ceiling 107"))
+
+    def test_when_github_does_not_answer_the_page_says_its_figures_stop_at_the_audit(self):
+        self.assertIn("the figures stop at it", self.summed()[0])
+        self.since()
+        summary, _ = self.summed()
+        self.assertNotIn("the figures stop at it", summary)
+        self.assertNotIn("Since the audit", summary)
 
     def test_tokens_that_are_missing_or_partial_are_not_measured(self):
         for tokens in (None, {"unknown": "no record"}, {"by_kind": [self.TOKENS], "partial_from": "2026-10-05T00:00:00+00:00"},
@@ -1571,7 +1603,7 @@ class TheReportPage(View):
 
     def test_a_summary_the_page_would_drop_or_miscount_is_refused(self):
         for old, new, said in (("## Possible tickets", "## Tickets", '"Tickets" is no section of it'), ("## To look at", "## Possible tickets", '"Possible tickets" is no section of it, or is there twice'),
-                               ("## Repository", "### Repository", 'has no section "Repository"'), ("## What a user", "What a user", '"What a user will notice" is no section'), ("## Other questions\n\n- **#60**: close it?", "## Since the audit\n\n- opened 60 (S)", '"- opened 60 (S)" is not'),
+                               ("## Repository", "### Repository", 'has no section "Repository"'), ("## What a user", "What a user", '"What a user will notice" is no section'), ("- The total is shown twice\n  on a phone.\n- A date is shown as stored.", "+ The total is shown twice.", "holds text and no item"),
                                ("## Possible tickets", "## Other questions", "is there twice")):
             (self.top / "summary.md").write_text(self.SUMMARY.replace(old, new), encoding="utf-8")
             (self.top / "flow-audit.json").write_text(json.dumps(FIGURES), encoding="utf-8")

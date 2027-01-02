@@ -47,8 +47,9 @@
       `current.since`. Where the checkout holds no such commit, the part says so.
       `--summary <text>` opens the page with what the owner reads, all the rest folded
       after it: the Markdown's sections (`## What a user will notice`, `## Possible
-      tickets` and `## Repository`, required; `## To look at`, `## Other questions`, `## Since the audit`),
-      five figures counted here, and what is left in the repository.
+      tickets` and `## Repository`, required; `## To look at`, `## Other questions`), five figures
+      counted here, the issues opened and closed since the measure, which GitHub is asked for,
+      and what is left in the repository.
       The page is read and answered in chat; it is no record: the audit's issue is.
 
 A rule is known by its ID: capital letters, a hyphen, digits (`ORD-120`), or one to four
@@ -1174,9 +1175,23 @@ LEFT_ON_THE_PROJECT = (("in_flight", "In progress or In review on the Project"),
 
 # The summary a batch's end opens with: its sections, the first three never left out.
 NOTICED, TO_DECIDE, LOCAL = "what a user will notice", "possible tickets", "repository"
-WRONG, OTHERS, SINCE = "to look at", "other questions", "since the audit"
-MOVED = re.compile(r"[-*] (opened|closed) #\d+(?: \((S|M|L|XL)\))?(?::.*)?")
-WEIGHTS = {"S": 1, "M": 2, "L": 4, "XL": 8}  # as `/flow:backlog` weighs a size
+WRONG, OTHERS = "to look at", "other questions"
+WEIGHTS = {"size:S": 1, "size:M": 2, "size:L": 4, "size:XL": 8}  # as `/flow:backlog` weighs an issue
+UNSIZED = 2
+SINCE_QUERY = """
+query($owner: String!, $repo: String!, $since: DateTime!, $endCursor: String) {
+  repository(owner: $owner, name: $repo) {
+    issues(first: 100, after: $endCursor, filterBy: {since: $since}) {
+      pageInfo { hasNextPage endCursor }
+      nodes {
+        number title createdAt closedAt
+        labels(first: 20) { nodes { name } }
+        subIssues { totalCount }
+      }
+    }
+  }
+}
+"""
 
 
 def read_summary(text: str) -> dict[str, list[str]]:
@@ -1184,16 +1199,43 @@ def read_summary(text: str) -> dict[str, list[str]]:
     held: dict[str, list[str]] = {}
     for heading, lines in audit_sections(text.splitlines()):
         key = heading.lower()
-        if key not in (NOTICED, TO_DECIDE, LOCAL, WRONG, OTHERS, SINCE) or key in held:
+        if key not in (NOTICED, TO_DECIDE, LOCAL, WRONG, OTHERS) or key in held:
             raise Refused(f'the summary: "{heading or lines[0].strip()}" is no section of it, or is there twice')
         held[key] = lines
     for key in (NOTICED, TO_DECIDE, LOCAL):
         if key not in held:
             raise Refused(f'the summary has no section "{key.capitalize()}"')
-    for line in held.get(SINCE, []):
-        if line.strip() and not MOVED.fullmatch(line.rstrip()):
-            raise Refused(f'the summary: "{line.strip()}" is not `- opened #<n> (<size>): <title>` or `- closed #<n> (<size>)`, a parent without its size')
+    if any(line.strip() for line in held[TO_DECIDE]) and not items(held[TO_DECIDE]):
+        raise Refused('the summary: "Possible tickets" holds text and no item: one line that starts with `- ` per ticket')
     return held
+
+
+def moved_since(until: datetime | None) -> dict[str, list[dict]] | None:
+    """The issues opened and closed since the measure's end, as GitHub has them now, parents and
+    audits apart; each with its `number`, `title` and `weight`. None: GitHub did not answer."""
+    if until is None:
+        return None
+    try:
+        asked = subprocess.run(["gh", "api", "graphql", "--paginate", "-f", f"query={SINCE_QUERY}", "-F", "owner={owner}", "-F", "repo={repo}",
+                                "-f", f"since={until.isoformat()}", "--jq", ".data.repository.issues.nodes[]"],
+                               capture_output=True, text=True, check=False, timeout=60)
+        found = [json.loads(line) for line in asked.stdout.splitlines()] if asked.returncode == 0 else None
+    except (OSError, subprocess.TimeoutExpired, ValueError):
+        return None
+    if found is None:
+        return None
+    moved: dict[str, list[dict]] = {"opened": [], "closed": []}
+    for issue in found:
+        labels = [label["name"] for label in issue["labels"]["nodes"]]
+        if NOT_WORK in labels:
+            continue
+        parent = issue["subIssues"]["totalCount"] > 0
+        weight = max((WEIGHTS[label] for label in labels if label in WEIGHTS), default=UNSIZED)
+        for way, key in (("opened", "createdAt"), ("closed", "closedAt")):
+            when = moment(issue[key]) if issue[key] else None
+            if when and when > until:
+                moved[way].append({"number": issue["number"], "title": issue["title"], "weight": 0 if parent else weight, "parent": parent})
+    return moved
 
 
 def gather_report(figures: Path, audit: Path | None, summary: Path | None = None) -> dict:
@@ -1461,11 +1503,10 @@ def millions(value: int) -> str:
     return f"{value / 1e6:,.0f} M" if value >= 10e6 else f"{value / 1e6:,.1f} M"
 
 
-def render_figures(document: dict, summary: dict[str, list[str]]) -> str:
-    """The five figures of the summary; what was opened and closed since the audit is counted in."""
+def render_figures(document: dict, summary: dict[str, list[str]], moved: dict[str, list[dict]] | None) -> str:
+    """The five figures of the summary; what was opened and closed since the measure is counted in."""
     current, backlog = document["current"], at(document["current"], "backlog")
-    since = [found for line in summary.get(SINCE, []) if (found := MOVED.fullmatch(line.rstrip())) and found[2]]  # a parent is in no figure
-    opened, closed = ([one for one in since if one[1] == way] for way in ("opened", "closed"))
+    opened, closed = ([one for one in (moved or {}).get(way, []) if not one["parent"]] for way in ("opened", "closed"))
 
     def counted(way: str, groups: tuple[tuple[str, str], ...], after: int) -> tuple[str, str]:
         held = [(at(backlog, way, key), name) for key, name in groups]
@@ -1477,7 +1518,12 @@ def render_figures(document: dict, summary: dict[str, list[str]]) -> str:
     start, end, ceiling = (at(backlog, key) for key in ("at_start", "at_end", "ceiling"))
     weight = (MISSING, "")
     if isinstance(end, int):
-        end += sum(WEIGHTS[one[2]] * (1 if one[1] == "opened" else -1) for one in since)
+        more = sum(one["weight"] for one in opened)
+        end += more - sum(one["weight"] for one in closed)
+        # What is opened once the batch has ended is the owner's or waived: it raises the ceiling as it weighs.
+        asked = [one.get("size") for key in ("owner", "waived") for one in at(backlog, "added", key) or [] if isinstance(one, dict)]
+        if isinstance(ceiling, int) and isinstance(start, int):
+            ceiling = max(ceiling, start + sum(WEIGHTS.get(f"size:{size}", UNSIZED) for size in asked) + more)
         over = isinstance(ceiling, int) and end > ceiling
         weight = (f"{end:,} points", f"was {figure(start)}; ceiling {figure(ceiling)}" + (', <span class="warn">over it</span>' if over else ""))
     now, before = tokens_of(current), tokens_of(document.get("previous"))
@@ -1497,9 +1543,9 @@ def render_figures(document: dict, summary: dict[str, list[str]]) -> str:
                                          for name, value, detail in cards) + "</div>"
 
 
-def render_summary(document: dict, summary: dict[str, list[str]]) -> str:
+def render_summary(document: dict, summary: dict[str, list[str]], moved: dict[str, list[dict]] | None) -> str:
     """What the owner reads of a batch's end; its whole report is folded after it."""
-    out = ["<h2>What a user will notice</h2>", render_text(summary[NOTICED]), "<h2>In figures</h2>", render_figures(document, summary)]
+    out = ["<h2>What a user will notice</h2>", render_text(summary[NOTICED]), "<h2>In figures</h2>", render_figures(document, summary, moved)]
     red = failed_on_main(document["current"])
     wrong = render_text(summary[WRONG]) if any(line.strip() for line in summary.get(WRONG, [])) else ""
     if not wrong and isinstance(red, list) and red:
@@ -1513,14 +1559,17 @@ def render_summary(document: dict, summary: dict[str, list[str]]) -> str:
         out.append('<p class="none">No ticket.</p>')
     if any(line.strip() for line in summary.get(OTHERS, [])):
         out.append("<h3>Other questions</h3>" + render_text(summary[OTHERS]))
-    if any(line.strip() for line in summary.get(SINCE, [])):
-        out.append("<h3>Since the audit</h3>" + render_text(summary[SINCE]))
-    return "".join(out) + "<h2>Repository</h2>" + render_repository(document, summary)
+    lines = [f"<li>{way} #{one['number']}: {esc(one['title'])}</li>" for way in ("opened", "closed") for one in (moved or {}).get(way, [])]
+    if moved is None:
+        out.append('<p class="warn">GitHub did not say what was opened and closed since the audit: the figures stop at it.</p>')
+    elif lines:
+        out.append("<h3>Since the audit</h3><ul>" + "".join(lines) + "</ul>")
+    gone = {one["number"] for one in (moved or {}).get("closed", [])}
+    return "".join(out) + "<h2>Repository</h2>" + render_repository(document, summary, gone)
 
 
-def render_repository(document: dict, summary: dict[str, list[str]]) -> str:
+def render_repository(document: dict, summary: dict[str, list[str]], closed: set[int]) -> str:
     """What the audit's measure found left on GitHub and on the Project, but the issues closed since, and what the cleaning left here; one line when it is nothing."""
-    closed = {int(found[1]) for line in summary.get(SINCE, []) if (found := re.match(r"[-*] closed #(\d+)", line))}
     places = [(at(document, "leftovers"), LEFT), (at(document, "leftovers", "project"), LEFT_ON_THE_PROJECT)]
     found = []
     for place, kinds in places:
@@ -1775,7 +1824,7 @@ def main(argv: list[str] | None = None) -> int:
             heading, changed = "Rules and ADRs changed in the batch", render_batch_rules(found["figures"]["current"].get("since")) if args.rules else ""
             if found["summary"] is not None:
                 folded = ([(heading, changed)] if changed else []) + [("Full report", body)]
-                body = render_summary(found["figures"], found["summary"]) + "".join(
+                body = render_summary(found["figures"], found["summary"], moved_since(moment(found["figures"]["current"].get("until")))) + "".join(
                     f'<details class="full"><summary>{name}</summary>{held}</details>' for name, held in folded)
             elif changed:
                 body += f"<h2>4. {heading}</h2>{changed}"

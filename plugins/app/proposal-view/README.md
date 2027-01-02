@@ -257,7 +257,6 @@ table is refused.
 | `Repository` | What the cleaning left on this machine; empty when it left nothing |
 | `To look at` | What went wrong; without it, the page names the runs that failed on `main`, if any |
 | `Other questions` | The audit's questions on tickets that exist |
-| `Since the audit` | Once the owner has answered: `- opened #12 (S): <title>` or `- closed #12 (S)`, one line each; a parent has no size, since it weighs nothing |
 
 After the first section, five figures, which the script counts:
 
@@ -268,9 +267,11 @@ After the first section, five figures, which the script counts:
   at a glance, with the share read again from the cache, which costs less. CI's are not in
   them. Records that are missing or start too late give "not measured".
 
-`Since the audit` is counted in the first two and in the backlog, so the page written after
-the answers gives the real totals. A
-parent counts in none. The summary ends with what is left on this machine, on GitHub and on
+The script asks GitHub for the issues opened and closed since the measure's end, lists them
+under **Since the audit** and counts them in the first two figures and in the backlog, whose
+ceiling they raise. So the page written again after the owner's answers gives the real
+totals. A parent is listed, and is in no figure. Without an answer from GitHub, the page says that its
+figures stop at the audit. The summary ends with what is left on this machine, on GitHub and on
 the Project. Then come two folded parts: the rules and ADRs the batch changed (with `--rules`), and
 the full report below.
 
@@ -295,7 +296,7 @@ written. A changed rule stops no pull request, so this is where the owner reads 
 before and after.
 
 The audit's other sections are folded under them. Every figure is read from the
-document: no agent writes one, except what was opened and closed since. A figure the document does not hold shows as "not in the
+document or from GitHub: no agent writes one. A figure the document does not hold shows as "not in the
 figures", and a section the audit lacks is named; a file that is not the measure's
 document is refused. The page is static: the owner reads it and answers in chat. It is
 no record: the comment on the batch's `batch-audit` issue is.
