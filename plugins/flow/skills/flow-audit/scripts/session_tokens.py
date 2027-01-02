@@ -14,8 +14,6 @@ zero, and stops nothing.
   and a session several batches.
 - The records are deleted after a time: `partial_from` is the date of the oldest one left
   when it is later than the window's start.
-- Not in the `/code-review` row, each under its `agentType` instead: the agents it starts
-  itself, and a run from a session with no terminal (`claude -p`), whose record has no name.
 - Not in them: the reviewers that run in CI, and a session run from another folder or
   another machine.
 """
@@ -45,11 +43,9 @@ def records_folder(root: Path) -> Path:
 
 
 def kind_of(file: Path) -> str:
-    """The kind of agent a file of `subagents/` records, as its `.meta.json` names it. Claude
-    Code runs its own `/code-review` as a general agent of that name: it is told apart."""
+    """The kind of agent a file of `subagents/` records, as its `.meta.json` names it."""
     try:
-        record = json.loads(file.with_suffix(".meta.json").read_text(encoding="utf-8"))
-        kind = "/code-review" if record.get("name") == "code-review" else record.get("agentType")
+        kind = json.loads(file.with_suffix(".meta.json").read_text(encoding="utf-8")).get("agentType")
     except (OSError, ValueError, AttributeError):
         kind = None
     return kind if isinstance(kind, str) else "unknown kind"

@@ -4,8 +4,6 @@ What a project must act on when it takes a new version of this plugin.
 
 ## Unreleased
 
-- `/flow:flow-audit` counts Claude Code's `/code-review` apart (#483): its tokens, and the
-  findings graded in a line that names it. To take it: nothing.
 - `/flow:flow-audit` asks of each defect of the batch whether a script could have found it
   with no judgement (#489). If one of the plugins' scripts missed it, or refused good code,
   or if none looks for it, the audit files an issue on the plugins' repository, or adds the

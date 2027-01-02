@@ -392,9 +392,20 @@ class ArchCheck(unittest.TestCase):
                                  "use crate::use_cases::shared::Clock;\nuse crate::use_cases::refund::RefundOrchestrator;\n"
                                  "// use crate::use_cases::refund::Other;\n"
                                  "#[cfg(test)]\nuse crate::use_cases::refund::fake;\n")
+        tests = "src-tauri/src/use_cases/checkout/orchestrator_tests.rs"
+        self.write(tests, "use super::*;\nuse crate::use_cases::{\n    checkout::Cart,\n    refund::RefundOrchestrator,\n};\n")
+        self.write("src-tauri/tests/refund_flow.rs", "use acme::use_cases::refund::RefundOrchestrator;\n")     # a flow test is no use case's
         self.write("src-tauri/src/use_cases/mod.rs", "pub mod checkout;\npub use crate::use_cases::refund::RefundOrchestrator;\n")   # no use case
-        self.assert_fails(
-            f"{orchestrator}:4: the use case `checkout` names the use case `refund`: a use case imports contexts, never another use case (BE-3)")
+        message = "the use case `checkout` names the use case `refund`: a use case imports contexts, never another use case (BE-3)"
+        self.assert_fails(f"{orchestrator}:4: {message}", f"{orchestrator}:7: {message}", f"{tests}:2: {message}")
+
+    def test_be_3_a_test_that_moves_to_its_sibling_file_keeps_the_use_case_it_names(self):
+        file = "src-tauri/src/use_cases/checkout/orchestrator.rs"
+        held = "use crate::use_cases::refund::RefundOrchestrator;\n"
+        self.on_main(file, "pub fn pay() {}\n\n#[cfg(test)]\nmod tests {\n    " + held + "}\n")
+        self.write(file, 'pub fn pay() {}\n\n#[cfg(test)]\n#[path = "orchestrator_tests.rs"]\nmod tests;\n')
+        self.write(file.replace(".rs", "_tests.rs"), held)
+        self.assert_passes()
 
     def test_be_19_an_orchestrator_and_a_service_name_no_sqlx_and_no_concrete_repository(self):
         orchestrator = "src-tauri/src/use_cases/checkout/orchestrator.rs"
@@ -649,8 +660,14 @@ class ArchCheck(unittest.TestCase):
                           '    assert_eq!(order.note, "never unwrap() here");\n'
                           "    assert!(order.lines().unwrap_or_default().is_empty());\n}\n")
         self.write(flow, '#[test]\nfn a_shipped_order_is_kept() {\n    assert!(find(1).expect("an order").shipped);\n}\n')
+        several = "src-tauri/src/context/order/domain/refund_tests.rs"
+        self.write(several, "fn a_refund_is_refused<'a>() {\n    assert_eq!(\n        to_value(refund())\n            .unwrap(),\n        json!({})\n    );\n"
+                            "    assert_eq!(\n        refused.unwrap_err(),\n        Refusal::Late\n    );\n"
+                            "    assert!(matches!(\n        refund, // never unwrap() here\n        Ok(_)\n    ));\n    let order = load().unwrap();\n"
+                            '    assert_eq!(text, r#"a ( "quoted" .unwrap()"#);\n    let other = load().unwrap();\n'
+                            "    assert_eq!(sign, '(');\n    let last = load().expect(\"one\");\n}\n")
         message = "an `unwrap()` or an `expect()` inside an assertion: bind the value on the line before (TE-12)"
-        self.assert_fails(f"{tests}:4: {message}", f"{flow}:3: {message}")
+        self.assert_fails(f"{tests}:4: {message}", f"{several}:2: {message}", f"{several}:7: {message}", f"{flow}:3: {message}")
 
     def test_te_16_a_before_each_takes_a_block_body(self):
         test = "src/features/order/order_list/OrderList.test.tsx"

@@ -1370,10 +1370,6 @@ def render_report(found: dict) -> tuple[str, str]:
         out.append(table(["Lane", "Reports", "🔴 and 🟡 findings", *(name for _, name in GRADES)], [
             [esc(str(lane)), figure(at(held, "reports")), figure(at(held, "findings")), *(figure(at(held, grade)) for grade, _ in GRADES)]
             for lane, held in lanes.items()]))
-    local = at(document, "lanes", "code_review")
-    if isinstance(local, dict) and any(local.values()):
-        out.append("<h3>/code-review, on the machine</h3>" + table([name for grade, name in GRADES if grade in local], [
-            [figure(local[grade]) for grade, _ in GRADES if grade in local]]))
     cut = at(document, "lanes", "cut")
     if isinstance(cut, list) and cut:
         out.append(f'<p class="warn">GitHub gave the comments of {numbers(cut)} in part: the figures above may be short.</p>')

@@ -51,7 +51,7 @@ class RuleLanes(unittest.TestCase):
     def test_no_lane_judges_a_rule_that_a_script_decides(self):
         """Daneel ticket #484: only what a script does not see is left to a lane."""
         whole = {rule for rule, part in by_script().items() if not part}
-        self.assertEqual(len(whole), 14)
+        self.assertEqual(len(whole), 12)
         for lane in LANES:
             for name in ("Its rules", "Red", "Blue", "Not here"):
                 with self.subTest(lane=lane, entry=name):

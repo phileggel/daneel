@@ -40,7 +40,6 @@ allowed-tools:
   - Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/review-lanes.sh)
   - Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/review-lanes.sh *)
   - Bash(python3 ${CLAUDE_PLUGIN_ROOT}/proposal-view/proposal-view.py rules *)
-  - Skill(code-review *)
 ---
 
 # Skill — `run-entry`
@@ -66,7 +65,7 @@ Settings (`.claude/daneel.json`): the Project is `plan-batch.owner` and `.number
 - **No argument**: `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/project.py next` names the item
   that resumes (In progress or In review, without `needs-owner`, with an open PR); else
   it lists the Queued items in row order: take the first ready. Exit 1, here
-  as below: stop and report the reason.
+  as below: refused, the reason printed; stop and report.
 - **Issue**, named (`#123`) or taken: read by `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/issue.py 123`
   alone; one with an open PR resumes.
 - **Resume**: `gh pr list --state open --json number,headRefName` has its branch
@@ -84,7 +83,7 @@ Before the branch and the item's move (loop § 2), in order:
 
 1. What the user sees changes and `Design` is not `validated`: `/app:design-proposal <id>`.
    `Design` is `validated`, with `design-proposal.repo` and `.views` set:
-   `/app:design-proposal <id> promote`.
+   `/app:design-proposal <id> promote` (it pushes nothing when done or when the issue has no proposal).
 2. The spec changes, or `spec-proposal.repo` is set: `/app:spec-proposal <id>`.
 3. The issue has no `## Software design` comment: `/app:software-design <id>`, which says
    when the ticket is not concerned.
@@ -102,7 +101,8 @@ Under `/app:run-batch` they ran at its start. On a no, stop.
 
 ## Step 3 — Acceptance first
 
-- Every Done-when clause becomes a failing test, confirmed red, unless no test can prove it (loop § 1). A clause the agent cannot run: method § 1.
+- Every Done-when clause becomes a failing test, confirmed red, unless no test can prove it (loop § 1). A clause the agent cannot run: method § 1 (an
+  E2E scenario when it needs the real window).
 
 ## Step 4 — Implement
 
@@ -123,12 +123,9 @@ Launch together exactly the lanes `bash ${CLAUDE_PLUGIN_ROOT}/scripts/branch.sh 
 (lane `x` is `app:reviewer-x`, except `spec`, `adr`: `app:x-reviewer`), and `app:spec-checker` once when the branch touches or names a
 spec, or adds or changes a `#[tauri::command]`. `app:spec-checker` gets the ticket's Spec IDs, if any. Grading and re-reviewing fixes: loop § 5.
 
-With them, once per branch, the Skill tool runs `code-review` at `medium`, graded as a lane, its
-PR lines naming `/code-review`. Unavailable: the PR body says so.
-
 ## Step 7 — Commit
 
-One commit: `git add <path>`, `git commit -m <title>`.
+One commit (the commit rules): `git add <path>`, `git commit -m <title>`.
 
 ## Step 8 — PR and checks
 
@@ -153,7 +150,7 @@ One commit: `git add <path>`, `git commit -m <title>`.
   `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/project.py slice <the slice's number> 123`.
 - **A rule or an ADR created or removed** (loop § 2):
   `python3 ${CLAUDE_PLUGIN_ROOT}/proposal-view/proposal-view.py rules --since origin/main --out {page}`,
-  `{page}` a scratchpad file, lists what waits; ask the owner. Yes: a
+  `{page}` a scratchpad file, shows it and lists what waits; ask the owner. Yes: a
   comment on the issue (a plain request: the PR), then a PR body line per key listed:
   the key, `validated`, that `#NN`. No: out of the branch. `merge.py` refuses otherwise.
 
