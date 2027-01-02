@@ -10,9 +10,10 @@
 # Refused (exit 1, the reason printed, nothing tagged): `main` is not checked out and even
 # with `origin/main`; a batch ended already at this commit (a `batch/*` tag, a release cut
 # on one, any release of a project with no `batch/*` tag: `flow`'s `batch-ends.sh` counts
-# these the same way); the Project is set and cannot be read; a tag already holds its
-# Batch (the fix is printed: another Batch for the items of the batch that ends), or its
-# Batch is no tag name.
+# these the same way); `main` is red now, or its runs cannot be read (`main-state.py`: the
+# last finished run counts, one in progress is not waited for); the Project is set and
+# cannot be read; a tag already holds its Batch (the fix is printed: another Batch for the
+# items of the batch that ends), or its Batch is no tag name.
 #
 # Use, from the project's checkout:   bash <skill>/scripts/batch-end.sh
 set -euo pipefail
@@ -35,6 +36,10 @@ if [ -n "$ended" ]; then
     exit 1
 fi
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+if ! python3 "$here/../../../scripts/main-state.py"; then
+    echo "batch-end: nothing is tagged" >&2
+    exit 1
+fi
 if ! board=$(python3 "$here/../../../scripts/project.py" batch --name); then
     echo "batch-end: the batch's name could not be read from the Project; nothing is tagged" >&2
     exit 1

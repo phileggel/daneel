@@ -916,6 +916,7 @@ class RulesValidated(unittest.TestCase):
             unittest.mock.patch.object(merge.subprocess, "run", return_value=listed),
             unittest.mock.patch.object(merge, "gh", return_value=body) as gh,
             unittest.mock.patch.object(merge, "merge_method", return_value=["--rebase"]),
+            unittest.mock.patch.object(merge, "ensure_target_not_red") as state,
             contextlib.redirect_stderr(io.StringIO()),
         ):
             with self.assertRaises(SystemExit):
@@ -928,6 +929,7 @@ class RulesValidated(unittest.TestCase):
             self.assertEqual(merge.land_guarded("work", "main", "def5678", "abc1234", {}), 7)
             self.assertEqual([call.args for call in gh.call_args_list],
                              [("pr", "view", "7", "--json", "body", "--jq", ".body"), ("pr", "merge", "7", "--rebase", "--match-head-commit", "abc1234")])
+            state.assert_called_once_with(7, "main")
 
     def test_what_cannot_be_read_refuses(self):
         refused, said, _, gh = self.guard("", listing=1)
@@ -937,6 +939,40 @@ class RulesValidated(unittest.TestCase):
         refused, said, _, _ = self.guard("B45\n", read=1)
         self.assertTrue(refused)
         self.assertIn("Could not read the body of PR #7", said)
+
+
+class RedTarget(unittest.TestCase):
+    """`main-state.py` answers; what merge.py does of its answer, up to the merge command."""
+
+    def land(self, code, said=""):
+        answer = subprocess.CompletedProcess([], code, stdout="", stderr=said)
+        err = io.StringIO()
+        with (
+            unittest.mock.patch.object(merge, "ensure_checks_green", return_value=(7, "abc1234")),
+            unittest.mock.patch.object(merge, "ensure_findings_graded"),
+            unittest.mock.patch.object(merge, "ensure_rules_validated"),
+            unittest.mock.patch.object(merge, "merge_method", return_value=["--rebase"]),
+            unittest.mock.patch.object(merge.subprocess, "run", return_value=answer) as run,
+            unittest.mock.patch.object(merge, "gh", return_value=subprocess.CompletedProcess([], 0, "", "")) as gh,
+            contextlib.redirect_stderr(err),
+        ):
+            try:
+                merge.land_guarded("work", "main", "def5678", "abc1234", {})
+            except SystemExit as stop:
+                self.assertEqual(stop.code, 1)
+        self.assertTrue(merge.STATE.is_file())
+        self.assertEqual(run.call_args.args[0][1:], [str(merge.STATE), "--branch", "main", "--fixed-by", "7"])
+        return [call.args for call in gh.call_args_list], err.getvalue()
+
+    def test_a_green_target_or_its_fix_merges(self):
+        self.assertEqual(self.land(0)[0], [("pr", "merge", "7", "--rebase", "--match-head-commit", "abc1234")])
+
+    def test_a_red_or_unreadable_target_stops_before_github_merges(self):
+        for code in (1, 2):
+            calls, said = self.land(code, "main is red: Quality\nfix the cause\n")
+            self.assertEqual(calls, [])
+            self.assertIn("main is red: Quality", said)
+            self.assertIn("fix the cause", said)
 
 
 class Settings(unittest.TestCase):

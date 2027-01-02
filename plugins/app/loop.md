@@ -85,8 +85,8 @@ only what `/app:run-entry` names. Every app's harness holds at least:
 - the reviewers (`review.yml`), one check per lane the diff touches, any 🔴 failing;
 - commit hygiene: a conventional title, no trailer;
 - dependency advisories (`security-audit.yml`), weekly;
-- the merge guard: run-entry's `merge.py`, every required check green and every CI 🔴
-  and 🟡 graded.
+- the merge guard: run-entry's `merge.py`: required checks green, `main` not red, each
+  CI 🔴/🟡 graded.
 
 ## 4. The right way to code
 
