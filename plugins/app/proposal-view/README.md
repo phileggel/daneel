@@ -309,7 +309,7 @@ The blocks by ticket follow a page written by hand for a project's gate on 2027-
 owner read this script's page of the same change the same day, 22 scenarios of four
 tickets, as an artifact, and chose it. From 2026-12-12 to that day, of 56 tries to attach a page
 in four projects, the 49 from a scratchpad were accepted and the 7 from another folder
-refused. The same page with three images and a diagram was then drawn by claude.ai, and
+refused. On 2027-01-02 the same page, with three images and a diagram, was drawn by claude.ai, and
 the owner's comment on the diagram read back by the session.
 
 Diagrams: on 2026-12-05 the owner read a page that held this bundle (`mermaid.min.js` of

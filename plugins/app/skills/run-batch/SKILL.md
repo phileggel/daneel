@@ -55,8 +55,8 @@ Before any item starts (method § 2), in order:
    `python3 ${CLAUDE_PLUGIN_ROOT}/proposal-view/proposal-view.py mocks --out {page} {out}`.
 2. `/app:spec-proposal` for each item whose Spec is `needed`. None asks before one page
    shows every `{draft}`:
-   `python3 ${CLAUDE_PLUGIN_ROOT}/proposal-view/proposal-view.py diff --first {scenarios} --for 123,124 --out {page} {draft123} {draft124}`,
-   drafts in the tickets' order, plus the skill's `--images <png>`.
+   `python3 ${CLAUDE_PLUGIN_ROOT}/proposal-view/proposal-view.py diff --first {scenarios} --for 123,124 --out {page} {draft}`,
+   each draft folder once, in the tickets' order, and `--images <png>` per screen changed after its mock's yes.
 3. `/app:software-design` once, with every remaining item.
 4. What the decision scan leaves open, one question at a time.
 
@@ -65,14 +65,14 @@ Write each answer on its issue. An item not validated goes back to Ready
 
 ## Step 3 — Run the items
 
-For each remaining ready item, in order: `/app:run-entry #123` (prepare the
-next while one waits, loop § 7).
+For each remaining ready item, in order: `/app:run-entry #123` (the next may be
+prepared while one waits, loop § 7).
 
 Stop, and say where, when `/app:run-entry` stops by its own rules (method § 4). An item not ready is named and skipped.
 
 ## Step 4 — End the batch
 
-When every item has been run, skipped or stopped on (method § 5):
+When every item is run, skipped or stopped (method § 5):
 the batch sweep (loop § Batch sweep) and the project's batch-end checks, their
 findings listed. Then, on the final `main`:
 
@@ -94,7 +94,7 @@ Then the release due:
 
     python3 ${CLAUDE_PLUGIN_ROOT}/skills/release/scripts/release.py --preview
 
-Exit 0: one is due, printed. Exit 3: none.
+Exit 0: one is due. Exit 3: none.
 
 Then the repository, one call each:
 
@@ -105,7 +105,7 @@ Then the repository, one call each:
     git worktree list
 
 Clean: nothing uncommitted or untracked, `main` checked out and even with
-`origin/main`, no other branch, no stash, no other worktree. Repair nothing.
+`origin/main`, no other branch or worktree, no stash. Repair nothing.
 
 ## Step 5 — The owner's answers, then the closing brief, last
 
@@ -117,9 +117,9 @@ the text back.
 
 The run says last: what shipped (each issue with
 its PR), what a user notices (the `feat` and `fix` titles, or "nothing"), what
-was filed during the run, what was left — skipped, stopped or not ready — with why, the
+was filed, what was left — skipped, stopped or not ready — with why, the
 flow audit's verdict, the repository's checks (each ✅ or what it found), and the release
-that is due (its version, its `feat` and `fix` titles) or "none".
+due (its version, its `feat` and `fix` titles) or "none".
 
 ## Rules
 
