@@ -60,6 +60,14 @@ class SqlCheck(unittest.TestCase):
         """A comment's and a quoted string's words are not SQL; an indexed foreign key is fine."""
         self.assertEqual(self.check(CLEAN), "No finding.\n")
 
+    def test_a_required_column_that_may_be_null_is_a_warning(self):
+        out = self.check("CREATE TABLE IF NOT EXISTS a (\n    id TEXT PRIMARY KEY,\n    name TEXT,\n    created_at TEXT NOT NULL,\n    status TEXT DEFAULT 'new',\n    note TEXT\n);\n")
+        self.assertEqual(out, f"{ONE}\n- 🟡 line 3 — `a.name` may be null: `NOT NULL`\n- 🟡 line 5 — `a.status` may be null: `NOT NULL`\n")
+
+    def test_an_added_column_is_read_for_it_too(self):
+        out = self.check("ALTER TABLE a ADD COLUMN status TEXT;\nALTER TABLE a ADD COLUMN name TEXT NOT NULL DEFAULT '';\n")
+        self.assertEqual(out, f"{ONE}\n- 🟡 line 1 — `a.status` may be null: `NOT NULL`\n")
+
     def test_a_table_or_an_index_without_if_not_exists_is_a_warning(self):
         out = self.check(CLEAN.replace("TABLE IF NOT EXISTS", "TABLE").replace("INDEX IF NOT EXISTS", "INDEX"))
         self.assertEqual(out, f"{ONE}\n- 🟡 line 2 — `CREATE TABLE orders` without `IF NOT EXISTS`\n"

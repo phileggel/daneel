@@ -18,7 +18,8 @@
   BE-7   a struct, or an enum with data, that a `#[tauri::command]` takes, or that one it
          takes holds at any depth, derives `Deserialize` without
          `#[serde(deny_unknown_fields)]`; a tuple struct has no field to name,
-         and serde refuses the two together on a type that has a `flatten` field
+         and serde refuses the attribute on a type that has a `flatten` field and on the one it
+         flattens; what a `State<…>` holds is the app's
   BE-8   an `api.rs` returns `Result<_, String>`, `Result<_, anyhow::Error>` or
          `anyhow::Result`, imported or not; what it takes as a parameter is not read
   BE-19  a file of `use_cases/`, or of a context's `application/`, names `sqlx`,
@@ -598,8 +599,9 @@ def be_7(files: dict[str, str]) -> Found:
             types.setdefault(held[3], []).append((path, code.count("\n", 0, held.start(2)) + 1, held[1], held[2], held[4], code[held.end():end]))
         for held in COMMAND.finditer(code):
             arguments = code[held.end():closed(code, held.end(), "(", ")")]
+            arguments = re.sub(r"\bState\s*<(?:[^<>]|<(?:[^<>]|<[^<>]*>)*>)*>", "", arguments)     # the app's, not the caller's
             asked += [(name, path) for name in re.findall(r"\b[A-Z]\w*", arguments)]
-    seen, found = set(), []
+    seen, found, flattened = set(), [], set()
     while asked:
         name, asker = asked.pop()
         known = types.get(name, [])
@@ -608,10 +610,12 @@ def be_7(files: dict[str, str]) -> Found:
                 continue
             seen.add((name, path))
             asked += [(held, path) for held in re.findall(r"\b[A-Z]\w*", body)]
+            for field in re.findall(r"serde\([^)]*\bflatten\b[^\]]*\][^:]*:([^\n]*)", body):
+                flattened |= set(re.findall(r"\b[A-Z]\w*", field))
             with_data = opening == "{" and (kind == "struct" or re.search(r"[({]", re.sub(r"#\[.*?\]", "", body)))
             if with_data and "deny_unknown_fields" not in attributes and not re.search(r"serde\([^)]*\bflatten\b", body):
                 found.append((path, (number, f"a command reads `{name}`: add `#[serde(deny_unknown_fields)]`", name)))
-    return sorted(found)
+    return sorted(one for one in found if one[1][2] not in flattened)
 
 
 TOGETHER = {"BE-1": be_1, "BE-3": be_3_alone, "BE-7": be_7, "FE-18": fe_18}

@@ -43,7 +43,7 @@ NOT_TEXT = re.compile(r"\.(?:png|ico|icns|jpe?g|gif|webp|bmp|svg|pdf|db|sqlite3?
                       r"|(?:^|/)(?:package-lock\.json|pnpm-lock\.yaml)$", re.I)
 ENV_FILE = re.compile(r"\.env(?:\.(?:\w+\.)?local)?")
 DANGEROUS = re.compile(
-    r"(dangerouslySetInnerHTML)\b|(?:(?<![\w.$])|\b(?:window|globalThis|self)\.)(eval)\(|\bnew (Function)\(|\b(setTimeout|setInterval)\(\s*[\"'`]|[\"'`](javascript:)"
+    r"(dangerouslySetInnerHTML)\b|(?:(?<![\w.$])|\b(?:window|globalThis|self)\.)(eval)\(|\bnew (Function)\(|\b(setTimeout|setInterval)\(\s*[\"'`]|[\"'`](javascript:)(?![\"'`](?!\s*\+))"
     r"|\.(innerHTML|outerHTML)\s*\+?=(?!=)|\b(document\.write(?:ln)?)\("
 )
 SECRET = re.compile(

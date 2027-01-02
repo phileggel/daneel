@@ -1,11 +1,14 @@
 #!/usr/bin/env python3
 """spec-check.py — what a script can decide about a spec, so no agent decides it by reading.
 
-  spec-check.py lint <spec> [--readme <file>] [--sections <a,b>] [--id <regex>] [--base <commit>] [--all]
+  spec-check.py lint <spec> [--readme <file>] [--sections <a,b>] [--id <regex>] [--scopes <a,b>] [--base <commit>] [--all]
       the findings of `app:spec-reviewer` that need no judgement, one per line, under the
       reviewer's own groups:
         A  a required section missing; no rule; a rule's ID not in the pattern; the
-           trigram not in the spec README; the trigram missing from the title
+           trigram not in the spec README; the trigram missing from the title; a rule
+           whose bold title is not `ID — Title`, or that says nothing after it
+        B  a rule whose title ends with no scope, or with one that is not allowed; for a
+           table's row, one with no such scope in a cell or at a cell's end, in brackets
         D  the trigram used by another spec of the folder
         H  a scenario with no title, or whose last cell holds text and no rule, or a
            rule of no spec of the folder; a line holding more than one sentence, or
@@ -42,10 +45,15 @@ in quotation marks. What the owner sees is the scenario's cell before its rules,
 the row has the four columns: each line holds one object in bold, except a line with no
 word outside its texts of the screen (`Too late to cancel.`, or `Months`: 0, `2 skipped`).
 
+The title's format is read of a rule that is a paragraph, not of a table's row; neither it
+nor the scope is read of a rule said removed (`**ORD-030** — removed`).
+
 What a project's spec README defines is given by the agent, which reads it; the defaults:
   --readme    `README.md` beside the spec; its folder holds the specs a scenario names
   --sections  `Context,Business Rules`, the sections every spec has
   --id        `[A-Z]{3}-\\d{3}`, the pattern of a rule's ID
+  --scopes    `frontend,backend,frontend + backend`, in whatever order around the `+`;
+              empty where a rule has none
   --base      what the change is measured against: `HEAD` when the spec differs from it
               (a draft not committed yet), else where the branch left `main`
 
@@ -84,6 +92,11 @@ ONLY_CODE = re.compile(r"(?:`[^`]+`|[^\w`]|\d)+")  # a line of texts of the scre
 SCENARIOS_AT_MOST = 4  # past it the owner is asked whether the task splits; no text an agent reads holds it
 WORDS_AT_MOST = 20
 PLACES_SHOWN = 5
+
+
+TITLED = re.compile(rf"\*\*{SHAPE}(?: \([^()]*\))? — ([^*]*[^*\s])\s*\*\*(.*)")
+REMOVED = re.compile(rf"\*\*{SHAPE}(?:\*\*)?\W+(?:removed|retired|deleted)\b", re.IGNORECASE)
+LAST_BRACKETS = re.compile(r"\(([^()]*)\)\W*$")
 
 
 class Unreadable(Exception):
@@ -220,7 +233,7 @@ def flat(text: str) -> str:
     return " ".join(text.split())
 
 
-GROUPS = ("A — Structure", "D — DDD and architecture", "H — Scenarios")
+GROUPS = ("A — Structure", "B — Rule quality", "D — DDD and architecture", "H — Scenarios")
 
 
 def lines_of(cell: str) -> list[str]:
@@ -239,10 +252,15 @@ def words(cell: str) -> int:
     return max(len(line.split()) for line in lines_of(cell))
 
 
+def scope_of(text: str) -> frozenset[str]:
+    """A scope, whatever the order of its sides: `backend + frontend`."""
+    return frozenset(side.strip().casefold() for side in text.split("+"))
+
+
 def findings(spec: dict, spec_file: Path, readme: Path, sections: list[str], pattern: re.Pattern,
-             known: set[str]) -> dict[str, list[str]]:
+             known: set[str], scopes: list[str]) -> dict[str, list[str]]:
     """What one version of the spec holds, by group."""
-    a, d, h = [], [], []
+    a, b, d, h = [], [], [], []
     headings = {heading.casefold() for heading in spec["headings"]}
     for section in sections:
         if section.casefold() not in headings:
@@ -252,6 +270,25 @@ def findings(spec: dict, spec_file: Path, readme: Path, sections: list[str], pat
     for rule in spec["rules"]:
         if not pattern.fullmatch(rule):
             a.append(f"🔴 {rule} — its ID is not in the pattern `{pattern.pattern}`")
+    allowed = {scope_of(scope) for scope in scopes}
+    for rule, text in spec["rules"].items():
+        if text.startswith("|"):
+            held = [cell.strip(" *`") for cell in row_inside(text.strip()).split("|")]
+            held += [ends[1] for cell in held if (ends := LAST_BRACKETS.search(cell))]
+            if allowed and not any(scope_of(cell) in allowed for cell in held) and not re.search(r"\b(?:removed|retired|deleted)\b", text, re.I):
+                b.append(f"🔴 {rule} — no cell of its row holds a scope the README allows: {', '.join(f'`{scope}`' for scope in scopes)}")
+            continue
+        if REMOVED.match(flat(text)):
+            continue
+        titled = TITLED.match(flat(text))
+        if not titled:
+            a.append(f"🟡 {rule} — its bold title is not `{rule} — Title`")
+            continue
+        if not titled[2].strip(" :"):
+            a.append(f"🟡 {rule} — nothing after its title says what must be true")
+        ends = LAST_BRACKETS.search(titled[1])
+        if allowed and (not ends or scope_of(ends[1]) not in allowed):
+            b.append(f"🔴 {rule} — its title ends with no scope the README allows: {', '.join(f'`({scope})`' for scope in scopes)}")
     trigrams = Counter(rule.split("-")[0] for rule in spec["rules"])
     trigram = trigrams.most_common(1)[0][0] if trigrams else None
     if trigram:
@@ -297,7 +334,7 @@ def findings(spec: dict, spec_file: Path, readme: Path, sections: list[str], pat
                          "a glossary word (`The **payment** is still 412.30.`); a line that is only a text of the screen has none")
             if any(count > 1 for count in objects):
                 h.append(f"🟡 {scenario} — a line of what the owner sees with several objects in bold: one object per line")
-    return dict(zip(GROUPS, (a, d, h)))
+    return dict(zip(GROUPS, (a, b, d, h)))
 
 
 def lint(args: argparse.Namespace) -> list[str]:
@@ -309,14 +346,15 @@ def lint(args: argparse.Namespace) -> list[str]:
     except re.error as error:
         raise Unreadable(f"--id is not a regular expression: {error}") from error
     sections = [name.strip() for name in args.sections.split(",") if name.strip()]
+    scopes = [name.strip() for name in args.scopes.split(",") if name.strip()]
     readme = Path(args.readme) if args.readme else spec_file.with_name("README.md")
     now_text, was_text = spec_file.read_text(encoding="utf-8", errors="replace"), before(spec_file, args.base)
     spec, was = parse(now_text), parse(was_text)
     others = folder_specs(readme, spec_file)
     known = {rule for other in [spec, *others] for rule in other["rules"]}
-    found = findings(spec, spec_file, readme, sections, pattern, known)
+    found = findings(spec, spec_file, readme, sections, pattern, known, scopes)
     if was_text.strip() and was_text != now_text and not args.all:
-        had = findings(was, spec_file, readme, sections, pattern, known)
+        had = findings(was, spec_file, readme, sections, pattern, known, scopes)
         found = {group: [finding for finding in lines if finding not in had[group]] for group, lines in found.items()}
 
     lines = []
@@ -409,6 +447,7 @@ def main(argv: list[str] | None = None) -> int:
     one.add_argument("--readme", metavar="<file>")
     one.add_argument("--sections", default="Context,Business Rules", metavar="<a,b>")
     one.add_argument("--id", default=r"[A-Z]{3}-\d{3}", metavar="<regex>")
+    one.add_argument("--scopes", default="frontend,backend,frontend + backend", metavar="<a,b>")
     one.add_argument("--base", metavar="<commit>")
     one.add_argument("--all", action="store_true", help="also the findings the spec had before the change")
     count = kinds.add_parser("scenarios", help="how many scenarios the change adds or changes")

@@ -41,14 +41,15 @@ its pages are written, for a machine whose browser cannot read the scratchpad.
 `scripts/branch.sh` and `scripts/review-path.sh` are what the reviewers run, always on
 the project of the working directory; `scripts/spec-check.py` decides what needs no
 judgement about a spec (`lint`, for `app:spec-reviewer`: a section, the trigram, an ID's
-pattern, a scenario's form and rules, the rules no scenario names, the rules left alone
+pattern, a rule's title and scope, a scenario's form and rules, the rules no scenario names, the rules left alone
 that cite a changed one; `scenarios`, for
 `/app:spec-proposal`: how many scenarios a change adds or changes, over all its specs; `tests`, for
 `app:spec-checker`: the places that name each rule and scenario), `scripts/sql-check.py` about a migration
 (for `app:reviewer-sql`: what a `-- no-transaction` migration runs outside its own transaction,
 `IF NOT EXISTS`, a foreign key's index, type affinity, a missing
-key, a migration of `main` edited) and `scripts/adr-check.py` about the folder of ADRs
-(for `app:adr-reviewer`: supersedes links, dates, the index against the files);
+key, a required column that may be null, a migration of `main` edited) and `scripts/adr-check.py` about the folder of ADRs
+(for `app:adr-reviewer`: title, sections, statuses, numbering, supersedes links, dates, the index against the files); `scripts/guides-check.py` prints what a guide names and
+the project does not have (for `app:reviewer-guides`: a path, a link, a `just` recipe);
 `scripts/checks.py` runs the checks a script decides, `size-check.py`, `arch-check.py`, `infra-check.py` and
 `security-check.py`
 (§ The checks of the common rules);
@@ -282,7 +283,7 @@ under review, and its header says the rest:
 | Script | What it gives | Exit |
 | --- | --- | --- |
 | `review-prepare.sh <base> <tree>` | The checkout made ready: `main` at `<base>` for `branch.sh`; the plugin's folder out of the changed files; the commit under review in `<tree>`, a folder outside the checkout, without its skills and agents; `.review/`; and from `<base>`, `CLAUDE.md`, `.claude/` and every document `review.rules`, `review.glossary`, `review.owners` and `review.setup` name, with the README of each kind `review.rules` leaves out. One that `<base>` does not have is removed. With `spec-proposal.repo`, the spec folder the workflow checked out is left as it is and copied into `<tree>`, its `.git` removed. | 0 prepared · 1 refused, nothing changed · 2 usage |
-| `review-tools.sh <lane>` | One line for `--allowedTools`: `Read`, `Grep`, `Glob`; the report's folder, granted from the session's folder and from the filesystem root, so a session that changed folder still writes it; the two helpers under both spellings, each as a program and after `bash`; the reading subcommands of `git`, without `git diff`, `git log` and `git show`, which write a file through `--output` and which `branch.sh diff`, `log` and `show` replace; `grep`, `ls`, `wc`, `head`, `tail`; for `infra`, the tags of an action on github.com; for `spec`, `spec-check.py lint`; for `sql`, `sql-check.py`; for `adr`, `adr-check.py`. | 0 printed · 2 usage or unknown lane |
+| `review-tools.sh <lane>` | One line for `--allowedTools`: `Read`, `Grep`, `Glob`; the report's folder, granted from the session's folder and from the filesystem root, so a session that changed folder still writes it; the two helpers under both spellings, each as a program and after `bash`; the reading subcommands of `git`, without `git diff`, `git log` and `git show`, which write a file through `--output` and which `branch.sh diff`, `log` and `show` replace; `grep`, `ls`, `wc`, `head`, `tail`; for `infra`, the tags of an action on github.com; for `spec`, `spec-check.py lint`; for `sql`, `sql-check.py`; for `adr`, `adr-check.py`; for `guides`, `guides-check.py`. | 0 printed · 2 usage or unknown lane |
 | `review-prompt.sh <lane> <tree>` | The instruction: which agent file and on what, what `${CLAUDE_PLUGIN_ROOT}` stands for, what on disk is the base branch's, where the files under review are, where the report goes and how it begins; with `spec-proposal.repo`, the spec and ADR lanes are told how to read a spec that is ahead of the code, or that it is not in the checkout. | 0 printed · 2 usage, unknown lane, unreadable settings or an unknown `spec-proposal` key |
 | `review-report.py <PR> <lane> <run url> [<session log> [<copy>]]` | The lane's newest report under `.review/`, scrubbed of token shapes and of the value of every `SCRUB_…` variable, posted as a new comment that begins with `<!-- review:<lane> -->`; a report with no 🔴, 🟡, 🔵 or ℹ️ posts none: it sets the label `reviewed:<lane>` and is printed in the job's log, or is posted too where the label cannot be set; with no report, a comment headed `no report`, `did not run (usage limit)`, or `did not run (commands refused)` when the session's log counts permission denials, saying how the session ended and what it said last. The session's log is copied, scrubbed, to `<copy>`. | 0 posted or labelled, no critical · 1 posted, a critical or no report · 2 usage, or the comment could not be posted |
 
@@ -326,8 +327,8 @@ an interpreter (`bash`, `sh`, `python3`, `cargo`, `npm`…), whatever the workfl
 its input `restrict_untrusted_prs`, on by default (read in v1.0.290 on 2026-12-13). The
 session therefore runs `branch.sh` and `review-path.sh` as programs, with no `bash` before
 them; they are the release's scripts, which the action copies into `.daneel/`, never the
-pull request's. Still denied there: `spec-check.py`, `sql-check.py` and `adr-check.py`,
-which run after `python3`, and any command a project adds for a lane that starts with such
+pull request's. Still denied there: `spec-check.py`, `sql-check.py`, `adr-check.py` and
+`guides-check.py`, which run after `python3`, and any command a project adds for a lane that starts with such
 a name. A session whose commands were refused posts `did not run (commands refused)`: a
 fault of the setup, not a finding and not a lane to run again.
 

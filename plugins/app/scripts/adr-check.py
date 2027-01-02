@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
 """adr-check.py — what a script can decide about a folder of ADRs, so no agent decides it by reading.
 
-  adr-check.py [<readme>] [--all]
+  adr-check.py [<readme>] [--sections <a,b>] [--statuses <a,b>] [--all]
       the findings of `app:adr-reviewer` that need no judgement, one per line, against
       ADR numbers, under the reviewer's own groups:
-        C  a supersedes link, in either direction, naming an ADR that does not exist or
+        A  a first line that is not `# ADR {NNN} — {Title}` (or `ADR-{NNN}:`) 🔴; a section missing 🔴; a
+           number no ADR has, below the last one, that the README does not name 🟡
+        C  a status that is none of those allowed 🔴; a supersedes link, in either direction, naming an ADR that does not exist or
            whose status does not point back 🔴; a `Date` in the future, or before the
            ADR's of the number just below 🟡
         D  no index while ADRs exist 🔴; an ADR missing from it 🔴; a row for an ADR that
@@ -12,6 +14,11 @@
            that is not the table `ADR | Title | Status` 🔵
       then, for the reviewer, the ADRs whose date or status could not be read, and so
       are not checked.
+
+What the README defines is given by the agent, which reads it; the defaults:
+  --sections  `Context,Decision,Consequences`, the `##` sections every ADR has
+  --statuses  none: what a status may begin with beside `Accepted`, `Accepted —
+              supersedes ADR-{NNN}` and `Superseded by ADR-{NNN}`
 
 `<readme>` is the project's ADR README, default `docs/adr/README.md`. Its folder holds the
 ADRs: the files named `{NNN}-{slug}.md`. The index is the README's table whose rows name
@@ -48,7 +55,9 @@ DAY = re.compile(r"\d{4}-\d{2}-\d{2}")
 REF = re.compile(r"ADR[- ](\d+)")
 SUPERSEDES = re.compile(r"\bsupersedes\b(.*)", re.I)
 SUPERSEDED = re.compile(r"\bsuperseded\s+by\b(.*)", re.I)
-GROUPS = ("C — Status and supersedes", "D — Index")
+ADRS = r"ADR[- ]\d+(?:(?:\s*,\s*|\s+and\s+)ADR[- ]\d+)*"
+NOTE = r"(?:\s*\([^()]*\))?"
+GROUPS = ("A — Structure", "C — Status and supersedes", "D — Index")
 
 
 def label(number: int) -> str:
@@ -68,9 +77,11 @@ def cells(row: str) -> list[str]:
     return [cell.strip() for cell in row.strip().strip("|").split("|")]
 
 
-def findings(files: dict[str, str], readme: str, today: str) -> tuple[dict[str, list[str]], list[str]]:
+def findings(files: dict[str, str], readme: str, today: str, sections: list[str], statuses: list[str]) -> tuple[dict[str, list[str]], list[str]]:
     """The findings of one state of the folder, by group, and what could not be read."""
-    c, d, unread = [], [], []
+    a, c, d, unread = [], [], [], []
+    others = "".join(rf"|{re.escape(one)}\b.*" for one in statuses)
+    allowed = re.compile(rf"(?:Accepted|(?:Accepted\s+[—–-]\s+supersedes|Superseded\s+by)\s+{ADRS}){NOTE}{others}", re.I)
     adrs = {}
     for name in sorted(files):
         if name == readme or not (match := FILE.fullmatch(name)):
@@ -89,12 +100,20 @@ def findings(files: dict[str, str], readme: str, today: str) -> tuple[dict[str, 
             elif adr["status"] is None and (status := STATUS.match(line)):
                 adr["status"] = status.group(1).strip()
         adrs[int(match.group(1))] = adr
+        first = next((line for line in files[name].splitlines() if line.strip()), "")
+        if not re.match(rf"# ADR[ -]{match.group(1)}(?: —|:) \S", first):
+            a.append(f"🔴 {label(int(match.group(1)))} — its first line is not `# ADR {match.group(1)} — {{Title}}`")
+        for section in sections:
+            if not re.search(rf"^##\s+{re.escape(section)}\s*$", files[name], re.M | re.I):
+                a.append(f"🔴 {label(int(match.group(1)))} — no section `## {section}`")
         missing = [what for what in ("date", "status") if adr[what] is None]
         if missing:
             unread.append(f"{label(int(match.group(1)))} — no {' and no '.join(missing)} read")
 
     for number, adr in adrs.items():
         status = adr["status"] or ""
+        if status and not allowed.fullmatch(re.sub(r"[*_`]|\[(ADR[^\]]*)\]\([^)]*\)", r"\1", status).strip().rstrip(".")):
+            c.append(f"🔴 {label(number)} — its status is none of those allowed: `{status}`")
         newer, older = SUPERSEDED.search(status), None if SUPERSEDED.search(status) else SUPERSEDES.search(status)
         for other in refs(newer.group(1)) if newer else []:
             back = SUPERSEDES.search(adrs.get(other, {}).get("status") or "")
@@ -113,6 +132,10 @@ def findings(files: dict[str, str], readme: str, today: str) -> tuple[dict[str, 
         below = max((other for other in adrs if other < number and adrs[other]["date"]), default=None)
         if adr["date"] and below is not None and adr["date"] < adrs[below]["date"]:
             c.append(f"🟡 {label(number)} — dated {adr['date']}, before {label(below)}'s {adrs[below]['date']}")
+
+    for number in range(1, max(adrs, default=0)):
+        if number not in adrs and not re.search(rf"(?<!\d)0*{number}(?!\d)", " ".join(re.findall(r"ADR[- ]\d+", files.get(readme) or ""))):
+            a.append(f"🟡 {label(number)} — no such ADR, and the README does not say it was removed")
 
     rows, header, lines = {}, None, (files.get(readme) or "").splitlines()
     for index, line in enumerate(lines):
@@ -135,7 +158,7 @@ def findings(files: dict[str, str], readme: str, today: str) -> tuple[dict[str, 
                 adr = adrs[number]
                 if adr["status"] is not None and state(row[2]) != state(adr["status"]):
                     d.append(f"🟡 {label(number)} — the index says `{row[2]}`, the file `{adr['status']}`")
-    return dict(zip(GROUPS, (c, d))), unread
+    return dict(zip(GROUPS, (a, c, d))), unread
 
 
 def before(folder: Path) -> dict[str, str] | None:
@@ -164,17 +187,20 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="adr-check.py", description="What a script can decide about a folder of ADRs.")
     parser.add_argument("readme", nargs="?", default="docs/adr/README.md")
     parser.add_argument("--all", action="store_true", help="also the findings the folder had before the change")
+    parser.add_argument("--sections", default="Context,Decision,Consequences", metavar="<a,b>")
+    parser.add_argument("--statuses", default="", metavar="<a,b>")
     args = parser.parse_args(argv)
+    given = [[one.strip() for one in text.split(",") if one.strip()] for text in (args.sections, args.statuses)]
     readme = Path(args.readme)
     if not readme.parent.is_dir():
         print(f"adr-check: {readme.parent} is not a folder", file=sys.stderr)
         return 2
     files = {path.name: path.read_text(encoding="utf-8", errors="replace") for path in sorted(readme.parent.glob("*.md"))}
     today = datetime.date.today().isoformat()
-    found, unread = findings(files, readme.name, today)
+    found, unread = findings(files, readme.name, today, *given)
     was = before(readme.parent)
     if was and was != files and not args.all:
-        had, had_unread = findings(was, readme.name, today)
+        had, had_unread = findings(was, readme.name, today, *given)
         found = {group: [finding for finding in lines if finding not in had[group]] for group, lines in found.items()}
         unread = [one for one in unread if one not in had_unread]
     lines = []

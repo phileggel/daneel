@@ -1,5 +1,5 @@
 """check_base.py — what `size-check.py`, `arch-check.py`, `infra-check.py`,
-`security-check.py` and `outline.py` share: the checkout, the base the checks compare with, their settings, how a line is read and how a
+`security-check.py`, `guides-check.py` and `outline.py` share: the checkout, the base the checks compare with, their settings, how a line is read and how a
 file's size is counted. A module, not a command: the scripts import it from their own
 folder.
 

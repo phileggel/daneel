@@ -11,6 +11,7 @@
         Foreign keys    a `REFERENCES` column with no index in the same migration 🟡
         Type affinity   `BOOLEAN`, `DATETIME`, `DATE`, `TIMESTAMP` 🟡; `VARCHAR(n)` 🔵
         Primary keys    a table without one 🔴
+        NOT NULL        a new column `name`, `created_at` or `status` that may be null 🟡
       then, for the reviewer to judge: each `DROP TABLE`, `DROP COLUMN` and `RENAME
       COLUMN` of a migration that holds no `-- IRREVERSIBLE:` comment, and each key other
       than `id TEXT PRIMARY KEY`.
@@ -61,6 +62,7 @@ AFFINITY = (
     (re.compile(r"(DATETIME|DATE|TIMESTAMP)$", re.I), "🟡", "NUMERIC affinity: `TEXT` ISO-8601"),
     (re.compile(r"VARCHAR\s*\(\s*\d+\s*\)$", re.I), "🔵", "the length is ignored: `TEXT`"),
 )
+REQUIRED = ("name", "created_at", "status")
 IRREVERSIBLE = re.compile(r"--\s*IRREVERSIBLE:", re.I)
 
 
@@ -168,6 +170,10 @@ def read(text: str) -> tuple[list[str], list[str]]:
             if shape.match(kind):
                 found.append(f"{sign} line {at} — `{table}.{name}` is `{kind.upper()}` ({why})")
 
+    def nullable(at: int, table: str, name: str, rest: str) -> None:
+        if name in REQUIRED and not re.search(r"\bNOT\s+NULL\b|\bPRIMARY\s+KEY\b|\bAS\s*\(", rest, re.I):
+            found.append(f"🟡 line {at} — `{table}.{name}` may be null: `NOT NULL`")
+
     for offset, statement in statements(sql):
         start = offset + len(statement) - len(statement.lstrip())
         at = line(start)
@@ -184,6 +190,7 @@ def read(text: str) -> tuple[list[str], list[str]]:
         elif add := ADD.match(statement.strip()):
             table = bare(add.group(1))
             name, kind, rest = column(add.group(2))
+            nullable(at, table, name, rest)
             typed(at, table, name, kind)
             if re.search(r"\bREFERENCES\b", rest, re.I) and not re.search(r"\b(UNIQUE|PRIMARY\s+KEY)\b", rest, re.I):
                 foreign.append((at, table, name))
@@ -212,6 +219,7 @@ def read(text: str) -> tuple[list[str], list[str]]:
                     continue
                 col, kind, rest = column(item)
                 typed(here, name, col, kind)
+                nullable(here, name, col, rest)
                 if re.search(r"\b(PRIMARY\s+KEY|UNIQUE)\b", rest, re.I):
                     indexed.add((name, col))
                 if re.search(r"\bPRIMARY\s+KEY\b", rest, re.I):

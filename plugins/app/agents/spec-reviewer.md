@@ -24,23 +24,22 @@ and the screens the scenarios play (default `src/features/`).
 ## Step 2 — Check
 
 First what a script decides:
-`python3 ${CLAUDE_PLUGIN_ROOT}/scripts/spec-check.py lint {spec}`, with `--sections` or
-`--id` where the README requires other sections or another ID pattern than
-`Context,Business Rules` and `[A-Z]{3}-\d{3}`, and `--readme` where the README is not
+`python3 ${CLAUDE_PLUGIN_ROOT}/scripts/spec-check.py lint {spec}`, with `--sections`,
+`--id` or `--scopes` where the README has others than `Context,Business Rules`,
+`[A-Z]{3}-\d{3}` and `frontend,backend,frontend + backend` (`--scopes ""`: no scope), and `--readme` where the README is not
 beside the spec. Each line it prints under a group is a
-finding, reported as it is.
+finding, reported as it is, except one the README contradicts.
 
 **A — Structure**
 
 - 🔴 Prose not in English.
-- 🟡 A rule not in the README's format (default `**TRIGRAM-NNN — Title (scope)**: description`).
+- 🟡 A rule not in the README's format, where that is not `**ID — Title (scope)**: description`.
 - 🟡 No `## UX Draft` while frontend rules exist, unless the README drops it.
 
 **B — Rule quality**
 
 - 🔴 A rule holding several behaviours, or not testable.
-- 🔴 A scope the README does not allow (unsaid: `frontend`, `backend`,
-  `frontend + backend`), missing unless it allows none, or inaccurate — `(backend)` on UI
+- 🔴 An inaccurate scope — `(backend)` on UI
   or navigation behaviour, `(frontend)` on server-side validation, persistence or
   authorisation; a screen clause in a rule with no frontend scope.
 - 🟡 "should" or "may" for a rule.

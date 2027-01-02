@@ -233,14 +233,16 @@ class ArchCheck(unittest.TestCase):
     def test_be_7_a_type_a_command_reads_refuses_unknown_fields(self):
         folder = "src-tauri/src/context/order/"
         plain, strict = "#[derive(Debug, Deserialize)]\n", "#[derive(Deserialize)]\n#[serde(rename_all = \"camelCase\", deny_unknown_fields)]\n"
-        self.write(API, "#[tauri::command]\n#[specta::specta]\npub async fn cancel_order(\n    state: State<'_, OrderService>,\n    order: CancelOrder,\n"
+        self.write(API, "#[tauri::command]\n#[specta::specta]\npub async fn cancel_order(\n    state: State<'_, Arc<Mutex<Config>>>,\n    order: CancelOrder,\n"
                         "    kind: Kind,\n    id: OrderId,\n    page: Page,\n    notes: Notes,\n) -> Result<Order, OrderError> {\n}\n\nfn local(row: Row) {}\n")
         self.write(folder + "dto.rs", strict + "pub struct CancelOrder {\n    pub lines: Vec<Line>,\n    pub reason: Option<Reason>,\n}\n"
                                       + plain + "pub struct Line {\n    pub count: u32,\n}\n"                       # 8: at depth
                                       + plain + "pub enum Reason {\n    Late { days: u32 },\n    Other,\n}\n"      # 12: with data
                                       + plain + "pub enum Kind {\n    One,\n    Two,\n}\n"
                                       + plain + "pub struct OrderId(String);\n"
-                                      + plain + "pub struct Page {\n    #[serde(flatten)]\n    pub kind: Kind,\n}\n"
+                                      + plain + "pub struct Page {\n    #[serde(flatten)]\n    pub size: Size,\n}\n"
+                                      + plain + "pub struct Size {\n    pub rows: u32,\n}\n"
+                                      + plain + "pub struct Config {\n    pub path: String,\n}\n"                   # the app's state
                                       + plain + "pub struct Row {\n    pub id: u32,\n}\n"                         # no command takes it
                                       + "#[derive(Serialize)]\npub struct Order {\n    pub id: u32,\n}\n")
         self.write(folder + "notes.rs", plain + "pub struct Notes(pub Vec<Note>);\n" + plain + "pub struct Note {\n    pub text: String,\n}\n")
@@ -816,11 +818,11 @@ class ArchCheck(unittest.TestCase):
 
     def test_checks_runs_every_check_this_plugin_ships(self):
         named = sorted(path.name for path in (APP / "scripts").glob("*.py") if "from check_base import" in path.read_text(encoding="utf-8"))
-        self.assertEqual(named, ["arch-check.py", "infra-check.py", "outline.py", "security-check.py", "size-check.py"])
+        self.assertEqual(named, ["arch-check.py", "guides-check.py", "infra-check.py", "outline.py", "security-check.py", "size-check.py"])
         text = CHECKS.read_text(encoding="utf-8")
         for name in named:
-            # `outline.py` shares their reading and is a report: it fails nothing, so it is no check.
-            (self.assertNotIn if name == "outline.py" else self.assertIn)(f'"{name}"', text)
+            # These two share their reading and are reports: they fail nothing, so they are no check.
+            (self.assertNotIn if name in ("outline.py", "guides-check.py") else self.assertIn)(f'"{name}"', text)
 
     # ------------------------------------------------------------- the action
 

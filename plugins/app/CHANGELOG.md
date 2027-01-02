@@ -4,6 +4,12 @@ What a project must act on when it takes a new version of this plugin.
 
 ## Unreleased
 
+- The document and migration reviewers leave more to their scripts (#488). `sql-check.py`:
+  a new `name`, `created_at` or `status` that may be null. `spec-check.py lint`: a rule's title and scope (`--scopes`). `adr-check.py`:
+  the title line, the sections, the numbering and the statuses (`--sections`, `--statuses`).
+  `guides-check.py` is new: the path, the link or the `just` recipe that a guide names and
+  the project does not have. To take it: nothing to do; the reviewer reads the spec and the
+  ADR README and gives the script what they define.
 - `security-check.py` is new, and `checks.py` runs it (#487): a call that runs text as code
   or HTML, a secret by its form, a committed `.env`, a capability that opens every program
   or every host. `arch-check.py` takes BE-7 (`deny_unknown_fields`), EE-3, EE-5, and what the

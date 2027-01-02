@@ -14,16 +14,17 @@ the architecture document (default `ARCHITECTURE.md`), the spec README and its s
 
 ## Checks
 
-First what a script decides: `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/adr-check.py {README}`.
-Report its findings as they are: it decides supersedes links, dates and the index against
-the files, so add none of those. An ADR it lists as not read is checked by hand.
+First what a script decides: `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/adr-check.py {README}`,
+with `--sections` or `--statuses` where the README has others than `Context,Decision,Consequences`
+or allows more statuses. Report its findings as they are, except one the README contradicts:
+it decides the title line, sections, numbering gaps, statuses, supersedes links, dates and
+the index against the files, so add none of those. An ADR it lists as not read is checked by hand.
 
 **A — Structure**
 
-- 🔴 A filename, heading, section or line the README's structure requires, missing or wrong
-  (default `{NNN}-{slug}.md`, `# ADR {NNN} — {Title}`, `## Context`, `## Decision`,
-  `## Consequences`, a `YYYY-MM-DD` `Date`, a `Status`).
-- 🟡 A numbering gap not recorded as removed; a slug not reflecting the title.
+- 🔴 A filename, title format or line the README requires, missing or wrong (default `{NNN}-{slug}.md`,
+  a `YYYY-MM-DD` `Date`, a `Status`).
+- 🟡 A slug not reflecting the title.
 
 **B — The gate** (the README's), the most important check. 🔴 even when the structure is clean.
 
@@ -32,11 +33,6 @@ the files, so add none of those. An ADR it lists as not read is checked by hand.
   — a naming preference, no trade-off").
 - 🟡 An overlap with another ADR (same problem, same trade-off): consolidate or supersede;
   a coding standard or naming preference rather than an architectural choice.
-
-**C — Status and supersedes**
-
-- 🔴 A `Status` other than `Accepted`, `Accepted — supersedes ADR-{NNN}` or
-  `Superseded by ADR-{NNN}`.
 
 **D — Index**
 
