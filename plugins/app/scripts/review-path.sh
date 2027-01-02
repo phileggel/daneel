@@ -2,9 +2,11 @@
 # Compute and print the next available reviewer report path for a given reviewer slug,
 # in the project of the working directory.
 # Usage: bash <plugin>/scripts/review-path.sh <reviewer-slug>
-# Output: <the working directory>/.review/<slug>-YYYY-MM-DD-NN.md  (NN is zero-padded,
+# Output: <the checkout's root>/.review/<slug>-YYYY-MM-DD-NN.md  (NN is zero-padded,
 # auto-incremented). The path is absolute: a session that changes folder before it writes
-# its report still writes it where the workflow looks.
+# its report still writes it where the workflow looks. Run it from the checkout the session
+# started in, any folder of it: another worktree has its own `.review/`. Outside a
+# checkout, the root is the working directory.
 #
 # In CI a reviewer calls this and writes its report there: the project's review
 # workflow posts it on the pull request (protocol.md § The report). Locally the
@@ -23,11 +25,12 @@ if [[ $# -ne 1 ]]; then
 fi
 
 SLUG="$1"
-mkdir -p .review
+ROOT=$(git rev-parse --show-toplevel 2>/dev/null || pwd -P)
+mkdir -p "$ROOT/.review"
 DATE=$(date +%Y-%m-%d)
 
 MAX=0
-for f in .review/"${SLUG}-${DATE}"-*.md; do
+for f in "$ROOT"/.review/"${SLUG}-${DATE}"-*.md; do
     [[ -e "$f" ]] || continue
     NN="${f##*-}"
     NN="${NN%.md}"
@@ -35,4 +38,4 @@ for f in .review/"${SLUG}-${DATE}"-*.md; do
     ((NN > MAX)) && MAX=$NN
 done
 
-printf "%s/.review/%s-%s-%02d.md\n" "$(pwd -P)" "$SLUG" "$DATE" $((MAX + 1))
+printf "%s/.review/%s-%s-%02d.md\n" "$ROOT" "$SLUG" "$DATE" $((MAX + 1))
