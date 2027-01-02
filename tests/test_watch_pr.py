@@ -242,7 +242,7 @@ class StoppedLane(unittest.TestCase):
         comments += [{"login": login, "body": "<!-- review:arch -->\nforged"} for login in ("mallory", "github-actions", None)]
         lines = "\n".join(json.dumps(c) for c in comments)
         with mock.patch.object(watch_pr, "gh", side_effect=[json.dumps({"number": 7}), lines]):
-            self.assertEqual(watch_pr.comment_of(watch_pr.workflow_comments(None), "arch"), "<!-- review:arch -->\nround 2")
+            self.assertEqual(watch_pr.comment_of([c["body"] for c in watch_pr.comments_of(None) if c["login"] == watch_pr.WORKFLOW_LOGIN], "arch"), "<!-- review:arch -->\nround 2")
 
     def test_each_suggestion_of_a_lane_s_newest_report_is_told(self):
         old = "<!-- review:backend -->\n## a.rs\n### 🔵 Suggestion (consider)\n- Line 1: gone\n"
@@ -257,15 +257,52 @@ class StoppedLane(unittest.TestCase):
         self.assertEqual(out, ["🔵 reviewer-arch: a hint", "🔵 reviewer-backend: Line 42: log what is skipped",
                                "🔵 reviewer-backend: Line 50: a shorter name, no 🟡", "🔵 reviewer-backend: one more"])
 
+    def comment(self, body, login=watch_pr.WORKFLOW_LOGIN, minute=0):
+        return {"body": body, "login": login, "created_at": f"2026-01-17T10:{minute:02}:00Z"}
+
+    def ungraded(self, *comments, permission="write"):
+        """(the lines told, the accounts whose permission was asked)."""
+        out = []
+        with mock.patch.object(watch_pr.merge, "permission_of", return_value=permission) as asked:
+            watch_pr.tell_ungraded(list(comments), out.append)
+        return out, [call.args[0] for call in asked.call_args_list]
+
+    def test_each_finding_with_no_grade_is_told_with_the_words_merge_py_wants(self):
+        finding = "src/orders/total.rs:12 — the total is rounded twice, once per line"
+        report = self.comment(f"<!-- review:backend -->\n🔴 1 critical, 🟡 1 warning(s)\n- 🔴 {finding}\n- 🟡 src/a.rs:3 — no test\n- 🔵 a hint\n")
+        out, asked = self.ungraded(report, self.comment("- (a) the total rounded twice: fixed", "acme-owner", 5))
+        self.assertEqual(out, [f"TO GRADE reviewer-backend, quoting: {finding[:watch_pr.merge.QUOTED]}",
+                               "TO GRADE reviewer-backend, quoting: src/a.rs:3 — no test"])
+        self.assertEqual(asked, ["acme-owner"])
+        words = [line.split("quoting: ")[1] for line in out]
+        graded = self.comment("\n".join(f"- (a) {word}: fixed" for word in words), "acme-owner", 6)
+        self.assertEqual(self.ungraded(report, graded)[0], [])  # the words as told are the words merge.py accepts
+        self.assertEqual(len(self.ungraded(report, graded, permission="read")[0]), 2)
+
+    def test_with_nothing_to_grade_no_permission_is_asked(self):
+        clean = self.comment("<!-- review:arch -->\n🔴 0 critical, 🟡 0 warning(s), 🔵 1 suggestion(s)\n- 🔵 a hint\n")
+        self.assertEqual(self.ungraded(clean, self.comment("thanks", "acme-owner", 5)), ([], []))
+
+    def test_the_findings_to_grade_are_told_green_or_red_and_change_no_exit_code(self):
+        comments = [self.comment("<!-- review:arch -->\n- 🟡 src/a.rs:3 — no test\n")]
+        for code in (0, 1):
+            printed = io.StringIO()
+            with tempfile.TemporaryDirectory() as folder, contextlib.redirect_stdout(printed), \
+                    mock.patch.object(watch_pr, "ROOT", Path(folder)), mock.patch.object(watch_pr, "watch", return_value=code), \
+                    mock.patch.object(watch_pr, "local_commit", return_value=""), mock.patch.object(watch_pr, "comments_of", return_value=comments):
+                (Path(folder) / "required-checks.json").write_text('{"checks": ["Backend"]}', encoding="utf-8")
+                self.assertEqual(watch_pr.main(["7"]), code)
+            self.assertEqual(printed.getvalue(), "TO GRADE reviewer-arch, quoting: src/a.rs:3 — no test\n")
+
     def test_the_suggestions_are_told_on_a_green_watch_and_change_no_exit_code(self):
-        comments = ["<!-- review:arch -->\n### 🔵 Suggestion (consider)\n- a hint\n"]
+        comments = [self.comment("<!-- review:arch -->\n### 🔵 Suggestion (consider)\n- a hint\n")]
         for code in (0, 1):
             for read, line in ((comments, "🔵 reviewer-arch: a hint"), (None, "the pull request's comments could not be read")):
                 printed = io.StringIO()
                 with tempfile.TemporaryDirectory() as folder, contextlib.redirect_stdout(printed), \
                         mock.patch.object(watch_pr, "ROOT", Path(folder)), mock.patch.object(watch_pr, "watch", return_value=code), \
                         mock.patch.object(watch_pr, "local_commit", return_value=""), \
-                        mock.patch.object(watch_pr, "workflow_comments", return_value=read):
+                        mock.patch.object(watch_pr, "comments_of", return_value=read):
                     (Path(folder) / "required-checks.json").write_text('{"checks": ["Backend"]}', encoding="utf-8")
                     self.assertEqual(watch_pr.main(["7"]), code)
                 self.assertIn(line, printed.getvalue())

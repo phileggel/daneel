@@ -4,6 +4,9 @@ What a project must act on when it takes a new version of this plugin.
 
 ## Unreleased
 
+- When the checks end, `watch-pr.py` also prints each 🔴 and 🟡 not graded yet, with the
+  opening words its grade must quote (#498). Before, it printed the 🔵 alone, and a grade
+  in other words was refused only once the lane was red again. To take it: nothing.
 - While `main` is red, `merge.py` and `batch-end.sh` refuse (#424): the last finished run
   that a push to `main` started has failed, for one of the workflows. Before, a batch went
   on and was tagged with nobody reading it. The refusal gives the run's link; only the pull

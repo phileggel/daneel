@@ -27,12 +27,15 @@ on a public repository's pull request: a lane's comment is one the workflow's ow
 
 When the checks end, green or red, each 🔵 of a lane's newest report is printed, `🔵
 reviewer-<lane>: <its words>`: it stops no merge, and the agent answers it with the
-other findings (`run-entry` Step 8). It changes no exit code.
+other findings (`run-entry` Step 8). Each 🔴 and 🟡 that `merge.py` would refuse as not
+graded is printed too, `TO GRADE reviewer-<lane>, quoting: <its opening words>`: the
+words its grade must hold, as `merge.py` reads them. Neither changes the exit code.
 """
 
 from __future__ import annotations
 
 import argparse
+import importlib.util
 import json
 import re
 import subprocess
@@ -41,6 +44,10 @@ import time
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from pathlib import Path
+
+_SPEC = importlib.util.spec_from_file_location("merge", Path(__file__).resolve().parent / "merge.py")
+merge = importlib.util.module_from_spec(_SPEC)
+_SPEC.loader.exec_module(merge)
 
 PASSING = ("success", "skipped", "neutral")
 LANE = "reviewer-"
@@ -188,6 +195,15 @@ def tell_suggestions(comments: list[str], out: Callable[[str], None]) -> None:
     for lane, body in sorted(newest.items()):
         for words in suggestions(body):
             out(f"🔵 {LANE}{lane}: {words}")
+
+
+def tell_ungraded(comments: list[dict], out: Callable[[str], None]) -> None:
+    """Print each 🔴 and 🟡 `merge.py` would refuse, with the words its grade must quote.
+    The accounts' permissions are asked only when the workflow's reports hold such a finding."""
+    own = [comment for comment in comments if comment["login"] == WORKFLOW_LOGIN]
+    if merge.ungraded_findings(own):
+        for lane, words in merge.ungraded_findings(merge.with_permissions(comments)):
+            out(f"TO GRADE {LANE}{lane}, quoting: {_plain(words)}")
 
 
 def explain(failed: list[Run], comment_of: Callable[[str], str | None], out: Callable[[str], None]) -> int:
@@ -362,13 +378,12 @@ def local_commit(pull: str | None, say: Callable[[str], None]) -> str:
         return ""
 
 
-def workflow_comments(pull: str | None) -> list[str] | None:
-    """The comments the workflow wrote on the pull request, oldest first, or None when they cannot be read."""
+def comments_of(pull: str | None) -> list[dict] | None:
+    """The pull request's comments, oldest first, or None when they cannot be read."""
     try:
         number = json.loads(gh("pr", "view", *([pull] if pull else []), "--json", "number"))["number"]
-        lines = gh("api", f"repos/{{owner}}/{{repo}}/issues/{number}/comments", "--paginate", "--jq", ".[] | {login: .user.login, body} | @json")
-        comments = [json.loads(line) for line in lines.splitlines() if line.strip()]
-        return [comment["body"] for comment in comments if comment["login"] == WORKFLOW_LOGIN]
+        lines = gh("api", f"repos/{{owner}}/{{repo}}/issues/{number}/comments", "--paginate", "--jq", merge.COMMENT_FIELDS)
+        return [json.loads(line) for line in lines.splitlines() if line.strip()]
     except (GitHubError, CannotWatch, json.JSONDecodeError, KeyError, TypeError):
         return None
 
@@ -416,11 +431,13 @@ def main(argv: list[str] | None = None) -> int:
         )
         if code not in (0, 1):
             return code
-        comments = workflow_comments(args.pull)
-        if comments is None:
+        everyone = comments_of(args.pull)
+        if everyone is None:
             say("the pull request's comments could not be read: read each lane's report yourself, its 🔵 included")
-        tell_suggestions(comments or [], say)
-        return explain(failed, lambda lane: comment_of(comments or [], lane), say) if code == 1 else code
+        comments = [comment["body"] for comment in everyone or [] if comment["login"] == WORKFLOW_LOGIN]
+        tell_ungraded(everyone or [], say)
+        tell_suggestions(comments, say)
+        return explain(failed, lambda lane: comment_of(comments, lane), say) if code == 1 else code
     except NotOpen as state:
         say(f"PULL REQUEST {state}: nothing to watch")
         return 4
