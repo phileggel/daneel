@@ -120,10 +120,10 @@ class ReviewPathTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             first = script(folder, "review-path.sh", "reviewer-guides").stdout.strip()
             today = date.today().isoformat()
-            self.assertEqual(first, f".review/reviewer-guides-{today}-01.md")
-            (Path(folder) / first).write_text("report\n")
+            self.assertEqual(first, str(Path(folder).resolve() / f".review/reviewer-guides-{today}-01.md"))  # absolute: a `cd` before the write changes nothing
+            Path(first).write_text("report\n")
             second = script(folder, "review-path.sh", "reviewer-guides").stdout.strip()
-            self.assertEqual(second, f".review/reviewer-guides-{today}-02.md")
+            self.assertEqual(second, str(Path(folder).resolve() / f".review/reviewer-guides-{today}-02.md"))
 
 
 class ReviewLanesTest(unittest.TestCase):

@@ -2,7 +2,9 @@
 # Compute and print the next available reviewer report path for a given reviewer slug,
 # in the project of the working directory.
 # Usage: bash <plugin>/scripts/review-path.sh <reviewer-slug>
-# Output: .review/<slug>-YYYY-MM-DD-NN.md  (NN is zero-padded, auto-incremented)
+# Output: <the working directory>/.review/<slug>-YYYY-MM-DD-NN.md  (NN is zero-padded,
+# auto-incremented). The path is absolute: a session that changes folder before it writes
+# its report still writes it where the workflow looks.
 #
 # In CI a reviewer calls this and writes its report there: the project's review
 # workflow posts it on the pull request (protocol.md § The report). Locally the
@@ -33,4 +35,4 @@ for f in .review/"${SLUG}-${DATE}"-*.md; do
     ((NN > MAX)) && MAX=$NN
 done
 
-printf ".review/%s-%s-%02d.md\n" "$SLUG" "$DATE" $((MAX + 1))
+printf "%s/.review/%s-%s-%02d.md\n" "$(pwd -P)" "$SLUG" "$DATE" $((MAX + 1))

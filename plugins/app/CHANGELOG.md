@@ -4,6 +4,9 @@ What a project must act on when it takes a new version of this plugin.
 
 ## Unreleased
 
+- `review-path.sh` prints the report's absolute path (#389). Before, a CI reviewer that had
+  changed folder wrote its report in the copy of the branch, and its lane failed with
+  `no report`. To take it: nothing.
 - When the checks end, `watch-pr.py` also prints each 🔴 and 🟡 not graded yet, with the
   opening words its grade must quote (#498). Before, it printed the 🔵 alone, and a grade
   in other words was refused only once the lane was red again. To take it: nothing.
