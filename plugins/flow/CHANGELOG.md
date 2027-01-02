@@ -2,7 +2,7 @@
 
 What a project must act on when it takes a new version of this plugin.
 
-## Unreleased
+## flow 0.19.0 — 2027-01-02
 
 - `/flow:flow-audit` asks of each defect of the batch whether a script could have found it
   with no judgement (#489). If one of the plugins' scripts missed it, or refused good code,
