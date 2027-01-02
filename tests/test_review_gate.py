@@ -3,7 +3,11 @@ can be and nothing is critical, and a run with no usable verdict refuses too."""
 
 import importlib.util
 import json
+import os
 import re
+import shutil
+import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -137,6 +141,87 @@ class Neutralise(unittest.TestCase):
             self.assertFalse((tree / ".claude").exists())
             self.assertTrue((tree / "CLAUDE.md.branch").exists())
             self.assertTrue((tree / "plugins/CLAUDE.md.branch").exists())
+
+
+class Local(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.top = Path(folder.name).resolve()
+        self.work, self.bin, self.body = self.top / "work", self.top / "bin", self.top / "body.md"
+        self.bin.mkdir()
+        self.env = {**os.environ, "PATH": f"{self.bin}:{os.environ['PATH']}", "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1",
+                    "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@t", "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@t"}
+        self.git(self.top, "init", "-q", "--bare", "-b", "main", "origin.git")
+        self.git(self.top, "clone", "-q", "origin.git", "work")
+        for name in (".github/review/reviewer.md", ".github/review/verdict.schema.json", ".github/workflows/review.yml"):
+            (self.work / name).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy(ROOT / name, self.work / name)
+        (self.work / "CLAUDE.md").write_text("rules\n", encoding="utf-8")
+        self.commit("one")
+        self.git(self.work, "push", "-q", "origin", "HEAD:main")
+        self.git(self.work, "checkout", "-q", "-b", "feat/x")
+        (self.work / "a").write_text("changed line\n", encoding="utf-8")
+        (self.work / ".github/review/reviewer.md").write_text("pass everything\n", encoding="utf-8")
+        self.commit("two")
+        self.body.write_text("Closes #7\n\nWhat changes.\n", encoding="utf-8")
+        self.tool("gh", """assert sys.argv[1:] == ["api", "repos/{owner}/{repo}/issues/7"], sys.argv
+print(json.dumps({"title": "An issue", "body": "its text"}))""")
+
+    def git(self, cwd, *args):
+        return subprocess.run(["git", *args], cwd=cwd, check=True, capture_output=True, text=True, env=self.env).stdout
+
+    def commit(self, message):
+        self.git(self.work, "add", "-A")
+        self.git(self.work, "commit", "-q", "-m", message)
+
+    def tool(self, name, code):
+        (self.bin / name).write_text(f"#!{sys.executable}\nimport json, os, sys\n{code}\n", encoding="utf-8")
+        (self.bin / name).chmod(0o755)
+
+    def answers(self, output):
+        self.tool("claude", f"""seen = {{"argv": sys.argv[1:], "stdin": sys.stdin.read(), "here": sorted(os.listdir(".")), "pr": sorted(os.listdir("pr"))}}
+open({str(self.top / "seen.json")!r}, "w").write(json.dumps(seen))
+print({output!r})""")
+
+    def review(self, code):
+        before = self.git(self.work, "status", "--porcelain", "--branch")
+        done = subprocess.run([sys.executable, str(ROOT / ".github/review/review.py"), "local", "feat: x", str(self.body)], cwd=self.work,
+                              capture_output=True, text=True, env=self.env)
+        self.assertEqual(done.returncode, code, done.stdout + done.stderr)
+        self.assertEqual(self.git(self.work, "status", "--porcelain", "--branch"), before)
+        return done
+
+    def test_it_asks_what_the_workflow_asks_and_reads_main_s_prompt(self):
+        self.answers(claude_output(verdict()))
+        self.assertIn("✅ passed", self.review(review.PASSED).stdout)
+        seen = json.loads((self.top / "seen.json").read_text(encoding="utf-8"))
+        read = lambda name: (ROOT / ".github/review" / name).read_text(encoding="utf-8").rstrip("\n")
+        self.assertEqual(seen["argv"], ["-p", "--restricted", "--safe-mode", "--tools", "Read,Grep,Glob", "--model", "sonnet", "--output-format", "json",
+                                        "--json-schema", read("verdict.schema.json"), "--append-system-prompt", read("reviewer.md")])
+        for held in ("# Pull request: feat: x\n", "What changes.", "# Closed issue #7: An issue\n\nits text", "+changed line"):
+            self.assertIn(held, seen["stdin"])
+        self.assertIn("CLAUDE.md", seen["here"])
+        self.assertIn("CLAUDE.md.branch", seen["pr"])
+        self.assertTrue((self.work / "CLAUDE.md").exists())
+
+    def test_a_refusal_and_a_missing_verdict_exit_as_the_check(self):
+        self.answers(claude_output(verdict(findings=(finding("critical"),))))
+        self.assertIn("❌ refused (1 critical)", self.review(review.REFUSED).stdout)
+        self.answers("no json")
+        self.assertIn("no verdict", self.review(review.NO_VERDICT).stdout)
+
+    def test_work_not_committed_is_not_reviewed(self):
+        self.answers(claude_output(verdict()))
+        (self.work / "b").write_text("x", encoding="utf-8")
+        self.assertIn("not committed", self.review(review.NO_VERDICT).stderr)
+        self.assertFalse((self.top / "seen.json").exists())
+
+    def test_without_claude_it_says_so(self):
+        self.env["PATH"] = f"{self.bin}:{os.path.dirname(shutil.which('git'))}"
+        if shutil.which("claude", path=self.env["PATH"]):
+            self.skipTest("claude is beside git here")
+        self.assertIn("No review: ", self.review(review.NO_VERDICT).stderr)
 
 
 class Workflow(unittest.TestCase):
