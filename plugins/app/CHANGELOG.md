@@ -9,8 +9,9 @@ What a project must act on when it takes a new version of this plugin.
   it records the answer (#502). `proposal-view.py` prints it after each page; no setting
   turns it on or off, and a session without the artifact tools keeps the local page.
   To take it: know that every page then leaves the machine, as an artifact that only its
-  owner can open. The mocks and the scenarios hold invented data alone; the other pages
-  hold the project's folder trees, its rules, its ADRs and the audit's report.
+  owner can open. The mocks and the scenarios are written with invented data; the pages
+  also hold the project's ticket titles, spec changes, folder trees, rules, ADRs and the
+  audit's report.
 - The scenarios page is ordered by ticket, each scenario one block, its steps on the left
   and its result on the right; what is not to review ends the page, folded (#502). `diff`
   takes `--images`, a mock's image shown above its ticket's scenarios. All the pages share
